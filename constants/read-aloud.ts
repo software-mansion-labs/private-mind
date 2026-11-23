@@ -31,6 +31,12 @@ export const READ_ALOUD_QUALITY_STEPS = {
   best: 8,
 } as const;
 
+export const READ_ALOUD_ENGINES = ['auto', 'gpu', 'cpu'] as const;
+export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number];
+export const DEFAULT_READ_ALOUD_ENGINE: ReadAloudEngine = 'auto';
+export const isReadAloudEngine = (value: unknown): value is ReadAloudEngine =>
+  READ_ALOUD_ENGINES.includes(value as ReadAloudEngine);
+
 export type ReadAloudQuality = keyof typeof READ_ALOUD_QUALITY_STEPS;
 export const DEFAULT_READ_ALOUD_QUALITY: ReadAloudQuality = 'balanced';
 

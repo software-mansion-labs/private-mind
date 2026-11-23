@@ -7,6 +7,9 @@ import {
   DEFAULT_READ_ALOUD_QUALITY,
   DEFAULT_READ_ALOUD_SPEED,
   isReadAloudQuality,
+  DEFAULT_READ_ALOUD_ENGINE,
+  isReadAloudEngine,
+  type ReadAloudEngine,
   isReadAloudSpeed,
   type ReadAloudQuality,
 } from '../constants/read-aloud';
@@ -24,6 +27,8 @@ export interface SettingsStore {
   setThemePreference: (preference: ThemePreference) => void;
   readAloudSpeed: number;
   setReadAloudSpeed: (speed: number) => void;
+  readAloudEngine: ReadAloudEngine;
+  setReadAloudEngine: (engine: ReadAloudEngine) => void;
   readAloudQuality: ReadAloudQuality;
   setReadAloudQuality: (quality: ReadAloudQuality) => void;
   readAloudAuto: boolean;
@@ -56,6 +61,10 @@ export const useSettingsStore = create<SettingsStore>()(
       setReadAloudSpeed: (readAloudSpeed) => {
         if (isReadAloudSpeed(readAloudSpeed)) set({ readAloudSpeed });
       },
+      readAloudEngine: DEFAULT_READ_ALOUD_ENGINE,
+      setReadAloudEngine: (readAloudEngine) => {
+        if (isReadAloudEngine(readAloudEngine)) set({ readAloudEngine });
+      },
       readAloudQuality: DEFAULT_READ_ALOUD_QUALITY,
       setReadAloudQuality: (readAloudQuality) => {
         if (isReadAloudQuality(readAloudQuality)) set({ readAloudQuality });
@@ -87,6 +96,7 @@ export const useSettingsStore = create<SettingsStore>()(
         themePreference: state.themePreference,
         readAloudSpeed: state.readAloudSpeed,
         readAloudQuality: state.readAloudQuality,
+        readAloudEngine: state.readAloudEngine,
         readAloudVoices: state.readAloudVoices,
         readAloudAuto: state.readAloudAuto,
       }),

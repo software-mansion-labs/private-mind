@@ -4,7 +4,9 @@ import {
   type ReverbDefaultVoiceName,
   type ReverbTtsModel,
 } from 'react-native-executorch';
+import { Platform } from 'react-native';
 import { isPresetVoice } from './readAloudVoices';
+import { useSettingsStore } from '../store/settingsStore';
 import { VOICE_CODEC_ENCODER_BYTES } from '../constants/read-aloud';
 import { File } from 'expo-file-system';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
@@ -27,8 +29,14 @@ const BACKBONE_BYTES_BY_FILE: Record<string, number> = {
   'reverb_xnnpack_8da8w.pte': 326 * MEGABYTE,
 };
 
-const remoteModel = (): ReverbTtsModel<ReverbDefaultVoiceName> =>
-  models.textToSpeech.REVERB.DEFAULT;
+const remoteModel = (): ReverbTtsModel<ReverbDefaultVoiceName> => {
+  const reverb = models.textToSpeech.REVERB;
+  if (Platform.OS !== 'android') return reverb.DEFAULT;
+  const engine = useSettingsStore.getState().readAloudEngine;
+  if (engine === 'cpu') return reverb.XNNPACK_8DA8W ?? reverb.DEFAULT;
+  if (engine === 'gpu') return reverb.VULKAN_INT4 ?? reverb.DEFAULT;
+  return reverb.DEFAULT;
+};
 
 const lastSegment = (source: string): string =>
   source.split('?')[0]!.split('/').pop() ?? source;
@@ -111,16 +119,25 @@ export const cancelReadAloudFetch = (
 ) =>
   cancelFetchingSources(readAloudSources(voice, withEncoder), isStillFetching);
 
-export const allReadAloudSources = (): string[] => {
-  const { modelPaths, tokenizerPath, voices } = remoteModel();
-  return [
-    modelPaths.backbone,
-    modelPaths.codecDecoder,
-    modelPaths.codecEncoder!,
-    tokenizerPath,
-    ...Object.values(voices ?? {}),
-  ];
+const everyEngineModel = (): ReverbTtsModel<ReverbDefaultVoiceName>[] => {
+  const reverb = models.textToSpeech.REVERB;
+  if (Platform.OS !== 'android') return [reverb.DEFAULT];
+  return [reverb.DEFAULT, reverb.VULKAN_INT4, reverb.XNNPACK_8DA8W].filter(
+    Boolean
+  );
 };
+
+export const allReadAloudSources = (): string[] => [
+  ...new Set(
+    everyEngineModel().flatMap(({ modelPaths, tokenizerPath, voices }) => [
+      modelPaths.backbone,
+      modelPaths.codecDecoder,
+      modelPaths.codecEncoder!,
+      tokenizerPath,
+      ...Object.values(voices ?? {}),
+    ])
+  ),
+];
 
 export const readAloudDiskBytes = async (): Promise<number> => {
   try {

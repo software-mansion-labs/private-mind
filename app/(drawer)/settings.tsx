@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { router, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -32,6 +32,7 @@ import {
 import {
   READ_ALOUD_SPEEDS,
   type ReadAloudQuality,
+  type ReadAloudEngine,
 } from '../../constants/read-aloud';
 import {
   formatReadAloudSize,
@@ -51,6 +52,12 @@ const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
   value: String(speed),
   label: `${speed}×`,
 }));
+
+const ENGINE_OPTIONS: { value: ReadAloudEngine; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'gpu', label: 'GPU' },
+  { value: 'cpu', label: 'CPU' },
+];
 
 const QUALITY_OPTIONS: { value: ReadAloudQuality; label: string }[] = [
   { value: 'fast', label: 'Fast' },
@@ -78,6 +85,10 @@ const SettingsScreen = () => {
     (state) => state.setReadAloudSpeed
   );
   const readAloudQuality = useSettingsStore((state) => state.readAloudQuality);
+  const readAloudEngine = useSettingsStore((state) => state.readAloudEngine);
+  const setReadAloudEngine = useSettingsStore(
+    (state) => state.setReadAloudEngine
+  );
   const setReadAloudQuality = useSettingsStore(
     (state) => state.setReadAloudQuality
   );
@@ -188,6 +199,14 @@ const SettingsScreen = () => {
             value={readAloudQuality}
             onValueChange={setReadAloudQuality}
           />
+          {Platform.OS === 'android' && (
+            <SettingsChoiceRow
+              label="Engine"
+              options={ENGINE_OPTIONS}
+              value={readAloudEngine}
+              onValueChange={setReadAloudEngine}
+            />
+          )}
           <SettingsToggleRow
             label="Read new answers automatically"
             description="A finished answer in the open chat starts reading by itself."
