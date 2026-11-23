@@ -31,6 +31,8 @@ import { hasReadAloudRam } from '../../utils/readAloudSupport';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
 
+const ROW_ICON_SIZE = 20;
+
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -56,7 +58,7 @@ const SettingsScreen = () => {
   const { vectorStore } = useVectorStore();
   const { confirm, ConfirmElement } = useConfirm();
   const importChat = useImportChat();
-  const readAloudSupported = hasReadAloudRam();
+  const readAloudSettingsReachable = hasReadAloudRam();
 
   const handleOpenReadAloud = useCallback(
     () => navigation.push('/read-aloud-settings'),
@@ -94,7 +96,13 @@ const SettingsScreen = () => {
         <SettingsSection title="Personalization">
           <SettingsRow
             label="Custom instructions"
-            icon={<EditIcon width={20} height={20} style={styles.rowIcon} />}
+            icon={
+              <EditIcon
+                width={ROW_ICON_SIZE}
+                height={ROW_ICON_SIZE}
+                style={styles.rowIcon}
+              />
+            }
             onPress={() => navigation.push('/custom-system-prompt')}
           />
         </SettingsSection>
@@ -111,18 +119,26 @@ const SettingsScreen = () => {
             label="Response speed stats"
             description="Show what each answer cost: document and web retrieval, time to first token, tokens per second."
             icon={
-              <BenchmarkIcon width={20} height={20} style={styles.rowIcon} />
+              <BenchmarkIcon
+                width={ROW_ICON_SIZE}
+                height={ROW_ICON_SIZE}
+                style={styles.rowIcon}
+              />
             }
             value={showPerformanceMetrics}
             onValueChange={setShowPerformanceMetrics}
           />
         </SettingsSection>
-        {readAloudSupported && (
-          <SettingsSection title="Listen to answers">
+        {readAloudSettingsReachable && (
+          <SettingsSection title="Audio">
             <SettingsRow
               label="Listen to answers"
               icon={
-                <VolumeIcon width={20} height={20} style={styles.rowIcon} />
+                <VolumeIcon
+                  width={ROW_ICON_SIZE}
+                  height={ROW_ICON_SIZE}
+                  style={styles.rowIcon}
+                />
               }
               onPress={handleOpenReadAloud}
             />
@@ -132,7 +148,11 @@ const SettingsScreen = () => {
           <SettingsRow
             label="Import chat"
             icon={
-              <DownloadIcon width={20} height={20} style={styles.rowIcon} />
+              <DownloadIcon
+                width={ROW_ICON_SIZE}
+                height={ROW_ICON_SIZE}
+                style={styles.rowIcon}
+              />
             }
             onPress={importChat}
           />
@@ -140,8 +160,8 @@ const SettingsScreen = () => {
             label="Delete all chats"
             icon={
               <TrashIcon
-                width={20}
-                height={20}
+                width={ROW_ICON_SIZE}
+                height={ROW_ICON_SIZE}
                 style={styles.destructiveIcon}
               />
             }
@@ -153,7 +173,11 @@ const SettingsScreen = () => {
           <SettingsRow
             label="App info"
             icon={
-              <InfoCircleIcon width={20} height={20} style={styles.rowIcon} />
+              <InfoCircleIcon
+                width={ROW_ICON_SIZE}
+                height={ROW_ICON_SIZE}
+                style={styles.rowIcon}
+              />
             }
             onPress={() => navigation.push('/app-info')}
           />
@@ -175,9 +199,9 @@ const createStyles = (theme: Theme, headerHeight: number) =>
     },
     scrollContent: {
       gap: space.six,
-      paddingTop: headerHeight + 24,
+      paddingTop: headerHeight + space.six,
       paddingHorizontal: space.four,
-      paddingBottom: theme.insets.bottom + 16,
+      paddingBottom: theme.insets.bottom + space.four,
     },
     rowIcon: {
       color: theme.text.primary,

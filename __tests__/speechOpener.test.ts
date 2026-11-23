@@ -1,5 +1,8 @@
 import { splitSpeechOpener } from '../utils/speechOpener';
-import { OPENER_MAX_CHARACTERS } from '../constants/read-aloud';
+import {
+  OPENER_MAX_CHARACTERS,
+  OPENER_MIN_CHARACTERS,
+} from '../constants/read-aloud';
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ');
 
@@ -131,5 +134,111 @@ describe('splitSpeechOpener', () => {
     '',
   ])('loses and repeats no word: %#', (text) => {
     expect(reassembled(text)).toBe(words(text));
+  });
+});
+
+describe('splitSpeechOpener sentence ends', () => {
+  const tail =
+    ' Then the rest of the answer follows here with many more words than the cap allows for.';
+
+  it.each(['ok', 'no', 'pl', 'al', 'st', 'tel', 'str'])(
+    'treats %s. followed by a capital as a sentence end',
+    (word) => {
+      const text = `The answer to that question is simply ${word}.${tail}`;
+      expect(splitSpeechOpener(text).opener).toBe(
+        `The answer to that question is simply ${word}.`
+      );
+    }
+  );
+
+  it.each(['Dr.', 'Prof.', 'np.', 'bzw.'])(
+    'still treats %s as an abbreviation',
+    (abbreviation) => {
+      const text = `We spoke at length with ${abbreviation} Smith about the long study over the whole winter and spring.${tail}`;
+      expect(splitSpeechOpener(text).opener.endsWith(abbreviation)).toBe(false);
+    }
+  );
+
+  it('does not make a tiny opener out of a short first sentence', () => {
+    const text =
+      'Yes. The answer is that it works fine in practice for all of the users. We asked many more people after that and every single one agreed.';
+    const { opener, rest } = splitSpeechOpener(text);
+    expect(opener).toBe(
+      'Yes. The answer is that it works fine in practice for all of the users.'
+    );
+    expect(opener.length).toBeGreaterThanOrEqual(OPENER_MIN_CHARACTERS);
+    expect(rest.startsWith('We asked')).toBe(true);
+  });
+
+  it('keeps a short text that is only a short sentence whole', () => {
+    expect(splitSpeechOpener('Yes. Sure.')).toEqual({
+      opener: 'Yes. Sure.',
+      rest: '',
+    });
+  });
+});
+
+describe('splitSpeechOpener reassembly', () => {
+  const mulberry32 = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const POOL = [
+    'The',
+    'answer',
+    'Dr.',
+    'Smith',
+    'ok.',
+    'No.',
+    'tel.',
+    '3.5',
+    '25',
+    'meters',
+    'e.g.',
+    'Dzień',
+    'dobry,',
+    'Das',
+    'ist…',
+    'Word?',
+    'Yes!',
+    '"Quoted."',
+    '(paren)',
+    'a',
+    'I',
+    'x.y',
+    'końca.',
+    'Mai',
+    '3.',
+    'semi;',
+    'colon:',
+    '\n',
+    '  ',
+  ];
+
+  const randomText = (random: () => number) => {
+    const count = 1 + Math.floor(random() * 60);
+    return Array.from(
+      { length: count },
+      () => POOL[Math.floor(random() * POOL.length)]
+    ).join(' ');
+  };
+
+  it('loses and repeats no word across 500 seeded random texts', () => {
+    const random = mulberry32(20240607);
+    for (let run = 0; run < 500; run += 1) {
+      const text = randomText(random);
+      expect(reassembled(text)).toBe(words(text));
+    }
+  });
+
+  it('keeps every opener within the cap unless it has no space to cut at', () => {
+    const random = mulberry32(7);
+    for (let run = 0; run < 200; run += 1) {
+      const { opener } = splitSpeechOpener(randomText(random));
+      expect(opener.length).toBeLessThanOrEqual(OPENER_MAX_CHARACTERS);
+    }
   });
 });

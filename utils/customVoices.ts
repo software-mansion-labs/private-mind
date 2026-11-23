@@ -11,6 +11,11 @@ const JSON_EXTENSION = '.json';
 const VOICE_ID_RADIX = 36;
 const VOICE_ID_RANDOM_LENGTH = 6;
 
+const idOfFile = (file: File): string => {
+  const name = file.uri.split('/').pop() ?? '';
+  return decodeURIComponent(name.slice(0, -JSON_EXTENSION.length));
+};
+
 const isVoiceFile = (entry: Directory | File): entry is File =>
   'text' in entry && entry.uri.endsWith(JSON_EXTENSION);
 
@@ -45,7 +50,8 @@ export const listCustomVoices = async (): Promise<CustomVoiceInfo[]> => {
   const voices: CustomVoiceInfo[] = [];
   for (const file of files) {
     try {
-      voices.push(parseCustomVoice(await file.text()).info);
+      const { info } = parseCustomVoice(await file.text());
+      voices.push({ ...info, id: idOfFile(file) });
     } catch (error) {
       console.warn('Skipping an unreadable saved voice', error);
     }

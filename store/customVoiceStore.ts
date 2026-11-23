@@ -85,10 +85,12 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
   };
 
   const fetchFiles = async (attempt: Attempt) => {
+    if (attempt.cancelled) return null;
     const downloaded = await isReadAloudDownloaded(
       CUSTOM_VOICE_KEY_PREFIX,
       true
     );
+    if (attempt.cancelled) return null;
     let lastPublishedAt = 0;
     const publish = (progress: number) => {
       if (attempt.cancelled) return;
@@ -97,8 +99,10 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       lastPublishedAt = now;
       set({ downloadProgress: progress });
     };
-    const load = () =>
-      localReadAloudModel(CUSTOM_VOICE_KEY_PREFIX, publish, true);
+    const load = async () => {
+      if (attempt.cancelled) return null;
+      return localReadAloudModel(CUSTOM_VOICE_KEY_PREFIX, publish, true);
+    };
     attempt.fetching = true;
     try {
       if (downloaded) return await load();

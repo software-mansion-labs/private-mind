@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { readAloudDiskBytes } from '../utils/readAloudModelFiles';
 
 export const useReadAloudDiskUsage = (refreshKey: unknown) => {
   const [bytes, setBytes] = useState(0);
+  const latestRequest = useRef(0);
+  const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
-    setBytes(await readAloudDiskBytes());
+    latestRequest.current += 1;
+    const request = latestRequest.current;
+    const measured = await readAloudDiskBytes();
+    if (!mounted.current || request !== latestRequest.current) return;
+    setBytes(measured);
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   useEffect(() => {

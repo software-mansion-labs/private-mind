@@ -2,6 +2,7 @@ import Toast from 'react-native-toast-message';
 import { createReverbTextToSpeech } from 'react-native-executorch';
 import { existingFiles, writtenFiles } from '../__mocks__/expo-file-system';
 import { useCustomVoiceStore } from '../store/customVoiceStore';
+import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -249,5 +250,62 @@ describe('removing a voice', () => {
     expect(store().voices).toEqual([]);
     expect(useSettingsStore.getState().readAloudVoices).toEqual({});
     await expect(loadCustomVoice(info.id)).rejects.toThrow('no longer exists');
+  });
+});
+
+describe('cancelling before the download starts', () => {
+  it('does not start the download when cancelled while the files are being looked up', async () => {
+    let finishLookup: (downloaded: boolean) => void = () => {};
+    (isReadAloudDownloaded as jest.Mock).mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finishLookup = resolve;
+      })
+    );
+    const created = store().create(REQUEST);
+    await flush();
+    await store().cancel();
+    finishLookup(false);
+
+    expect(await created).toBeNull();
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+    expect(store().phase).toBe('idle');
+  });
+
+  it('does not start the download when cancelled while other downloads are paused', async () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    let finishPause: () => void = () => {};
+    (pauseModelDownloadsWhile as jest.Mock).mockImplementationOnce(
+      async (work: () => Promise<unknown>) => {
+        await new Promise<void>((resolve) => {
+          finishPause = resolve;
+        });
+        return work();
+      }
+    );
+    const created = store().create(REQUEST);
+    await flush();
+    await store().cancel();
+    finishPause();
+
+    expect(await created).toBeNull();
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not start the download when cancelled while a reading is being stopped', async () => {
+    let finishStop: () => void = () => {};
+    (useReadAloudStore.getState().stop as jest.Mock).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishStop = resolve;
+      })
+    );
+    const created = store().create(REQUEST);
+    await flush();
+    await store().cancel();
+    finishStop();
+
+    expect(await created).toBeNull();
+    expect(isReadAloudDownloaded).not.toHaveBeenCalled();
+    expect(localReadAloudModel).not.toHaveBeenCalled();
   });
 });

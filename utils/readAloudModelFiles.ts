@@ -52,29 +52,69 @@ const lastSegment = (source: string): string =>
 export const fileNameOnDisk = (source: string): string =>
   source.replace(/^https?:\/\//, '').replace(/[^a-zA-Z0-9._-]/g, '_');
 
+interface SourceSize {
+  source: string;
+  bytes: number;
+}
+
+const sourceSizes = (
+  voice: string,
+  withEncoder: boolean,
+  engine?: ReadAloudEngine
+): SourceSize[] => {
+  const { modelPaths, tokenizerPath, voices } = remoteModel(engine);
+  const sizes: SourceSize[] = [
+    {
+      source: modelPaths.backbone,
+      bytes:
+        BACKBONE_BYTES_BY_FILE[lastSegment(modelPaths.backbone)] ??
+        UNKNOWN_BACKBONE_BYTES,
+    },
+    { source: modelPaths.codecDecoder, bytes: CODEC_DECODER_BYTES },
+    { source: tokenizerPath, bytes: SMALL_FILES_BYTES },
+  ];
+  if (isPresetVoice(voice)) sizes.push({ source: voices![voice], bytes: 0 });
+  if (withEncoder) {
+    sizes.push({
+      source: modelPaths.codecEncoder!,
+      bytes: VOICE_CODEC_ENCODER_BYTES,
+    });
+  }
+  return sizes;
+};
+
 export const readAloudSources = (
   voice: string,
   withEncoder = false,
   engine?: ReadAloudEngine
-): string[] => {
-  const { modelPaths, tokenizerPath, voices } = remoteModel(engine);
-  const sources = [modelPaths.backbone, modelPaths.codecDecoder, tokenizerPath];
-  if (isPresetVoice(voice)) sources.push(voices![voice]);
-  if (withEncoder) sources.push(modelPaths.codecEncoder!);
-  return sources;
-};
+): string[] =>
+  sourceSizes(voice, withEncoder, engine).map(({ source }) => source);
+
+const totalBytes = (sizes: SourceSize[]): number =>
+  sizes.reduce((total, { bytes }) => total + bytes, 0);
 
 export const readAloudDownloadBytes = (
   withEncoder = false,
   engine?: ReadAloudEngine
-): number => {
-  const backbone = lastSegment(remoteModel(engine).modelPaths.backbone);
-  return (
-    (BACKBONE_BYTES_BY_FILE[backbone] ?? UNKNOWN_BACKBONE_BYTES) +
-    CODEC_DECODER_BYTES +
-    SMALL_FILES_BYTES +
-    (withEncoder ? VOICE_CODEC_ENCODER_BYTES : 0)
-  );
+): number => totalBytes(sourceSizes('custom:', withEncoder, engine));
+
+export const missingReadAloudBytes = async (
+  voice: string,
+  withEncoder = false,
+  engine?: ReadAloudEngine
+): Promise<number> => {
+  const sizes = sourceSizes(voice, withEncoder, engine);
+  try {
+    const files = await ExpoResourceFetcher.listDownloadedFiles();
+    return totalBytes(
+      sizes.filter(
+        ({ source }) =>
+          !files.some((file) => file.endsWith(fileNameOnDisk(source)))
+      )
+    );
+  } catch {
+    return totalBytes(sizes);
+  }
 };
 
 export const isReadAloudDownloaded = async (
@@ -98,9 +138,8 @@ export const localReadAloudModel = async (
   withEncoder = false,
   engine?: ReadAloudEngine
 ): Promise<ReverbTtsModel<ReverbDefaultVoiceName>> => {
-  if (!(await isReadAloudDownloaded(voice, withEncoder, engine))) {
-    ensureStorageFor(readAloudDownloadBytes(withEncoder, engine));
-  }
+  const missingBytes = await missingReadAloudBytes(voice, withEncoder, engine);
+  if (missingBytes > 0) ensureStorageFor(missingBytes);
   const sources = readAloudSources(voice, withEncoder, engine);
   const paths = await ResourceFetcher.fetch(onProgress, ...sources);
   if (!paths || paths.length < sources.length) {

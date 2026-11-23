@@ -17,6 +17,7 @@ export const useVoiceRecorder = ({ onClip, onError }: Options) => {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const current = useRef<VoiceRecording | null>(null);
+  const mounted = useRef(true);
 
   const stop = useStableCallback(async () => {
     const active = current.current;
@@ -24,9 +25,10 @@ export const useVoiceRecorder = ({ onClip, onError }: Options) => {
     current.current = null;
     setRecording(false);
     try {
-      onClip(await active.stop());
+      const clip = await active.stop();
+      if (mounted.current) onClip(clip);
     } catch (error) {
-      onError(messageOf(error));
+      if (mounted.current) onError(messageOf(error));
     }
   });
 
@@ -44,9 +46,10 @@ export const useVoiceRecorder = ({ onClip, onError }: Options) => {
     try {
       await next.start();
     } catch (error) {
+      if (current.current !== next) return;
       current.current = null;
       setRecording(false);
-      onError(messageOf(error));
+      if (mounted.current) onError(messageOf(error));
     }
   });
 
@@ -58,7 +61,9 @@ export const useVoiceRecorder = ({ onClip, onError }: Options) => {
   }, []);
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       abort();
     };
   }, [abort]);

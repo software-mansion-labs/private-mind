@@ -526,6 +526,7 @@ export default function ChatScreen({
           ]}
           pointerEvents="box-none"
           onLayout={handleUpdateBannerLayout}
+          testID="update-banner-overlay"
         >
           <ModelUpdateBanner model={model} floating />
         </Animated.View>
@@ -533,8 +534,7 @@ export default function ChatScreen({
 
       <ReadAloudPlaybackControl
         messageIds={messageIds}
-        placement="top"
-        offset={headerHeight + space.two}
+        offset={messagesTopInset + space.two}
       />
 
       {userActionMenuPosition && (

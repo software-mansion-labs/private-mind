@@ -97,6 +97,113 @@ describe('cleanForSpeech', () => {
     expect(cleanForSpeech('```\nonly code\n```')).toBe('');
   });
 
+  it('keeps prose that merely looks like a link definition', () => {
+    expect(cleanForSpeech('[Note]: Remember to save your work.')).toBe(
+      '[Note]: Remember to save your work.'
+    );
+  });
+
+  it('still drops real link definitions', () => {
+    const markdown = [
+      'Read on.',
+      '[a]: https://example.com/a "Title"',
+      '[b]: www.example.com',
+      '[c]: <https://example.com/c>',
+      '[d]: ./docs/readme.md',
+      '[e]: /about',
+      '[f]: readme.md',
+      'Done.',
+    ].join('\n');
+    expect(cleanForSpeech(markdown)).toBe('Read on. Done.');
+  });
+
+  it('keeps indexes inside code spans and identifiers', () => {
+    expect(cleanForSpeech('Read `arr[0]` and x[10] and y[2] now.')).toBe(
+      'Read arr[0] and x[10] and y[2] now.'
+    );
+  });
+
+  it('still drops citation markers that stand alone', () => {
+    expect(cleanForSpeech('Water is wet [1]. Fire is hot [12].')).toBe(
+      'Water is wet. Fire is hot.'
+    );
+  });
+
+  it('drops footnote, source and citation leftovers', () => {
+    expect(
+      cleanForSpeech(
+        'One[^1] fact (Source 2) and [Source 3] and 【4†source】 here.\n\n[^1]: The footnote text.'
+      )
+    ).toBe('One fact and and here.');
+  });
+
+  it('keeps generics and angle brackets outside code', () => {
+    expect(cleanForSpeech('Use List<String> and Map<K, V>')).toBe(
+      'Use List<String> and Map<K, V>.'
+    );
+  });
+
+  it('still strips real html tags and comments', () => {
+    expect(cleanForSpeech('a<br/>b <span class="x">c</span><!-- hi -->')).toBe(
+      'ab c.'
+    );
+  });
+
+  it('does not pull a word-leading dot onto the previous line', () => {
+    expect(cleanForSpeech('Uses\n.NET framework')).toBe(
+      'Uses. .NET framework.'
+    );
+  });
+
+  it('never doubles a period at a line join', () => {
+    expect(cleanForSpeech('First.\n. Second')).not.toContain('..');
+  });
+
+  it('still tightens a space before punctuation', () => {
+    expect(cleanForSpeech('Yes , really ! Ok .')).toBe('Yes, really! Ok.');
+  });
+
+  it('removes bold markers glued to the next word', () => {
+    expect(cleanForSpeech('**bold**text here.')).toBe('boldtext here.');
+  });
+
+  it('speaks inline math without its delimiters', () => {
+    expect(cleanForSpeech('Pythagoras: $x^2+y^2=z^2$ holds.')).toBe(
+      'Pythagoras: x^2+y^2=z^2 holds.'
+    );
+  });
+
+  it('speaks latex commands without backslashes and braces', () => {
+    expect(cleanForSpeech('Half is \\frac{1}{2} of it.')).toBe(
+      'Half is 1 2 of it.'
+    );
+  });
+
+  it('drops display math blocks entirely', () => {
+    expect(cleanForSpeech('Before.\n\n$$\\sum_{i=1}^{n} i$$\n\nAfter.')).toBe(
+      'Before. After.'
+    );
+  });
+
+  it('leaves prices alone', () => {
+    expect(cleanForSpeech('It costs $5, or $10 for two.')).toBe(
+      'It costs $5, or $10 for two.'
+    );
+    expect(cleanForSpeech('Between $5-$10 only.')).toBe('Between $5-$10 only.');
+  });
+
+  it('leaves windows paths alone', () => {
+    expect(cleanForSpeech('Open C:\\Users\\me now.')).toBe(
+      'Open C:\\Users\\me now.'
+    );
+  });
+
+  it('keeps markup characters that live inside code spans', () => {
+    expect(cleanForSpeech('Call `a**b**c` and `$x$` now.')).toBe(
+      'Call a**b**c and $x$ now.'
+    );
+  });
+
   it('caps long answers at a sentence boundary', () => {
     const sentence = 'This is a sentence. ';
     const spoken = cleanForSpeech(sentence.repeat(50), 100);
@@ -112,5 +219,32 @@ describe('cutAtSentence', () => {
 
   it('falls back to a hard cut without any sentence end', () => {
     expect(cutAtSentence('abcdefghij', 4)).toBe('abcd');
+  });
+
+  it('falls back to the last word when there is no sentence end', () => {
+    expect(cutAtSentence('one two three four five', 14)).toBe('one two three');
+  });
+
+  it('does not cut right after an abbreviation', () => {
+    const text =
+      'A sentence ends here. We spoke with Dr. Smith about it for hours.';
+    expect(cutAtSentence(text, 40)).toBe('A sentence ends here.');
+  });
+
+  it('does not cut inside a decimal number', () => {
+    const text = 'First one ends. The value is 3.5 percent today.';
+    expect(cutAtSentence(text, 31)).toBe('First one ends.');
+  });
+
+  it('does not split a surrogate pair when it must cut hard', () => {
+    const cut = cutAtSentence('abcd\u{1D400}efgh', 5);
+    expect(cut).toBe('abcd');
+    expect(cut).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+  });
+
+  it('cuts after a sentence end that fits exactly', () => {
+    expect(cutAtSentence('Done here. Next one follows.', 10)).toBe(
+      'Done here.'
+    );
   });
 });

@@ -49,8 +49,10 @@ import SwmAttributionSheet, {
 } from '../../components/bottomSheets/SwmAttributionSheet';
 import ReplayIcon from '../../assets/icons/replay.svg';
 
+const ROW_ICON_SIZE = 20;
+
 const VERDICT_TEXT: Record<SpeedVerdict, string> = {
-  'unknown': 'Speed is measured the first time it reads an answer',
+  'unknown': 'Speed is measured the first time you listen to an answer',
   'good': 'Works well on this phone',
   'slow': 'Slow on this phone — answers are prepared before they play',
   'too-slow': 'Too slow on this phone — turned off',
@@ -106,8 +108,10 @@ export default function ReadAloudSettingsScreen() {
   const readAloudAuto = useSettingsStore((state) => state.readAloudAuto);
   const setReadAloudAuto = useSettingsStore((state) => state.setReadAloudAuto);
   const effective = useEffectiveReadAloud();
-  const useAnyway = useSettingsStore((state) => state.readAloudUseAnyway);
-  const setUseAnyway = useSettingsStore((state) => state.setReadAloudUseAnyway);
+  const allowSlowPhone = useSettingsStore((state) => state.readAloudUseAnyway);
+  const setAllowSlowPhone = useSettingsStore(
+    (state) => state.setReadAloudUseAnyway
+  );
   const forgetSpeed = useSettingsStore((state) => state.forgetReadAloudSpeed);
   const clearFailedEngines = useSettingsStore(
     (state) => state.clearReadAloudFailedEngines
@@ -204,14 +208,18 @@ export default function ReadAloudSettingsScreen() {
             {verdict === 'too-slow' && (
               <SettingsToggleRow
                 label="Use anyway"
-                value={useAnyway}
-                onValueChange={setUseAnyway}
+                value={allowSlowPhone}
+                onValueChange={setAllowSlowPhone}
               />
             )}
             <SettingsRow
               label="Test speed again"
               icon={
-                <ReplayIcon width={20} height={20} style={styles.rowIcon} />
+                <ReplayIcon
+                  width={ROW_ICON_SIZE}
+                  height={ROW_ICON_SIZE}
+                  style={styles.rowIcon}
+                />
               }
               onPress={handleTestAgain}
             />
@@ -244,11 +252,15 @@ export default function ReadAloudSettingsScreen() {
               onValueChange={setReadAloudAuto}
             />
           </SettingsSection>
-          <SettingsSection title="Voices">
+          <SettingsSection title="Reading voice">
             <SettingsRow
               label="Voices"
               icon={
-                <VolumeIcon width={20} height={20} style={styles.rowIcon} />
+                <VolumeIcon
+                  width={ROW_ICON_SIZE}
+                  height={ROW_ICON_SIZE}
+                  style={styles.rowIcon}
+                />
               }
               onPress={handleOpenVoices}
             />
@@ -265,7 +277,13 @@ export default function ReadAloudSettingsScreen() {
           <SettingsSection title="Storage">
             <SettingsRow
               label="Remove voice model"
-              icon={<TrashIcon width={20} height={20} style={styles.rowIcon} />}
+              icon={
+                <TrashIcon
+                  width={ROW_ICON_SIZE}
+                  height={ROW_ICON_SIZE}
+                  style={styles.rowIcon}
+                />
+              }
               detail={
                 voiceModelBytes > 0
                   ? formatReadAloudSize(voiceModelBytes)
@@ -292,9 +310,9 @@ const createStyles = (theme: Theme, headerHeight: number) =>
     },
     scrollContent: {
       gap: space.six,
-      paddingTop: headerHeight + 24,
+      paddingTop: headerHeight + space.six,
       paddingHorizontal: space.four,
-      paddingBottom: theme.insets.bottom + 16,
+      paddingBottom: theme.insets.bottom + space.four,
     },
     rowIcon: {
       color: theme.text.primary,

@@ -140,6 +140,9 @@ const partitionReverbText = (
   options?: { maxDuration?: number; fits?: (chunk: string) => boolean }
 ): string[] => {
   const maxDuration = options?.maxDuration ?? 20;
+  if (!(maxDuration > 0)) {
+    throw new Error('partitionReverbText: maxDuration must be positive.');
+  }
   const fits = (words: readonly string[]): boolean => {
     const chunk = words.join(' ');
     return duration(chunk) <= maxDuration && (options?.fits?.(chunk) ?? true);
@@ -189,7 +192,10 @@ const whisperVariant = (backend: string) => ({
   },
 });
 
-const REVERB_ROOT = 'https://huggingface.co/mock/Reverb-TTS';
+const HF_ORG_URL = 'https://huggingface.co/software-mansion';
+const V1_VERSION_TAG = 'resolve/v1.0.0';
+const REVERB_ROOT = `${HF_ORG_URL}/Reverb-TTS/${V1_VERSION_TAG}`;
+const REVERB_CODEC_ROOT = `${HF_ORG_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${V1_VERSION_TAG}`;
 const REVERB_VOICES = [
   'de_female_standard',
   'de_male_standard',
@@ -215,19 +221,44 @@ const REVERB_VOICES = [
   {} as Record<string, string>
 );
 
+const reverbModel = (
+  backbone: string,
+  codecDecoder: string,
+  codecEncoder: string
+) => ({
+  name: 'reverb',
+  modelPaths: {
+    backbone: `${REVERB_ROOT}/model/executorch/${backbone}`,
+    codecDecoder: `${REVERB_CODEC_ROOT}/decoder/${codecDecoder}`,
+    codecEncoder: `${REVERB_CODEC_ROOT}/encoder/${codecEncoder}`,
+  },
+  tokenizerPath: `${REVERB_ROOT}/model/tokenizer.json`,
+  voices: REVERB_VOICES,
+});
+
+const REVERB_MLX_COREML_INT8 = reverbModel(
+  'mlx/int8/reverb_mlx_int8.pte',
+  'coreml/fp16/codec_decoder_coreml_fp16.pte',
+  'coreml/int8/codec_encoder_coreml_int8.pte'
+);
+const REVERB_VULKAN_INT4 = reverbModel(
+  'vulkan/int4/reverb_vulkan_int4.pte',
+  'vulkan/fp16/codec_decoder_vulkan_fp16.pte',
+  'vulkan/int8/codec_encoder_vulkan_int8.pte'
+);
+const REVERB_XNNPACK_8DA8W = reverbModel(
+  'xnnpack/int8a8/reverb_xnnpack_8da8w.pte',
+  'xnnpack/fp16/codec_decoder_xnnpack_fp16.pte',
+  'xnnpack/int8/codec_encoder_xnnpack_int8.pte'
+);
+
 export const models = {
   textToSpeech: {
     REVERB: {
-      DEFAULT: {
-        name: 'reverb',
-        modelPaths: {
-          backbone: `${REVERB_ROOT}/model/reverb_mlx_int8.pte`,
-          codecDecoder: `${REVERB_ROOT}/decoder/codec_decoder.pte`,
-          codecEncoder: `${REVERB_ROOT}/encoder/codec_encoder.pte`,
-        },
-        tokenizerPath: `${REVERB_ROOT}/model/tokenizer.json`,
-        voices: REVERB_VOICES,
-      },
+      DEFAULT: REVERB_MLX_COREML_INT8,
+      MLX_COREML_INT8: REVERB_MLX_COREML_INT8,
+      VULKAN_INT4: REVERB_VULKAN_INT4,
+      XNNPACK_8DA8W: REVERB_XNNPACK_8DA8W,
     },
   },
   speechToText: {

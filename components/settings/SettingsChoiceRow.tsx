@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
-import { pressedOpacity } from '../../styles/pressable';
+import { DIMMED_OPACITY, pressedOpacity } from '../../styles/pressable';
 import { radius, space, stroke } from '../../constants/design-system';
 import { Feedback } from '../../utils/Feedback';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
@@ -18,6 +18,7 @@ interface Props<T extends string> {
   options: ChoiceOption<T>[];
   value: T;
   onValueChange: (value: T) => void;
+  disabled?: boolean;
 }
 
 export const SettingsChoiceRow = <T extends string>({
@@ -25,6 +26,7 @@ export const SettingsChoiceRow = <T extends string>({
   options,
   value,
   onValueChange,
+  disabled = false,
 }: Props<T>) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -44,12 +46,14 @@ export const SettingsChoiceRow = <T extends string>({
             <Pressable
               key={option.value}
               onPress={() => handleSelect(option.value)}
+              disabled={disabled}
               accessibilityRole="button"
-              accessibilityState={{ selected }}
+              accessibilityState={{ selected, disabled }}
               testID={`settings-choice-${option.value}`}
               style={({ pressed }) => [
                 styles.option,
                 selected && styles.optionSelected,
+                disabled && styles.optionDisabled,
                 pressed && pressedOpacity,
               ]}
             >
@@ -92,6 +96,9 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       borderWidth: stroke.soft,
       borderColor: theme.border.soft,
+    },
+    optionDisabled: {
+      opacity: DIMMED_OPACITY,
     },
     optionSelected: {
       backgroundColor: theme.bg.main,

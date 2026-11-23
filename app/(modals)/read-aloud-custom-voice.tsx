@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
@@ -21,7 +21,8 @@ import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { useCustomVoiceStore } from '../../store/customVoiceStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { clipSeconds } from '../../utils/voiceClip';
-import { decodeVoiceFile } from '../../utils/decodeVoiceFile';
+import { decodePickedVoiceFile } from '../../utils/decodeVoiceFile';
+import { customVoiceTranscriptIssue } from '../../utils/customVoiceFormat';
 import { customVoiceKey } from '../../utils/readAloudVoices';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -82,21 +83,39 @@ export default function ReadAloudCustomVoiceScreen() {
     setClip({ samples, origin: 'recording', label: 'Recording' });
   }, []);
 
-  const recorder = useVoiceRecorder({
+  const {
+    recording,
+    seconds: recordedSeconds,
+    start: startRecording,
+    stop: stopRecording,
+    abort: abortRecording,
+  } = useVoiceRecorder({
     onClip: handleRecordedClip,
     onError: showError,
   });
 
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      cancelCreation();
+    };
+  }, [cancelCreation]);
+
   const creating = phase !== 'idle';
-  const busy = creating || recorder.recording || picking;
+  const busy = creating || recording || picking;
 
   const handleLanguageChange = useCallback(
     (next: ReverbLanguage) => {
-      recorder.abort();
+      abortRecording();
       setLanguage(next);
-      if (clip?.origin === 'recording') setClip(null);
+      setFileTranscript('');
+      setClip((previous) =>
+        previous?.origin === 'recording' ? null : previous
+      );
     },
-    [clip, recorder]
+    [abortRecording]
   );
 
   const handleChooseFile = useCallback(async () => {
@@ -108,7 +127,7 @@ export default function ReadAloudCustomVoiceScreen() {
       });
       const asset = picked.canceled ? null : picked.assets[0];
       if (!asset) return;
-      const samples = await decodeVoiceFile(asset.uri);
+      const samples = await decodePickedVoiceFile(asset.uri);
       setClip({ samples, origin: 'file', label: asset.name });
     } catch (error) {
       console.warn('Could not use the audio file', error);
@@ -124,8 +143,11 @@ export default function ReadAloudCustomVoiceScreen() {
     clip?.origin === 'recording'
       ? CUSTOM_VOICE_SENTENCES[language]
       : fileTranscript.trim();
+  const transcriptIssue =
+    clip === null ? null : customVoiceTranscriptIssue(transcript);
   const trimmedName = name.trim();
-  const canCreate = !busy && !!clip && !!transcript && !!trimmedName && consent;
+  const canCreate =
+    !busy && !!clip && !transcriptIssue && !!trimmedName && consent;
 
   const handleCreate = useCallback(async () => {
     if (!clip) return;
@@ -138,7 +160,7 @@ export default function ReadAloudCustomVoiceScreen() {
     if (!info) return;
     setReadAloudVoice(language, customVoiceKey(info.id));
     Toast.show({ type: 'defaultToast', text1: `${info.name} is ready` });
-    router.back();
+    if (mounted.current) router.back();
   }, [
     clip,
     createVoice,
@@ -149,10 +171,7 @@ export default function ReadAloudCustomVoiceScreen() {
     trimmedName,
   ]);
 
-  const handleBack = useCallback(() => {
-    cancelCreation();
-    router.back();
-  }, [cancelCreation, router]);
+  const handleBack = useCallback(() => router.back(), [router]);
 
   const progressText =
     phase === 'downloading'
@@ -180,22 +199,23 @@ export default function ReadAloudCustomVoiceScreen() {
             options={LANGUAGE_OPTIONS}
             value={language}
             onValueChange={handleLanguageChange}
+            disabled={creating}
           />
           <SettingsSection title="Record">
             <Text style={styles.sentence}>
               {CUSTOM_VOICE_SENTENCES[language]}
             </Text>
             <Text style={styles.hint}>
-              {recorder.recording
-                ? `Recording… ${secondsLabel(recorder.seconds)} of ${MAX_VOICE_CLIP_SECONDS} s`
+              {recording
+                ? `Recording… ${secondsLabel(recordedSeconds)} of ${MAX_VOICE_CLIP_SECONDS} s`
                 : 'Read the sentence above aloud, in a quiet place.'}
             </Text>
-            {recorder.recording ? (
-              <PrimaryButton text="Stop" onPress={recorder.stop} />
+            {recording ? (
+              <PrimaryButton text="Stop" onPress={stopRecording} />
             ) : (
               <SecondaryButton
                 text="Record"
-                onPress={recorder.start}
+                onPress={startRecording}
                 disabled={busy}
               />
             )}
@@ -212,6 +232,8 @@ export default function ReadAloudCustomVoiceScreen() {
                   value={fileTranscript}
                   onChangeText={setFileTranscript}
                   placeholder="What is said in the audio"
+                  accessibilityLabel="What is said in the audio"
+                  errorMessage={transcriptIssue ?? undefined}
                   editable={!creating}
                 />
                 <Text style={styles.hint}>
@@ -230,6 +252,7 @@ export default function ReadAloudCustomVoiceScreen() {
             value={name}
             onChangeText={setName}
             placeholder="Name of the voice"
+            accessibilityLabel="Name of the voice"
             maxLength={CUSTOM_VOICE_NAME_MAX_LENGTH}
             editable={!creating}
           />
@@ -264,14 +287,14 @@ const createStyles = (theme: Theme, headerHeight: number) =>
     container: {
       flex: 1,
       paddingHorizontal: space.four,
-      paddingBottom: theme.insets.bottom + 16,
+      paddingBottom: theme.insets.bottom + space.four,
     },
     scrollView: {
       flex: 1,
     },
     scrollViewContent: {
       gap: space.four,
-      paddingTop: headerHeight + 24,
+      paddingTop: headerHeight + space.six,
       paddingBottom: space.six,
     },
     description: {

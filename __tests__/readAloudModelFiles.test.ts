@@ -1,7 +1,9 @@
-import { models } from 'react-native-executorch';
+import { Platform } from 'react-native';
+import { models, speech } from 'react-native-executorch';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { fileSizes } from '../__mocks__/expo-file-system';
+import { ensureStorageFor } from '../utils/storageSpace';
 import {
   allReadAloudSources,
   fileNameOnDisk,
@@ -19,43 +21,162 @@ jest.mock('../utils/storageSpace', () => ({
   ensureStorageFor: jest.fn(),
 }));
 
+jest.mock('../utils/readAloudEffective', () => ({
+  currentEffectiveReadAloud: () => ({ engine: 'auto' }),
+}));
+
 const mockFetch = ResourceFetcher.fetch as jest.Mock;
+const mockEnsureStorage = ensureStorageFor as jest.Mock;
+
+const originalOS = Platform.OS;
+const reverbModels = models.textToSpeech.REVERB as unknown as Record<
+  string,
+  unknown
+>;
+const originalDefault = reverbModels.DEFAULT;
+const useOS = (os: 'ios' | 'android') => {
+  Platform.OS = os;
+  reverbModels.DEFAULT =
+    os === 'android' ? reverbModels.VULKAN_INT4 : originalDefault;
+};
+
+afterEach(() => {
+  Platform.OS = originalOS;
+  reverbModels.DEFAULT = originalDefault;
+});
+
+const REVERB =
+  'https://huggingface.co/software-mansion/Reverb-TTS/resolve/v1.0.0';
+const CODEC =
+  'https://huggingface.co/software-mansion/higgs-audio-v2-tokenizer-ExecuTorch/resolve/v1.0.0';
+const TOKENIZER = `${REVERB}/model/tokenizer.json`;
+const voiceJson = (name: string) => `${REVERB}/voices/${name}.json`;
+
+const MLX = {
+  backbone: `${REVERB}/model/executorch/mlx/int8/reverb_mlx_int8.pte`,
+  decoder: `${CODEC}/decoder/coreml/fp16/codec_decoder_coreml_fp16.pte`,
+  encoder: `${CODEC}/encoder/coreml/int8/codec_encoder_coreml_int8.pte`,
+};
+const VULKAN = {
+  backbone: `${REVERB}/model/executorch/vulkan/int4/reverb_vulkan_int4.pte`,
+  decoder: `${CODEC}/decoder/vulkan/fp16/codec_decoder_vulkan_fp16.pte`,
+  encoder: `${CODEC}/encoder/vulkan/int8/codec_encoder_vulkan_int8.pte`,
+};
+const XNNPACK = {
+  backbone: `${REVERB}/model/executorch/xnnpack/int8a8/reverb_xnnpack_8da8w.pte`,
+  decoder: `${CODEC}/decoder/xnnpack/fp16/codec_decoder_xnnpack_fp16.pte`,
+  encoder: `${CODEC}/encoder/xnnpack/int8/codec_encoder_xnnpack_int8.pte`,
+};
+
+const PRESET_VOICES = [
+  'de_female_standard',
+  'de_male_standard',
+  'en_female_narrator',
+  'en_female_whisper',
+  'en_male_angry',
+  'en_male_narrator_1',
+  'en_male_narrator_2',
+  'es_male_standard_1',
+  'es_male_standard_2',
+  'fr_female_standard',
+  'fr_male_standard',
+  'it_male_expressive',
+  'it_male_standard',
+  'pl_male_standard',
+  'pt_female_standard',
+  'pt_male_standard',
+];
+const ALL_VOICE_JSONS = PRESET_VOICES.map(voiceJson);
+
+const MEGABYTES = 1_000_000;
 
 describe('readAloudSources', () => {
-  it('asks for the backbone, decoder, tokenizer and one voice, never the encoder', () => {
-    const sources = readAloudSources('pl_male_standard');
-    expect(sources).toHaveLength(4);
-    expect(sources.some((source) => /encoder/i.test(source))).toBe(false);
-    expect(sources[3]).toContain('pl_male_standard.json');
+  it('asks for the backbone, decoder, tokenizer and one voice on iOS', () => {
+    useOS('ios');
+    expect(readAloudSources('pl_male_standard')).toEqual([
+      MLX.backbone,
+      MLX.decoder,
+      TOKENIZER,
+      voiceJson('pl_male_standard'),
+    ]);
+  });
+
+  it('asks for the XNNPACK files on Android with the CPU engine', () => {
+    useOS('android');
+    expect(readAloudSources('pl_male_standard', false, 'cpu')).toEqual([
+      XNNPACK.backbone,
+      XNNPACK.decoder,
+      TOKENIZER,
+      voiceJson('pl_male_standard'),
+    ]);
+  });
+
+  it('asks for the Vulkan files on Android with the GPU engine', () => {
+    useOS('android');
+    expect(readAloudSources('pl_male_standard', false, 'gpu')).toEqual([
+      VULKAN.backbone,
+      VULKAN.decoder,
+      TOKENIZER,
+      voiceJson('pl_male_standard'),
+    ]);
+  });
+
+  it('asks for the default files on Android with the automatic engine', () => {
+    useOS('android');
+    expect(readAloudSources('pl_male_standard', false, 'auto')).toEqual([
+      VULKAN.backbone,
+      VULKAN.decoder,
+      TOKENIZER,
+      voiceJson('pl_male_standard'),
+    ]);
+  });
+
+  it('ignores the Android engine on iOS', () => {
+    useOS('ios');
+    expect(readAloudSources('pl_male_standard', false, 'cpu')).toEqual(
+      readAloudSources('pl_male_standard', false, 'gpu')
+    );
   });
 });
 
 describe('readAloudSources for other voices', () => {
   it('asks for the json of the voice that is needed', () => {
     const sources = readAloudSources('en_male_narrator_2');
-    expect(sources).toHaveLength(4);
-    expect(sources[3]).toContain('en_male_narrator_2.json');
+    expect(sources).toEqual([
+      MLX.backbone,
+      MLX.decoder,
+      TOKENIZER,
+      voiceJson('en_male_narrator_2'),
+    ]);
   });
 
   it('asks for no voice json when the voice is a custom one', () => {
-    const sources = readAloudSources('custom:abc');
-    expect(sources).toHaveLength(3);
-    expect(sources.some((source) => /voices/.test(source))).toBe(false);
+    expect(readAloudSources('custom:abc')).toEqual([
+      MLX.backbone,
+      MLX.decoder,
+      TOKENIZER,
+    ]);
   });
 });
 
 describe('readAloudSources with the encoder', () => {
   it('adds the codec encoder last, only when a voice is being created', () => {
-    const plain = readAloudSources('custom:x');
-    const forCreation = readAloudSources('custom:x', true);
-    expect(plain.some((source) => /encoder/i.test(source))).toBe(false);
-    expect(forCreation).toHaveLength(plain.length + 1);
-    expect(forCreation[forCreation.length - 1]).toMatch(/encoder/i);
+    expect(readAloudSources('custom:x')).toEqual([
+      MLX.backbone,
+      MLX.decoder,
+      TOKENIZER,
+    ]);
+    expect(readAloudSources('custom:x', true)).toEqual([
+      MLX.backbone,
+      MLX.decoder,
+      TOKENIZER,
+      MLX.encoder,
+    ]);
   });
 
   it('counts the encoder in the download size only when asked', () => {
-    expect(readAloudDownloadBytes(true)).toBeGreaterThan(
-      readAloudDownloadBytes()
+    expect(readAloudDownloadBytes(true) - readAloudDownloadBytes()).toBe(
+      90 * MEGABYTES
     );
   });
 
@@ -87,10 +208,71 @@ describe('readAloudSources with the encoder', () => {
 });
 
 describe('readAloudDownloadBytes', () => {
-  it('counts the backbone and the decoder but not the encoder', () => {
-    const bytes = readAloudDownloadBytes();
-    expect(bytes).toBeGreaterThan(300_000_000);
-    expect(bytes).toBeLessThan(500_000_000);
+  it('counts the backbone, decoder and small files on iOS', () => {
+    useOS('ios');
+    expect(readAloudDownloadBytes()).toBe((352 + 84 + 2) * MEGABYTES);
+  });
+
+  it('counts the XNNPACK backbone on Android with the CPU engine', () => {
+    useOS('android');
+    expect(readAloudDownloadBytes(false, 'cpu')).toBe(
+      (326 + 84 + 2) * MEGABYTES
+    );
+  });
+
+  it('counts the Vulkan backbone on Android with the GPU engine', () => {
+    useOS('android');
+    expect(readAloudDownloadBytes(false, 'gpu')).toBe(
+      (233 + 84 + 2) * MEGABYTES
+    );
+  });
+});
+
+describe('the storage check before a download', () => {
+  const onDisk = (sources: string[]) =>
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      sources.map((source) => `file:///docs/${fileNameOnDisk(source)}`)
+    );
+
+  beforeEach(() => {
+    mockEnsureStorage.mockClear();
+    useOS('ios');
+    mockFetch.mockResolvedValue([
+      'file:///d/b.pte',
+      'file:///d/d.pte',
+      'file:///d/t.json',
+      'file:///d/v.json',
+    ]);
+  });
+
+  it('demands everything when nothing is on disk', async () => {
+    onDisk([]);
+    await localReadAloudModel('pl_male_standard', jest.fn());
+    expect(mockEnsureStorage).toHaveBeenCalledWith((352 + 84 + 2) * MEGABYTES);
+  });
+
+  it('demands only what is missing when part of the files are on disk', async () => {
+    onDisk([MLX.backbone, TOKENIZER, voiceJson('pl_male_standard')]);
+    await localReadAloudModel('pl_male_standard', jest.fn());
+    expect(mockEnsureStorage).toHaveBeenCalledWith(84 * MEGABYTES);
+  });
+
+  it('demands nothing when every file is on disk', async () => {
+    onDisk(readAloudSources('pl_male_standard'));
+    await localReadAloudModel('pl_male_standard', jest.fn());
+    expect(mockEnsureStorage).not.toHaveBeenCalled();
+  });
+
+  it('demands the encoder alone when it is the only file missing', async () => {
+    onDisk(readAloudSources('custom:x'));
+    mockFetch.mockResolvedValue([
+      'file:///d/b.pte',
+      'file:///d/d.pte',
+      'file:///d/t.json',
+      'file:///d/e.pte',
+    ]);
+    await localReadAloudModel('custom:x', jest.fn(), true);
+    expect(mockEnsureStorage).toHaveBeenCalledWith(90 * MEGABYTES);
   });
 });
 
@@ -171,23 +353,55 @@ describe('localReadAloudModel', () => {
 });
 
 describe('removing the voice model', () => {
-  it('names the backbone, decoder, encoder, tokenizer and every preset voice', () => {
-    const sources = allReadAloudSources();
-    expect(sources.filter((source) => /\/voices\//.test(source))).toHaveLength(
-      16
-    );
-    expect(sources.some((source) => /encoder/i.test(source))).toBe(true);
-    expect(sources.some((source) => /decoder/i.test(source))).toBe(true);
-    expect(sources.some((source) => /\.pte$/.test(source))).toBe(true);
-    expect(sources.some((source) => /tokenizer\.json$/.test(source))).toBe(
-      true
+  it('names every file of the one engine on iOS', () => {
+    useOS('ios');
+    expect(allReadAloudSources()).toEqual([
+      MLX.backbone,
+      MLX.decoder,
+      MLX.encoder,
+      TOKENIZER,
+      ...ALL_VOICE_JSONS,
+    ]);
+  });
+
+  it('names the files of every Android engine once each', () => {
+    useOS('android');
+    expect(allReadAloudSources()).toEqual([
+      VULKAN.backbone,
+      VULKAN.decoder,
+      VULKAN.encoder,
+      TOKENIZER,
+      ...ALL_VOICE_JSONS,
+      XNNPACK.backbone,
+      XNNPACK.decoder,
+      XNNPACK.encoder,
+    ]);
+  });
+
+  it('deletes exactly the iOS files through the resource fetcher', async () => {
+    useOS('ios');
+    await removeReadAloudFiles();
+    expect(ExpoResourceFetcher.deleteResources).toHaveBeenLastCalledWith(
+      MLX.backbone,
+      MLX.decoder,
+      MLX.encoder,
+      TOKENIZER,
+      ...ALL_VOICE_JSONS
     );
   });
 
-  it('deletes exactly those files through the resource fetcher', async () => {
+  it('deletes exactly the Android files through the resource fetcher', async () => {
+    useOS('android');
     await removeReadAloudFiles();
-    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledWith(
-      ...allReadAloudSources()
+    expect(ExpoResourceFetcher.deleteResources).toHaveBeenLastCalledWith(
+      VULKAN.backbone,
+      VULKAN.decoder,
+      VULKAN.encoder,
+      TOKENIZER,
+      ...ALL_VOICE_JSONS,
+      XNNPACK.backbone,
+      XNNPACK.decoder,
+      XNNPACK.encoder
     );
   });
 });
@@ -217,6 +431,17 @@ describe('readAloudDiskBytes', () => {
       []
     );
     await expect(readAloudDiskBytes()).resolves.toBe(0);
+  });
+});
+
+describe('the mocked model constants', () => {
+  it('rejects a non-positive maximum duration like the library', () => {
+    expect(() =>
+      speech.partitionReverbText('Hello there.', () => 1, { maxDuration: 0 })
+    ).toThrow('maxDuration must be positive');
+    expect(() =>
+      speech.partitionReverbText('Hello there.', () => 1, { maxDuration: -3 })
+    ).toThrow('maxDuration must be positive');
   });
 });
 

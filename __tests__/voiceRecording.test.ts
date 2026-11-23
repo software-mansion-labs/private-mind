@@ -145,4 +145,86 @@ describe('createVoiceRecording', () => {
     const recorder = lastRecorder();
     expect(recorder.stop).toHaveBeenCalledTimes(1);
   });
+
+  describe('when halted before start has resolved', () => {
+    const deferred = () => {
+      let resolve: () => void = () => {};
+      const promise = new Promise<void>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    };
+
+    const startWithSlowSession = () => {
+      const session = deferred();
+      (AudioManager.setAudioSessionActivity as jest.Mock).mockReturnValueOnce(
+        session.promise
+      );
+      const recording = createVoiceRecording({
+        onSeconds: jest.fn(),
+        onLimit: jest.fn(),
+      });
+      const started = recording.start();
+      return { recording, session, started };
+    };
+
+    it('never turns the microphone on after a stop', async () => {
+      const { recording, session, started } = startWithSlowSession();
+      await Promise.resolve();
+      await expect(recording.stop()).rejects.toThrow();
+      session.resolve();
+      await started;
+      const recorder = lastRecorder();
+      expect(recorder.onAudioReady).not.toHaveBeenCalled();
+      expect(recorder.start).not.toHaveBeenCalled();
+      expect(AudioManager.setAudioSessionActivity).toHaveBeenLastCalledWith(
+        false
+      );
+    });
+
+    it('never turns the microphone on after an abort', async () => {
+      const { recording, session, started } = startWithSlowSession();
+      await Promise.resolve();
+      await recording.abort();
+      session.resolve();
+      await started;
+      const recorder = lastRecorder();
+      expect(recorder.onAudioReady).not.toHaveBeenCalled();
+      expect(recorder.start).not.toHaveBeenCalled();
+      expect(AudioManager.setAudioSessionActivity).toHaveBeenLastCalledWith(
+        false
+      );
+    });
+
+    it('stops a recorder that came alive after the abort', async () => {
+      const startGate = deferred();
+      const onSeconds = jest.fn();
+      const recording = createVoiceRecording({ onSeconds, onLimit: jest.fn() });
+      const recorder = lastRecorder();
+      recorder.start.mockReturnValueOnce(
+        startGate.promise.then(() => ({ status: 'success' }))
+      );
+      const started = recording.start();
+      await new Promise((resolve) => setImmediate(resolve));
+      await recording.abort();
+      recorder.stop.mockClear();
+      startGate.resolve();
+      await started;
+      expect(recorder.stop).toHaveBeenCalledTimes(1);
+      feed(2);
+      expect(onSeconds).not.toHaveBeenCalled();
+    });
+
+    it('does not ask for the microphone when halted before permission arrives', async () => {
+      const recording = createVoiceRecording({
+        onSeconds: jest.fn(),
+        onLimit: jest.fn(),
+      });
+      const started = recording.start();
+      await recording.abort();
+      await started;
+      expect(lastRecorder().onAudioReady).not.toHaveBeenCalled();
+      expect(AudioManager.setAudioSessionOptions).not.toHaveBeenCalled();
+    });
+  });
 });
