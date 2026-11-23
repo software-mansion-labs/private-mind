@@ -49,12 +49,21 @@ export const createVoiceRecording = ({
   let total = 0;
   let sampleRate = VOICE_SAMPLE_RATE;
   let claim = 0;
+  let sessionHeld = false;
   let active = false;
+  let halted = false;
   let limitReached = false;
 
   const releaseSession = () => {
+    if (!sessionHeld) return;
+    sessionHeld = false;
     if (useSTTStore.getState().audioSessionOwner !== claim) return;
     AudioManager.setAudioSessionActivity(false);
+  };
+
+  const discardSamples = () => {
+    chunks = [];
+    total = 0;
   };
 
   const collect = ({ buffer }: OnAudioReadyEventType) => {
@@ -70,21 +79,36 @@ export const createVoiceRecording = ({
     onLimit();
   };
 
+  const unwind = async () => {
+    active = false;
+    discardSamples();
+    try {
+      await recorder.stop();
+    } finally {
+      releaseSession();
+    }
+  };
+
   const start = async () => {
     const permission = await AudioManager.requestRecordingPermissions();
+    if (halted) return;
     if (permission !== 'Granted') {
       throw new VoiceClipError(MICROPHONE_DENIED_MESSAGE);
     }
-    chunks = [];
-    total = 0;
+    discardSamples();
     limitReached = false;
     claim = useSTTStore.getState().claimAudioSession();
+    sessionHeld = true;
     try {
       AudioManager.setAudioSessionOptions({
         iosCategory: 'playAndRecord',
         iosMode: 'spokenAudio',
       });
       await AudioManager.setAudioSessionActivity(true);
+      if (halted) {
+        await unwind();
+        return;
+      }
       failureOf(
         recorder.onAudioReady(
           {
@@ -97,6 +121,7 @@ export const createVoiceRecording = ({
       );
       active = true;
       failureOf(await recorder.start());
+      if (halted) await unwind();
     } catch (error) {
       active = false;
       releaseSession();
@@ -105,6 +130,7 @@ export const createVoiceRecording = ({
   };
 
   const halt = async () => {
+    halted = true;
     active = false;
     try {
       await recorder.stop();
@@ -122,8 +148,8 @@ export const createVoiceRecording = ({
   };
 
   const abort = async () => {
-    if (!active) return;
     await halt();
+    discardSamples();
   };
 
   return { start, stop, abort };
