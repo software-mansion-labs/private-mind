@@ -8,7 +8,7 @@ import {
 } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
 import {
-  PREVIEW_MESSAGE_ID,
+  READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_BUSY_MESSAGE,
 } from '../constants/read-aloud';
 import { saveCustomVoice } from '../utils/customVoices';
@@ -231,14 +231,14 @@ describe('previewing a voice', () => {
     mockPlayer.mockReturnValue(fakePlayer());
 
     const reading = store().toggle(
-      PREVIEW_MESSAGE_ID,
+      READ_ALOUD_PREVIEW_SLOT,
       preview('en_male_angry')
     );
     await run.deliver();
     expect(store().voice).toBe('en_male_angry');
 
     const stopping = store().toggle(
-      PREVIEW_MESSAGE_ID,
+      READ_ALOUD_PREVIEW_SLOT,
       preview('en_male_angry')
     );
     expect(store().phase).toBe('idle');
@@ -256,12 +256,12 @@ describe('previewing a voice', () => {
     mockPlayer.mockImplementation(() => fakePlayer());
 
     const firstReading = store().toggle(
-      PREVIEW_MESSAGE_ID,
+      READ_ALOUD_PREVIEW_SLOT,
       preview('en_male_angry')
     );
     await first.deliver();
     const secondReading = store().toggle(
-      PREVIEW_MESSAGE_ID,
+      READ_ALOUD_PREVIEW_SLOT,
       preview('en_female_whisper')
     );
     await flush();
@@ -280,7 +280,7 @@ describe('previewing a voice', () => {
 
   it('tells the owner when a model is busy instead of doing nothing', async () => {
     useLLMStore.setState({ isGenerating: true });
-    await store().toggle(PREVIEW_MESSAGE_ID, preview('en_male_angry'));
+    await store().toggle(READ_ALOUD_PREVIEW_SLOT, preview('en_male_angry'));
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
     );

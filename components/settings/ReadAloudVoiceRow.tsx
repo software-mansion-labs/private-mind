@@ -9,7 +9,7 @@ import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
-import { PREVIEW_MESSAGE_ID } from '../../constants/read-aloud';
+import { READ_ALOUD_PREVIEW_SLOT } from '../../constants/read-aloud';
 import CheckIcon from '../../assets/icons/check.svg';
 import StopIcon from '../../assets/icons/pause_icon.svg';
 import VolumeIcon from '../../assets/icons/volume.svg';
@@ -39,7 +39,7 @@ export const ReadAloudVoiceRow = ({
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const phase = useReadAloudStore((state) =>
-    state.messageId === PREVIEW_MESSAGE_ID && state.voice === voice
+    state.messageId === READ_ALOUD_PREVIEW_SLOT && state.voice === voice
       ? state.phase
       : 'idle'
   );
@@ -52,7 +52,7 @@ export const ReadAloudVoiceRow = ({
   }, [onSelect]);
 
   const handlePreview = useCallback(() => {
-    toggle(PREVIEW_MESSAGE_ID, previewPlanFor(language, voice));
+    toggle(READ_ALOUD_PREVIEW_SLOT, previewPlanFor(language, voice));
   }, [toggle, language, voice]);
 
   const renderPreviewGlyph = () => {

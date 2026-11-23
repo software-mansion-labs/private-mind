@@ -8,8 +8,8 @@ import {
 } from './customVoiceFormat';
 
 const JSON_EXTENSION = '.json';
-const ID_RADIX = 36;
-const ID_RANDOM_LENGTH = 6;
+const VOICE_ID_RADIX = 36;
+const VOICE_ID_RANDOM_LENGTH = 6;
 
 const isVoiceFile = (entry: Directory | File): entry is File =>
   'text' in entry && entry.uri.endsWith(JSON_EXTENSION);
@@ -20,9 +20,9 @@ const fileOf = (id: string) =>
   new File(Paths.document, CUSTOM_VOICE_DIRECTORY, `${id}${JSON_EXTENSION}`);
 
 export const newCustomVoiceId = (): string =>
-  `${Date.now().toString(ID_RADIX)}${Math.random()
-    .toString(ID_RADIX)
-    .slice(2, 2 + ID_RANDOM_LENGTH)}`;
+  `${Date.now().toString(VOICE_ID_RADIX)}${Math.random()
+    .toString(VOICE_ID_RADIX)
+    .slice(2, 2 + VOICE_ID_RANDOM_LENGTH)}`;
 
 export const saveCustomVoice = async (
   info: CustomVoiceInfo,

@@ -28,7 +28,7 @@ import {
 } from '../utils/storageSpace';
 import { useSettingsStore } from './settingsStore';
 import {
-  PREVIEW_MESSAGE_ID,
+  READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_MODEL_FILES_LABEL,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
@@ -243,7 +243,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
       const speaking = current;
       const isSameReading =
         speaking?.messageId === messageId &&
-        (messageId !== PREVIEW_MESSAGE_ID ||
+        (messageId !== READ_ALOUD_PREVIEW_SLOT ||
           speaking.plan.voice === plan.voice);
       if (speaking && isSameReading) {
         await cancel(speaking);

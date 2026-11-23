@@ -72,7 +72,7 @@ export const READ_ALOUD_PREVIEW_SENTENCES: Record<ReverbLanguage, string> = {
 };
 
 export const CUSTOM_VOICE_KEY_PREFIX = 'custom:';
-export const PREVIEW_MESSAGE_ID = -1;
+export const READ_ALOUD_PREVIEW_SLOT = -1;
 export const READ_ALOUD_BUSY_MESSAGE =
   'Wait until the model has finished, then try again.';
 
