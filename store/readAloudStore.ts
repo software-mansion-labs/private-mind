@@ -33,7 +33,8 @@ import {
   currentEffectiveReadAloud,
 } from '../utils/readAloudEffective';
 import { splitSpeechOpener } from '../utils/speechOpener';
-import { estimateSpeechSeconds } from '../utils/estimateSpeechSeconds';
+import { tryEstimateSpeechSeconds } from '../utils/estimateSpeechSeconds';
+import { isEngineFault } from '../utils/readAloudEngines';
 import { playbackFractionOf } from '../utils/readAloudProgress';
 import { loadVoiceReference } from '../utils/readAloudVoiceReference';
 import { isCreatingVoice } from '../utils/voiceCreationLock';
@@ -448,12 +449,14 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const reference = await loadVoiceReference(files, speaker);
     if (session.cancelled) return;
     if (reference) {
-      session.estimatedSeconds = estimateSpeechSeconds({
+      session.estimatedSeconds = tryEstimateSpeechSeconds({
         segments,
         voice: reference,
         speed: readAloudSpeed,
       });
-      set({ totalSeconds: session.estimatedSeconds });
+      if (session.estimatedSeconds !== null) {
+        set({ totalSeconds: session.estimatedSeconds });
+      }
     }
     const factorsByQuality = new Map<ReadAloudQuality, number[]>();
     const factors: number[] = [];
@@ -556,7 +559,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   };
 
   const failOver = (session: Session, error: unknown): boolean => {
-    if (session.cancelled || isOutOfSpaceError(error)) return false;
+    if (session.cancelled || !isEngineFault(error)) return false;
     if (session.chunks.length > 0) return false;
     const settings = useSettingsStore.getState();
     const failedEngine = session.engine;

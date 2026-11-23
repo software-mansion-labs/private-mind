@@ -68,3 +68,14 @@ export const estimateSpeechSeconds = (input: SpeechEstimateInput): number =>
       (total, segment) => total + estimateSegmentSeconds(segment, input),
       0
     );
+
+export const tryEstimateSpeechSeconds = (
+  input: SpeechEstimateInput
+): number | null => {
+  try {
+    const seconds = estimateSpeechSeconds(input);
+    return Number.isFinite(seconds) ? seconds : null;
+  } catch {
+    return null;
+  }
+};

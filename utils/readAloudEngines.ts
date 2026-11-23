@@ -16,3 +16,21 @@ export const autoPrimaryBackend = (): ReadAloudBackend | null => {
   const hasBothEngines = Boolean(reverb.VULKAN_INT4 && reverb.XNNPACK_8DA8W);
   return hasBothEngines ? PREFERRED_AUTO_BACKEND : libraryDefaultBackend();
 };
+
+const ENGINE_FAULT_CODES: readonly string[] = [
+  'LOAD_FAILED',
+  'EXECUTION_FAILED',
+  'UNKNOWN',
+];
+
+const LIBRARY_ERROR_NAME = 'RnExecuTorchError';
+
+export const isEngineFault = (error: unknown): boolean => {
+  if (error === null || typeof error !== 'object') return false;
+  const { name, code } = error as { name?: unknown; code?: unknown };
+  return (
+    name === LIBRARY_ERROR_NAME &&
+    typeof code === 'string' &&
+    ENGINE_FAULT_CODES.includes(code)
+  );
+};

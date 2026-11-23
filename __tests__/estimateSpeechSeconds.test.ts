@@ -1,6 +1,7 @@
 import {
   estimateSpeechSeconds,
   pauseAfterChunk,
+  tryEstimateSpeechSeconds,
   type VoiceReference,
 } from '../utils/estimateSpeechSeconds';
 import {
@@ -140,5 +141,29 @@ describe('voice reference', () => {
         speechFrames: 80,
       })
     ).toEqual({ transcript: 'Mine.', frames: 100, speechFrames: 80 });
+  });
+});
+
+describe('tryEstimateSpeechSeconds', () => {
+  it('returns the estimate when it can be made', () => {
+    expect(
+      tryEstimateSpeechSeconds({ segments: [EN], voice: VOICE, speed: 1 })
+    ).toBe(estimate(EN, 1));
+  });
+
+  it('returns null instead of throwing', () => {
+    expect(
+      tryEstimateSpeechSeconds({
+        segments: [EN],
+        voice: null as unknown as VoiceReference,
+        speed: 1,
+      })
+    ).toBeNull();
+  });
+
+  it('returns null for an estimate that is not a number', () => {
+    expect(
+      tryEstimateSpeechSeconds({ segments: [EN], voice: VOICE, speed: 0 })
+    ).toBeNull();
   });
 });

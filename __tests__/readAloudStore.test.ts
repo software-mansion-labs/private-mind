@@ -1417,6 +1417,28 @@ describe('the playback total', () => {
     await reading;
   });
 
+  it('still plays the reading when the estimate cannot be made, and marks no engine failed', async () => {
+    const unreadable = {
+      frames: 150,
+      get transcript(): string {
+        throw new TypeError('transcript is unreadable');
+      },
+    };
+    const { run, player, reading } = start(0.3, unreadable);
+    await flush();
+    await flush();
+    expect(store().totalSeconds).toBeNull();
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(0, 5));
+    expect(player.enqueue).toHaveBeenCalledTimes(1);
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(1, 5));
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(2, 5));
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    expect(Toast.show).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().readAloudFailedEngines).toEqual([]);
+  });
+
   it('only moves forward and ends at one when the estimate was too short', async () => {
     const { estimate, fractions, produced } = await streamThrough([5, 5, 5]);
     expect(estimate).toBeLessThan(produced);

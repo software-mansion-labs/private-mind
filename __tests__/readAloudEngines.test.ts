@@ -1,6 +1,7 @@
 import { models } from 'react-native-executorch';
 import {
   autoPrimaryBackend,
+  isEngineFault,
   libraryDefaultBackend,
 } from '../utils/readAloudEngines';
 
@@ -53,4 +54,42 @@ describe('autoPrimaryBackend', () => {
     delete reverb.XNNPACK_8DA8W;
     expect(autoPrimaryBackend()).toBe('gpu');
   });
+});
+
+describe('isEngineFault', () => {
+  const libraryError = (code: string) =>
+    Object.assign(new Error('failed'), { name: 'RnExecuTorchError', code });
+
+  it.each(['LOAD_FAILED', 'EXECUTION_FAILED', 'UNKNOWN'])(
+    'counts %s as the engine failing',
+    (code) => {
+      expect(isEngineFault(libraryError(code))).toBe(true);
+    }
+  );
+
+  it.each([
+    'INVALID_ARGUMENT',
+    'INVALID_STATE',
+    'RESOURCE_BUSY',
+    'RESOURCE_DISPOSED',
+    'SCHEMA_MISMATCH',
+    'DOWNLOAD_FAILED',
+    'DOWNLOAD_ABORTED',
+  ])('does not count %s as the engine failing', (code) => {
+    expect(isEngineFault(libraryError(code))).toBe(false);
+  });
+
+  it('does not count an error from our own code', () => {
+    expect(isEngineFault(new TypeError('x is undefined'))).toBe(false);
+    expect(isEngineFault(Object.assign(new Error('x'), { code: 'UNKNOWN' }))).toBe(
+      false
+    );
+  });
+
+  it.each([null, undefined, 'EXECUTION_FAILED', 7])(
+    'does not count %p',
+    (value) => {
+      expect(isEngineFault(value)).toBe(false);
+    }
+  );
 });

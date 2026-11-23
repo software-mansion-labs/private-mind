@@ -7,6 +7,7 @@ import {
   useReadAloudStore,
 } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { createPcmPlayer } from '../utils/pcmPlayer';
 import {
   isReadAloudDownloaded,
@@ -54,6 +55,7 @@ jest.mock('../store/modelStore', () => ({
 jest.mock('../utils/pcmPlayer', () => ({ createPcmPlayer: jest.fn() }));
 
 jest.mock('../utils/readAloudEngines', () => ({
+  ...jest.requireActual('../utils/readAloudEngines'),
   autoPrimaryBackend: jest.fn(() => 'cpu'),
 }));
 
@@ -71,6 +73,9 @@ const PLAN: ReadAloudPlan = {
   language: 'en',
   voice: 'en_female_narrator',
 };
+
+const libraryError = (code: string, message = 'native failure') =>
+  Object.assign(new Error(message), { name: 'RnExecuTorchError', code });
 
 type Step = { factor: number; chunks: number } | Error;
 type Plan = (call: number) => Step;
@@ -291,7 +296,8 @@ describe('engine under auto on Android', () => {
   it('plays on the primary in the same reading when the alternative throws, and never tries it again', async () => {
     useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
     scriptEngines({
-      gpu: () => new Error('Resource deadlock would occur'),
+      gpu: () =>
+        libraryError('EXECUTION_FAILED', 'Resource deadlock would occur'),
       cpu: () => TOO_SLOW,
     });
 
@@ -305,7 +311,10 @@ describe('engine under auto on Android', () => {
   });
 
   it('plays on the alternative when the primary throws', async () => {
-    scriptEngines({ cpu: () => new Error('boom'), gpu: () => FAST_ENOUGH });
+    scriptEngines({
+      cpu: () => libraryError('EXECUTION_FAILED'),
+      gpu: () => FAST_ENOUGH,
+    });
     await read();
     expect(enginesUsed).toEqual(['cpu', 'gpu']);
     expect(toastTexts()).not.toContain(READ_ALOUD_FAILED_MESSAGE);
@@ -314,8 +323,8 @@ describe('engine under auto on Android', () => {
 
   it('shows the failure once when both engines throw, and reports it as unusable', async () => {
     scriptEngines({
-      cpu: () => new Error('boom'),
-      gpu: () => new Error('boom'),
+      cpu: () => libraryError('EXECUTION_FAILED'),
+      gpu: () => libraryError('LOAD_FAILED'),
     });
     await read();
     expect(enginesUsed).toEqual(['cpu', 'gpu']);
@@ -325,9 +334,43 @@ describe('engine under auto on Android', () => {
     expect(currentSpeedVerdict()).toBe('unusable');
   });
 
+  it.each([
+    ['an invalid argument', () => libraryError('INVALID_ARGUMENT')],
+    ['an invalid state', () => libraryError('INVALID_STATE')],
+    ['a busy resource', () => libraryError('RESOURCE_BUSY')],
+    ['an error of our own', () => new TypeError('x is undefined')],
+  ])(
+    'does not mark an engine failed for %s, and shows the failure once',
+    async (_name, makeError) => {
+      scriptEngines({ cpu: () => makeError(), gpu: () => FAST_ENOUGH });
+      await read();
+      expect(enginesUsed).toEqual(['cpu']);
+      expect(settings().readAloudFailedEngines).toEqual([]);
+      expect(
+        toastTexts().filter((text) => text === READ_ALOUD_FAILED_MESSAGE)
+      ).toHaveLength(1);
+    }
+  );
+
+  it('shows one failure per tap and loads nothing again when both engines are unusable', async () => {
+    useSettingsStore.setState({ readAloudFailedEngines: ['cpu', 'gpu'] });
+    scriptEngines({ cpu: () => libraryError('EXECUTION_FAILED') });
+
+    await read();
+    await read();
+
+    expect(enginesUsed).toEqual(['cpu', 'cpu']);
+    expect(
+      toastTexts().filter((text) => text === READ_ALOUD_FAILED_MESSAGE)
+    ).toHaveLength(2);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(2);
+    expect(pauseModelDownloadsWhile).not.toHaveBeenCalled();
+    expect(settings().readAloudFailedEngines).toEqual(['cpu', 'gpu']);
+  });
+
   it('leaves an explicit engine alone when it throws', async () => {
     useSettingsStore.setState({ readAloudEngine: 'gpu' });
-    scriptEngines({ gpu: () => new Error('boom') });
+    scriptEngines({ gpu: () => libraryError('EXECUTION_FAILED') });
     await read();
     expect(enginesUsed).toEqual(['gpu']);
     expect(toastTexts()).toContain(READ_ALOUD_FAILED_MESSAGE);
