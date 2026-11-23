@@ -23,6 +23,7 @@ import {
   effectiveReadAloudQuality,
   modeForFactor,
   readAloudConfigKey,
+  recordedSpeedClass,
   representativeFactor,
   synthesisFraction,
   type DeliveryMode,
@@ -432,7 +433,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const mayLowerQuality =
       readAloudQuality === 'auto' && session.quality === 'balanced';
     let mode: DeliveryMode = deliveryModeFor(
-      readAloudSpeedByConfig[session.configKey]
+      readAloudSpeedByConfig[session.configKey],
+      recordedSpeedClass(
+        readAloudSpeedByConfig,
+        useSettingsStore.getState().readAloudSpeedClassByConfig,
+        session.configKey
+      )
     );
     if (mode === 'prepared') set({ phase: 'synthesizing' });
 

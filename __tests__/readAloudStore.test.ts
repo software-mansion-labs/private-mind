@@ -1088,6 +1088,27 @@ describe('delivery mode', () => {
     await complete(run, player, reading);
   });
 
+  it('keeps streaming while a good phone reads just above the threshold', async () => {
+    useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.78);
+    useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.92);
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
+    ).toBeCloseTo(0.85, 10);
+    const { run, player, reading } = start();
+    await deliverTaking(run, 1, chunkAt(0));
+    expect(player.enqueue).toHaveBeenCalledTimes(1);
+    await complete(run, player, reading);
+  });
+
+  it('keeps preparing first while a slow phone reads just below the threshold', async () => {
+    useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.85);
+    useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.75);
+    const { run, player, reading } = start();
+    await deliverTaking(run, 1, chunkAt(0));
+    expect(player.enqueue).not.toHaveBeenCalled();
+    await complete(run, player, reading);
+  });
+
   it('stores the median factor of the chunks, ignoring the first one', async () => {
     const { run, player, reading } = start();
     await deliverTaking(run, 90, chunkAt(0));

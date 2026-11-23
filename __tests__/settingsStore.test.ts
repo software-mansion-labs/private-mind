@@ -128,4 +128,62 @@ describe('useSettingsStore', () => {
     );
     expect(stored.state.readAloudAuto).toBe(true);
   });
+
+  describe('read-aloud speed', () => {
+    const KEY = 'ios:balanced';
+    const record = (...readings: number[]) =>
+      readings.forEach((reading) =>
+        useSettingsStore.getState().recordReadAloudSpeed(KEY, reading)
+      );
+    const state = () => useSettingsStore.getState();
+
+    beforeEach(() => {
+      useSettingsStore.setState({
+        readAloudSpeedByConfig: {},
+        readAloudSpeedClassByConfig: {},
+      });
+    });
+
+    it('stores the first reading as it is and classifies it plainly', () => {
+      record(0.85);
+      expect(state().readAloudSpeedByConfig[KEY]).toBe(0.85);
+      expect(state().readAloudSpeedClassByConfig[KEY]).toEqual({
+        factor: 0.85,
+        speedClass: 'slow',
+      });
+    });
+
+    it('averages each new reading with the stored value', () => {
+      record(1, 0.4);
+      expect(state().readAloudSpeedByConfig[KEY]).toBeCloseTo(0.7, 10);
+    });
+
+    it('keeps the class steady across readings around the threshold', () => {
+      record(0.85, 0.78, 0.86, 0.79);
+      expect(state().readAloudSpeedClassByConfig[KEY]?.speedClass).toBe('slow');
+    });
+
+    it('moves the class after a genuine change', () => {
+      record(0.85, 0.4, 0.4);
+      expect(state().readAloudSpeedClassByConfig[KEY]?.speedClass).toBe('good');
+    });
+
+    it('forgets the factor and the class together', () => {
+      record(0.85);
+      state().forgetReadAloudSpeed(KEY);
+      expect(state().readAloudSpeedByConfig[KEY]).toBeUndefined();
+      expect(state().readAloudSpeedClassByConfig[KEY]).toBeUndefined();
+    });
+
+    it('persists the class next to the factor', async () => {
+      record(0.85);
+      await state().hasHydrated;
+      const stored = await AsyncStorage.getItem('app-settings');
+      expect(
+        JSON.parse(stored ?? '{}').state.readAloudSpeedClassByConfig
+      ).toEqual({
+        [KEY]: { factor: 0.85, speedClass: 'slow' },
+      });
+    });
+  });
 });

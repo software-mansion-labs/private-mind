@@ -1,6 +1,11 @@
 import {
+  GOOD_TO_SLOW_ABOVE_FACTOR,
   READ_ALOUD_MAX_REAL_TIME_FACTOR,
+  SLOW_TO_GOOD_BELOW_FACTOR,
+  SLOW_TO_TOO_SLOW_ABOVE_FACTOR,
+  SPEED_PREVIOUS_READING_WEIGHT,
   STREAMING_MAX_REAL_TIME_FACTOR,
+  TOO_SLOW_TO_SLOW_BELOW_FACTOR,
   READ_ALOUD_QUALITY_STEPS,
   type ReadAloudBackend,
   type ReadAloudEngine,
@@ -19,18 +24,87 @@ export const readAloudConfigKey = (
 export type SpeedVerdict =
   'unknown' | 'good' | 'slow' | 'too-slow' | 'unusable';
 
-export const speedVerdictFor = (factor: number | undefined): SpeedVerdict => {
-  if (factor === undefined) return 'unknown';
+export type SpeedClass = 'good' | 'slow' | 'too-slow';
+
+export interface SpeedClassRecord {
+  factor: number;
+  speedClass: SpeedClass;
+}
+
+const plainSpeedClass = (factor: number): SpeedClass => {
   if (factor <= STREAMING_MAX_REAL_TIME_FACTOR) return 'good';
   if (factor <= READ_ALOUD_MAX_REAL_TIME_FACTOR) return 'slow';
   return 'too-slow';
 };
 
-export const modeForFactor = (factor: number): DeliveryMode =>
-  factor <= STREAMING_MAX_REAL_TIME_FACTOR ? 'streaming' : 'prepared';
+const classAfterGood = (factor: number): SpeedClass => {
+  if (factor <= GOOD_TO_SLOW_ABOVE_FACTOR) return 'good';
+  return factor > SLOW_TO_TOO_SLOW_ABOVE_FACTOR ? 'too-slow' : 'slow';
+};
 
-export const deliveryModeFor = (storedFactor: number | undefined) =>
-  storedFactor === undefined ? 'undecided' : modeForFactor(storedFactor);
+const classAfterSlow = (factor: number): SpeedClass => {
+  if (factor < SLOW_TO_GOOD_BELOW_FACTOR) return 'good';
+  return factor > SLOW_TO_TOO_SLOW_ABOVE_FACTOR ? 'too-slow' : 'slow';
+};
+
+const classAfterTooSlow = (factor: number): SpeedClass => {
+  if (factor >= TOO_SLOW_TO_SLOW_BELOW_FACTOR) return 'too-slow';
+  return factor < SLOW_TO_GOOD_BELOW_FACTOR ? 'good' : 'slow';
+};
+
+const CLASS_AFTER: Record<SpeedClass, (factor: number) => SpeedClass> = {
+  'good': classAfterGood,
+  'slow': classAfterSlow,
+  'too-slow': classAfterTooSlow,
+};
+
+export const classifySpeed = (
+  factor: number,
+  previous: SpeedClass | undefined
+): SpeedClass =>
+  previous === undefined
+    ? plainSpeedClass(factor)
+    : CLASS_AFTER[previous](factor);
+
+export const smoothedFactor = (
+  previous: number | undefined,
+  reading: number
+): number =>
+  previous === undefined
+    ? reading
+    : previous * SPEED_PREVIOUS_READING_WEIGHT +
+      reading * (1 - SPEED_PREVIOUS_READING_WEIGHT);
+
+export const recordedSpeedClass = (
+  factors: Record<string, number>,
+  records: Record<string, SpeedClassRecord>,
+  configKey: string
+): SpeedClass | undefined => {
+  const record = records[configKey];
+  return record !== undefined && record.factor === factors[configKey]
+    ? record.speedClass
+    : undefined;
+};
+
+export const speedVerdictFor = (
+  factor: number | undefined,
+  previous?: SpeedClass
+): SpeedVerdict =>
+  factor === undefined ? 'unknown' : classifySpeed(factor, previous);
+
+const speedClassMode = (speedClass: SpeedClass): DeliveryMode =>
+  speedClass === 'good' ? 'streaming' : 'prepared';
+
+export const modeForFactor = (factor: number): DeliveryMode =>
+  speedClassMode(plainSpeedClass(factor));
+
+export const deliveryModeFor = (
+  storedFactor: number | undefined,
+  previous?: SpeedClass
+): DeliveryMode =>
+  storedFactor === undefined
+    ? 'undecided'
+    : speedClassMode(classifySpeed(storedFactor, previous));
 
 export const representativeFactor = (factors: number[]): number | null => {
   const measured = factors.length > 1 ? factors.slice(1) : factors;

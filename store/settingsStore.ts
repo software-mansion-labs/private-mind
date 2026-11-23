@@ -4,6 +4,12 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
 import type { ReverbLanguage } from 'react-native-executorch';
 import {
+  classifySpeed,
+  recordedSpeedClass,
+  smoothedFactor,
+  type SpeedClassRecord,
+} from '../utils/readAloudDelivery';
+import {
   DEFAULT_READ_ALOUD_QUALITY,
   DEFAULT_READ_ALOUD_SPEED,
   isReadAloudQualityChoice,
@@ -38,6 +44,7 @@ export interface SettingsStore {
   setReadAloudVoice: (language: ReverbLanguage, voice: string) => void;
   forgetReadAloudVoice: (voice: string) => void;
   readAloudSpeedByConfig: Record<string, number>;
+  readAloudSpeedClassByConfig: Record<string, SpeedClassRecord>;
   recordReadAloudSpeed: (configKey: string, realTimeFactor: number) => void;
   forgetReadAloudSpeed: (configKey: string) => void;
   readAloudSlowNoticeShown: boolean;
@@ -101,17 +108,41 @@ export const useSettingsStore = create<SettingsStore>()(
           ),
         })),
       readAloudSpeedByConfig: {},
+      readAloudSpeedClassByConfig: {},
       recordReadAloudSpeed: (configKey, realTimeFactor) =>
-        set((state) => ({
-          readAloudSpeedByConfig: {
-            ...state.readAloudSpeedByConfig,
-            [configKey]: realTimeFactor,
-          },
-        })),
+        set((state) => {
+          const factor = smoothedFactor(
+            state.readAloudSpeedByConfig[configKey],
+            realTimeFactor
+          );
+          const speedClass = classifySpeed(
+            factor,
+            recordedSpeedClass(
+              state.readAloudSpeedByConfig,
+              state.readAloudSpeedClassByConfig,
+              configKey
+            )
+          );
+          return {
+            readAloudSpeedByConfig: {
+              ...state.readAloudSpeedByConfig,
+              [configKey]: factor,
+            },
+            readAloudSpeedClassByConfig: {
+              ...state.readAloudSpeedClassByConfig,
+              [configKey]: { factor, speedClass },
+            },
+          };
+        }),
       forgetReadAloudSpeed: (configKey) =>
         set((state) => ({
           readAloudSpeedByConfig: Object.fromEntries(
             Object.entries(state.readAloudSpeedByConfig).filter(
+              ([key]) => key !== configKey
+            )
+          ),
+          readAloudSpeedClassByConfig: Object.fromEntries(
+            Object.entries(state.readAloudSpeedClassByConfig).filter(
               ([key]) => key !== configKey
             )
           ),
@@ -152,6 +183,7 @@ export const useSettingsStore = create<SettingsStore>()(
         readAloudVoices: state.readAloudVoices,
         readAloudAuto: state.readAloudAuto,
         readAloudSpeedByConfig: state.readAloudSpeedByConfig,
+        readAloudSpeedClassByConfig: state.readAloudSpeedClassByConfig,
         readAloudSlowNoticeShown: state.readAloudSlowNoticeShown,
         readAloudTooSlowNoticeShown: state.readAloudTooSlowNoticeShown,
         readAloudFailedEngines: state.readAloudFailedEngines,

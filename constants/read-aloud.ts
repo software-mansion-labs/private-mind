@@ -121,6 +121,11 @@ export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
 
 export const STREAMING_MAX_REAL_TIME_FACTOR = 0.8;
 export const READ_ALOUD_MAX_REAL_TIME_FACTOR = 1.5;
+export const SPEED_PREVIOUS_READING_WEIGHT = 0.5;
+export const GOOD_TO_SLOW_ABOVE_FACTOR = 0.9;
+export const SLOW_TO_GOOD_BELOW_FACTOR = 0.7;
+export const SLOW_TO_TOO_SLOW_ABOVE_FACTOR = 1.65;
+export const TOO_SLOW_TO_SLOW_BELOW_FACTOR = 1.35;
 export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
   'Listening is slow on this phone. Answers are prepared before they play.';
 export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =

@@ -12,8 +12,10 @@ import {
   effectiveReadAloudQuality,
   isUntriedAlternative,
   readAloudConfigKey,
+  recordedSpeedClass,
   speedVerdictFor,
   type ReadAloudSelectionInput,
+  type SpeedClassRecord,
   type SpeedVerdict,
 } from './readAloudDelivery';
 import { autoPrimaryBackend } from './readAloudEngines';
@@ -31,6 +33,7 @@ export interface ReadAloudChoices {
   engine: ReadAloudEngine;
   quality: ReadAloudQualityChoice;
   factors: Record<string, number>;
+  speedClasses?: Record<string, SpeedClassRecord>;
   failed: ReadAloudBackend[];
 }
 
@@ -70,7 +73,14 @@ export const effectiveReadAloudFor = (
     factor,
     verdict: areBothEnginesUnusable(input)
       ? 'unusable'
-      : speedVerdictFor(factor),
+      : speedVerdictFor(
+          factor,
+          recordedSpeedClass(
+            choices.factors,
+            choices.speedClasses ?? {},
+            configKey
+          )
+        ),
     isTrial: isUntriedAlternative(input, engine),
   };
 };
@@ -81,6 +91,7 @@ export const currentReadAloudChoices = (): ReadAloudChoices => {
     engine: state.readAloudEngine,
     quality: state.readAloudQuality,
     factors: state.readAloudSpeedByConfig,
+    speedClasses: state.readAloudSpeedClassByConfig,
     failed: state.readAloudFailedEngines,
   };
 };
