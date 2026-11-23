@@ -68,7 +68,12 @@ const endTurn = (last: Message) =>
 
 beforeEach(() => {
   mockToggle.mockClear();
-  useSettingsStore.setState({ readAloudAuto: true, readAloudVoices: {} });
+  useSettingsStore.setState({
+    readAloudAuto: true,
+    readAloudVoices: {},
+    readAloudSpeedByConfig: {},
+    readAloudUseAnyway: false,
+  });
   useLLMStore.setState({
     isGenerating: false,
     generatingForChatId: null,
@@ -88,6 +93,27 @@ describe('useAutoReadAloud', () => {
       21,
       expect.objectContaining({ language: 'en', text: SENTENCE })
     );
+  });
+
+  it('does not read when the phone was judged too slow', () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: { 'ios:balanced': 2 },
+    });
+    renderHook(() => useAutoReadAloud(CHAT, false));
+    startTurn();
+    endTurn(answer());
+    expect(mockToggle).not.toHaveBeenCalled();
+  });
+
+  it('reads on a too slow phone when the owner chose to use it anyway', () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: { 'ios:balanced': 2 },
+      readAloudUseAnyway: true,
+    });
+    renderHook(() => useAutoReadAloud(CHAT, false));
+    startTurn();
+    endTurn(answer());
+    expect(mockToggle).toHaveBeenCalledTimes(1);
   });
 
   it('does not read the answers that were already in the chat', () => {

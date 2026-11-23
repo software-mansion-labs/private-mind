@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
@@ -29,6 +29,20 @@ import {
 } from '../../utils/readAloudModelFiles';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
+import { fontFamily, fontSizes } from '../../styles/fontStyles';
+import {
+  readAloudConfigKey,
+  speedVerdictFor,
+  type SpeedVerdict,
+} from '../../utils/readAloudDelivery';
+import ReplayIcon from '../../assets/icons/replay.svg';
+
+const VERDICT_TEXT: Record<SpeedVerdict, string> = {
+  'unknown': 'Speed is measured the first time it reads an answer',
+  'good': 'Works well on this phone',
+  'slow': 'Slow on this phone — answers are prepared before they play',
+  'too-slow': 'Too slow on this phone — turned off',
+};
 
 const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
   value: String(speed),
@@ -65,6 +79,25 @@ export default function ReadAloudSettingsScreen() {
   );
   const readAloudAuto = useSettingsStore((state) => state.readAloudAuto);
   const setReadAloudAuto = useSettingsStore((state) => state.setReadAloudAuto);
+  const speedFactor = useSettingsStore(
+    (state) =>
+      state.readAloudSpeedByConfig[
+        readAloudConfigKey(
+          Platform.OS,
+          state.readAloudEngine,
+          state.readAloudQuality
+        )
+      ]
+  );
+  const useAnyway = useSettingsStore((state) => state.readAloudUseAnyway);
+  const setUseAnyway = useSettingsStore((state) => state.setReadAloudUseAnyway);
+  const forgetSpeed = useSettingsStore((state) => state.forgetReadAloudSpeed);
+  const verdict = speedVerdictFor(speedFactor);
+  const handleTestAgain = useCallback(() => {
+    forgetSpeed(
+      readAloudConfigKey(Platform.OS, readAloudEngine, readAloudQuality)
+    );
+  }, [forgetSpeed, readAloudEngine, readAloudQuality]);
   const readAloudPhase = useReadAloudStore((state) => state.phase);
   const voiceCreationPhase = useCustomVoiceStore((state) => state.phase);
   const { bytes: voiceModelBytes, refresh: refreshVoiceModelSize } =
@@ -93,6 +126,7 @@ export default function ReadAloudSettingsScreen() {
     if (!confirmed) return;
 
     try {
+      await useReadAloudStore.getState().stop();
       await removeReadAloudFiles();
       Toast.show({ type: 'defaultToast', text1: 'Voice model removed' });
     } catch (error) {
@@ -113,6 +147,23 @@ export default function ReadAloudSettingsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <SettingsSection title="This phone">
+          <Text style={styles.verdict} testID="read-aloud-verdict">
+            {VERDICT_TEXT[verdict]}
+          </Text>
+          {verdict === 'too-slow' && (
+            <SettingsToggleRow
+              label="Use anyway"
+              value={useAnyway}
+              onValueChange={setUseAnyway}
+            />
+          )}
+          <SettingsRow
+            label="Test speed again"
+            icon={<ReplayIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={handleTestAgain}
+          />
+        </SettingsSection>
         <SettingsSection title="Playback (experimental)">
           <SettingsChoiceRow
             label="Speed"
@@ -182,5 +233,10 @@ const createStyles = (theme: Theme, headerHeight: number) =>
     },
     rowIcon: {
       color: theme.text.primary,
+    },
+    verdict: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.sm,
+      color: theme.text.defaultSecondary,
     },
   });

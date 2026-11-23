@@ -27,6 +27,7 @@ import {
   useSettingsStore,
 } from '../../store/settingsStore';
 import { Feedback } from '../../utils/Feedback';
+import { hasReadAloudRam } from '../../utils/readAloudSupport';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
 
@@ -55,6 +56,7 @@ const SettingsScreen = () => {
   const { vectorStore } = useVectorStore();
   const { confirm, ConfirmElement } = useConfirm();
   const importChat = useImportChat();
+  const readAloudSupported = hasReadAloudRam();
 
   const handleOpenReadAloud = useCallback(
     () => navigation.push('/read-aloud-settings'),
@@ -115,13 +117,17 @@ const SettingsScreen = () => {
             onValueChange={setShowPerformanceMetrics}
           />
         </SettingsSection>
-        <SettingsSection title="Read aloud">
-          <SettingsRow
-            label="Read aloud"
-            icon={<VolumeIcon width={20} height={20} style={styles.rowIcon} />}
-            onPress={handleOpenReadAloud}
-          />
-        </SettingsSection>
+        {readAloudSupported && (
+          <SettingsSection title="Read aloud">
+            <SettingsRow
+              label="Read aloud"
+              icon={
+                <VolumeIcon width={20} height={20} style={styles.rowIcon} />
+              }
+              onPress={handleOpenReadAloud}
+            />
+          </SettingsSection>
+        )}
         <SettingsSection title="Data controls">
           <SettingsRow
             label="Import chat"
