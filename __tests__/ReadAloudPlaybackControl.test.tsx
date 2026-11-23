@@ -231,7 +231,7 @@ describe('ReadAloudPlaybackControl', () => {
     expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
   });
 
-  it('makes the pause segment larger than the close segment', () => {
+  it('gives the main area the full pill height and the close segment a narrower width', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
     const toggle = StyleSheet.flatten(
@@ -240,7 +240,7 @@ describe('ReadAloudPlaybackControl', () => {
     const close = StyleSheet.flatten(
       screen.getByTestId('read-aloud-control-stop').props.style
     );
-    expect(toggle).toMatchObject({ minWidth: 56, height: 56 });
+    expect(toggle).toMatchObject({ height: 56, flexDirection: 'row' });
     expect(close).toMatchObject({ minWidth: 44, height: 56 });
     expect(StyleSheet.flatten(shell().props.style)).toMatchObject({
       height: 56,
@@ -260,6 +260,50 @@ describe('ReadAloudPlaybackControl', () => {
     );
     expect(StyleSheet.flatten(shell().props.style)).toMatchObject({
       bottom: 80,
+    });
+  });
+
+  describe('pressing the status text', () => {
+    it.each([
+      ['speaking', 'pause'],
+      ['paused', 'resume'],
+      ['finished', 'replay'],
+    ])('runs the main action while %s', (phase, action) => {
+      setStore({ messageId: 5, phase });
+      renderControl();
+      fireEvent.press(screen.getByTestId('read-aloud-control-status'));
+      const state = useReadAloudStore.getState() as unknown as Record<
+        string,
+        jest.Mock
+      >;
+      expect(state[action]).toHaveBeenCalledTimes(1);
+      expect(state.stop).not.toHaveBeenCalled();
+    });
+
+    it.each(['downloading', 'preparing', 'synthesizing', 'buffering'])(
+      'does nothing while %s',
+      (phase) => {
+        setStore({ messageId: 5, phase });
+        renderControl();
+        fireEvent.press(screen.getByTestId('read-aloud-control-status'));
+        const state = useReadAloudStore.getState() as unknown as Record<
+          string,
+          jest.Mock
+        >;
+        expect(state.pause).not.toHaveBeenCalled();
+        expect(state.resume).not.toHaveBeenCalled();
+        expect(state.replay).not.toHaveBeenCalled();
+        expect(state.stop).not.toHaveBeenCalled();
+      }
+    );
+
+    it('keeps one button for the main action and a separate close button', () => {
+      setStore({ messageId: 5, phase: 'finished' });
+      renderControl();
+      expect(screen.getAllByRole('button')).toHaveLength(2);
+      fireEvent.press(screen.getByLabelText('Close'));
+      expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
+      expect(useReadAloudStore.getState().replay).not.toHaveBeenCalled();
     });
   });
 });

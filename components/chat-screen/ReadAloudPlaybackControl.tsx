@@ -259,24 +259,9 @@ export default function ReadAloudPlaybackControl({
       testID="read-aloud-control-shell"
     >
       <Glass radius={PILL_HEIGHT / 2} style={styles.pill}>
-        <View style={styles.speaker}>
-          <VolumeIcon
-            width={SPEAKER_ICON_SIZE}
-            height={SPEAKER_ICON_SIZE}
-            style={styles.icon}
-          />
-        </View>
-        <Text
-          style={styles.status}
-          numberOfLines={1}
-          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-          testID="read-aloud-control-status"
-        >
-          {status}
-        </Text>
         <Pressable
           style={({ pressed }) => [
-            styles.segment,
+            styles.main,
             pressed && !isSpinner && pressedOpacity,
           ]}
           onPress={pressHandlers[shownPhase]}
@@ -286,15 +271,32 @@ export default function ReadAloudPlaybackControl({
           accessibilityValue={{ text: status }}
           testID="read-aloud-control-toggle"
         >
-          {ActionIcon ? (
-            <ActionIcon
-              width={PLAY_ICON_SIZE}
-              height={PLAY_ICON_SIZE}
+          <View style={styles.speaker}>
+            <VolumeIcon
+              width={SPEAKER_ICON_SIZE}
+              height={SPEAKER_ICON_SIZE}
               style={styles.icon}
             />
-          ) : (
-            <ActivityIndicator size="large" color={theme.text.primary} />
-          )}
+          </View>
+          <Text
+            style={styles.status}
+            numberOfLines={1}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            testID="read-aloud-control-status"
+          >
+            {status}
+          </Text>
+          <View style={styles.segment}>
+            {ActionIcon ? (
+              <ActionIcon
+                width={PLAY_ICON_SIZE}
+                height={PLAY_ICON_SIZE}
+                style={styles.icon}
+              />
+            ) : (
+              <ActivityIndicator size="large" color={theme.text.primary} />
+            )}
+          </View>
         </Pressable>
         <Pressable
           style={({ pressed }) => [
@@ -353,6 +355,12 @@ const createStyles = (theme: Theme) =>
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.sm,
       color: theme.text.primary,
+    },
+    main: {
+      height: PILL_HEIGHT,
+      flexShrink: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
     },
     segment: {
       minWidth: TOGGLE_SEGMENT_WIDTH,
