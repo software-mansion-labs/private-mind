@@ -105,3 +105,18 @@ export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
   pl: 'Dziś rano wstałem wcześnie, zaparzyłem mocną kawę i patrzyłem przez okno na cichą ulicę. Potem poszedłem na długi spacer nad rzeką i cieszyłem się na wszystko, co przyniesie ten dzień.',
   pt: 'Esta manhã acordei cedo, preparei um café bem forte e olhei pela janela para a rua tranquila. Depois fiz uma longa caminhada junto ao rio e fiquei contente com tudo o que o dia ia trazer.',
 };
+
+export const STREAMING_MAX_REAL_TIME_FACTOR = 0.8;
+export const READ_ALOUD_MAX_REAL_TIME_FACTOR = 1.5;
+export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
+  'Reading aloud is slow on this phone. Answers are prepared before they play.';
+export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =
+  'Reading aloud is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
+
+const BYTES_PER_GB = 1024 * 1024 * 1024;
+export const READ_ALOUD_MIN_RAM_BYTES_IOS = 6 * BYTES_PER_GB;
+export const READ_ALOUD_MIN_RAM_BYTES_ANDROID = 6 * BYTES_PER_GB;
+
+export const READ_ALOUD_CACHE_MAX_SECONDS = 400;
+export const READ_ALOUD_PLAYBACK_POLL_MS = 250;
+export const READ_ALOUD_MAX_PERCENT = 100;

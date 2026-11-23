@@ -185,3 +185,15 @@ describe('createPcmPlayer', () => {
     });
   });
 });
+
+describe('elapsedSeconds', () => {
+  it('is zero before anything plays and follows the audio clock after', () => {
+    const player = createPcmPlayer(24000);
+    expect(player.elapsedSeconds()).toBe(0);
+    player.enqueue(new Float32Array([0.1]));
+    (
+      AudioContext.lastContext as unknown as { currentTime: number }
+    ).currentTime = 1.5;
+    expect(player.elapsedSeconds()).toBe(1.5);
+  });
+});

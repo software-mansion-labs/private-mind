@@ -6,6 +6,7 @@ export interface PcmPlayer {
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   stop: () => Promise<void>;
+  elapsedSeconds: () => number;
 }
 
 export interface PcmPlayerListeners {
@@ -109,5 +110,7 @@ export const createPcmPlayer = (
     }
   };
 
-  return { enqueue, finish, pause, resume, stop };
+  const elapsedSeconds = () => (started ? context.currentTime : 0);
+
+  return { enqueue, finish, pause, resume, stop, elapsedSeconds };
 };

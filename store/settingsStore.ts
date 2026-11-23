@@ -36,6 +36,15 @@ export interface SettingsStore {
   readAloudVoices: Partial<Record<ReverbLanguage, string>>;
   setReadAloudVoice: (language: ReverbLanguage, voice: string) => void;
   forgetReadAloudVoice: (voice: string) => void;
+  readAloudSpeedByConfig: Record<string, number>;
+  recordReadAloudSpeed: (configKey: string, realTimeFactor: number) => void;
+  forgetReadAloudSpeed: (configKey: string) => void;
+  readAloudSlowNoticeShown: boolean;
+  markReadAloudSlowNoticeShown: () => void;
+  readAloudTooSlowNoticeShown: boolean;
+  markReadAloudTooSlowNoticeShown: () => void;
+  readAloudUseAnyway: boolean;
+  setReadAloudUseAnyway: (enabled: boolean) => void;
   hasHydrated: boolean;
 }
 
@@ -84,6 +93,31 @@ export const useSettingsStore = create<SettingsStore>()(
             )
           ),
         })),
+      readAloudSpeedByConfig: {},
+      recordReadAloudSpeed: (configKey, realTimeFactor) =>
+        set((state) => ({
+          readAloudSpeedByConfig: {
+            ...state.readAloudSpeedByConfig,
+            [configKey]: realTimeFactor,
+          },
+        })),
+      forgetReadAloudSpeed: (configKey) =>
+        set((state) => ({
+          readAloudSpeedByConfig: Object.fromEntries(
+            Object.entries(state.readAloudSpeedByConfig).filter(
+              ([key]) => key !== configKey
+            )
+          ),
+        })),
+      readAloudSlowNoticeShown: false,
+      markReadAloudSlowNoticeShown: () =>
+        set({ readAloudSlowNoticeShown: true }),
+      readAloudTooSlowNoticeShown: false,
+      markReadAloudTooSlowNoticeShown: () =>
+        set({ readAloudTooSlowNoticeShown: true }),
+      readAloudUseAnyway: false,
+      setReadAloudUseAnyway: (readAloudUseAnyway) =>
+        set({ readAloudUseAnyway }),
       hasHydrated: false,
     }),
     {
@@ -99,6 +133,10 @@ export const useSettingsStore = create<SettingsStore>()(
         readAloudEngine: state.readAloudEngine,
         readAloudVoices: state.readAloudVoices,
         readAloudAuto: state.readAloudAuto,
+        readAloudSpeedByConfig: state.readAloudSpeedByConfig,
+        readAloudSlowNoticeShown: state.readAloudSlowNoticeShown,
+        readAloudTooSlowNoticeShown: state.readAloudTooSlowNoticeShown,
+        readAloudUseAnyway: state.readAloudUseAnyway,
       }),
       onRehydrateStorage: () => () => {
         useSettingsStore.setState({ hasHydrated: true });

@@ -30,6 +30,7 @@ export class AudioContext {
     AudioContext.lastContext = this;
   }
   destination = {};
+  currentTime = 0;
   close = jest.fn(() => Promise.resolve());
   suspend = jest.fn(() => Promise.resolve());
   resume = jest.fn(() => Promise.resolve());
