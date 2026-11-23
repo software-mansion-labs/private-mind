@@ -5,6 +5,7 @@ import {
 } from '../store/readAloudStore';
 import { useLLMStore } from '../store/llmStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useSTTStore } from '../store/sttStore';
 import { finishedAnswerOf } from '../utils/autoReadAloud';
 import { readAloudPlanFor } from '../utils/readAloudPlan';
 
@@ -16,6 +17,7 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
     return useLLMStore.subscribe((next, previous) => {
       const answer = finishedAnswerOf(previous, next, chatId);
       if (!answer || readAloudBlockedByModel(next)) return;
+      if (useSTTStore.getState().isDictating) return;
       const plan = readAloudPlanFor(
         answer,
         useSettingsStore.getState().readAloudVoices

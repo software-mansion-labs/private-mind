@@ -39,6 +39,8 @@ jest.mock('../store/sttStore', () => {
   return {
     useSTTStore: create((set: any, get: any) => ({
       audioSessionOwner: 0,
+      isDictating: false,
+      setDictating: (isDictating: boolean) => set({ isDictating }),
       claimAudioSession: () => {
         const claim = get().audioSessionOwner + 1;
         set({ audioSessionOwner: claim });
@@ -460,6 +462,31 @@ describe('reading an answer aloud', () => {
 
     await run.deliver();
     await reading;
+  });
+
+  it('refuses to start while the user is dictating', async () => {
+    useSTTStore.getState().setDictating(true);
+
+    await store().toggle(7, PLAN);
+
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(store().phase).toBe('idle');
+    useSTTStore.getState().setDictating(false);
+  });
+
+  it('stops as soon as dictation starts', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+
+    const reading = store().toggle(7, PLAN);
+    await run.deliver();
+    useSTTStore.getState().setDictating(true);
+    expect(store().phase).toBe('idle');
+
+    await run.deliver();
+    await reading;
+    useSTTStore.getState().setDictating(false);
   });
 
   it('shows download progress and cancels the download when stopped', async () => {

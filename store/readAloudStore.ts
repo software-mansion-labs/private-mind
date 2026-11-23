@@ -30,6 +30,7 @@ import { useSettingsStore } from './settingsStore';
 import {
   READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_BUSY_MESSAGE,
+  READ_ALOUD_DICTATING_MESSAGE,
   READ_ALOUD_MODEL_FILES_LABEL,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
   READ_ALOUD_QUALITY_STEPS,
@@ -198,6 +199,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
       if (readAloudBlockedByModel(state)) interrupt();
     });
     const stt = useSTTStore.subscribe((state) => {
+      if (state.isDictating) interrupt();
       if (state.audioSessionOwner !== session.audioClaim) interrupt();
     });
     return () => {
@@ -250,6 +252,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
         return;
       }
       if (speaking) cancel(speaking);
+      if (useSTTStore.getState().isDictating) {
+        Toast.show({
+          type: 'defaultToast',
+          text1: READ_ALOUD_DICTATING_MESSAGE,
+        });
+        return;
+      }
       if (
         readAloudBlockedByModel(useLLMStore.getState()) ||
         isCreatingVoice()

@@ -32,6 +32,8 @@ export interface STTStore {
   filesProgress: number;
   streamEnd: Promise<void> | null;
   audioSessionOwner: number;
+  isDictating: boolean;
+  setDictating: (isDictating: boolean) => void;
   ensureLoaded: () => Promise<void>;
   fetchFiles: () => Promise<boolean>;
   cancelFetchFiles: () => Promise<void>;
@@ -60,6 +62,8 @@ export const useSTTStore = create<STTStore>((set, get) => {
     filesProgress: 0,
     streamEnd: null,
     audioSessionOwner: 0,
+    isDictating: false,
+    setDictating: (isDictating) => set({ isDictating }),
 
     trackStream: (end) => {
       set({ streamEnd: end });
