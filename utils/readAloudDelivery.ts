@@ -144,6 +144,7 @@ export interface ReadAloudSelectionInput {
   engine: ReadAloudEngine;
   quality: ReadAloudQualityChoice;
   factors: Record<string, number>;
+  speedClasses?: Record<string, SpeedClassRecord>;
   primary: ReadAloudBackend | null;
   alternativeBlocked?: boolean;
   failed?: ReadAloudBackend[];
@@ -185,6 +186,25 @@ const factorAtEffectiveQuality = (
   return input.factors[readAloudConfigKey(input.os, engine, quality)];
 };
 
+const speedClassAtEffectiveQuality = (
+  input: ReadAloudSelectionInput,
+  engine: ReadAloudEngine
+): SpeedClass | undefined => {
+  const quality = effectiveReadAloudQuality(
+    input.os,
+    engine,
+    input.quality,
+    input.factors
+  );
+  const key = readAloudConfigKey(input.os, engine, quality);
+  const factor = input.factors[key];
+  if (factor === undefined) return undefined;
+  return classifySpeed(
+    factor,
+    recordedSpeedClass(input.factors, input.speedClasses ?? {}, key)
+  );
+};
+
 export const storedFactorsFor = (
   os: string,
   engine: ReadAloudEngine,
@@ -223,8 +243,8 @@ export const effectiveReadAloudEngine = (
   if (measured !== undefined) {
     return measured < primaryFactor ? alternative : primary;
   }
-  const slow = primaryFactor > STREAMING_MAX_REAL_TIME_FACTOR;
-  return slow && !input.alternativeBlocked ? alternative : primary;
+  const tooSlow = speedClassAtEffectiveQuality(input, primary) === 'too-slow';
+  return tooSlow && !input.alternativeBlocked ? alternative : primary;
 };
 
 export const isUntriedAlternative = (

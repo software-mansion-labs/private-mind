@@ -106,15 +106,34 @@ describe('effectiveReadAloudEngine', () => {
   });
 
   it('tries the alternative when fast is still too slow on the primary', () => {
-    const factors = { 'cpu:balanced': 2, 'cpu:fast': 1.2 };
+    const factors = { 'cpu:balanced': 2, 'cpu:fast': 2 };
     expect(effectiveReadAloudEngine(android({ factors }))).toBe('gpu');
     expect(isUntriedAlternative(android({ factors }), 'gpu')).toBe(true);
+  });
+
+  it.each([0.9, 1, 1.3, 1.5])(
+    'never tries the alternative while the primary is merely slow at %p',
+    (fast) => {
+      const factors = { 'cpu:balanced': 2, 'cpu:fast': fast };
+      expect(effectiveReadAloudEngine(android({ factors }))).toBe('cpu');
+    }
+  );
+
+  it('tries the alternative only once the primary is too slow, by its recorded class', () => {
+    const factors = { 'cpu:balanced': 2, 'cpu:fast': 1.6 };
+    const speedClasses = {
+      'cpu:fast': { factor: 1.6, speedClass: 'slow' as const },
+    };
+    expect(effectiveReadAloudEngine(android({ factors, speedClasses }))).toBe(
+      'cpu'
+    );
+    expect(effectiveReadAloudEngine(android({ factors }))).toBe('gpu');
   });
 
   it('tries the alternative under an explicit quality that is too slow', () => {
     expect(
       effectiveReadAloudEngine(
-        android({ quality: 'best', factors: { 'cpu:best': 1.2 } })
+        android({ quality: 'best', factors: { 'cpu:best': 2 } })
       )
     ).toBe('gpu');
   });
@@ -131,7 +150,7 @@ describe('effectiveReadAloudEngine', () => {
     expect(
       effectiveReadAloudEngine(
         android({
-          factors: { 'cpu:balanced': 2, 'cpu:fast': 1.2 },
+          factors: { 'cpu:balanced': 2, 'cpu:fast': 2 },
           alternativeBlocked: true,
         })
       )
@@ -170,7 +189,7 @@ describe('effectiveReadAloudEngine', () => {
       effectiveReadAloudEngine(
         android({
           primary: 'gpu',
-          factors: { 'gpu:balanced': 2, 'gpu:fast': 1.2 },
+          factors: { 'gpu:balanced': 2, 'gpu:fast': 2 },
         })
       )
     ).toBe('cpu');
@@ -184,7 +203,7 @@ describe('unusable engines', () => {
     expect(
       effectiveReadAloudEngine(
         android({
-          factors: { 'cpu:balanced': 2, 'cpu:fast': 1.2 },
+          factors: { 'cpu:balanced': 2, 'cpu:fast': 2 },
           failed: ['gpu'],
         })
       )

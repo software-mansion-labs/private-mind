@@ -225,7 +225,7 @@ describe('engine under auto on Android', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
   });
 
-  const SLOW_PRIMARY = { 'cpu:balanced': 2, 'cpu:fast': 1.2 };
+  const SLOW_PRIMARY = { 'cpu:balanced': 2, 'cpu:fast': 2 };
   const enginesFetched = () =>
     (localReadAloudModel as jest.Mock).mock.calls.map((call) => call[3]);
 
@@ -238,7 +238,7 @@ describe('engine under auto on Android', () => {
   it('tries the alternative once, says so once, then keeps the faster engine', async () => {
     useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
     scriptEngines({
-      gpu: () => ({ factor: 1.4, chunks: 3 }),
+      gpu: () => ({ factor: 2.5, chunks: 3 }),
       cpu: () => TOO_SLOW,
     });
 
@@ -250,6 +250,17 @@ describe('engine under auto on Android', () => {
     expect(
       toastTexts().filter((text) => text === READ_ALOUD_ENGINE_TRIAL_MESSAGE)
     ).toHaveLength(1);
+  });
+
+  it('never tries the alternative on a phone that is slow but not too slow (S20 FE story)', async () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: { 'cpu:balanced': 2, 'cpu:fast': 0.9 },
+    });
+    scriptEngines({ cpu: () => ({ factor: 0.9, chunks: 3 }) });
+    await read();
+    await read();
+    expect(enginesFetched()).toEqual(['cpu', 'cpu']);
+    expect(toastTexts()).not.toContain(READ_ALOUD_ENGINE_TRIAL_MESSAGE);
   });
 
   it('moves to the alternative for good when it is faster', async () => {
