@@ -11,6 +11,7 @@ describe('useSettingsStore', () => {
       readAloudSpeed: 1,
       readAloudQuality: 'balanced',
       readAloudVoices: {},
+      readAloudAuto: false,
     });
   });
 
@@ -114,5 +115,15 @@ describe('useSettingsStore', () => {
       (await AsyncStorage.getItem('app-settings')) ?? '{}'
     );
     expect(stored.state.readAloudVoices).toEqual({ pl: 'pl_male_standard' });
+  });
+
+  it('does not read new answers automatically until asked, and keeps the choice', async () => {
+    expect(useSettingsStore.getInitialState().readAloudAuto).toBe(false);
+    useSettingsStore.getState().setReadAloudAuto(true);
+    expect(useSettingsStore.getState().readAloudAuto).toBe(true);
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('app-settings')) ?? '{}'
+    );
+    expect(stored.state.readAloudAuto).toBe(true);
   });
 });

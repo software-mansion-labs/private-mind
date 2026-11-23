@@ -51,6 +51,7 @@ import { useVectorStore } from '../../context/VectorStoreContext';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
 import { useLegacyChatNotice } from '../../hooks/useLegacyChatNotice';
 import { useStopReadAloudOnLeave } from '../../hooks/useStopReadAloudOnLeave';
+import { useAutoReadAloud } from '../../hooks/useAutoReadAloud';
 import useChatSettings from '../../hooks/useChatSettings';
 import { setLastUsedModelId } from '../../utils/lastUsedModel';
 import useChatBranching from '../../hooks/useChatBranching';
@@ -372,6 +373,7 @@ export default function ChatScreen({
     rootFrame.height > 0;
   const isFocused = useIsFocused();
   useStopReadAloudOnLeave(chatId);
+  useAutoReadAloud(chatId, !isFocused || speechInputOpen);
   const playSwarm = useSwarmOncePerNewChat(
     showHero && isFocused,
     phantomChatOpens

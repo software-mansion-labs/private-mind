@@ -74,6 +74,8 @@ const SettingsScreen = () => {
   const setReadAloudQuality = useSettingsStore(
     (state) => state.setReadAloudQuality
   );
+  const readAloudAuto = useSettingsStore((state) => state.readAloudAuto);
+  const setReadAloudAuto = useSettingsStore((state) => state.setReadAloudAuto);
   const deleteAllChats = useChatStore((state) => state.deleteAllChats);
   const { vectorStore } = useVectorStore();
   const { confirm, ConfirmElement } = useConfirm();
@@ -150,6 +152,12 @@ const SettingsScreen = () => {
             options={QUALITY_OPTIONS}
             value={readAloudQuality}
             onValueChange={setReadAloudQuality}
+          />
+          <SettingsToggleRow
+            label="Read new answers automatically"
+            description="A finished answer in the open chat starts reading by itself."
+            value={readAloudAuto}
+            onValueChange={setReadAloudAuto}
           />
           <SettingsRow
             label="Voices"

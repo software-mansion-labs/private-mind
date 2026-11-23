@@ -26,6 +26,8 @@ export interface SettingsStore {
   setReadAloudSpeed: (speed: number) => void;
   readAloudQuality: ReadAloudQuality;
   setReadAloudQuality: (quality: ReadAloudQuality) => void;
+  readAloudAuto: boolean;
+  setReadAloudAuto: (enabled: boolean) => void;
   readAloudVoices: Partial<Record<ReverbLanguage, string>>;
   setReadAloudVoice: (language: ReverbLanguage, voice: string) => void;
   forgetReadAloudVoice: (voice: string) => void;
@@ -58,6 +60,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setReadAloudQuality: (readAloudQuality) => {
         if (isReadAloudQuality(readAloudQuality)) set({ readAloudQuality });
       },
+      readAloudAuto: false,
+      setReadAloudAuto: (readAloudAuto) => set({ readAloudAuto }),
       readAloudVoices: {},
       setReadAloudVoice: (language, voice) =>
         set((state) => ({
@@ -84,6 +88,7 @@ export const useSettingsStore = create<SettingsStore>()(
         readAloudSpeed: state.readAloudSpeed,
         readAloudQuality: state.readAloudQuality,
         readAloudVoices: state.readAloudVoices,
+        readAloudAuto: state.readAloudAuto,
       }),
       onRehydrateStorage: () => () => {
         useSettingsStore.setState({ hasHydrated: true });
