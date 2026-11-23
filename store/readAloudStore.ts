@@ -13,6 +13,7 @@ import { useSTTStore } from './sttStore';
 import { createPcmPlayer, type PcmPlayer } from '../utils/pcmPlayer';
 import { loadCustomVoice } from '../utils/customVoices';
 import { isCustomVoiceKey, customVoiceId } from '../utils/readAloudVoices';
+import { splitSpeechOpener } from '../utils/speechOpener';
 import { isCreatingVoice } from '../utils/voiceCreationLock';
 import {
   cancelReadAloudFetch,
@@ -172,19 +173,24 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     if (session.cancelled) return;
 
     const { readAloudSpeed, readAloudQuality } = useSettingsStore.getState();
+    const { opener, rest } = splitSpeechOpener(text);
+    const segments = rest ? [opener, rest] : [opener];
     let announced = false;
-    for await (const chunk of session.module.synthesize(text, {
-      voice: speaker,
-      language,
-      speed: readAloudSpeed,
-      sampling: { steps: READ_ALOUD_QUALITY_STEPS[readAloudQuality] },
-    })) {
-      if (session.cancelled) break;
-      session.player ??= createPcmPlayer(chunk.sampleRate);
-      session.player.enqueue(chunk.audio);
-      if (announced) continue;
-      announced = true;
-      set({ phase: 'speaking' });
+    for (const segment of segments) {
+      if (session.cancelled) return;
+      for await (const chunk of session.module.synthesize(segment, {
+        voice: speaker,
+        language,
+        speed: readAloudSpeed,
+        sampling: { steps: READ_ALOUD_QUALITY_STEPS[readAloudQuality] },
+      })) {
+        if (session.cancelled) break;
+        session.player ??= createPcmPlayer(chunk.sampleRate);
+        session.player.enqueue(chunk.audio);
+        if (announced) continue;
+        announced = true;
+        set({ phase: 'speaking' });
+      }
     }
     if (session.cancelled) return;
     await session.player?.finish();

@@ -710,3 +710,66 @@ describe('pausing a reading', () => {
     });
   });
 });
+
+describe('opening with a short first chunk', () => {
+  const LONG: ReadAloudPlan = {
+    ...PLAN,
+    text: 'The first sentence is short and clear. The second one is a bit longer than that. A third sentence follows after that, with a few more words to say.',
+  };
+
+  const startLong = () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, LONG);
+    return { run, player, reading };
+  };
+
+  it('synthesizes the opener alone first and the remainder after it', async () => {
+    const { run, player, reading } = startLong();
+    await flush();
+    expect(run.module.synthesize).toHaveBeenCalledTimes(1);
+    const opener = run.module.synthesize.mock.calls[0][0];
+    expect(opener.length).toBeLessThan(LONG.text.length);
+
+    await run.deliver();
+    expect(store().phase).toBe('speaking');
+    await run.end();
+    expect(run.module.synthesize).toHaveBeenCalledTimes(2);
+
+    const rest = run.module.synthesize.mock.calls[1][0];
+    expect(`${opener} ${rest}`).toBe(LONG.text);
+
+    await run.deliver();
+    expect(player.enqueue).toHaveBeenCalledTimes(2);
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start the remainder when stopped between the two calls', async () => {
+    const { run, reading } = startLong();
+    await run.deliver();
+
+    const stopping = store().stop();
+    await run.end();
+    await Promise.all([stopping, reading]);
+
+    expect(run.module.synthesize).toHaveBeenCalledTimes(1);
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands one call for a short text', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await run.deliver();
+    await run.end();
+    expect(run.module.synthesize).toHaveBeenCalledTimes(1);
+    const stopping = store().stop();
+    await Promise.all([stopping, reading]);
+  });
+});

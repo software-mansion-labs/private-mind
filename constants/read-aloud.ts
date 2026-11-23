@@ -21,6 +21,8 @@ export const MIN_SPOKEN_CHARACTERS = 2;
 export const PLAYBACK_START_TIMEOUT_MS = 30_000;
 export const READ_ALOUD_MODEL_FILES_LABEL = 'Read aloud';
 export const READ_ALOUD_PROGRESS_INTERVAL_MS = 250;
+export const OPENER_MAX_CHARACTERS = 90;
+export const OPENER_MIN_CLAUSE_CHARACTERS = 30;
 
 export const READ_ALOUD_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export const DEFAULT_READ_ALOUD_SPEED = 1;
