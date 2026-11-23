@@ -63,7 +63,7 @@ export const ReadAloudVoiceRow = ({
         </Text>
       );
     }
-    if (phase === 'preparing') {
+    if (phase === 'preparing' || phase === 'synthesizing') {
       return <ActivityIndicator size="small" color={theme.text.primary} />;
     }
     if (phase === 'speaking') {

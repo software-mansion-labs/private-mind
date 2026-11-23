@@ -23,7 +23,10 @@ export default function ReadAloudButton({
 }: ReadAloudButtonProps) {
   const { styles } = useThemedStyles(createStyles);
   const isBeingRead = useReadAloudStore(
-    (state) => state.messageId === messageId && state.phase !== 'idle'
+    (state) =>
+      state.messageId === messageId &&
+      state.phase !== 'idle' &&
+      state.phase !== 'finished'
   );
   const toggle = useReadAloudStore((state) => state.toggle);
 

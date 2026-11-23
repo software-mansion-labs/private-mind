@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
@@ -138,6 +138,7 @@ const fakePlayer = () => {
   });
   return {
     enqueue: jest.fn(),
+    elapsedSeconds: jest.fn(() => 0),
     finish: jest.fn(() => drained),
     pause: jest.fn(async () => {}),
     resume: jest.fn(async () => {}),
@@ -172,6 +173,12 @@ beforeEach(() => {
   useSettingsStore.setState({
     readAloudSpeed: 1,
     readAloudQuality: 'balanced',
+    readAloudEngine: 'auto',
+    readAloudVoices: {},
+    readAloudSpeedByConfig: {},
+    readAloudSlowNoticeShown: false,
+    readAloudTooSlowNoticeShown: false,
+    readAloudUseAnyway: false,
   });
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
 });
@@ -357,8 +364,8 @@ describe('reading an answer aloud', () => {
     await reading;
 
     expect(run.module.dispose).toHaveBeenCalledTimes(1);
-    expect(store().phase).toBe('idle');
-    expect(store().messageId).toBeNull();
+    expect(store().phase).toBe('finished');
+    expect(store().messageId).toBe(7);
   });
 
   it('stops when the same message is tapped again and frees the model after the running chunk', async () => {
@@ -812,16 +819,13 @@ describe('waiting for the next chunk', () => {
   it('starts buffering when the queue runs dry mid-synthesis and leaves it with the next chunk', async () => {
     const { run, reading } = await startMulti();
     expect(store().phase).toBe('speaking');
-    expect(store().hasBuffered).toBe(false);
 
     listenersOf().onStarved();
     expect(store().phase).toBe('buffering');
-    expect(store().hasBuffered).toBe(true);
 
     await run.deliver(undefined, { ...MULTI, chunkIndex: 1 });
     listenersOf().onFed();
     expect(store().phase).toBe('speaking');
-    expect(store().hasBuffered).toBe(true);
 
     await finishUp(run, reading);
   });
@@ -836,7 +840,6 @@ describe('waiting for the next chunk', () => {
     listenersOf().onStarved();
 
     expect(store().phase).toBe('speaking');
-    expect(store().hasBuffered).toBe(false);
     await finishUp(run, reading);
   });
 
@@ -889,7 +892,7 @@ describe('waiting for the next chunk', () => {
     await Promise.all([stopping, reading]);
   });
 
-  it('numbers chunks continuously across the opener and the remainder', async () => {
+  it('reports synthesis progress by characters, never backwards, across the opener and the remainder', async () => {
     const run = fakeRun();
     mockCreate.mockResolvedValue(run.module);
     mockPlayer.mockReturnValue(fakePlayer());
@@ -899,8 +902,9 @@ describe('waiting for the next chunk', () => {
     });
 
     await run.deliver(undefined, SINGLE_CHUNK);
-    expect(store().chunkIndex).toBe(0);
-    expect(store().totalChunks).toBe(2);
+    const afterOpener = store().synthesisProgress;
+    expect(afterOpener).toBeGreaterThan(0);
+    expect(afterOpener).toBeLessThan(1);
     await run.end();
 
     await run.deliver(undefined, {
@@ -908,15 +912,15 @@ describe('waiting for the next chunk', () => {
       totalChunks: 2,
       duration: 5,
     });
-    expect(store().chunkIndex).toBe(1);
-    expect(store().totalChunks).toBe(3);
+    const midway = store().synthesisProgress;
+    expect(midway).toBeGreaterThan(afterOpener);
+    expect(midway).toBeLessThan(1);
     await run.deliver(undefined, {
       chunkIndex: 1,
       totalChunks: 2,
       duration: 5,
     });
-    expect(store().chunkIndex).toBe(2);
-    expect(store().totalChunks).toBe(3);
+    expect(store().synthesisProgress).toBe(1);
 
     await finishUp(run, reading);
   });
@@ -947,5 +951,367 @@ describe('waiting for the next chunk', () => {
     await reading;
     expect(store().lastRealTimeFactor).toBeCloseTo(2, 5);
     log.mockRestore();
+  });
+});
+
+describe('delivery mode', () => {
+  const CONFIG = 'ios:balanced';
+  const FOUR: ChunkMeta = { chunkIndex: 0, totalChunks: 4, duration: 10 };
+  let clock = 0;
+
+  const chunkAt = (index: number, total = 4): ChunkMeta => ({
+    chunkIndex: index,
+    totalChunks: total,
+    duration: 10,
+  });
+
+  const deliverTaking = async (
+    run: FakeRun,
+    seconds: number,
+    meta: ChunkMeta,
+    audio = new Float32Array([0.1, 0.2])
+  ) => {
+    await flush();
+    clock += seconds * 1000;
+    await run.deliver(audio, meta);
+  };
+
+  const start = () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    return { run, player, reading };
+  };
+
+  const complete = async (
+    run: FakeRun,
+    player: ReturnType<typeof fakePlayer>,
+    reading: Promise<void>
+  ) => {
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  };
+
+  beforeEach(() => {
+    clock = 0;
+    jest.spyOn(Date, 'now').mockImplementation(() => clock);
+  });
+
+  afterEach(() => {
+    jest.spyOn(Date, 'now').mockRestore();
+  });
+
+  it('streams from the first chunk when the stored factor is within the threshold', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 0.8 } });
+    const { run, player, reading } = start();
+    await deliverTaking(run, 1, FOUR);
+    expect(store().phase).toBe('speaking');
+    expect(player.enqueue).toHaveBeenCalledTimes(1);
+    await complete(run, player, reading);
+  });
+
+  it('prepares everything first when the stored factor is above the threshold', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 0.81 } });
+    const { run, player, reading } = start();
+    await flush();
+    expect(store().phase).toBe('synthesizing');
+    await deliverTaking(run, 1, chunkAt(0));
+    await deliverTaking(run, 1, chunkAt(1));
+    expect(mockPlayer).not.toHaveBeenCalled();
+    expect(store().phase).toBe('synthesizing');
+    await deliverTaking(run, 1, chunkAt(2));
+    await deliverTaking(run, 1, chunkAt(3));
+    await run.end();
+    expect(store().phase).toBe('speaking');
+    expect(player.enqueue).toHaveBeenCalledTimes(4);
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('plays the prepared chunks in the order they were produced', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 2 } });
+    const { run, player, reading } = start();
+    for (const index of [0, 1, 2]) {
+      await deliverTaking(run, 1, chunkAt(index, 3), new Float32Array([index]));
+    }
+    await complete(run, player, reading);
+    expect(player.enqueue.mock.calls.map(([audio]) => audio[0])).toEqual([
+      0, 1, 2,
+    ]);
+  });
+
+  it('does not play the opener before measuring it, then streams when it was quick', async () => {
+    const { run, player, reading } = start();
+    await flush();
+    expect(mockPlayer).not.toHaveBeenCalled();
+    await deliverTaking(run, 2, chunkAt(0, 2));
+    expect(player.enqueue).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('speaking');
+    await deliverTaking(run, 2, chunkAt(1, 2));
+    await complete(run, player, reading);
+  });
+
+  it('keeps the opener back and prepares everything when the opener was slow', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 20, chunkAt(0, 2));
+    expect(mockPlayer).not.toHaveBeenCalled();
+    expect(store().phase).toBe('synthesizing');
+    await deliverTaking(run, 20, chunkAt(1, 2));
+    await run.end();
+    expect(player.enqueue).toHaveBeenCalledTimes(2);
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('reports progress that never goes back and reaches 1 only at the end', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 2 } });
+    const { run, player, reading } = start();
+    const seen: number[] = [];
+    for (const index of [0, 1, 2, 3]) {
+      await deliverTaking(run, 1, chunkAt(index));
+      seen.push(store().synthesisProgress);
+    }
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen.slice(0, 3).every((value) => value < 1)).toBe(true);
+    expect(seen[3]).toBe(1);
+    await complete(run, player, reading);
+  });
+
+  it('stores the median factor of the chunks, ignoring the first one', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 90, chunkAt(0));
+    await deliverTaking(run, 2, chunkAt(1));
+    await deliverTaking(run, 4, chunkAt(2));
+    await deliverTaking(run, 3, chunkAt(3));
+    await complete(run, player, reading);
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
+    ).toBeCloseTo(0.3, 5);
+  });
+
+  it('stores the only factor when there is a single chunk', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 5, chunkAt(0, 1));
+    await complete(run, player, reading);
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
+    ).toBeCloseTo(0.5, 5);
+  });
+
+  it('tells a slow phone once that answers are prepared first', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 1 } });
+    for (let round = 0; round < 2; round++) {
+      const { run, player, reading } = start();
+      await deliverTaking(run, 12, chunkAt(0, 1));
+      await complete(run, player, reading);
+    }
+    const slowNotices = (Toast.show as jest.Mock).mock.calls.filter(([arg]) =>
+      arg.text1.includes('slow on this phone')
+    );
+    expect(slowNotices).toHaveLength(1);
+    expect(useSettingsStore.getState().readAloudSlowNoticeShown).toBe(true);
+  });
+
+  it('tells a too slow phone once that reading aloud was turned off', async () => {
+    for (let round = 0; round < 2; round++) {
+      const { run, player, reading } = start();
+      await deliverTaking(run, 30, chunkAt(0, 1));
+      await complete(run, player, reading);
+    }
+    const notices = (Toast.show as jest.Mock).mock.calls.filter(([arg]) =>
+      arg.text1.includes('turned off')
+    );
+    expect(notices).toHaveLength(1);
+  });
+});
+
+describe('replaying a finished reading', () => {
+  const AUDIO = new Float32Array([0.1, 0.2, 0.3]);
+
+  const readOnce = async (plan: ReadAloudPlan = PLAN, messageId = 7) => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(messageId, plan);
+    await run.deliver(AUDIO, SINGLE_CHUNK);
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    return { run, player };
+  };
+
+  const startReplay = async (action: () => Promise<void>) => {
+    const player = fakePlayer();
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const replaying = action();
+    await flush();
+    await flush();
+    return { player, replaying };
+  };
+
+  it('stays finished after the reading ends', async () => {
+    await readOnce();
+    expect(store().phase).toBe('finished');
+    expect(store().messageId).toBe(7);
+  });
+
+  it('replays the same audio through a fresh player without loading the model', async () => {
+    await readOnce();
+    mockCreate.mockClear();
+    const { player, replaying } = await startReplay(() => store().replay());
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('speaking');
+    expect(player.enqueue).toHaveBeenCalledWith(AUDIO);
+    player.finishPlayback();
+    await replaying;
+    expect(store().phase).toBe('finished');
+  });
+
+  it('replays from the speaker under the same message too', async () => {
+    await readOnce();
+    mockCreate.mockClear();
+    const { player, replaying } = await startReplay(() =>
+      store().toggle(7, PLAN)
+    );
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(player.enqueue).toHaveBeenCalledWith(AUDIO);
+    player.finishPlayback();
+    await replaying;
+  });
+
+  it.each([
+    ['speed', () => useSettingsStore.setState({ readAloudSpeed: 1.5 })],
+    ['quality', () => useSettingsStore.setState({ readAloudQuality: 'best' })],
+  ])('does not replay after the %s changed', async (_name, change) => {
+    await readOnce();
+    change();
+    mockCreate.mockClear();
+    await store().replay();
+    expect(store().phase).toBe('idle');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('synthesizes anew from the speaker when the voice changed', async () => {
+    await readOnce();
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, { ...PLAN, voice: 'en_male_angry' });
+    await run.deliver();
+    expect(mockCreate).toHaveBeenCalled();
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  });
+
+  it('is cleared by the close button', async () => {
+    await readOnce();
+    await store().stop();
+    expect(store().phase).toBe('idle');
+    mockCreate.mockClear();
+    await store().replay();
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(store().phase).toBe('idle');
+  });
+
+  it('is cleared by reading another message', async () => {
+    await readOnce();
+    await readOnce(PLAN, 8);
+    const run = fakeRun();
+    mockCreate.mockClear();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await run.deliver();
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  });
+
+  it('is not replayed after the engine changed on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await readOnce();
+    useSettingsStore.setState({ readAloudEngine: 'cpu' });
+    mockCreate.mockClear();
+    await store().replay();
+    expect(store().phase).toBe('idle');
+    expect(mockCreate).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+
+  it('is not kept for a voice preview', async () => {
+    await readOnce({ ...PLAN }, READ_ALOUD_PREVIEW_SLOT);
+    expect(store().phase).toBe('idle');
+  });
+
+  it('is kept when the app goes to the background during a replay', async () => {
+    await readOnce();
+    const { player, replaying } = await startReplay(() => store().replay());
+    appStateHandler?.('background');
+    player.finishPlayback();
+    await replaying;
+    expect(store().phase).toBe('finished');
+    const again = await startReplay(() => store().replay());
+    expect(again.player.enqueue).toHaveBeenCalledWith(AUDIO);
+    again.player.finishPlayback();
+    await again.replaying;
+  });
+
+  it('is kept when the app goes to the background after the speech was produced', async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(AUDIO, SINGLE_CHUNK);
+    await run.end();
+    appStateHandler?.('background');
+    await reading;
+    expect(store().phase).toBe('finished');
+  });
+
+  it('is not kept when stopped while it was still being made', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(AUDIO, { chunkIndex: 0, totalChunks: 3, duration: 1 });
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+    expect(store().phase).toBe('idle');
+    await store().replay();
+    expect(store().phase).toBe('idle');
+  });
+
+  it('is blocked while the chat model is generating', async () => {
+    await readOnce();
+    useLLMStore.setState({ isGenerating: true });
+    mockCreate.mockClear();
+    await store().replay();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
+    );
+    expect(store().phase).toBe('finished');
+  });
+
+  it('reports how far the playback is', async () => {
+    await readOnce();
+    const { player, replaying } = await startReplay(() => store().replay());
+    player.elapsedSeconds = jest.fn(() => 0.5);
+    expect(store().getPlaybackFraction()).toBeCloseTo(0.5, 5);
+    player.finishPlayback();
+    await replaying;
   });
 });

@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { READ_ALOUD_PREVIEW_SLOT } from '../constants/read-aloud';
@@ -21,11 +21,11 @@ jest.mock('../store/readAloudStore', () => {
       messageId: null,
       phase: 'idle',
       downloadProgress: 0,
-      chunkIndex: 0,
-      totalChunks: 0,
-      hasBuffered: false,
+      synthesisProgress: 0,
+      getPlaybackFraction: jest.fn(() => 0),
       pause: jest.fn(),
       resume: jest.fn(),
+      replay: jest.fn(),
       stop: jest.fn(),
     })),
   };
@@ -55,9 +55,7 @@ beforeEach(() => {
     messageId: null,
     phase: 'idle',
     downloadProgress: 0,
-    chunkIndex: 0,
-    totalChunks: 0,
-    hasBuffered: false,
+    synthesisProgress: 0,
   });
   jest.clearAllMocks();
 });
@@ -97,28 +95,112 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.queryByLabelText('Pause reading')).toBeNull();
   });
 
-  it('shows the download percentage while downloading', () => {
+  it('shows the download percentage with the speaker and a spinner while downloading', () => {
     setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
     renderControl();
-    expect(screen.getByText('42%')).toBeTruthy();
+    expect(screen.getByText('Downloading voice 42%')).toBeTruthy();
     expect(screen.getByLabelText('Stop reading')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Downloading voice'));
+    expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
   });
 
-  it('does not offer pause while preparing', () => {
+  it('says it is getting ready while the model loads, without offering pause', () => {
     setStore({ messageId: 5, phase: 'preparing' });
     renderControl();
-    fireEvent.press(screen.getByLabelText('Preparing to read aloud'));
+    expect(screen.getByText('Getting ready…')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Getting ready'));
     expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
     expect(useReadAloudStore.getState().resume).not.toHaveBeenCalled();
   });
 
-  it('shows a spinner and the label while buffering, without offering pause', () => {
+  it('shows how much of the text is prepared while preparing audio', () => {
+    setStore({ messageId: 5, phase: 'synthesizing', synthesisProgress: 0.4 });
+    renderControl();
+    expect(screen.getByText('Preparing audio 40%')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Preparing audio'));
+    expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId('read-aloud-control-progress').props.style
+    ).toEqual(
+      expect.arrayContaining([expect.objectContaining({ width: '40%' })])
+    );
+  });
+
+  it('does not show 100% before the preparation is done', () => {
+    setStore({ messageId: 5, phase: 'synthesizing', synthesisProgress: 0.999 });
+    renderControl();
+    expect(screen.getByText('Preparing audio 99%')).toBeTruthy();
+  });
+
+  it('says reading while speaking and follows the playback position', () => {
+    (
+      useReadAloudStore.getState().getPlaybackFraction as jest.Mock
+    ).mockReturnValue(0.25);
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(screen.getByText('Reading')).toBeTruthy();
+    expect(
+      screen.getByTestId('read-aloud-control-progress').props.style
+    ).toEqual(
+      expect.arrayContaining([expect.objectContaining({ width: '25%' })])
+    );
+  });
+
+  it('says it is preparing more and does not offer pause while buffering', () => {
     setStore({ messageId: 5, phase: 'buffering' });
     renderControl();
+    expect(screen.getByText('Preparing more…')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Preparing more speech'));
     expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Pause reading')).toBeNull();
     expect(screen.getByLabelText('Stop reading')).toBeTruthy();
+  });
+
+  it('says paused while paused', () => {
+    setStore({ messageId: 5, phase: 'paused' });
+    renderControl();
+    expect(screen.getByText('Paused')).toBeTruthy();
+  });
+
+  it('offers to listen again once finished and replays on press', () => {
+    setStore({ messageId: 5, phase: 'finished' });
+    renderControl();
+    expect(screen.getByText('Listen again')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Listen again'));
+    expect(useReadAloudStore.getState().replay).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('read-aloud-control-progress')).toBeNull();
+  });
+
+  it('labels the close button Close once finished and stops on press', () => {
+    setStore({ messageId: 5, phase: 'finished' });
+    renderControl();
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes the status text as the value of the main action', () => {
+    setStore({ messageId: 5, phase: 'synthesizing', synthesisProgress: 0.5 });
+    renderControl();
+    expect(
+      screen.getByTestId('read-aloud-control-toggle').props.accessibilityValue
+    ).toEqual({ text: 'Preparing audio 50%' });
+  });
+
+  it('never shows a chunk counter', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(screen.queryByText(/^\d+\/\d+$/)).toBeNull();
+  });
+
+  it('keeps the status on one line and the pill within the screen width', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 1 });
+    renderControl();
+    expect(
+      screen.getByTestId('read-aloud-control-status').props.numberOfLines
+    ).toBe(1);
+    expect(StyleSheet.flatten(shell().props.style).maxWidth).toBe(
+      Dimensions.get('window').width - 32
+    );
   });
 
   it('stops while buffering', () => {
@@ -126,36 +208,6 @@ describe('ReadAloudPlaybackControl', () => {
     renderControl();
     fireEvent.press(screen.getByLabelText('Stop reading'));
     expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the chunk count only after a buffering episode with several chunks', () => {
-    setStore({
-      messageId: 5,
-      phase: 'speaking',
-      chunkIndex: 1,
-      totalChunks: 5,
-      hasBuffered: false,
-    });
-    renderControl();
-    expect(screen.queryByText('2/5')).toBeNull();
-
-    act(() => setStore({ hasBuffered: true }));
-    expect(screen.getByText('2/5')).toBeTruthy();
-
-    act(() => setStore({ totalChunks: 1 }));
-    expect(screen.queryByText('2/1')).toBeNull();
-  });
-
-  it('shows the chunk count next to the spinner while buffering', () => {
-    setStore({
-      messageId: 5,
-      phase: 'buffering',
-      chunkIndex: 1,
-      totalChunks: 5,
-      hasBuffered: true,
-    });
-    renderControl();
-    expect(screen.getByText('2/5')).toBeTruthy();
   });
 
   it('pauses when the pause button is pressed', () => {

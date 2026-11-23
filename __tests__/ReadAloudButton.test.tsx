@@ -45,7 +45,14 @@ describe('ReadAloudButton', () => {
     expect(useReadAloudStore.getState().toggle).toHaveBeenCalledWith(5, PLAN);
   });
 
-  it.each(['downloading', 'preparing', 'speaking', 'paused'] as const)(
+  it.each([
+    'downloading',
+    'preparing',
+    'synthesizing',
+    'speaking',
+    'buffering',
+    'paused',
+  ] as const)(
     'stays a speaker and ignores presses while its answer is %s',
     (phase) => {
       setStore({ messageId: 5, phase });
@@ -56,6 +63,14 @@ describe('ReadAloudButton', () => {
       expect(screen.queryByLabelText('Stop reading')).toBeNull();
     }
   );
+
+  it('is active again and replays when its answer has finished', () => {
+    setStore({ messageId: 5, phase: 'finished' });
+    (useReadAloudStore.getState().toggle as jest.Mock).mockClear();
+    render(<ReadAloudButton messageId={5} plan={PLAN} />);
+    fireEvent.press(screen.getByLabelText('Read aloud'));
+    expect(useReadAloudStore.getState().toggle).toHaveBeenCalledWith(5, PLAN);
+  });
 
   it('stays idle on a message that is not the one being read', () => {
     setStore({ messageId: 9, phase: 'speaking' });
