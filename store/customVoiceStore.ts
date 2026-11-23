@@ -77,8 +77,10 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
     }
     Toast.show({
       type: 'defaultToast',
-      text1: VOICE_CREATION_FAILED_MESSAGE,
-      text2: error instanceof Error ? error.message : undefined,
+      text1:
+        error instanceof Error
+          ? `${VOICE_CREATION_FAILED_MESSAGE} ${error.message}`
+          : VOICE_CREATION_FAILED_MESSAGE,
     });
   };
 

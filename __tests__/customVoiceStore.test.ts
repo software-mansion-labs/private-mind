@@ -153,7 +153,9 @@ describe('creating a voice', () => {
 
     expect(module.dispose).toHaveBeenCalledTimes(1);
     expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({ text2: 'The audio is too long.' })
+      expect.objectContaining({
+        text1: expect.stringContaining('The audio is too long.'),
+      })
     );
     expect(store().voices).toEqual([]);
     expect(isCreatingVoice()).toBe(false);
