@@ -2,6 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
+import {
+  DEFAULT_READ_ALOUD_QUALITY,
+  DEFAULT_READ_ALOUD_SPEED,
+  isReadAloudQuality,
+  isReadAloudSpeed,
+  type ReadAloudQuality,
+} from '../constants/read-aloud';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -14,6 +21,10 @@ export interface SettingsStore {
   dismissWhatsNew: (version: string) => void;
   themePreference: ThemePreference;
   setThemePreference: (preference: ThemePreference) => void;
+  readAloudSpeed: number;
+  setReadAloudSpeed: (speed: number) => void;
+  readAloudQuality: ReadAloudQuality;
+  setReadAloudQuality: (quality: ReadAloudQuality) => void;
   hasHydrated: boolean;
 }
 
@@ -35,6 +46,14 @@ export const useSettingsStore = create<SettingsStore>()(
         set({ dismissedWhatsNewVersion }),
       themePreference: 'system',
       setThemePreference: (themePreference) => set({ themePreference }),
+      readAloudSpeed: DEFAULT_READ_ALOUD_SPEED,
+      setReadAloudSpeed: (readAloudSpeed) => {
+        if (isReadAloudSpeed(readAloudSpeed)) set({ readAloudSpeed });
+      },
+      readAloudQuality: DEFAULT_READ_ALOUD_QUALITY,
+      setReadAloudQuality: (readAloudQuality) => {
+        if (isReadAloudQuality(readAloudQuality)) set({ readAloudQuality });
+      },
       hasHydrated: false,
     }),
     {
@@ -45,6 +64,8 @@ export const useSettingsStore = create<SettingsStore>()(
         showPerformanceMetrics: state.showPerformanceMetrics,
         dismissedWhatsNewVersion: state.dismissedWhatsNewVersion,
         themePreference: state.themePreference,
+        readAloudSpeed: state.readAloudSpeed,
+        readAloudQuality: state.readAloudQuality,
       }),
       onRehydrateStorage: () => () => {
         useSettingsStore.setState({ hasHydrated: true });

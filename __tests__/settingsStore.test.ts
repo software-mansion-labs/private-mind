@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSettingsStore } from '../store/settingsStore';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
 
@@ -7,6 +8,8 @@ describe('useSettingsStore', () => {
       customSystemPrompt: '',
       showPerformanceMetrics: false,
       themePreference: 'system',
+      readAloudSpeed: 1,
+      readAloudQuality: 'balanced',
     });
   });
 
@@ -56,5 +59,35 @@ describe('useSettingsStore', () => {
 
     useSettingsStore.getState().setShowPerformanceMetrics(false);
     expect(useSettingsStore.getState().showPerformanceMetrics).toBe(false);
+  });
+
+  it('reads aloud at normal speed and balanced quality by default', () => {
+    const initial = useSettingsStore.getInitialState();
+    expect(initial.readAloudSpeed).toBe(1);
+    expect(initial.readAloudQuality).toBe('balanced');
+  });
+
+  it('keeps a chosen read-aloud speed and quality', () => {
+    useSettingsStore.getState().setReadAloudSpeed(1.25);
+    useSettingsStore.getState().setReadAloudQuality('fast');
+    expect(useSettingsStore.getState().readAloudSpeed).toBe(1.25);
+    expect(useSettingsStore.getState().readAloudQuality).toBe('fast');
+  });
+
+  it('ignores a speed or quality it does not offer', () => {
+    useSettingsStore.getState().setReadAloudSpeed(3);
+    useSettingsStore.getState().setReadAloudQuality('ultra' as never);
+    expect(useSettingsStore.getState().readAloudSpeed).toBe(1);
+    expect(useSettingsStore.getState().readAloudQuality).toBe('balanced');
+  });
+
+  it('persists the read-aloud choices', async () => {
+    useSettingsStore.getState().setReadAloudSpeed(2);
+    useSettingsStore.getState().setReadAloudQuality('best');
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('app-settings')) ?? '{}'
+    );
+    expect(stored.state.readAloudSpeed).toBe(2);
+    expect(stored.state.readAloudQuality).toBe('best');
   });
 });

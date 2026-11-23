@@ -4,6 +4,7 @@ import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { createPcmPlayer } from '../utils/pcmPlayer';
 import {
   cancelReadAloudFetch,
@@ -145,11 +146,38 @@ beforeEach(() => {
     isBenchmarking: false,
     isLoading: false,
   });
+  useSettingsStore.setState({
+    readAloudSpeed: 1,
+    readAloudQuality: 'balanced',
+  });
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
 });
 
 afterEach(async () => {
   await store().stop();
+});
+
+describe('reading with the chosen speed and quality', () => {
+  it('hands the stored speed and the steps of the stored quality to the synthesis', async () => {
+    useSettingsStore.setState({
+      readAloudSpeed: 1.5,
+      readAloudQuality: 'best',
+    });
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    expect(run.module.synthesize).toHaveBeenCalledWith(
+      PLAN.text,
+      expect.objectContaining({ speed: 1.5, sampling: { steps: 8 } })
+    );
+
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  });
 });
 
 describe('reading an answer aloud', () => {
@@ -166,6 +194,8 @@ describe('reading an answer aloud', () => {
     expect(run.module.synthesize).toHaveBeenCalledWith(PLAN.text, {
       voice: PLAN.voice,
       language: PLAN.language,
+      speed: 1,
+      sampling: { steps: 6 },
     });
 
     await run.deliver();

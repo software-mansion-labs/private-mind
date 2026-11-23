@@ -25,6 +25,10 @@ import {
   type ThemePreference,
   useSettingsStore,
 } from '../../store/settingsStore';
+import {
+  READ_ALOUD_SPEEDS,
+  type ReadAloudQuality,
+} from '../../constants/read-aloud';
 import { Feedback } from '../../utils/Feedback';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
@@ -33,6 +37,17 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
+];
+
+const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
+  value: String(speed),
+  label: `${speed}×`,
+}));
+
+const QUALITY_OPTIONS: { value: ReadAloudQuality; label: string }[] = [
+  { value: 'fast', label: 'Fast' },
+  { value: 'balanced', label: 'Balanced' },
+  { value: 'best', label: 'Best' },
 ];
 
 const SettingsScreen = () => {
@@ -50,10 +65,23 @@ const SettingsScreen = () => {
   const setThemePreference = useSettingsStore(
     (state) => state.setThemePreference
   );
+  const readAloudSpeed = useSettingsStore((state) => state.readAloudSpeed);
+  const setReadAloudSpeed = useSettingsStore(
+    (state) => state.setReadAloudSpeed
+  );
+  const readAloudQuality = useSettingsStore((state) => state.readAloudQuality);
+  const setReadAloudQuality = useSettingsStore(
+    (state) => state.setReadAloudQuality
+  );
   const deleteAllChats = useChatStore((state) => state.deleteAllChats);
   const { vectorStore } = useVectorStore();
   const { confirm, ConfirmElement } = useConfirm();
   const importChat = useImportChat();
+
+  const handleSpeedChange = useCallback(
+    (value: string) => setReadAloudSpeed(Number(value)),
+    [setReadAloudSpeed]
+  );
 
   const handleDeleteAllChats = useCallback(async () => {
     const confirmed = await confirm({
@@ -107,6 +135,20 @@ const SettingsScreen = () => {
             }
             value={showPerformanceMetrics}
             onValueChange={setShowPerformanceMetrics}
+          />
+        </SettingsSection>
+        <SettingsSection title="Read aloud (experimental)">
+          <SettingsChoiceRow
+            label="Speed"
+            options={SPEED_OPTIONS}
+            value={String(readAloudSpeed)}
+            onValueChange={handleSpeedChange}
+          />
+          <SettingsChoiceRow
+            label="Quality"
+            options={QUALITY_OPTIONS}
+            value={readAloudQuality}
+            onValueChange={setReadAloudQuality}
           />
         </SettingsSection>
         <SettingsSection title="Data controls">

@@ -23,9 +23,11 @@ import {
   shortfallBehind,
   showNotEnoughStorage,
 } from '../utils/storageSpace';
+import { useSettingsStore } from './settingsStore';
 import {
   READ_ALOUD_MODEL_FILES_LABEL,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
+  READ_ALOUD_QUALITY_STEPS,
 } from '../constants/read-aloud';
 
 export type ReadAloudPhase = 'idle' | 'downloading' | 'preparing' | 'speaking';
@@ -145,10 +147,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
     session.module = await createReverbTextToSpeech(files);
     if (session.cancelled) return;
 
+    const { readAloudSpeed, readAloudQuality } = useSettingsStore.getState();
     let announced = false;
     for await (const chunk of session.module.synthesize(text, {
       voice,
       language,
+      speed: readAloudSpeed,
+      sampling: { steps: READ_ALOUD_QUALITY_STEPS[readAloudQuality] },
     })) {
       if (session.cancelled) break;
       session.player ??= createPcmPlayer(chunk.sampleRate);
