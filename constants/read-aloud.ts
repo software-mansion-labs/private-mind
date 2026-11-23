@@ -75,3 +75,23 @@ export const CUSTOM_VOICE_KEY_PREFIX = 'custom:';
 export const PREVIEW_MESSAGE_ID = -1;
 export const READ_ALOUD_BUSY_MESSAGE =
   'Wait until the model has finished, then try again.';
+
+export const VOICE_SAMPLE_RATE = 24_000;
+export const MIN_VOICE_CLIP_SECONDS = 1;
+export const MAX_VOICE_CLIP_SECONDS = 20;
+export const VOICE_CODEBOOKS = 8;
+export const CUSTOM_VOICE_DIRECTORY = 'read-aloud-voices';
+export const CUSTOM_VOICE_NAME_MAX_LENGTH = 40;
+export const VOICE_RECORDING_BUFFER_SAMPLES = 2_400;
+export const VOICE_CODEC_ENCODER_BYTES = 90_000_000;
+export const VOICE_FILE_TYPES = ['audio/*'];
+
+export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
+  de: 'Heute Morgen bin ich früh aufgestanden, habe einen starken Kaffee gekocht und aus dem Fenster auf die ruhige Straße geschaut. Danach habe ich einen langen Spaziergang am Fluss gemacht und mich auf den Tag gefreut.',
+  en: 'This morning I woke up early, made a strong cup of coffee and watched the quiet street from my window. Then I took a long walk along the river and looked forward to everything the day would bring.',
+  es: 'Esta mañana me levanté temprano, preparé un café bien fuerte y miré la calle tranquila desde mi ventana. Después di un largo paseo junto al río y me alegré de todo lo que traería el día.',
+  fr: "Ce matin, je me suis levé tôt, j'ai préparé un café bien fort et j'ai regardé la rue calme depuis ma fenêtre. Ensuite, j'ai fait une longue promenade au bord de la rivière en pensant à la journée qui commençait.",
+  it: 'Stamattina mi sono alzato presto, ho preparato un caffè forte e ho guardato la strada tranquilla dalla finestra. Poi ho fatto una lunga passeggiata lungo il fiume, felice di quello che mi aspettava durante la giornata.',
+  pl: 'Dziś rano wstałem wcześnie, zaparzyłem mocną kawę i patrzyłem przez okno na cichą ulicę. Potem poszedłem na długi spacer nad rzeką i cieszyłem się na wszystko, co przyniesie ten dzień.',
+  pt: 'Esta manhã acordei cedo, preparei um café bem forte e olhei pela janela para a rua tranquila. Depois fiz uma longa caminhada junto ao rio e fiquei contente com tudo o que o dia ia trazer.',
+};

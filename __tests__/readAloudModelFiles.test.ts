@@ -37,6 +37,48 @@ describe('readAloudSources for other voices', () => {
   });
 });
 
+describe('readAloudSources with the encoder', () => {
+  it('adds the codec encoder last, only when a voice is being created', () => {
+    const plain = readAloudSources('custom:x');
+    const forCreation = readAloudSources('custom:x', true);
+    expect(plain.some((source) => /encoder/i.test(source))).toBe(false);
+    expect(forCreation).toHaveLength(plain.length + 1);
+    expect(forCreation[forCreation.length - 1]).toMatch(/encoder/i);
+  });
+
+  it('counts the encoder in the download size only when asked', () => {
+    expect(readAloudDownloadBytes(true)).toBeGreaterThan(
+      readAloudDownloadBytes()
+    );
+  });
+
+  it('is not complete without the encoder when creation needs it', async () => {
+    const files = readAloudSources('custom:x').map(
+      (source) => `file:///docs/${fileNameOnDisk(source)}`
+    );
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      files
+    );
+    await expect(isReadAloudDownloaded('custom:x')).resolves.toBe(true);
+    await expect(isReadAloudDownloaded('custom:x', true)).resolves.toBe(false);
+  });
+
+  it('names the local encoder in the model config', async () => {
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      []
+    );
+    mockFetch.mockResolvedValueOnce([
+      'file:///d/backbone.pte',
+      'file:///d/decoder.pte',
+      'file:///d/tokenizer.json',
+      'file:///d/encoder.pte',
+    ]);
+    const model = await localReadAloudModel('custom:x', jest.fn(), true);
+    expect(model.modelPaths.codecEncoder).toBe('/d/encoder.pte');
+    expect(model.voices).toBeUndefined();
+  });
+});
+
 describe('readAloudDownloadBytes', () => {
   it('counts the backbone and the decoder but not the encoder', () => {
     const bytes = readAloudDownloadBytes();

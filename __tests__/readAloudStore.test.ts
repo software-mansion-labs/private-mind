@@ -2,12 +2,17 @@ import { AppState } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
-import { useReadAloudStore } from '../store/readAloudStore';
+import {
+  READ_ALOUD_FAILED_MESSAGE,
+  useReadAloudStore,
+} from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
 import {
   PREVIEW_MESSAGE_ID,
   READ_ALOUD_BUSY_MESSAGE,
 } from '../constants/read-aloud';
+import { saveCustomVoice } from '../utils/customVoices';
+import { setCreatingVoice } from '../utils/voiceCreationLock';
 import { useSettingsStore } from '../store/settingsStore';
 import { createPcmPlayer } from '../utils/pcmPlayer';
 import {
@@ -159,6 +164,58 @@ beforeEach(() => {
 
 afterEach(async () => {
   await store().stop();
+});
+
+describe('reading with a custom voice', () => {
+  const CODES = BigInt64Array.from(
+    new Array(16).fill(0).map((_, i) => 9007199254740993n + BigInt(i))
+  );
+
+  it('hands the restored voice object to the synthesis', async () => {
+    await saveCustomVoice(
+      { id: 'mine', name: 'Mine', language: 'en' },
+      { codes: CODES, transcript: 'Hello.', language: 'en', speechFrames: 12 }
+    );
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+
+    const reading = store().toggle(7, { ...PLAN, voice: 'custom:mine' });
+    await flush();
+    await flush();
+
+    const options = run.module.synthesize.mock.calls[0][1];
+    expect(options.voice.codes).toBeInstanceOf(BigInt64Array);
+    expect(Array.from(options.voice.codes)).toEqual(Array.from(CODES));
+    expect(options.voice.transcript).toBe('Hello.');
+
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  });
+
+  it('forgets a custom voice whose file is gone and says the reading failed', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    useSettingsStore.setState({ readAloudVoices: { en: 'custom:gone' } });
+
+    await store().toggle(7, { ...PLAN, voice: 'custom:gone' });
+
+    expect(useSettingsStore.getState().readAloudVoices).toEqual({});
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_FAILED_MESSAGE })
+    );
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not start while a voice is being created', async () => {
+    setCreatingVoice(true);
+    await store().toggle(7, PLAN);
+    setCreatingVoice(false);
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
+    );
+  });
 });
 
 describe('previewing a voice', () => {

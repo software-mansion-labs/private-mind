@@ -3,16 +3,22 @@ import { StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import type { ReverbLanguage } from 'react-native-executorch';
+import Toast from 'react-native-toast-message';
 import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../components/GlassScreenHeader';
 import { ReadAloudVoiceRow } from '../../components/settings/ReadAloudVoiceRow';
 import { SettingsSection } from '../../components/settings/SettingsSection';
+import { SettingsRow } from '../../components/settings/SettingsRow';
+import { useConfirm } from '../../hooks/useConfirm';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
+import { useCustomVoiceStore } from '../../store/customVoiceStore';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { useSettingsStore } from '../../store/settingsStore';
+import type { CustomVoiceInfo } from '../../utils/customVoiceFormat';
 import {
   chosenVoiceKey,
+  customVoiceKey,
   presetVoiceLabel,
   presetVoicesFor,
 } from '../../utils/readAloudVoices';
@@ -25,9 +31,13 @@ import {
 
 interface LanguageVoicesProps {
   language: ReverbLanguage;
+  onDeleteVoice: (voice: CustomVoiceInfo) => void;
 }
 
-const LanguageVoices = ({ language }: LanguageVoicesProps) => {
+const LanguageVoices = ({ language, onDeleteVoice }: LanguageVoicesProps) => {
+  const customVoices = useCustomVoiceStore((state) =>
+    state.voices.filter((voice) => voice.language === language)
+  );
   const choices = useSettingsStore((state) => state.readAloudVoices);
   const setReadAloudVoice = useSettingsStore(
     (state) => state.setReadAloudVoice
@@ -46,6 +56,17 @@ const LanguageVoices = ({ language }: LanguageVoicesProps) => {
           onSelect={() => setReadAloudVoice(language, voice)}
         />
       ))}
+      {customVoices.map((voice) => (
+        <ReadAloudVoiceRow
+          key={voice.id}
+          language={language}
+          voice={customVoiceKey(voice.id)}
+          label={voice.name}
+          selected={customVoiceKey(voice.id) === selectedKey}
+          onSelect={() => setReadAloudVoice(language, customVoiceKey(voice.id))}
+          onDelete={() => onDeleteVoice(voice)}
+        />
+      ))}
     </SettingsSection>
   );
 };
@@ -54,6 +75,34 @@ export default function ReadAloudVoicesScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight();
   const { styles } = useThemedStyles(createStyles, headerHeight);
+
+  const { confirm, ConfirmElement } = useConfirm();
+  const refreshVoices = useCustomVoiceStore((state) => state.refresh);
+  const removeVoice = useCustomVoiceStore((state) => state.remove);
+
+  useEffect(() => {
+    refreshVoices();
+  }, [refreshVoices]);
+
+  const handleDeleteVoice = useCallback(
+    async (voice: CustomVoiceInfo) => {
+      const confirmed = await confirm({
+        title: `Delete ${voice.name}?`,
+        message: 'This voice is removed from this device.',
+        confirmLabel: 'Delete',
+      });
+      if (!confirmed) return;
+      await useReadAloudStore.getState().stop();
+      await removeVoice(voice.id);
+      Toast.show({ type: 'defaultToast', text1: 'Voice deleted' });
+    },
+    [confirm, removeVoice]
+  );
+
+  const handleCreateVoice = useCallback(
+    () => router.push('/read-aloud-custom-voice'),
+    [router]
+  );
 
   useEffect(
     () => () => {
@@ -71,10 +120,21 @@ export default function ReadAloudVoicesScreen() {
         showsVerticalScrollIndicator={false}
       >
         {READ_ALOUD_LANGUAGES.map((language) => (
-          <LanguageVoices key={language} language={language} />
+          <LanguageVoices
+            key={language}
+            language={language}
+            onDeleteVoice={handleDeleteVoice}
+          />
         ))}
+        <SettingsSection title="Your voice (experimental)">
+          <SettingsRow
+            label="Create a voice from your own recording"
+            onPress={handleCreateVoice}
+          />
+        </SettingsSection>
       </ScrollView>
       <GlassScreenHeader title="Voices" onBack={handleBack} />
+      {ConfirmElement}
     </View>
   );
 }

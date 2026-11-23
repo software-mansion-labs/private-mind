@@ -1,0 +1,148 @@
+import { AudioManager, AudioRecorder } from 'react-native-audio-api';
+import { useSTTStore } from '../store/sttStore';
+import { createVoiceRecording } from '../utils/voiceRecording';
+import { VOICE_CLIP_TOO_SHORT_MESSAGE } from '../utils/voiceClip';
+
+jest.mock('../store/sttStore', () => {
+  const { create } = jest.requireActual('zustand');
+  return {
+    useSTTStore: create(
+      (
+        set: (state: object) => void,
+        get: () => { audioSessionOwner: number }
+      ) => ({
+        audioSessionOwner: 0,
+        claimAudioSession: () => {
+          const claim = get().audioSessionOwner + 1;
+          set({ audioSessionOwner: claim });
+          return claim;
+        },
+      })
+    ),
+  };
+});
+
+type AudioReady = (event: {
+  buffer: { sampleRate: number; getChannelData: () => Float32Array };
+}) => void;
+
+const lastRecorder = () =>
+  (AudioRecorder as unknown as { last: Record<string, jest.Mock> }).last;
+
+const feed = (seconds: number, rate = 24_000) => {
+  const recorder = lastRecorder();
+  const handler = recorder.onAudioReady.mock.calls[0]![1] as AudioReady;
+  handler({
+    buffer: {
+      sampleRate: rate,
+      getChannelData: () =>
+        new Float32Array(Math.round(seconds * rate)).fill(0.1),
+    },
+  });
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (AudioManager.requestRecordingPermissions as jest.Mock).mockResolvedValue(
+    'Granted'
+  );
+});
+
+describe('createVoiceRecording', () => {
+  it('records at 24 kHz and hands back the prepared clip', async () => {
+    const seconds = jest.fn();
+    const recording = createVoiceRecording({
+      onSeconds: seconds,
+      onLimit: jest.fn(),
+    });
+    await recording.start();
+    const recorder = lastRecorder();
+    expect(recorder.onAudioReady.mock.calls[0]![0]).toEqual(
+      expect.objectContaining({ sampleRate: 24_000, channelCount: 1 })
+    );
+
+    feed(2);
+    feed(3);
+    const clip = await recording.stop();
+    expect(clip).toHaveLength(120_000);
+    expect(seconds).toHaveBeenLastCalledWith(5);
+    expect(recorder.stop).toHaveBeenCalled();
+  });
+
+  it('converts a recording the device made at another sample rate', async () => {
+    const recording = createVoiceRecording({
+      onSeconds: jest.fn(),
+      onLimit: jest.fn(),
+    });
+    await recording.start();
+    feed(2, 48_000);
+    expect(await recording.stop()).toHaveLength(48_000);
+  });
+
+  it('refuses a recording shorter than one second', async () => {
+    const recording = createVoiceRecording({
+      onSeconds: jest.fn(),
+      onLimit: jest.fn(),
+    });
+    await recording.start();
+    feed(0.5);
+    await expect(recording.stop()).rejects.toThrow(
+      VOICE_CLIP_TOO_SHORT_MESSAGE
+    );
+  });
+
+  it('asks to stop once, when twenty seconds are reached', async () => {
+    const onLimit = jest.fn();
+    const recording = createVoiceRecording({ onSeconds: jest.fn(), onLimit });
+    await recording.start();
+    feed(19);
+    expect(onLimit).not.toHaveBeenCalled();
+    feed(2);
+    feed(1);
+    expect(onLimit).toHaveBeenCalledTimes(1);
+    expect(await recording.stop()).toHaveLength(480_000);
+  });
+
+  it('does not record without microphone permission', async () => {
+    (AudioManager.requestRecordingPermissions as jest.Mock).mockResolvedValue(
+      'Denied'
+    );
+    const recording = createVoiceRecording({
+      onSeconds: jest.fn(),
+      onLimit: jest.fn(),
+    });
+    await expect(recording.start()).rejects.toThrow('microphone');
+    const recorder = lastRecorder();
+    expect(recorder.start).not.toHaveBeenCalled();
+  });
+
+  it('takes the audio session for the recording and gives it back', async () => {
+    const recording = createVoiceRecording({
+      onSeconds: jest.fn(),
+      onLimit: jest.fn(),
+    });
+    const before = useSTTStore.getState().audioSessionOwner;
+    await recording.start();
+    expect(useSTTStore.getState().audioSessionOwner).toBe(before + 1);
+    expect(AudioManager.setAudioSessionOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ iosCategory: 'playAndRecord' })
+    );
+    feed(2);
+    await recording.stop();
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenLastCalledWith(
+      false
+    );
+  });
+
+  it('drops what was recorded when aborted', async () => {
+    const recording = createVoiceRecording({
+      onSeconds: jest.fn(),
+      onLimit: jest.fn(),
+    });
+    await recording.start();
+    feed(2);
+    await recording.abort();
+    const recorder = lastRecorder();
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+  });
+});

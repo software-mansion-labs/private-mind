@@ -5,9 +5,13 @@ export const AudioManager = {
 };
 
 export class AudioRecorder {
+  static last: AudioRecorder | null = null;
+  constructor() {
+    AudioRecorder.last = this;
+  }
   onAudioReady = jest.fn();
-  start = jest.fn();
-  stop = jest.fn();
+  start = jest.fn(() => Promise.resolve({ status: 'success' }));
+  stop = jest.fn(() => Promise.resolve({ status: 'success' }));
 }
 
 export class FakeBufferQueueSource {
@@ -33,3 +37,5 @@ export class AudioContext {
     return queue;
   });
 }
+
+export const decodeAudioData = jest.fn();

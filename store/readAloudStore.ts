@@ -11,6 +11,9 @@ import { useLLMStore } from './llmStore';
 import { pauseModelDownloadsWhile } from './modelStore';
 import { useSTTStore } from './sttStore';
 import { createPcmPlayer, type PcmPlayer } from '../utils/pcmPlayer';
+import { loadCustomVoice } from '../utils/customVoices';
+import { isCustomVoiceKey, customVoiceId } from '../utils/readAloudVoices';
+import { isCreatingVoice } from '../utils/voiceCreationLock';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
@@ -44,6 +47,16 @@ export const readAloudBlockedByModel = (
   llm.isProcessingPrompt ||
   llm.isBenchmarking ||
   llm.isLoading;
+
+const speakerFor = async (voice: string) => {
+  if (!isCustomVoiceKey(voice)) return voice as ReverbDefaultVoiceName;
+  try {
+    return await loadCustomVoice(customVoiceId(voice));
+  } catch (error) {
+    useSettingsStore.getState().forgetReadAloudVoice(voice);
+    throw error;
+  }
+};
 
 export interface ReadAloudStore {
   messageId: number | null;
@@ -147,6 +160,9 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
     const files = await fetchModel(session);
     if (!files || session.cancelled) return;
 
+    const speaker = await speakerFor(voice);
+    if (session.cancelled) return;
+
     set({ phase: 'preparing' });
     session.module = await createReverbTextToSpeech(files);
     if (session.cancelled) return;
@@ -154,7 +170,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
     const { readAloudSpeed, readAloudQuality } = useSettingsStore.getState();
     let announced = false;
     for await (const chunk of session.module.synthesize(text, {
-      voice: voice as ReverbDefaultVoiceName,
+      voice: speaker,
       language,
       speed: readAloudSpeed,
       sampling: { steps: READ_ALOUD_QUALITY_STEPS[readAloudQuality] },
@@ -234,7 +250,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
         return;
       }
       if (speaking) cancel(speaking);
-      if (readAloudBlockedByModel(useLLMStore.getState())) {
+      if (
+        readAloudBlockedByModel(useLLMStore.getState()) ||
+        isCreatingVoice()
+      ) {
         Toast.show({ type: 'defaultToast', text1: READ_ALOUD_BUSY_MESSAGE });
         return;
       }
