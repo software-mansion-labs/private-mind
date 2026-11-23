@@ -192,8 +192,8 @@ describe('elapsedSeconds', () => {
     expect(player.elapsedSeconds()).toBe(0);
     player.enqueue(new Float32Array([0.1]));
     (
-      AudioContext.lastContext as unknown as { currentTime: number }
-    ).currentTime = 1.5;
+      AudioContext as unknown as { lastContext: { currentTime: number } }
+    ).lastContext.currentTime = 1.5;
     expect(player.elapsedSeconds()).toBe(1.5);
   });
 });
