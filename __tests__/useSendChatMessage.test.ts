@@ -145,6 +145,9 @@ const messagesRef = {
   } as unknown as MessagesHandle,
 };
 
+const flushPromises = () =>
+  new Promise<void>((resolve) => setImmediate(resolve));
+
 const noSwitchInFlight = async () => undefined;
 
 const useSend = (
@@ -207,6 +210,54 @@ describe('a reading that is running while the user sends', () => {
   it('keeps running when there is nothing to send', async () => {
     expect(await useSend(1)('   ')).toBe('nothing-to-send');
     expect(mockStopReadAloud).not.toHaveBeenCalled();
+  });
+
+  it('keeps running when the send is invalid for the model or the processor', async () => {
+    const outdated = {
+      id: 1,
+      modelName: 'Qwen 3 - 0.6B',
+      isDownloaded: true,
+      outdatedSources: ['https://example.com/v0.9.0/model.pte'],
+      updateRequired: true,
+    } as Model;
+    expect(await useSend(1, false, undefined, outdated)('hello')).toBe(
+      'model-needs-update'
+    );
+    expect(await useSend(1)('look', '/tmp/photo.jpg')).toBe(
+      'image-unsupported'
+    );
+    useCpuSupportStore.setState({ lacksLseAtomics: true });
+    try {
+      expect(await useSend(1)('hello')).toBe('cpu-unsupported');
+    } finally {
+      useCpuSupportStore.setState({ lacksLseAtomics: false });
+    }
+    expect(mockStopReadAloud).not.toHaveBeenCalled();
+  });
+
+  it('is fully stopped before the model is touched or the send goes ahead', async () => {
+    let finishStopping!: () => void;
+    mockStopReadAloud.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishStopping = resolve;
+        })
+    );
+    const state = mockedState();
+    state.isProcessingPrompt = true;
+    state.generatingForChatId = 4;
+
+    const sending = useSend(7)('hello');
+    await flushPromises();
+    expect(mockStopReadAloud).toHaveBeenCalledTimes(1);
+    expect(state.interrupt).not.toHaveBeenCalled();
+    expect(state.sendChatMessage).not.toHaveBeenCalled();
+
+    finishStopping();
+    expect(await sending).toBe(true);
+    expect(mockStopReadAloud.mock.invocationCallOrder[0]).toBeLessThan(
+      state.interrupt.mock.invocationCallOrder[0]!
+    );
   });
 });
 

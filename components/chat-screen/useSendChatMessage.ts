@@ -123,7 +123,6 @@ export const useSendChatMessage = ({
     if (!userInput.trim() && !imagePath && !hasDocuments) {
       return 'nothing-to-send';
     }
-    useReadAloudStore.getState().stop();
     // TEMPORARY FIX (#437 A2): remove with utils/cpuSupport.ts.
     if (useCpuSupportStore.getState().lacksLseAtomics) return 'cpu-unsupported';
     let pinnedModel = model;
@@ -136,6 +135,7 @@ export const useSendChatMessage = ({
     if (pinnedModel && requiresUpdate(pinnedModel)) {
       return 'model-needs-update';
     }
+    await useReadAloudStore.getState().stop();
     const llm = useLLMStore.getState();
     const busy = llm.isGenerating || llm.isProcessingPrompt;
     if (busy && llm.generatingForChatId !== chatId) {
