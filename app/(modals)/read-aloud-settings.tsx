@@ -54,7 +54,7 @@ const ROW_ICON_SIZE = 20;
 const VERDICT_TEXT: Record<SpeedVerdict, string> = {
   'unknown': 'Speed is measured the first time you listen to an answer',
   'good': 'Works well on this phone',
-  'slow': 'Slow on this phone — answers are prepared before they play',
+  'slow': 'Slow on this phone — listening starts after a short wait',
   'too-slow': 'Too slow on this phone — turned off',
   'unusable': 'Could not start on this phone',
 };
@@ -252,9 +252,9 @@ export default function ReadAloudSettingsScreen() {
               onValueChange={setReadAloudAuto}
             />
           </SettingsSection>
-          <SettingsSection title="Reading voice">
+          <SettingsSection title="Voice">
             <SettingsRow
-              label="Voices"
+              label="Choose a voice"
               icon={
                 <VolumeIcon
                   width={ROW_ICON_SIZE}

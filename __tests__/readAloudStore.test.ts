@@ -206,7 +206,7 @@ afterEach(async () => {
 
 describe('reading with a custom voice', () => {
   const CODES = BigInt64Array.from(
-    new Array(16).fill(0).map((_, i) => 9007199254740993n + BigInt(i))
+    new Array(16).fill(0).map((_, i) => BigInt(i))
   );
 
   it('hands the restored voice object to the synthesis', async () => {

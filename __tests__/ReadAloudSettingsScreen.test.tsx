@@ -99,8 +99,8 @@ describe('the Listen to answers settings screen', () => {
 
   it('does not repeat a section title in its only row', () => {
     render(<ReadAloudSettingsScreen />);
-    expect(screen.getAllByText('Voices')).toHaveLength(1);
-    expect(screen.getByText('Reading voice')).toBeTruthy();
+    expect(screen.getByText('Choose a voice')).toBeTruthy();
+    expect(screen.getByText('Voice')).toBeTruthy();
   });
 
   it('can remove the voice model when nothing is running', () => {
