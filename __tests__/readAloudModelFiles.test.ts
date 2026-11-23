@@ -23,6 +23,20 @@ describe('readAloudSources', () => {
   });
 });
 
+describe('readAloudSources for other voices', () => {
+  it('asks for the json of the voice that is needed', () => {
+    const sources = readAloudSources('en_male_narrator_2');
+    expect(sources).toHaveLength(4);
+    expect(sources[3]).toContain('en_male_narrator_2.json');
+  });
+
+  it('asks for no voice json when the voice is a custom one', () => {
+    const sources = readAloudSources('custom:abc');
+    expect(sources).toHaveLength(3);
+    expect(sources.some((source) => /voices/.test(source))).toBe(false);
+  });
+});
+
 describe('readAloudDownloadBytes', () => {
   it('counts the backbone and the decoder but not the encoder', () => {
     const bytes = readAloudDownloadBytes();
@@ -86,6 +100,17 @@ describe('localReadAloudModel', () => {
       progress,
       ...readAloudSources('de_female_standard')
     );
+  });
+
+  it('builds a model config without voices for a custom voice', async () => {
+    mockFetch.mockResolvedValueOnce([
+      'file:///d/backbone.pte',
+      'file:///d/decoder.pte',
+      'file:///d/tokenizer.json',
+    ]);
+    const model = await localReadAloudModel('custom:abc', jest.fn());
+    expect(model.voices).toBeUndefined();
+    expect(model.modelPaths.backbone).toBe('/d/backbone.pte');
   });
 
   it('fails when the download did not finish', async () => {

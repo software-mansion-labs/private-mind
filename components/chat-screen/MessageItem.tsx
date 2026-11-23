@@ -292,12 +292,20 @@ const MessageItem = memo(
       !!message.stoppedByUser || !!message.cutShortReason;
 
     const modelBlocksReadAloud = useLLMStore(readAloudBlockedByModel);
+    const readAloudVoices = useSettingsStore((state) => state.readAloudVoices);
     const readAloudPlan = useMemo(
       () =>
         showActions && !answerIsIncomplete && !modelBlocksReadAloud
-          ? readAloudPlanFor({ role, content })
+          ? readAloudPlanFor({ role, content }, readAloudVoices)
           : null,
-      [showActions, answerIsIncomplete, modelBlocksReadAloud, role, content]
+      [
+        showActions,
+        answerIsIncomplete,
+        modelBlocksReadAloud,
+        role,
+        content,
+        readAloudVoices,
+      ]
     );
 
     const actions =

@@ -4,6 +4,10 @@ import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
+import {
+  PREVIEW_MESSAGE_ID,
+  READ_ALOUD_BUSY_MESSAGE,
+} from '../constants/read-aloud';
 import { useSettingsStore } from '../store/settingsStore';
 import { createPcmPlayer } from '../utils/pcmPlayer';
 import {
@@ -155,6 +159,75 @@ beforeEach(() => {
 
 afterEach(async () => {
   await store().stop();
+});
+
+describe('previewing a voice', () => {
+  const preview = (voice: string): ReadAloudPlan => ({
+    text: 'Hello.',
+    language: 'en',
+    voice,
+  });
+
+  it('stops the preview of the same voice when it is tapped again', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+
+    const reading = store().toggle(
+      PREVIEW_MESSAGE_ID,
+      preview('en_male_angry')
+    );
+    await run.deliver();
+    expect(store().voice).toBe('en_male_angry');
+
+    const stopping = store().toggle(
+      PREVIEW_MESSAGE_ID,
+      preview('en_male_angry')
+    );
+    expect(store().phase).toBe('idle');
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces the preview of another voice instead of stopping', async () => {
+    const first = fakeRun();
+    const second = fakeRun();
+    mockCreate
+      .mockResolvedValueOnce(first.module)
+      .mockResolvedValueOnce(second.module);
+    mockPlayer.mockImplementation(() => fakePlayer());
+
+    const firstReading = store().toggle(
+      PREVIEW_MESSAGE_ID,
+      preview('en_male_angry')
+    );
+    await first.deliver();
+    const secondReading = store().toggle(
+      PREVIEW_MESSAGE_ID,
+      preview('en_female_whisper')
+    );
+    await flush();
+    expect(store().voice).toBe('en_female_whisper');
+    expect(store().phase).toBe('preparing');
+
+    await first.deliver();
+    await flush();
+    await flush();
+    await second.deliver();
+    const stopping = store().stop();
+    await second.deliver();
+    await Promise.all([stopping, firstReading, secondReading]);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the owner when a model is busy instead of doing nothing', async () => {
+    useLLMStore.setState({ isGenerating: true });
+    await store().toggle(PREVIEW_MESSAGE_ID, preview('en_male_angry'));
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
+    );
+  });
 });
 
 describe('reading with the chosen speed and quality', () => {

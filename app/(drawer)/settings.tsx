@@ -14,6 +14,7 @@ import EditIcon from '../../assets/icons/edit.svg';
 import InfoCircleIcon from '../../assets/icons/info-circle.svg';
 import BenchmarkIcon from '../../assets/icons/benchmark.svg';
 import DownloadIcon from '../../assets/icons/download.svg';
+import VolumeIcon from '../../assets/icons/volume.svg';
 import TrashIcon from '../../assets/icons/trash.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -149,6 +150,11 @@ const SettingsScreen = () => {
             options={QUALITY_OPTIONS}
             value={readAloudQuality}
             onValueChange={setReadAloudQuality}
+          />
+          <SettingsRow
+            label="Voices"
+            icon={<VolumeIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={() => navigation.push('/read-aloud-voices')}
           />
         </SettingsSection>
         <SettingsSection title="Data controls">

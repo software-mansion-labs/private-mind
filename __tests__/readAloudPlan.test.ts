@@ -93,3 +93,32 @@ describe('isReadAloudLanguage', () => {
     }
   });
 });
+
+describe('readAloudPlanFor with chosen voices', () => {
+  const english =
+    'The weather today is sunny and the temperature will be warm.';
+
+  it('speaks with the voice chosen for the language', () => {
+    expect(
+      readAloudPlanFor(answer(english), { en: 'en_male_narrator_2' })?.voice
+    ).toBe('en_male_narrator_2');
+  });
+
+  it('speaks with a custom voice when that is the choice', () => {
+    expect(
+      readAloudPlanFor(answer(english), { en: 'custom:abc123' })?.voice
+    ).toBe('custom:abc123');
+  });
+
+  it('keeps the default voice when the choice belongs to another language', () => {
+    expect(
+      readAloudPlanFor(answer(english), { en: 'de_male_standard' })?.voice
+    ).toBe(READ_ALOUD_VOICES.en);
+  });
+
+  it('keeps the default voice when the choice is not a voice at all', () => {
+    expect(readAloudPlanFor(answer(english), { en: 'nobody' })?.voice).toBe(
+      READ_ALOUD_VOICES.en
+    );
+  });
+});

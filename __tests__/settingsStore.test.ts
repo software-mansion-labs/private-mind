@@ -10,6 +10,7 @@ describe('useSettingsStore', () => {
       themePreference: 'system',
       readAloudSpeed: 1,
       readAloudQuality: 'balanced',
+      readAloudVoices: {},
     });
   });
 
@@ -89,5 +90,29 @@ describe('useSettingsStore', () => {
     );
     expect(stored.state.readAloudSpeed).toBe(2);
     expect(stored.state.readAloudQuality).toBe('best');
+  });
+
+  it('remembers one voice per language and forgets a removed one', () => {
+    const { setReadAloudVoice, forgetReadAloudVoice } =
+      useSettingsStore.getState();
+    setReadAloudVoice('en', 'custom:abc');
+    setReadAloudVoice('de', 'de_male_standard');
+    expect(useSettingsStore.getState().readAloudVoices).toEqual({
+      en: 'custom:abc',
+      de: 'de_male_standard',
+    });
+
+    forgetReadAloudVoice('custom:abc');
+    expect(useSettingsStore.getState().readAloudVoices).toEqual({
+      de: 'de_male_standard',
+    });
+  });
+
+  it('persists the voice choices', async () => {
+    useSettingsStore.getState().setReadAloudVoice('pl', 'pl_male_standard');
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('app-settings')) ?? '{}'
+    );
+    expect(stored.state.readAloudVoices).toEqual({ pl: 'pl_male_standard' });
   });
 });

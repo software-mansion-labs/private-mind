@@ -25,6 +25,8 @@ import {
 } from '../utils/storageSpace';
 import { useSettingsStore } from './settingsStore';
 import {
+  PREVIEW_MESSAGE_ID,
+  READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_MODEL_FILES_LABEL,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
   READ_ALOUD_QUALITY_STEPS,
@@ -45,6 +47,7 @@ export const readAloudBlockedByModel = (
 
 export interface ReadAloudStore {
   messageId: number | null;
+  voice: string | null;
   phase: ReadAloudPhase;
   downloadProgress: number;
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
@@ -63,6 +66,7 @@ interface Session {
 
 const IDLE_STATE = {
   messageId: null,
+  voice: null,
   phase: 'idle' as ReadAloudPhase,
   downloadProgress: 0,
 };
@@ -150,7 +154,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
     const { readAloudSpeed, readAloudQuality } = useSettingsStore.getState();
     let announced = false;
     for await (const chunk of session.module.synthesize(text, {
-      voice,
+      voice: voice as ReverbDefaultVoiceName,
       language,
       speed: readAloudSpeed,
       sampling: { steps: READ_ALOUD_QUALITY_STEPS[readAloudQuality] },
@@ -221,12 +225,19 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
 
     toggle: async (messageId, plan) => {
       const speaking = current;
-      if (speaking?.messageId === messageId) {
+      const isSameReading =
+        speaking?.messageId === messageId &&
+        (messageId !== PREVIEW_MESSAGE_ID ||
+          speaking.plan.voice === plan.voice);
+      if (speaking && isSameReading) {
         await cancel(speaking);
         return;
       }
       if (speaking) cancel(speaking);
-      if (readAloudBlockedByModel(useLLMStore.getState())) return;
+      if (readAloudBlockedByModel(useLLMStore.getState())) {
+        Toast.show({ type: 'defaultToast', text1: READ_ALOUD_BUSY_MESSAGE });
+        return;
+      }
 
       const previous = windingDown;
       const session: Session = {
@@ -239,7 +250,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
         audioClaim: useSTTStore.getState().claimAudioSession(),
       };
       current = session;
-      set({ messageId, phase: 'preparing', downloadProgress: 0 });
+      set({
+        messageId,
+        voice: plan.voice,
+        phase: 'preparing',
+        downloadProgress: 0,
+      });
 
       windingDown = previous.then(() => {
         if (session.cancelled) return;

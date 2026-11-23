@@ -4,6 +4,7 @@ import {
   type ReverbDefaultVoiceName,
   type ReverbTtsModel,
 } from 'react-native-executorch';
+import { isPresetVoice } from './readAloudVoices';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
 import { ensureStorageFor } from './storageSpace';
@@ -22,8 +23,6 @@ const BACKBONE_BYTES_BY_FILE: Record<string, number> = {
   'reverb_xnnpack_8da8w.pte': 326 * MEGABYTE,
 };
 
-const FILE_COUNT = 4;
-
 const remoteModel = (): ReverbTtsModel<ReverbDefaultVoiceName> =>
   models.textToSpeech.REVERB.DEFAULT;
 
@@ -33,14 +32,11 @@ const lastSegment = (source: string): string =>
 export const fileNameOnDisk = (source: string): string =>
   source.replace(/^https?:\/\//, '').replace(/[^a-zA-Z0-9._-]/g, '_');
 
-export const readAloudSources = (voice: ReverbDefaultVoiceName): string[] => {
+export const readAloudSources = (voice: string): string[] => {
   const { modelPaths, tokenizerPath, voices } = remoteModel();
-  return [
-    modelPaths.backbone,
-    modelPaths.codecDecoder,
-    tokenizerPath,
-    voices![voice],
-  ];
+  const sources = [modelPaths.backbone, modelPaths.codecDecoder, tokenizerPath];
+  if (isPresetVoice(voice)) sources.push(voices![voice]);
+  return sources;
 };
 
 export const readAloudDownloadBytes = (): number => {
@@ -53,7 +49,7 @@ export const readAloudDownloadBytes = (): number => {
 };
 
 export const isReadAloudDownloaded = async (
-  voice: ReverbDefaultVoiceName
+  voice: string
 ): Promise<boolean> => {
   try {
     const files = await ExpoResourceFetcher.listDownloadedFiles();
@@ -66,30 +62,32 @@ export const isReadAloudDownloaded = async (
 };
 
 export const localReadAloudModel = async (
-  voice: ReverbDefaultVoiceName,
+  voice: string,
   onProgress: (progress: number) => void
 ): Promise<ReverbTtsModel<ReverbDefaultVoiceName>> => {
   if (!(await isReadAloudDownloaded(voice))) {
     ensureStorageFor(readAloudDownloadBytes());
   }
-  const paths = await ResourceFetcher.fetch(
-    onProgress,
-    ...readAloudSources(voice)
-  );
-  if (!paths || paths.length < FILE_COUNT) {
+  const sources = readAloudSources(voice);
+  const paths = await ResourceFetcher.fetch(onProgress, ...sources);
+  if (!paths || paths.length < sources.length) {
     throw new Error('The read-aloud model download did not finish.');
   }
   const [backbone, codecDecoder, tokenizerPath, voicePath] =
     paths.map(toLocalPath);
-  return {
+  const model: ReverbTtsModel<ReverbDefaultVoiceName> = {
     name: 'reverb',
     modelPaths: { backbone: backbone!, codecDecoder: codecDecoder! },
     tokenizerPath: tokenizerPath!,
-    voices: { [voice]: voicePath! } as Record<ReverbDefaultVoiceName, string>,
+  };
+  if (!voicePath) return model;
+  return {
+    ...model,
+    voices: { [voice]: voicePath } as Record<ReverbDefaultVoiceName, string>,
   };
 };
 
 export const cancelReadAloudFetch = (
-  voice: ReverbDefaultVoiceName,
+  voice: string,
   isStillFetching: () => boolean
 ) => cancelFetchingSources(readAloudSources(voice), isStillFetching);

@@ -1,7 +1,4 @@
-import type {
-  ReverbDefaultVoiceName,
-  ReverbLanguage,
-} from 'react-native-executorch';
+import type { ReverbLanguage } from 'react-native-executorch';
 import {
   LANGUAGE_SAMPLE_CHARACTERS,
   MAX_STRAY_SCRIPT_SHARE,
@@ -9,13 +6,14 @@ import {
   READ_ALOUD_VOICES,
 } from '../constants/read-aloud';
 import type { Message } from '../database/chatRepository';
+import { chosenVoiceKey, type VoiceChoices } from './readAloudVoices';
 import { detectQuestionLanguage } from './questionLanguage';
 import { cleanForSpeech } from './speechText';
 
 export interface ReadAloudPlan {
   text: string;
   language: ReverbLanguage;
-  voice: ReverbDefaultVoiceName;
+  voice: string;
 }
 
 export const isReadAloudLanguage = (code: string): code is ReverbLanguage =>
@@ -55,7 +53,8 @@ const withoutStrayScripts = (text: string): string | null => {
 };
 
 export const readAloudPlanFor = (
-  message: Pick<Message, 'role' | 'content'>
+  message: Pick<Message, 'role' | 'content'>,
+  voiceChoices: VoiceChoices = {}
 ): ReadAloudPlan | null => {
   if (message.role !== 'assistant') return null;
 
@@ -70,6 +69,6 @@ export const readAloudPlanFor = (
   return {
     text,
     language: detected.code,
-    voice: READ_ALOUD_VOICES[detected.code],
+    voice: chosenVoiceKey(detected.code, voiceChoices),
   };
 };

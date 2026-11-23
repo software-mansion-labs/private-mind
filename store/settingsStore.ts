@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
+import type { ReverbLanguage } from 'react-native-executorch';
 import {
   DEFAULT_READ_ALOUD_QUALITY,
   DEFAULT_READ_ALOUD_SPEED,
@@ -25,6 +26,9 @@ export interface SettingsStore {
   setReadAloudSpeed: (speed: number) => void;
   readAloudQuality: ReadAloudQuality;
   setReadAloudQuality: (quality: ReadAloudQuality) => void;
+  readAloudVoices: Partial<Record<ReverbLanguage, string>>;
+  setReadAloudVoice: (language: ReverbLanguage, voice: string) => void;
+  forgetReadAloudVoice: (voice: string) => void;
   hasHydrated: boolean;
 }
 
@@ -54,6 +58,19 @@ export const useSettingsStore = create<SettingsStore>()(
       setReadAloudQuality: (readAloudQuality) => {
         if (isReadAloudQuality(readAloudQuality)) set({ readAloudQuality });
       },
+      readAloudVoices: {},
+      setReadAloudVoice: (language, voice) =>
+        set((state) => ({
+          readAloudVoices: { ...state.readAloudVoices, [language]: voice },
+        })),
+      forgetReadAloudVoice: (voice) =>
+        set((state) => ({
+          readAloudVoices: Object.fromEntries(
+            Object.entries(state.readAloudVoices).filter(
+              ([, chosen]) => chosen !== voice
+            )
+          ),
+        })),
       hasHydrated: false,
     }),
     {
@@ -66,6 +83,7 @@ export const useSettingsStore = create<SettingsStore>()(
         themePreference: state.themePreference,
         readAloudSpeed: state.readAloudSpeed,
         readAloudQuality: state.readAloudQuality,
+        readAloudVoices: state.readAloudVoices,
       }),
       onRehydrateStorage: () => () => {
         useSettingsStore.setState({ hasHydrated: true });

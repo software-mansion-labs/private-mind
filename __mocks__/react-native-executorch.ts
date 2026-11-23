@@ -108,12 +108,21 @@ const whisperVariant = (backend: string) => ({
 const REVERB_ROOT = 'https://huggingface.co/mock/Reverb-TTS';
 const REVERB_VOICES = [
   'de_female_standard',
+  'de_male_standard',
   'en_female_narrator',
+  'en_female_whisper',
+  'en_male_angry',
+  'en_male_narrator_1',
+  'en_male_narrator_2',
   'es_male_standard_1',
+  'es_male_standard_2',
   'fr_female_standard',
+  'fr_male_standard',
+  'it_male_expressive',
   'it_male_standard',
   'pl_male_standard',
   'pt_female_standard',
+  'pt_male_standard',
 ].reduce(
   (voices, name) => ({
     ...voices,
