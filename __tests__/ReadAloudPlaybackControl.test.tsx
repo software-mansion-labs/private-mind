@@ -63,43 +63,43 @@ beforeEach(() => {
 describe('ReadAloudPlaybackControl', () => {
   it('is hidden and takes no touches when nothing is being read', () => {
     renderControl();
-    expect(screen.queryByLabelText('Pause reading')).toBeNull();
+    expect(screen.queryByLabelText('Pause')).toBeNull();
     expect(shell().props.pointerEvents).toBe('none');
   });
 
   it('is hidden while a message of another chat is being read', () => {
     setStore({ messageId: 99, phase: 'speaking' });
     renderControl();
-    expect(screen.queryByLabelText('Pause reading')).toBeNull();
+    expect(screen.queryByLabelText('Pause')).toBeNull();
     expect(shell().props.pointerEvents).toBe('none');
   });
 
   it('is hidden for a voice preview from Settings', () => {
     setStore({ messageId: READ_ALOUD_PREVIEW_SLOT, phase: 'speaking' });
     renderControl();
-    expect(screen.queryByLabelText('Pause reading')).toBeNull();
+    expect(screen.queryByLabelText('Pause')).toBeNull();
   });
 
   it('offers pause and stop while speaking', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
-    expect(screen.getByLabelText('Pause reading')).toBeTruthy();
-    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
+    expect(screen.getByLabelText('Pause')).toBeTruthy();
+    expect(screen.getByLabelText('Stop')).toBeTruthy();
     expect(shell().props.pointerEvents).toBe('box-none');
   });
 
   it('offers resume while paused', () => {
     setStore({ messageId: 5, phase: 'paused' });
     renderControl();
-    expect(screen.getByLabelText('Resume reading')).toBeTruthy();
-    expect(screen.queryByLabelText('Pause reading')).toBeNull();
+    expect(screen.getByLabelText('Resume')).toBeTruthy();
+    expect(screen.queryByLabelText('Pause')).toBeNull();
   });
 
   it('shows the download percentage with the speaker and a spinner while downloading', () => {
     setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
     renderControl();
     expect(screen.getByText('Downloading voice 42%')).toBeTruthy();
-    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
+    expect(screen.getByLabelText('Stop')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Downloading voice'));
     expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
   });
@@ -138,7 +138,7 @@ describe('ReadAloudPlaybackControl', () => {
     ).mockReturnValue(0.25);
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
-    expect(screen.getByText('Reading')).toBeTruthy();
+    expect(screen.getByText('Playing')).toBeTruthy();
     expect(
       screen.getByTestId('read-aloud-control-progress').props.style
     ).toEqual(
@@ -152,8 +152,8 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.getByText('Preparing more…')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Preparing more speech'));
     expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('Pause reading')).toBeNull();
-    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
+    expect(screen.queryByLabelText('Pause')).toBeNull();
+    expect(screen.getByLabelText('Stop')).toBeTruthy();
   });
 
   it('says paused while paused', () => {
@@ -206,28 +206,28 @@ describe('ReadAloudPlaybackControl', () => {
   it('stops while buffering', () => {
     setStore({ messageId: 5, phase: 'buffering' });
     renderControl();
-    fireEvent.press(screen.getByLabelText('Stop reading'));
+    fireEvent.press(screen.getByLabelText('Stop'));
     expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
   });
 
   it('pauses when the pause button is pressed', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
-    fireEvent.press(screen.getByLabelText('Pause reading'));
+    fireEvent.press(screen.getByLabelText('Pause'));
     expect(useReadAloudStore.getState().pause).toHaveBeenCalledTimes(1);
   });
 
   it('resumes when the resume button is pressed', () => {
     setStore({ messageId: 5, phase: 'paused' });
     renderControl();
-    fireEvent.press(screen.getByLabelText('Resume reading'));
+    fireEvent.press(screen.getByLabelText('Resume'));
     expect(useReadAloudStore.getState().resume).toHaveBeenCalledTimes(1);
   });
 
   it('stops when the close button is pressed', () => {
     setStore({ messageId: 5, phase: 'paused' });
     renderControl('bottom');
-    fireEvent.press(screen.getByLabelText('Stop reading'));
+    fireEvent.press(screen.getByLabelText('Stop'));
     expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
   });
 

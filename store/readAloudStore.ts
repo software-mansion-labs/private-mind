@@ -86,7 +86,7 @@ export interface ReadAloudRecording {
 }
 
 export const READ_ALOUD_FAILED_MESSAGE =
-  'Could not read this answer aloud. Try again.';
+  'Could not play this answer. Try again.';
 
 export const readAloudBlockedByModel = (
   llm: ReturnType<typeof useLLMStore.getState>

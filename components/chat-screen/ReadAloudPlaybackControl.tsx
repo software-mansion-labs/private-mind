@@ -68,11 +68,11 @@ type MainAction = 'spinner' | 'pause' | 'play' | 'replay';
 type ProgressSource = 'download' | 'synthesis' | 'playback' | 'none';
 
 const STATUS_TEXT: Record<ReadAloudPhase, (percent: number) => string> = {
-  idle: () => 'Reading',
+  idle: () => 'Playing',
   downloading: (percent) => `Downloading voice ${percent}%`,
   preparing: () => 'Getting ready…',
   synthesizing: (percent) => `Preparing audio ${percent}%`,
-  speaking: () => 'Reading',
+  speaking: () => 'Playing',
   buffering: () => 'Preparing more…',
   paused: () => 'Paused',
   finished: () => 'Listen again',
@@ -96,24 +96,24 @@ const ACTION_ICONS = {
 };
 
 const MAIN_LABELS: Record<ReadAloudPhase, string> = {
-  idle: 'Pause reading',
+  idle: 'Pause',
   downloading: 'Downloading voice',
   preparing: 'Getting ready',
   synthesizing: 'Preparing audio',
-  speaking: 'Pause reading',
+  speaking: 'Pause',
   buffering: 'Preparing more speech',
-  paused: 'Resume reading',
+  paused: 'Resume',
   finished: 'Listen again',
 };
 
 const CLOSE_LABELS: Record<ReadAloudPhase, string> = {
-  idle: 'Stop reading',
-  downloading: 'Stop reading',
-  preparing: 'Stop reading',
-  synthesizing: 'Stop reading',
-  speaking: 'Stop reading',
-  buffering: 'Stop reading',
-  paused: 'Stop reading',
+  idle: 'Stop',
+  downloading: 'Stop',
+  preparing: 'Stop',
+  synthesizing: 'Stop',
+  speaking: 'Stop',
+  buffering: 'Stop',
+  paused: 'Stop',
   finished: 'Close',
 };
 

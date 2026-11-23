@@ -45,7 +45,7 @@ export default function ReadAloudButton({
       disabled={isBeingRead}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={isBeingRead ? 'Reading aloud' : 'Read aloud'}
+      accessibilityLabel={isBeingRead ? 'Playing' : 'Listen'}
       accessibilityState={{ disabled: isBeingRead }}
       testID="read-aloud-button"
     >

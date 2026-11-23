@@ -118,9 +118,9 @@ const SettingsScreen = () => {
           />
         </SettingsSection>
         {readAloudSupported && (
-          <SettingsSection title="Read aloud">
+          <SettingsSection title="Listen to answers">
             <SettingsRow
-              label="Read aloud"
+              label="Listen to answers"
               icon={
                 <VolumeIcon width={20} height={20} style={styles.rowIcon} />
               }

@@ -140,7 +140,7 @@ export default function ReadAloudSettingsScreen() {
     const confirmed = await confirm({
       title: 'Remove the voice model?',
       message:
-        'Reading aloud downloads it again when needed. Voices you created are kept.',
+        'Listening downloads it again when needed. Voices you created are kept.',
       confirmLabel: 'Remove',
     });
     if (!confirmed) return;
@@ -211,8 +211,8 @@ export default function ReadAloudSettingsScreen() {
             />
           )}
           <SettingsToggleRow
-            label="Read new answers automatically"
-            description="A finished answer in the open chat starts reading by itself."
+            label="Play new answers automatically"
+            description="A finished answer in the open chat starts playing by itself."
             value={readAloudAuto}
             onValueChange={setReadAloudAuto}
           />
@@ -238,7 +238,7 @@ export default function ReadAloudSettingsScreen() {
           />
         </SettingsSection>
       </ScrollView>
-      <GlassScreenHeader title="Read aloud" onBack={handleBack} />
+      <GlassScreenHeader title="Listen to answers" onBack={handleBack} />
       {ConfirmElement}
     </View>
   );

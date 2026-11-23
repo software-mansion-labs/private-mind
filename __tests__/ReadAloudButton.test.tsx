@@ -41,7 +41,7 @@ beforeEach(() => {
 describe('ReadAloudButton', () => {
   it('offers to read the answer when idle and starts it on press', () => {
     render(<ReadAloudButton messageId={5} plan={PLAN} />);
-    fireEvent.press(screen.getByLabelText('Read aloud'));
+    fireEvent.press(screen.getByLabelText('Listen'));
     expect(useReadAloudStore.getState().toggle).toHaveBeenCalledWith(5, PLAN);
   });
 
@@ -58,9 +58,9 @@ describe('ReadAloudButton', () => {
       setStore({ messageId: 5, phase });
       (useReadAloudStore.getState().toggle as jest.Mock).mockClear();
       render(<ReadAloudButton messageId={5} plan={PLAN} />);
-      fireEvent.press(screen.getByLabelText('Reading aloud'));
+      fireEvent.press(screen.getByLabelText('Playing'));
       expect(useReadAloudStore.getState().toggle).not.toHaveBeenCalled();
-      expect(screen.queryByLabelText('Stop reading')).toBeNull();
+      expect(screen.queryByLabelText('Stop')).toBeNull();
     }
   );
 
@@ -68,13 +68,13 @@ describe('ReadAloudButton', () => {
     setStore({ messageId: 5, phase: 'finished' });
     (useReadAloudStore.getState().toggle as jest.Mock).mockClear();
     render(<ReadAloudButton messageId={5} plan={PLAN} />);
-    fireEvent.press(screen.getByLabelText('Read aloud'));
+    fireEvent.press(screen.getByLabelText('Listen'));
     expect(useReadAloudStore.getState().toggle).toHaveBeenCalledWith(5, PLAN);
   });
 
   it('stays idle on a message that is not the one being read', () => {
     setStore({ messageId: 9, phase: 'speaking' });
     render(<ReadAloudButton messageId={5} plan={PLAN} />);
-    expect(screen.getByLabelText('Read aloud')).toBeTruthy();
+    expect(screen.getByLabelText('Listen')).toBeTruthy();
   });
 });

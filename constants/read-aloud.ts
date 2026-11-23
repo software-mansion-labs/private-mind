@@ -19,7 +19,7 @@ export const LANGUAGE_SAMPLE_CHARACTERS = 600;
 export const MAX_STRAY_SCRIPT_SHARE = 0.1;
 export const MIN_SPOKEN_CHARACTERS = 2;
 export const PLAYBACK_START_TIMEOUT_MS = 30_000;
-export const READ_ALOUD_MODEL_FILES_LABEL = 'Read aloud';
+export const READ_ALOUD_MODEL_FILES_LABEL = 'Voice';
 export const READ_ALOUD_PROGRESS_INTERVAL_MS = 250;
 export const OPENER_MAX_CHARACTERS = 90;
 export const OPENER_MIN_CLAUSE_CHARACTERS = 30;
@@ -44,7 +44,7 @@ export type ReadAloudQualityChoice = ReadAloudQuality | 'auto';
 export const DEFAULT_READ_ALOUD_QUALITY: ReadAloudQualityChoice = 'auto';
 export type ReadAloudBackend = 'gpu' | 'cpu';
 export const READ_ALOUD_ENGINE_TRIAL_MESSAGE =
-  'Trying a different speech engine to make reading faster.';
+  'Trying a different speech engine to make listening faster.';
 
 export const isReadAloudSpeed = (value: unknown): value is number =>
   READ_ALOUD_SPEEDS.some((speed) => speed === value);
@@ -91,7 +91,7 @@ export const READ_ALOUD_PREVIEW_SENTENCES: Record<ReverbLanguage, string> = {
 export const CUSTOM_VOICE_KEY_PREFIX = 'custom:';
 export const READ_ALOUD_PREVIEW_SLOT = -1;
 export const READ_ALOUD_DICTATING_MESSAGE =
-  'Finish dictating before reading aloud.';
+  'Finish dictating before listening.';
 export const READ_ALOUD_BUSY_MESSAGE =
   'Wait until the model has finished, then try again.';
 
@@ -118,9 +118,9 @@ export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
 export const STREAMING_MAX_REAL_TIME_FACTOR = 0.8;
 export const READ_ALOUD_MAX_REAL_TIME_FACTOR = 1.5;
 export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
-  'Reading aloud is slow on this phone. Answers are prepared before they play.';
+  'Listening is slow on this phone. Answers are prepared before they play.';
 export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =
-  'Reading aloud is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
+  'Listening is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
 
 const BYTES_PER_GB = 1024 * 1024 * 1024;
 export const READ_ALOUD_MIN_RAM_BYTES_IOS = 6 * BYTES_PER_GB;
