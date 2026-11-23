@@ -165,3 +165,9 @@ export const REVERB_PAUSE_SECONDS: Record<string, number> = {
   '-': 0.2,
 };
 export const PLAYBACK_FRACTION_CAP_BEFORE_END = 0.98;
+
+export const CUSTOM_VOICE_FORMAT_VERSION = 1;
+export const VOICE_CODE_LIMIT = 1024;
+export const VOICE_CLIP_MIN_RMS = 0.005;
+export const VOICE_FILE_MAX_BYTES = 30 * 1024 * 1024;
+export const CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH = 500;

@@ -1,6 +1,7 @@
 import {
   MAX_VOICE_CLIP_SECONDS,
   MIN_VOICE_CLIP_SECONDS,
+  VOICE_CLIP_MIN_RMS,
   VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
 
@@ -12,6 +13,9 @@ export interface RawAudio {
 export const VOICE_CLIP_TOO_SHORT_MESSAGE = `The audio must last at least ${MIN_VOICE_CLIP_SECONDS} second.`;
 export const VOICE_CLIP_EMPTY_MESSAGE = 'The audio has no sound to use.';
 
+export const VOICE_CLIP_SILENT_MESSAGE =
+  'The audio is silent or too quiet. Record closer to the microphone, or choose another file.';
+
 export class VoiceClipError extends Error {
   constructor(message: string) {
     super(message);
@@ -21,6 +25,13 @@ export class VoiceClipError extends Error {
 
 export const clipSeconds = (samples: Float32Array): number =>
   samples.length / VOICE_SAMPLE_RATE;
+
+export const rmsOf = (samples: Float32Array): number => {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return Math.sqrt(sum / samples.length);
+};
 
 export const downmixToMono = (channels: Float32Array[]): Float32Array => {
   const [first, ...rest] = channels;
@@ -67,5 +78,9 @@ export const prepareVoiceClip = ({
   if (clipSeconds(mono) < MIN_VOICE_CLIP_SECONDS) {
     throw new VoiceClipError(VOICE_CLIP_TOO_SHORT_MESSAGE);
   }
-  return mono.slice(0, MAX_VOICE_CLIP_SECONDS * VOICE_SAMPLE_RATE);
+  const kept = mono.slice(0, MAX_VOICE_CLIP_SECONDS * VOICE_SAMPLE_RATE);
+  if (rmsOf(kept) < VOICE_CLIP_MIN_RMS) {
+    throw new VoiceClipError(VOICE_CLIP_SILENT_MESSAGE);
+  }
+  return kept;
 };

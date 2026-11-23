@@ -70,4 +70,24 @@ describe('saved custom voices', () => {
       { id: 'a', name: 'Amy', language: 'en' },
     ]);
   });
+
+  it('lists and deletes a voice whose file name differs from its inner id', async () => {
+    await saveCustomVoice(
+      { id: 'inner', name: 'Amy', language: 'en' },
+      voice('en')
+    );
+    const json = writtenFiles.get(
+      'file:///documents/read-aloud-voices/inner.json'
+    )!;
+    writtenFiles.delete('file:///documents/read-aloud-voices/inner.json');
+    existingFiles.delete('file:///documents/read-aloud-voices/inner.json');
+    writtenFiles.set('file:///documents/read-aloud-voices/renamed.json', json);
+    existingFiles.add('file:///documents/read-aloud-voices/renamed.json');
+
+    const listed = await listCustomVoices();
+    expect(listed).toEqual([{ id: 'renamed', name: 'Amy', language: 'en' }]);
+
+    deleteCustomVoice(listed[0]!.id);
+    expect(await listCustomVoices()).toEqual([]);
+  });
 });

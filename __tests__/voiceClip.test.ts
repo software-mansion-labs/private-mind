@@ -4,6 +4,7 @@ import {
   prepareVoiceClip,
   resampleLinear,
   VOICE_CLIP_EMPTY_MESSAGE,
+  VOICE_CLIP_SILENT_MESSAGE,
   VOICE_CLIP_TOO_SHORT_MESSAGE,
 } from '../utils/voiceClip';
 
@@ -87,5 +88,29 @@ describe('prepareVoiceClip', () => {
     expect(() =>
       prepareVoiceClip({ channels: [], sampleRate: 24_000 })
     ).toThrow(VOICE_CLIP_EMPTY_MESSAGE);
+  });
+
+  it('rejects a silent clip', () => {
+    expect(() =>
+      prepareVoiceClip({ channels: [tone(3, 24_000, 0)], sampleRate: 24_000 })
+    ).toThrow(VOICE_CLIP_SILENT_MESSAGE);
+  });
+
+  it('rejects a clip that is only faint noise', () => {
+    expect(() =>
+      prepareVoiceClip({
+        channels: [tone(3, 24_000, 0.001)],
+        sampleRate: 24_000,
+      })
+    ).toThrow(VOICE_CLIP_SILENT_MESSAGE);
+  });
+
+  it('accepts quiet but real speech levels', () => {
+    expect(
+      prepareVoiceClip({
+        channels: [tone(3, 24_000, 0.02)],
+        sampleRate: 24_000,
+      })
+    ).toHaveLength(72_000);
   });
 });
