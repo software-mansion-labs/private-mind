@@ -318,9 +318,6 @@ const MessageItem = memo(
               onPress={() => onCopy?.(message)}
             />
           )}
-          {readAloudPlan && (
-            <ReadAloudButton messageId={message.id} plan={readAloudPlan} />
-          )}
           {showActions && showForkAction && (
             <MessageActionButton
               label="Fork"
@@ -347,6 +344,9 @@ const MessageItem = memo(
               />
               <Text style={styles.sourcesButtonLabel}>Sources</Text>
             </Pressable>
+          )}
+          {readAloudPlan && (
+            <ReadAloudButton messageId={message.id} plan={readAloudPlan} />
           )}
         </View>
       ) : null;
