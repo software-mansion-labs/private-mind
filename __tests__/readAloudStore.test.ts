@@ -21,6 +21,7 @@ import {
   localReadAloudModel,
 } from '../utils/readAloudModelFiles';
 import type { ReadAloudPlan } from '../utils/readAloudPlan';
+import { loadVoiceReference } from '../utils/readAloudVoiceReference';
 
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -54,6 +55,10 @@ jest.mock('../store/modelStore', () => ({
   pauseModelDownloadsWhile: jest.fn(async (work: () => Promise<unknown>) =>
     work()
   ),
+}));
+
+jest.mock('../utils/readAloudVoiceReference', () => ({
+  loadVoiceReference: jest.fn(async () => null),
 }));
 
 jest.mock('../utils/pcmPlayer', () => ({ createPcmPlayer: jest.fn() }));
@@ -1314,6 +1319,188 @@ describe('replaying a finished reading', () => {
     player.elapsedSeconds = jest.fn(() => 0.5);
     expect(store().getPlaybackFraction()).toBeCloseTo(0.5, 5);
     player.finishPlayback();
+    await replaying;
+  });
+});
+
+describe('the playback total', () => {
+  const REFERENCE = {
+    transcript:
+      'This is the reference clip transcript of the voice which says some words aloud.',
+    frames: 150,
+    speechFrames: 120,
+  };
+  const LONG_REFERENCE = { transcript: 'Hi.', frames: 500, speechFrames: 500 };
+  const CONFIG = 'ios:balanced';
+  const THREE_CHUNKS = (index: number, duration: number): ChunkMeta => ({
+    chunkIndex: index,
+    totalChunks: 3,
+    duration,
+  });
+
+  const start = (factor: number | undefined, reference = REFERENCE) => {
+    (loadVoiceReference as jest.Mock).mockResolvedValue(reference);
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: factor === undefined ? {} : { [CONFIG]: factor },
+    });
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    return { run, player, reading };
+  };
+
+  const playedTo = (player: ReturnType<typeof fakePlayer>, seconds: number) => {
+    player.elapsedSeconds = jest.fn(() => seconds);
+    return store().getPlaybackFraction();
+  };
+
+  const streamThrough = async (durations: number[], reference = REFERENCE) => {
+    const { run, player, reading } = start(0.3, reference);
+    await flush();
+    await flush();
+    const estimate = store().totalSeconds;
+    const fractions: number[] = [];
+    let produced = 0;
+    for (const [index, duration] of durations.entries()) {
+      await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(index, duration));
+      produced += duration;
+      fractions.push(playedTo(player, produced * 0.5));
+    }
+    await run.end();
+    fractions.push(playedTo(player, produced * 0.9));
+    fractions.push(playedTo(player, produced));
+    player.finishPlayback();
+    await reading;
+    return { estimate, fractions, produced };
+  };
+
+  it('is set from the voice before any audio exists and stays until the chunks are all in', async () => {
+    const { run, player, reading } = start(0.3);
+    await flush();
+    await flush();
+    const estimate = store().totalSeconds;
+    expect(estimate).toBeCloseTo(1.615, 3);
+    expect(player.enqueue).not.toHaveBeenCalled();
+
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(0, 5));
+    expect(store().totalSeconds).toBe(estimate);
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(1, 5));
+    expect(store().totalSeconds).toBe(estimate);
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(2, 5));
+    await run.end();
+    expect(store().totalSeconds).toBe(15);
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('only moves forward and ends at one when the estimate was too short', async () => {
+    const { estimate, fractions, produced } = await streamThrough([5, 5, 5]);
+    expect(estimate).toBeLessThan(produced);
+    fractions.forEach((fraction, index) => {
+      if (index > 0) {
+        expect(fraction).toBeGreaterThanOrEqual(fractions[index - 1]!);
+      }
+      expect(fraction).toBeLessThanOrEqual(1);
+    });
+    expect(fractions[fractions.length - 1]).toBe(1);
+  });
+
+  it('only moves forward and ends at one when the estimate was too long', async () => {
+    const { estimate, fractions, produced } = await streamThrough(
+      [0.4, 0.4, 0.4],
+      LONG_REFERENCE
+    );
+    expect(estimate).toBeGreaterThan(produced);
+    fractions.forEach((fraction, index) => {
+      if (index > 0) {
+        expect(fraction).toBeGreaterThanOrEqual(fractions[index - 1]!);
+      }
+    });
+    expect(fractions[fractions.length - 1]).toBe(1);
+  });
+
+  it('never reaches the end before the last chunk exists', async () => {
+    const { run, player, reading } = start(0.3);
+    await flush();
+    await flush();
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(0, 5));
+    expect(playedTo(player, 100)).toBeLessThan(1);
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(1, 5));
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(2, 5));
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('uses the real total from the start when the audio is prepared first', async () => {
+    const { run, player, reading } = start(2);
+    await flush();
+    await flush();
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(0, 4));
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(1, 4));
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(2, 4));
+    await run.end();
+    expect(store().totalSeconds).toBe(12);
+    expect(player.enqueue).toHaveBeenCalledTimes(3);
+    expect(playedTo(player, 3)).toBeCloseTo(0.25, 5);
+    expect(playedTo(player, 12)).toBe(1);
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('knows no total without a voice reference and still never moves back', async () => {
+    (loadVoiceReference as jest.Mock).mockResolvedValue(null);
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 0.3 } });
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    await flush();
+    expect(store().totalSeconds).toBeNull();
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(0, 2));
+    const first = playedTo(player, 1);
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(1, 20));
+    expect(playedTo(player, 1.1)).toBeGreaterThanOrEqual(first);
+    await run.deliver(new Float32Array([0.1]), THREE_CHUNKS(2, 20));
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('is the cached real total when listening again', async () => {
+    (loadVoiceReference as jest.Mock).mockResolvedValue(REFERENCE);
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 0.3 } });
+    const run = fakeRun();
+    const first = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(first);
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(new Float32Array([0.1]), {
+      ...SINGLE_CHUNK,
+      duration: 6,
+    });
+    await run.end();
+    first.finishPlayback();
+    await reading;
+    expect(store().phase).toBe('finished');
+    expect(store().totalSeconds).toBe(6);
+
+    const second = fakePlayer();
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(second);
+    const replaying = store().replay();
+    await flush();
+    await flush();
+    expect(store().totalSeconds).toBe(6);
+    expect(playedTo(second, 3)).toBeCloseTo(0.5, 5);
+    second.finishPlayback();
     await replaying;
   });
 });

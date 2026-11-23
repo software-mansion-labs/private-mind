@@ -133,3 +133,19 @@ export const READ_ALOUD_MIN_RAM_BYTES_ANDROID = 6 * BYTES_PER_GB;
 export const READ_ALOUD_CACHE_MAX_SECONDS = 400;
 export const READ_ALOUD_PLAYBACK_POLL_MS = 250;
 export const READ_ALOUD_MAX_PERCENT = 100;
+
+export const REVERB_ENDCUT_SECONDS = 0.2;
+export const REVERB_MIN_CHUNK_FRAMES = 10;
+export const REVERB_MAX_CHUNK_SECONDS = 20;
+export const REVERB_VOICE_CODEBOOKS = 8;
+export const REVERB_PAUSE_SECONDS: Record<string, number> = {
+  '.': 0.375,
+  '?': 0.5,
+  '!': 0.25,
+  ';': 0.4,
+  '...': 1,
+  ',': 0.13,
+  ':': 0.25,
+  '-': 0.2,
+};
+export const PLAYBACK_FRACTION_CAP_BEFORE_END = 0.98;

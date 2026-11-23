@@ -32,6 +32,9 @@ import {
   currentEffectiveReadAloud,
 } from '../utils/readAloudEffective';
 import { splitSpeechOpener } from '../utils/speechOpener';
+import { estimateSpeechSeconds } from '../utils/estimateSpeechSeconds';
+import { playbackFractionOf } from '../utils/readAloudProgress';
+import { loadVoiceReference } from '../utils/readAloudVoiceReference';
 import { isCreatingVoice } from '../utils/voiceCreationLock';
 import {
   cancelReadAloudFetch,
@@ -112,6 +115,7 @@ export interface ReadAloudStore {
   phase: ReadAloudPhase;
   downloadProgress: number;
   synthesisProgress: number;
+  totalSeconds: number | null;
   lastRealTimeFactor: number | null;
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   replay: () => Promise<void>;
@@ -135,6 +139,8 @@ interface Session {
   fed: number;
   sampleRate: number;
   seconds: number;
+  estimatedSeconds: number | null;
+  shownFraction: number;
   complete: boolean;
   playedToEnd: boolean;
   replayOf: ReadAloudRecording | null;
@@ -152,6 +158,7 @@ const IDLE_STATE = {
   phase: 'idle' as ReadAloudPhase,
   downloadProgress: 0,
   synthesisProgress: 0,
+  totalSeconds: null as number | null,
 };
 
 const MS_PER_SECOND = 1000;
@@ -206,6 +213,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     voice: kept.voice,
     phase: 'finished' as ReadAloudPhase,
     synthesisProgress: 1,
+    totalSeconds: kept.seconds,
   });
 
   const cancel = (
@@ -391,7 +399,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session.seconds = recorded.seconds;
     session.synthesisDone = true;
     session.complete = true;
-    set({ phase: 'speaking' });
+    set({ phase: 'speaking', totalSeconds: recorded.seconds });
     enqueuePending(session);
     await session.player?.finish();
     session.playedToEnd = !session.cancelled;
@@ -431,6 +439,16 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const { opener, rest } = splitSpeechOpener(text);
     const segments = rest ? [opener, rest] : [opener];
     const segmentLengths = segments.map((segment) => segment.length);
+    const reference = await loadVoiceReference(files, speaker);
+    if (session.cancelled) return;
+    if (reference) {
+      session.estimatedSeconds = estimateSpeechSeconds({
+        segments,
+        voice: reference,
+        speed: readAloudSpeed,
+      });
+      set({ totalSeconds: session.estimatedSeconds });
+    }
     const factorsByQuality = new Map<ReadAloudQuality, number[]>();
     const factors: number[] = [];
     let segmentQuality = session.quality;
@@ -506,6 +524,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session.synthesisDone = true;
     if (session.cancelled) return;
     session.complete = true;
+    set({ totalSeconds: session.seconds });
     const lastFactor = factors[factors.length - 1];
     if (lastFactor !== undefined) {
       console.log(
@@ -636,6 +655,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       fed: 0,
       sampleRate: 0,
       seconds: 0,
+      estimatedSeconds: null,
+      shownFraction: 0,
       complete: false,
       playedToEnd: false,
       replayOf,
@@ -653,6 +674,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       phase: 'preparing',
       downloadProgress: 0,
       synthesisProgress: 0,
+      totalSeconds: null,
     });
 
     windingDown = previous.then(() => {
@@ -690,8 +712,15 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
     getPlaybackFraction: () => {
       const session = current;
-      if (!session?.player || session.seconds <= 0) return 0;
-      return Math.min(1, session.player.elapsedSeconds() / session.seconds);
+      if (!session?.player) return 0;
+      session.shownFraction = playbackFractionOf({
+        elapsed: session.player.elapsedSeconds(),
+        estimatedSeconds: session.estimatedSeconds,
+        producedSeconds: session.seconds,
+        complete: session.complete,
+        previous: session.shownFraction,
+      });
+      return session.shownFraction;
     },
 
     pause: async () => {

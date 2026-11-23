@@ -95,6 +95,90 @@ export const SpeechToTextModule = {
 export const createWhisperSpeechToText = jest.fn();
 export const createReverbTextToSpeech = jest.fn();
 
+export const REVERB_FRAME_RATE = 25;
+
+const spokenWeight = (text: string): number => {
+  let weight = 0;
+  for (const char of text) {
+    if (/\p{Z}/u.test(char)) weight += 0.2;
+    else if (/\p{M}/u.test(char)) weight += 0;
+    else if (/[\p{P}\p{S}]/u.test(char)) weight += 0.5;
+    else if (/\p{N}/u.test(char)) weight += 3.5;
+    else weight += 1;
+  }
+  return weight;
+};
+
+const estimateTargetFrames = (
+  text: string,
+  referenceText: string,
+  referenceFrames: number
+): number => {
+  let frames =
+    (spokenWeight(text) / Math.max(spokenWeight(referenceText), 1)) *
+    referenceFrames;
+  if (frames < 50) frames = 50 * Math.pow(frames / 50, 1 / 3);
+  return Math.max(1, Math.floor(frames));
+};
+
+const CLOSERS = /["'”’»)\]}]+$/u;
+const EOS_PATTERN = /[.?!;…|।॥¿¡。．！？；]/;
+const PAUSE_PATTERN = /[,:\u2014\u00AB\u00BB、，：〜～]/;
+
+const splitAfter = (words: readonly string[], boundary: RegExp): string[][] => {
+  const runs: string[][] = [[]];
+  for (const word of words) {
+    runs[runs.length - 1]!.push(word);
+    if (boundary.test(word.replace(CLOSERS, '').slice(-1))) runs.push([]);
+  }
+  return runs.filter((run) => run.length > 0);
+};
+
+const partitionReverbText = (
+  text: string,
+  duration: (chunk: string) => number,
+  options?: { maxDuration?: number; fits?: (chunk: string) => boolean }
+): string[] => {
+  const maxDuration = options?.maxDuration ?? 20;
+  const fits = (words: readonly string[]): boolean => {
+    const chunk = words.join(' ');
+    return duration(chunk) <= maxDuration && (options?.fits?.(chunk) ?? true);
+  };
+  const boundaries = [EOS_PATTERN, PAUSE_PATTERN];
+  const queue = splitAfter(text.split(/\s+/).filter(Boolean), EOS_PATTERN).map(
+    (words) => ({ words, level: 0 })
+  );
+  const chunks: string[] = [];
+  let current: string[] = [];
+  while (queue.length > 0) {
+    const unit = queue.shift()!;
+    if (fits([...current, ...unit.words])) {
+      current = [...current, ...unit.words];
+    } else if (current.length > 0) {
+      chunks.push(current.join(' '));
+      current = [];
+      queue.unshift(unit);
+    } else if (unit.words.length === 1) {
+      chunks.push(unit.words[0]!);
+    } else {
+      let level = unit.level + 1;
+      let pieces =
+        level < boundaries.length
+          ? splitAfter(unit.words, boundaries[level]!)
+          : [];
+      if (pieces.length < 2) {
+        level = boundaries.length;
+        pieces = unit.words.map((word) => [word]);
+      }
+      queue.unshift(...pieces.map((words) => ({ words, level })));
+    }
+  }
+  if (current.length > 0) chunks.push(current.join(' '));
+  return chunks;
+};
+
+export const speech = { estimateTargetFrames, partitionReverbText };
+
 const whisperVariant = (backend: string) => ({
   modelPath: `https://huggingface.co/mock/whisper-tiny.en/${backend}/whisper.pte`,
   tokenizerPath: 'https://huggingface.co/mock/whisper-tiny.en/tokenizer.json',
