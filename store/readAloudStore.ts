@@ -19,22 +19,22 @@ import {
   customVoiceId,
 } from '../utils/readAloudVoices';
 import {
-  deliveryModeFor,
+  bufferSecondsNeededToStart,
+  canStartPlayback,
+  expectedChunkFactor,
   effectiveReadAloudQuality,
   isUsableFactor,
-  modeForOpenerFactor,
+  remainingChunkSeconds,
   readAloudConfigKey,
-  recordedSpeedClass,
   representativeFactor,
   synthesisFraction,
-  type DeliveryMode,
 } from '../utils/readAloudDelivery';
 import {
   blockAlternativeEngine,
   currentEffectiveReadAloud,
 } from '../utils/readAloudEffective';
 import { splitSpeechOpener } from '../utils/speechOpener';
-import { tryEstimateSpeechSeconds } from '../utils/estimateSpeechSeconds';
+import { tryEstimateChunkSeconds } from '../utils/estimateSpeechSeconds';
 import { isEngineFault } from '../utils/readAloudEngines';
 import { playbackFractionOf } from '../utils/readAloudProgress';
 import { loadVoiceReference } from '../utils/readAloudVoiceReference';
@@ -64,6 +64,7 @@ import {
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
   OPENER_MAX_REAL_TIME_FACTOR,
   MIN_CHUNKS_TO_RECORD_SPEED,
+  PROGRESS_CAP_BEFORE_START,
   AUDIO_INTERRUPTION_BEGAN,
   AUDIO_ROUTE_LOST_REASON,
   STREAMING_MAX_REAL_TIME_FACTOR,
@@ -171,6 +172,8 @@ const IDLE_STATE = {
 };
 
 const MS_PER_SECOND = 1000;
+
+const addSeconds = (total: number, seconds: number) => total + seconds;
 
 const waitAtMost = async (work: Promise<unknown>, limitMs: number) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -468,34 +471,22 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         : STREAMING_MAX_REAL_TIME_FACTOR;
     const mayLowerQuality =
       qualityChoice === 'auto' && session.quality === 'balanced';
-    let mode: DeliveryMode = deliveryModeFor(
-      readAloudSpeedByConfig[session.configKey],
-      recordedSpeedClass(
-        readAloudSpeedByConfig,
-        useSettingsStore.getState().readAloudSpeedClassByConfig,
-        session.configKey
-      )
-    );
-    if (mode === 'prepared') set({ phase: 'synthesizing' });
-
     const { opener, rest } = splitSpeechOpener(text);
     const segments = rest ? [opener, rest] : [opener];
     const segmentLengths = segments.map((segment) => segment.length);
     const reference = await loadVoiceReference(files, speaker);
     if (session.cancelled) return;
-    if (reference) {
-      session.estimatedSeconds = tryEstimateSpeechSeconds({
-        segments,
-        voice: reference,
-        speed,
-      });
-      if (session.estimatedSeconds !== null) {
-        set({ totalSeconds: session.estimatedSeconds });
-      }
+    const chunkEstimates = reference
+      ? tryEstimateChunkSeconds({ segments, voice: reference, speed })
+      : null;
+    if (chunkEstimates) {
+      session.estimatedSeconds = chunkEstimates.flat().reduce(addSeconds, 0);
+      set({ totalSeconds: session.estimatedSeconds });
     }
     const factorsByQuality = new Map<ReadAloudQuality, number[]>();
+    const readingFactors: number[] = [];
     let segmentQuality = session.quality;
-    let announced = false;
+    let playing = false;
     let progress = 0;
     for (const [segmentIndex, segment] of segments.entries()) {
       if (session.cancelled) return;
@@ -503,6 +494,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       const segmentFactors = factorsByQuality.get(segmentQuality) ?? [];
       factorsByQuality.set(segmentQuality, segmentFactors);
       let requestedAt = performance.now();
+      let segmentSeconds = 0;
       for await (const chunk of session.module.synthesize(segment, {
         voice: speaker,
         language,
@@ -512,37 +504,66 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         if (session.cancelled) break;
         const computeSeconds =
           (performance.now() - requestedAt) / MS_PER_SECOND;
-        let factor: number | null = null;
         const measured = computeSeconds / chunk.duration;
         if (chunk.duration > 0 && isUsableFactor(measured)) {
-          factor = measured;
-          segmentFactors.push(factor);
+          readingFactors.push(measured);
+          segmentFactors.push(measured);
         }
-        session.synthesisDone =
+        const isLastChunk =
           isLastSegment && chunk.chunkIndex + 1 >= chunk.totalChunks;
+        session.synthesisDone = isLastChunk;
         session.chunks.push(Float32Array.from(chunk.audio));
         session.sampleRate = chunk.sampleRate;
         session.seconds += chunk.duration;
-        progress = Math.max(
-          progress,
-          synthesisFraction(
-            segmentLengths,
-            segmentIndex,
-            chunk.chunkIndex,
-            chunk.totalChunks
-          )
-        );
-        set({ synthesisProgress: progress });
+        segmentSeconds += chunk.duration;
 
-        if (mode === 'undecided' && factor !== null) {
-          mode = modeForOpenerFactor(factor);
-          if (mode === 'prepared') set({ phase: 'synthesizing' });
-        }
-        if (mode === 'streaming') {
+        if (playing) {
           if (!(await startPlayback(session))) break;
-          if (!announced) {
-            announced = true;
-            set({ phase: 'speaking' });
+        } else {
+          const factor = expectedChunkFactor(
+            useSettingsStore.getState().readAloudSpeedByConfig[
+              session.configKey
+            ],
+            readingFactors
+          );
+          const remaining = chunkEstimates
+            ? remainingChunkSeconds(
+                chunkEstimates,
+                {
+                  segmentIndex,
+                  chunkIndex: chunk.chunkIndex,
+                  totalChunks: chunk.totalChunks,
+                },
+                segmentSeconds
+              )
+            : null;
+          const check =
+            factor === null
+              ? null
+              : {
+                  bufferedSeconds: session.seconds,
+                  remainingSeconds: remaining,
+                  factor,
+                };
+          if (isLastChunk || (check && canStartPlayback(check))) {
+            playing = true;
+            if (!(await startPlayback(session))) break;
+            set({ phase: 'speaking', synthesisProgress: 1 });
+          } else {
+            const needed = check ? bufferSecondsNeededToStart(check) : null;
+            const fraction = needed
+              ? session.seconds / needed
+              : synthesisFraction(
+                  segmentLengths,
+                  segmentIndex,
+                  chunk.chunkIndex,
+                  chunk.totalChunks
+                );
+            progress = Math.max(
+              progress,
+              Math.min(fraction, PROGRESS_CAP_BEFORE_START)
+            );
+            set({ phase: 'synthesizing', synthesisProgress: progress });
           }
         }
         requestedAt = performance.now();
@@ -564,7 +585,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session.complete = true;
     set({ totalSeconds: session.seconds });
     rememberSpeeds(session, factorsByQuality);
-    if (mode !== 'streaming') {
+    if (!playing) {
       if (!(await startPlayback(session))) return;
       set({ phase: 'speaking', synthesisProgress: 1 });
     }

@@ -36,10 +36,10 @@ export const pauseAfterChunk = (chunk: string): number => {
   return REVERB_PAUSE_SECONDS[mark] ?? 0;
 };
 
-const estimateSegmentSeconds = (
+const estimateSegmentChunks = (
   segment: string,
   { voice, speed }: Pick<SpeechEstimateInput, 'voice' | 'speed'>
-): number => {
+): number[] => {
   const paceFrames = Math.min(voice.speechFrames ?? voice.frames, voice.frames);
   const targetFrames = (chunk: string) =>
     speech.estimateTargetFrames(chunk, voice.transcript, paceFrames) / speed;
@@ -48,7 +48,7 @@ const estimateSegmentSeconds = (
     (chunk) => targetFrames(chunk) / REVERB_FRAME_RATE,
     { maxDuration: REVERB_MAX_CHUNK_SECONDS }
   );
-  return chunks.reduce((total, chunk) => {
+  return chunks.map((chunk) => {
     const frames = Math.max(
       roundHalfEven(targetFrames(chunk)),
       REVERB_MIN_CHUNK_FRAMES
@@ -57,24 +57,29 @@ const estimateSegmentSeconds = (
       0,
       frames / REVERB_FRAME_RATE - REVERB_ENDCUT_SECONDS
     );
-    return total + audio + pauseAfterChunk(chunk);
-  }, 0);
+    return audio + pauseAfterChunk(chunk);
+  });
 };
 
-export const estimateSpeechSeconds = (input: SpeechEstimateInput): number =>
-  input.segments
-    .filter((segment) => segment.trim().length > 0)
-    .reduce(
-      (total, segment) => total + estimateSegmentSeconds(segment, input),
-      0
-    );
+const sumOf = (values: number[]): number =>
+  values.reduce((total, value) => total + value, 0);
 
-export const tryEstimateSpeechSeconds = (
+export const estimateChunkSeconds = (input: SpeechEstimateInput): number[][] =>
+  input.segments.map((segment) =>
+    segment.trim().length > 0 ? estimateSegmentChunks(segment, input) : []
+  );
+
+export const estimateSpeechSeconds = (input: SpeechEstimateInput): number =>
+  sumOf(estimateChunkSeconds(input).map(sumOf));
+
+export const tryEstimateChunkSeconds = (
   input: SpeechEstimateInput
-): number | null => {
+): number[][] | null => {
   try {
-    const seconds = estimateSpeechSeconds(input);
-    return Number.isFinite(seconds) ? seconds : null;
+    const chunks = estimateChunkSeconds(input);
+    return chunks.every((segment) => segment.every(Number.isFinite))
+      ? chunks
+      : null;
   } catch {
     return null;
   }

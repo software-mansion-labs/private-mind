@@ -1,6 +1,6 @@
 import {
   GOOD_TO_SLOW_ABOVE_FACTOR,
-  OPENER_MAX_REAL_TIME_FACTOR,
+  PLAYBACK_START_SAFETY_MARGIN,
   READ_ALOUD_MAX_REAL_TIME_FACTOR,
   SLOW_TO_GOOD_BELOW_FACTOR,
   SLOW_TO_TOO_SLOW_ABOVE_FACTOR,
@@ -13,8 +13,6 @@ import {
   type ReadAloudQuality,
   type ReadAloudQualityChoice,
 } from '../constants/read-aloud';
-
-export type DeliveryMode = 'streaming' | 'prepared' | 'undecided';
 
 export const readAloudConfigKey = (
   os: string,
@@ -93,25 +91,8 @@ export const speedVerdictFor = (
 ): SpeedVerdict =>
   factor === undefined ? 'unknown' : classifySpeed(factor, previous);
 
-const speedClassMode = (speedClass: SpeedClass): DeliveryMode =>
-  speedClass === 'good' ? 'streaming' : 'prepared';
-
-export const modeForFactor = (factor: number): DeliveryMode =>
-  speedClassMode(plainSpeedClass(factor));
-
-export const modeForOpenerFactor = (factor: number): DeliveryMode =>
-  factor > OPENER_MAX_REAL_TIME_FACTOR ? 'prepared' : 'streaming';
-
 export const isUsableFactor = (factor: number): boolean =>
   Number.isFinite(factor) && factor >= 0;
-
-export const deliveryModeFor = (
-  storedFactor: number | undefined,
-  previous?: SpeedClass
-): DeliveryMode =>
-  storedFactor === undefined
-    ? 'undecided'
-    : speedClassMode(classifySpeed(storedFactor, previous));
 
 export const representativeFactor = (factors: number[]): number | null => {
   const measured = factors.length > 1 ? factors.slice(1) : factors;
@@ -272,3 +253,97 @@ export const areBothEnginesUnusable = (
   input.primary !== null &&
   (input.failed ?? []).includes(input.primary) &&
   (input.failed ?? []).includes(ALTERNATIVE_OF[input.primary]);
+
+export const expectedChunkFactor = (
+  stored: number | undefined,
+  observed: number[]
+): number | null => {
+  const later = observed.length > 1 ? representativeFactor(observed) : null;
+  const known = [stored, later].filter(
+    (factor): factor is number => factor !== undefined && factor !== null
+  );
+  if (known.length > 0) return Math.max(...known);
+  return observed[0] ?? null;
+};
+
+export interface StartCheckInput {
+  bufferedSeconds: number;
+  remainingSeconds: number[] | null;
+  factor: number;
+}
+
+export const canStartPlayback = ({
+  bufferedSeconds,
+  remainingSeconds,
+  factor,
+}: StartCheckInput): boolean => {
+  if (remainingSeconds === null) {
+    return PLAYBACK_START_SAFETY_MARGIN * factor <= 1;
+  }
+  let arrived = 0;
+  for (const seconds of remainingSeconds) {
+    const finishesAfter =
+      PLAYBACK_START_SAFETY_MARGIN * factor * (arrived + seconds);
+    if (finishesAfter > bufferedSeconds + arrived) return false;
+    arrived += seconds;
+  }
+  return true;
+};
+
+export const bufferSecondsNeededToStart = ({
+  bufferedSeconds,
+  remainingSeconds,
+  factor,
+}: StartCheckInput): number => {
+  if (remainingSeconds === null) return Number.POSITIVE_INFINITY;
+  let buffered = bufferedSeconds;
+  for (let arrived = 0; arrived < remainingSeconds.length; arrived += 1) {
+    const rest = remainingSeconds.slice(arrived);
+    if (
+      canStartPlayback({
+        bufferedSeconds: buffered,
+        remainingSeconds: rest,
+        factor,
+      })
+    ) {
+      return buffered;
+    }
+    buffered += remainingSeconds[arrived]!;
+  }
+  return buffered;
+};
+
+export interface ChunkPosition {
+  segmentIndex: number;
+  chunkIndex: number;
+  totalChunks: number;
+}
+
+const sumOfSeconds = (values: number[]): number =>
+  values.reduce((total, value) => total + value, 0);
+
+export const remainingChunkSeconds = (
+  estimates: number[][],
+  { segmentIndex, chunkIndex, totalChunks }: ChunkPosition,
+  producedInSegment: number
+): number[] => {
+  const estimated = estimates[segmentIndex] ?? [];
+  const left = totalChunks - chunkIndex - 1;
+  const inSegment =
+    estimated.length === totalChunks
+      ? estimated.slice(chunkIndex + 1)
+      : evenShare(estimated, left, chunkIndex + 1, producedInSegment);
+  return [...inSegment, ...estimates.slice(segmentIndex + 1).flat()];
+};
+
+const evenShare = (
+  estimated: number[],
+  count: number,
+  produced: number,
+  producedSeconds: number
+): number[] => {
+  if (count <= 0) return [];
+  const leftover = sumOfSeconds(estimated) - producedSeconds;
+  const each = leftover > 0 ? leftover / count : producedSeconds / produced;
+  return new Array<number>(count).fill(each);
+};

@@ -12,6 +12,7 @@ import {
   READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
+  READ_ALOUD_SLOW_NOTICE_MESSAGE,
 } from '../constants/read-aloud';
 import { saveCustomVoice } from '../utils/customVoices';
 import { setCreatingVoice } from '../utils/voiceCreationLock';
@@ -24,6 +25,7 @@ import {
 } from '../utils/readAloudModelFiles';
 import type { ReadAloudPlan } from '../utils/readAloudPlan';
 import { loadVoiceReference } from '../utils/readAloudVoiceReference';
+import { tryEstimateChunkSeconds } from '../utils/estimateSpeechSeconds';
 
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -62,6 +64,11 @@ jest.mock('../store/modelStore', () => ({
 jest.mock('../utils/readAloudVoiceReference', () => ({
   loadVoiceReference: jest.fn(async () => null),
 }));
+
+jest.mock('../utils/estimateSpeechSeconds', () => {
+  const actual = jest.requireActual('../utils/estimateSpeechSeconds');
+  return { ...actual, tryEstimateChunkSeconds: jest.fn() };
+});
 
 jest.mock('../utils/pcmPlayer', () => ({ createPcmPlayer: jest.fn() }));
 
@@ -188,6 +195,9 @@ beforeEach(() => {
     readAloudUseAnyway: false,
   });
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
+  (tryEstimateChunkSeconds as jest.Mock).mockImplementation(
+    jest.requireActual('../utils/estimateSpeechSeconds').tryEstimateChunkSeconds
+  );
 });
 
 afterEach(async () => {
@@ -935,39 +945,6 @@ describe('waiting for the next chunk', () => {
     await run.deliver();
     await Promise.all([stopping, reading]);
   });
-
-  it('reports synthesis progress by characters, never backwards, across the opener and the remainder', async () => {
-    const run = fakeRun();
-    mockCreate.mockResolvedValue(run.module);
-    mockPlayer.mockReturnValue(fakePlayer());
-    const reading = store().toggle(7, {
-      ...PLAN,
-      text: 'The first sentence is short and clear. The second one is a bit longer than that. A third sentence follows after that, with a few more words to say.',
-    });
-
-    await run.deliver(undefined, SINGLE_CHUNK);
-    const afterOpener = store().synthesisProgress;
-    expect(afterOpener).toBeGreaterThan(0);
-    expect(afterOpener).toBeLessThan(1);
-    await run.end();
-
-    await run.deliver(undefined, {
-      chunkIndex: 0,
-      totalChunks: 2,
-      duration: 5,
-    });
-    const midway = store().synthesisProgress;
-    expect(midway).toBeGreaterThan(afterOpener);
-    expect(midway).toBeLessThan(1);
-    await run.deliver(undefined, {
-      chunkIndex: 1,
-      totalChunks: 2,
-      duration: 5,
-    });
-    expect(store().synthesisProgress).toBe(1);
-
-    await finishUp(run, reading);
-  });
 });
 
 describe('delivery mode', () => {
@@ -1031,12 +1008,11 @@ describe('delivery mode', () => {
     await complete(run, player, reading);
   });
 
-  it('prepares everything first when the stored factor is above the threshold', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 0.81 } });
+  it('without an estimate, waits for everything once the stored factor leaves no margin', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 0.88 } });
     const { run, player, reading } = start();
-    await flush();
-    expect(store().phase).toBe('synthesizing');
     await deliverTaking(run, 1, chunkAt(0));
+    expect(store().phase).toBe('synthesizing');
     await deliverTaking(run, 1, chunkAt(1));
     expect(mockPlayer).not.toHaveBeenCalled();
     expect(store().phase).toBe('synthesizing');
@@ -1110,9 +1086,9 @@ describe('delivery mode', () => {
     await complete(run, player, reading);
   });
 
-  it('keeps preparing first while a slow phone reads just below the threshold', async () => {
+  it('without an estimate, keeps waiting while a slow phone reads just below the margin', async () => {
+    useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.95);
     useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.85);
-    useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.75);
     const { run, player, reading } = start();
     await deliverTaking(run, 1, chunkAt(0));
     expect(player.enqueue).not.toHaveBeenCalled();
@@ -1150,24 +1126,6 @@ describe('delivery mode', () => {
     ).toBeCloseTo(0.5, 5);
   });
 
-  it('keeps streaming when a first opener, warm-up included, is above 0.8 but not above 1', async () => {
-    const { run, player, reading } = start();
-    await deliverTaking(run, 9, chunkAt(0, 2));
-    expect(player.enqueue).toHaveBeenCalledTimes(1);
-    expect(store().phase).toBe('speaking');
-    await deliverTaking(run, 3, chunkAt(1, 2));
-    await complete(run, player, reading);
-  });
-
-  it('prepares everything when a first opener is just above 1', async () => {
-    const { run, player, reading } = start();
-    await deliverTaking(run, 10.1, chunkAt(0, 2));
-    expect(player.enqueue).not.toHaveBeenCalled();
-    expect(store().phase).toBe('synthesizing');
-    await deliverTaking(run, 3, chunkAt(1, 2));
-    await complete(run, player, reading);
-  });
-
   it('records nothing when the clock ran backwards', async () => {
     const { run, player, reading } = start();
     await deliverTaking(run, 3, chunkAt(0, 3));
@@ -1186,8 +1144,8 @@ describe('delivery mode', () => {
       await deliverTaking(run, 12, chunkAt(1, 2));
       await complete(run, player, reading);
     }
-    const slowNotices = (Toast.show as jest.Mock).mock.calls.filter(([arg]) =>
-      arg.text1.includes('slow on this phone')
+    const slowNotices = (Toast.show as jest.Mock).mock.calls.filter(
+      ([arg]) => arg.text1 === READ_ALOUD_SLOW_NOTICE_MESSAGE
     );
     expect(slowNotices).toHaveLength(1);
     expect(useSettingsStore.getState().readAloudSlowNoticeShown).toBe(true);
@@ -1216,6 +1174,190 @@ describe('delivery mode', () => {
     await readTooSlow();
     expect(turnedOffNotices()).toHaveLength(0);
     expect(useSettingsStore.getState().readAloudTooSlowNoticeShown).toBe(false);
+  });
+
+  describe('with an estimate of every chunk', () => {
+    const LONG_PLAN: ReadAloudPlan = {
+      ...PLAN,
+      text: 'The first sentence is short and clear. The second one is a bit longer than that. A third sentence follows after that, with a few more words to say.',
+    };
+    const OPENER: ChunkMeta = { chunkIndex: 0, totalChunks: 1, duration: 5 };
+    const REST_SECONDS = [15, 15, 5];
+    const restChunk = (index: number, duration?: number): ChunkMeta => ({
+      chunkIndex: index,
+      totalChunks: 3,
+      duration: duration ?? REST_SECONDS[index]!,
+    });
+
+    const startWithEstimate = (stored: number | undefined) => {
+      (tryEstimateChunkSeconds as jest.Mock).mockReturnValue([
+        [5],
+        [15, 15, 5],
+      ]);
+      (loadVoiceReference as jest.Mock).mockResolvedValue({
+        transcript: 'Hello.',
+        frames: 10,
+        speechFrames: 10,
+      });
+      useSettingsStore.setState({
+        readAloudSpeedByConfig:
+          stored === undefined ? {} : { [CONFIG]: stored },
+      });
+      const run = fakeRun();
+      const player = fakePlayer();
+      mockCreate.mockResolvedValue(run.module);
+      mockPlayer.mockReset();
+      mockPlayer.mockReturnValue(player);
+      const reading = store().toggle(7, LONG_PLAN);
+      return { run, player, reading };
+    };
+
+    const arrive = async (
+      run: FakeRun,
+      factor: number,
+      meta: ChunkMeta,
+      then: () => void = () => {}
+    ) => {
+      await flush();
+      clock += factor * meta.duration * 1000;
+      await run.deliver(new Float32Array([0.1]), meta);
+      then();
+    };
+
+    const finish = async (
+      run: FakeRun,
+      player: ReturnType<typeof fakePlayer>,
+      reading: Promise<void>
+    ) => {
+      await run.end();
+      await run.end();
+      player.finishPlayback();
+      await reading;
+    };
+
+    it('starts right after the opener on a fast phone', async () => {
+      const { run, player, reading } = startWithEstimate(0.25);
+      await arrive(run, 0.25, OPENER);
+      expect(store().phase).toBe('speaking');
+      expect(player.enqueue).toHaveBeenCalledTimes(1);
+      await run.end();
+      for (const index of [0, 1, 2]) {
+        await arrive(run, 0.25, restChunk(index));
+        expect(player.enqueue).toHaveBeenCalledTimes(2 + index);
+      }
+      await finish(run, player, reading);
+    });
+
+    it('starts after the second chunk on a phone at 0.9, and not before', async () => {
+      const { run, player, reading } = startWithEstimate(0.9);
+      await arrive(run, 0.9, OPENER);
+      expect(store().phase).toBe('synthesizing');
+      expect(player.enqueue).not.toHaveBeenCalled();
+      await run.end();
+      await arrive(run, 0.9, restChunk(0));
+      expect(store().phase).toBe('speaking');
+      expect(player.enqueue).toHaveBeenCalledTimes(2);
+      await arrive(run, 0.9, restChunk(1));
+      expect(player.enqueue).toHaveBeenCalledTimes(3);
+      await arrive(run, 0.9, restChunk(2));
+      expect(player.enqueue).toHaveBeenCalledTimes(4);
+      await finish(run, player, reading);
+    });
+
+    it('waits until three chunks are in on a phone at 2', async () => {
+      const { run, player, reading } = startWithEstimate(2);
+      await arrive(run, 2, OPENER);
+      await run.end();
+      await arrive(run, 2, restChunk(0));
+      expect(player.enqueue).not.toHaveBeenCalled();
+      await arrive(run, 2, restChunk(1));
+      expect(player.enqueue).toHaveBeenCalledTimes(3);
+      await arrive(run, 2, restChunk(2));
+      await finish(run, player, reading);
+    });
+
+    it('always starts once the last chunk has arrived', async () => {
+      const { run, player, reading } = startWithEstimate(10);
+      await arrive(run, 10, OPENER);
+      await run.end();
+      await arrive(run, 10, restChunk(0));
+      await arrive(run, 10, restChunk(1));
+      expect(player.enqueue).not.toHaveBeenCalled();
+      await arrive(run, 10, restChunk(2));
+      expect(store().phase).toBe('speaking');
+      expect(player.enqueue).toHaveBeenCalledTimes(4);
+      await finish(run, player, reading);
+    });
+
+    it('reports progress toward the start, forward only, and 1 when playing', async () => {
+      const { run, player, reading } = startWithEstimate(2);
+      const seen: number[] = [];
+      await arrive(run, 2, OPENER, () => seen.push(store().synthesisProgress));
+      await run.end();
+      await arrive(run, 2, restChunk(0), () =>
+        seen.push(store().synthesisProgress)
+      );
+      expect(seen[0]).toBeCloseTo(5 / 35, 5);
+      expect(seen[1]).toBeCloseTo(20 / 35, 5);
+      await arrive(run, 2, restChunk(1));
+      expect(store().synthesisProgress).toBe(1);
+      expect(store().phase).toBe('speaking');
+      await arrive(run, 2, restChunk(2));
+      await finish(run, player, reading);
+    });
+
+    it('goes to buffering when the audio runs dry after the start', async () => {
+      const { run, player, reading } = startWithEstimate(0.25);
+      await arrive(run, 0.25, OPENER);
+      await run.end();
+      const listeners = mockPlayer.mock.calls[0][1] as {
+        onStarved: () => void;
+        onFed: () => void;
+      };
+      listeners.onStarved();
+      expect(store().phase).toBe('buffering');
+      await arrive(run, 0.25, restChunk(0));
+      listeners.onFed();
+      expect(store().phase).toBe('speaking');
+      await arrive(run, 0.25, restChunk(1));
+      await arrive(run, 0.25, restChunk(2));
+      await finish(run, player, reading);
+    });
+
+    it('starts earlier when the first chunk of the rest is longer than estimated', async () => {
+      const { run, player, reading } = startWithEstimate(0.9);
+      await arrive(run, 0.9, OPENER);
+      await run.end();
+      await arrive(run, 0.9, restChunk(0, 25));
+      expect(player.enqueue).toHaveBeenCalledTimes(2);
+      await arrive(run, 0.9, restChunk(1));
+      await arrive(run, 0.9, restChunk(2));
+      await finish(run, player, reading);
+    });
+
+    it('keeps waiting when the first chunk of the rest is shorter than estimated', async () => {
+      const { run, player, reading } = startWithEstimate(0.9);
+      await arrive(run, 0.9, OPENER);
+      await run.end();
+      await arrive(run, 0.9, restChunk(0, 4));
+      expect(player.enqueue).not.toHaveBeenCalled();
+      await arrive(run, 0.9, restChunk(1));
+      expect(player.enqueue).toHaveBeenCalledTimes(3);
+      await arrive(run, 0.9, restChunk(2));
+      await finish(run, player, reading);
+    });
+
+    it('uses the opener itself when nothing is stored, and waits for a cold opener', async () => {
+      const { run, player, reading } = startWithEstimate(undefined);
+      await arrive(run, 1.5, OPENER);
+      expect(player.enqueue).not.toHaveBeenCalled();
+      await run.end();
+      await arrive(run, 0.3, restChunk(0));
+      expect(player.enqueue).toHaveBeenCalledTimes(2);
+      await arrive(run, 0.3, restChunk(1));
+      await arrive(run, 0.3, restChunk(2));
+      await finish(run, player, reading);
+    });
   });
 });
 

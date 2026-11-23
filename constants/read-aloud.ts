@@ -137,7 +137,7 @@ export const SLOW_TO_GOOD_BELOW_FACTOR = 0.7;
 export const SLOW_TO_TOO_SLOW_ABOVE_FACTOR = 1.65;
 export const TOO_SLOW_TO_SLOW_BELOW_FACTOR = 1.35;
 export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
-  'Listening is slow on this phone. Answers are prepared before they play.';
+  'Listening starts after a short wait on this phone.';
 export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =
   'Listening is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
 
@@ -169,3 +169,5 @@ export const AUDIO_INTERRUPTION_BEGAN = 'began';
 export const AUDIO_ROUTE_LOST_REASON = 'OldDeviceUnavailable';
 export const OPENER_MAX_REAL_TIME_FACTOR = 1;
 export const MIN_CHUNKS_TO_RECORD_SPEED = 2;
+export const PLAYBACK_START_SAFETY_MARGIN = 1.15;
+export const PROGRESS_CAP_BEFORE_START = 0.99;

@@ -1,9 +1,10 @@
 import {
   classifySpeed,
-  deliveryModeFor,
+  bufferSecondsNeededToStart,
+  canStartPlayback,
+  expectedChunkFactor,
   isUsableFactor,
-  modeForFactor,
-  modeForOpenerFactor,
+  remainingChunkSeconds,
   readAloudConfigKey,
   recordedSpeedClass,
   representativeFactor,
@@ -27,18 +28,7 @@ describe('speedVerdictFor', () => {
   });
 });
 
-describe('delivery mode', () => {
-  it('streams up to the threshold and prepares above it', () => {
-    expect(modeForFactor(0.8)).toBe('streaming');
-    expect(modeForFactor(0.81)).toBe('prepared');
-  });
-
-  it('gives the opener, which carries the warm-up, a higher threshold', () => {
-    expect(modeForOpenerFactor(0.9)).toBe('streaming');
-    expect(modeForOpenerFactor(1)).toBe('streaming');
-    expect(modeForOpenerFactor(1.01)).toBe('prepared');
-  });
-
+describe('usable factors', () => {
   it.each([
     [0, true],
     [0.8, true],
@@ -47,12 +37,6 @@ describe('delivery mode', () => {
     [Number.POSITIVE_INFINITY, false],
   ])('judges the factor %p usable: %p', (factor, usable) => {
     expect(isUsableFactor(factor)).toBe(usable);
-  });
-
-  it('stays undecided without a stored factor', () => {
-    expect(deliveryModeFor(undefined)).toBe('undecided');
-    expect(deliveryModeFor(2)).toBe('prepared');
-    expect(deliveryModeFor(0.3)).toBe('streaming');
   });
 });
 
@@ -201,16 +185,201 @@ describe('recordedSpeedClass', () => {
   });
 });
 
-describe('speed verdict and delivery mode with a recorded class', () => {
+describe('speed verdict with a recorded class', () => {
   it('keeps a slow phone slow until it is clearly fast', () => {
     expect(speedVerdictFor(0.75, 'slow')).toBe('slow');
-    expect(deliveryModeFor(0.75, 'slow')).toBe('prepared');
     expect(speedVerdictFor(0.65, 'slow')).toBe('good');
-    expect(deliveryModeFor(0.65, 'slow')).toBe('streaming');
   });
 
-  it('keeps a good phone streaming until it is clearly slow', () => {
-    expect(deliveryModeFor(0.85, 'good')).toBe('streaming');
-    expect(deliveryModeFor(0.95, 'good')).toBe('prepared');
+  it('keeps a good phone good until it is clearly slow', () => {
+    expect(speedVerdictFor(0.85, 'good')).toBe('good');
+    expect(speedVerdictFor(0.95, 'good')).toBe('slow');
+  });
+});
+
+describe('expectedChunkFactor', () => {
+  it('takes the higher of the stored factor and the later chunks of this reading', () => {
+    expect(expectedChunkFactor(0.4, [2, 0.9, 1])).toBeCloseTo(0.95, 10);
+    expect(expectedChunkFactor(1.2, [2, 0.9, 1])).toBe(1.2);
+  });
+
+  it('ignores the cold first chunk once there are more', () => {
+    expect(expectedChunkFactor(undefined, [5, 0.5])).toBe(0.5);
+  });
+
+  it('uses the stored factor alone while only the opener exists', () => {
+    expect(expectedChunkFactor(0.3, [5])).toBe(0.3);
+  });
+
+  it('falls back to the opener itself when nothing else is known', () => {
+    expect(expectedChunkFactor(undefined, [1.4])).toBe(1.4);
+  });
+
+  it('knows nothing without a measurement', () => {
+    expect(expectedChunkFactor(undefined, [])).toBeNull();
+  });
+});
+
+describe('canStartPlayback', () => {
+  const CHUNKS = [5, 15, 15, 5];
+  const startsAfter = (factor: number, chunks = CHUNKS) => {
+    for (let produced = 1; produced <= chunks.length; produced += 1) {
+      const buffered = chunks.slice(0, produced).reduce((a, b) => a + b, 0);
+      if (
+        canStartPlayback({
+          bufferedSeconds: buffered,
+          remainingSeconds: chunks.slice(produced),
+          factor,
+        })
+      ) {
+        return produced;
+      }
+    }
+    return chunks.length;
+  };
+
+  it.each([
+    [0.25, 1],
+    [0.6, 2],
+    [0.9, 2],
+    [1, 2],
+    [1.3, 3],
+    [2, 3],
+  ])('at a factor of %p starts once %p chunks are in', (factor, produced) => {
+    expect(startsAfter(factor)).toBe(produced);
+  });
+
+  it('starts at once when nothing remains', () => {
+    expect(
+      canStartPlayback({ bufferedSeconds: 3, remainingSeconds: [], factor: 9 })
+    ).toBe(true);
+  });
+
+  it('starts after a single chunk text immediately', () => {
+    expect(startsAfter(3, [8])).toBe(1);
+  });
+
+  it('never starts before a chunk that would arrive late', () => {
+    expect(
+      canStartPlayback({
+        bufferedSeconds: 5,
+        remainingSeconds: [15],
+        factor: 0.9,
+      })
+    ).toBe(false);
+    expect(
+      canStartPlayback({
+        bufferedSeconds: 5,
+        remainingSeconds: [15],
+        factor: 0.25,
+      })
+    ).toBe(true);
+  });
+
+  it('re-evaluates when a chunk is longer than its estimate', () => {
+    const estimated = {
+      bufferedSeconds: 10,
+      remainingSeconds: [10],
+      factor: 0.8,
+    };
+    expect(canStartPlayback(estimated)).toBe(true);
+    expect(canStartPlayback({ ...estimated, remainingSeconds: [14] })).toBe(
+      false
+    );
+  });
+
+  it('starts earlier when a chunk is shorter than its estimate', () => {
+    const estimated = {
+      bufferedSeconds: 5,
+      remainingSeconds: [15],
+      factor: 0.9,
+    };
+    expect(canStartPlayback(estimated)).toBe(false);
+    expect(canStartPlayback({ ...estimated, remainingSeconds: [4] })).toBe(
+      true
+    );
+  });
+});
+
+describe('bufferSecondsNeededToStart', () => {
+  it('is what is buffered when playback may start now', () => {
+    expect(
+      bufferSecondsNeededToStart({
+        bufferedSeconds: 5,
+        remainingSeconds: [15],
+        factor: 0.2,
+      })
+    ).toBe(5);
+  });
+
+  it('is the audio up to the chunk after which it may start', () => {
+    expect(
+      bufferSecondsNeededToStart({
+        bufferedSeconds: 5,
+        remainingSeconds: [15, 15, 5],
+        factor: 0.9,
+      })
+    ).toBe(20);
+  });
+
+  it('is everything when it never may start earlier', () => {
+    expect(
+      bufferSecondsNeededToStart({
+        bufferedSeconds: 5,
+        remainingSeconds: [15, 15, 15],
+        factor: 4,
+      })
+    ).toBe(50);
+  });
+});
+
+describe('remainingChunkSeconds', () => {
+  const ESTIMATES = [[5], [15, 15, 5]];
+
+  it('lists the chunks after the one that arrived, across the segments', () => {
+    expect(
+      remainingChunkSeconds(
+        ESTIMATES,
+        { segmentIndex: 0, chunkIndex: 0, totalChunks: 1 },
+        5
+      )
+    ).toEqual([15, 15, 5]);
+    expect(
+      remainingChunkSeconds(
+        ESTIMATES,
+        { segmentIndex: 1, chunkIndex: 1, totalChunks: 3 },
+        30
+      )
+    ).toEqual([5]);
+  });
+
+  it('is empty after the last chunk', () => {
+    expect(
+      remainingChunkSeconds(
+        ESTIMATES,
+        { segmentIndex: 1, chunkIndex: 2, totalChunks: 3 },
+        35
+      )
+    ).toEqual([]);
+  });
+
+  it('spreads what is left of the segment when the chunk count differs from the estimate', () => {
+    expect(
+      remainingChunkSeconds(
+        ESTIMATES,
+        { segmentIndex: 1, chunkIndex: 0, totalChunks: 2 },
+        10
+      )
+    ).toEqual([25]);
+  });
+
+  it('spreads the average produced chunk when the estimate is used up', () => {
+    expect(
+      remainingChunkSeconds(
+        [[4]],
+        { segmentIndex: 0, chunkIndex: 0, totalChunks: 3 },
+        6
+      )
+    ).toEqual([6, 6]);
   });
 });

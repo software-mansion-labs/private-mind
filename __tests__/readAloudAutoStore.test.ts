@@ -205,6 +205,23 @@ describe('quality under auto', () => {
     expect(settings().readAloudSpeedByConfig['ios:fast']).toBeUndefined();
   });
 
+  it('keeps balanced on a first reading whose opener, warm-up included, is above 0.8 but not above 1', async () => {
+    scriptEngines({
+      auto: (call) => (call === 0 ? { factor: 0.9, chunks: 1 } : FAST_ENOUGH),
+    });
+    await read();
+    expect(stepsUsed.auto).toEqual([6, 6]);
+  });
+
+  it('lowers to fast for an opener above 0.8 once balanced has been measured', async () => {
+    settings().recordReadAloudSpeed('ios:balanced', 0.7);
+    scriptEngines({
+      auto: (call) => (call === 0 ? { factor: 0.9, chunks: 1 } : FAST_ENOUGH),
+    });
+    await read();
+    expect(stepsUsed.auto).toEqual([6, 4]);
+  });
+
   it('starts the next reading at fast', async () => {
     scriptEngines({ auto: () => FAST_ENOUGH });
     settings().recordReadAloudSpeed('ios:balanced', 1.2);

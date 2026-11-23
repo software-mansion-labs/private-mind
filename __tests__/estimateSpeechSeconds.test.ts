@@ -1,7 +1,8 @@
 import {
   estimateSpeechSeconds,
   pauseAfterChunk,
-  tryEstimateSpeechSeconds,
+  estimateChunkSeconds,
+  tryEstimateChunkSeconds,
   type VoiceReference,
 } from '../utils/estimateSpeechSeconds';
 import {
@@ -144,16 +145,39 @@ describe('voice reference', () => {
   });
 });
 
-describe('tryEstimateSpeechSeconds', () => {
-  it('returns the estimate when it can be made', () => {
+describe('estimateChunkSeconds', () => {
+  it('lists the chunks of every segment and sums to the whole estimate', () => {
+    const segments = [OPENER, REST];
+    const chunks = estimateChunkSeconds({ segments, voice: VOICE, speed: 1 });
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0]!.length).toBeGreaterThan(0);
+    expect(chunks.flat().reduce((a, b) => a + b, 0)).toBeCloseTo(
+      estimateSpeechSeconds({ segments, voice: VOICE, speed: 1 }),
+      10
+    );
+  });
+
+  it('keeps an empty entry for a blank segment', () => {
     expect(
-      tryEstimateSpeechSeconds({ segments: [EN], voice: VOICE, speed: 1 })
-    ).toBe(estimate(EN, 1));
+      estimateChunkSeconds({
+        segments: ['  ', OPENER],
+        voice: VOICE,
+        speed: 1,
+      })[0]
+    ).toEqual([]);
+  });
+});
+
+describe('tryEstimateChunkSeconds', () => {
+  it('returns the chunks when they can be estimated', () => {
+    expect(
+      tryEstimateChunkSeconds({ segments: [EN], voice: VOICE, speed: 1 })
+    ).toEqual(estimateChunkSeconds({ segments: [EN], voice: VOICE, speed: 1 }));
   });
 
   it('returns null instead of throwing', () => {
     expect(
-      tryEstimateSpeechSeconds({
+      tryEstimateChunkSeconds({
         segments: [EN],
         voice: null as unknown as VoiceReference,
         speed: 1,
@@ -163,7 +187,7 @@ describe('tryEstimateSpeechSeconds', () => {
 
   it('returns null for an estimate that is not a number', () => {
     expect(
-      tryEstimateSpeechSeconds({ segments: [EN], voice: VOICE, speed: 0 })
+      tryEstimateChunkSeconds({ segments: [EN], voice: VOICE, speed: 0 })
     ).toBeNull();
   });
 });
