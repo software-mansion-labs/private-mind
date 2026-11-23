@@ -8,3 +8,11 @@ export const libraryDefaultBackend = (): ReadAloudBackend | null => {
   if (backbone === reverb.XNNPACK_8DA8W?.modelPaths.backbone) return 'cpu';
   return null;
 };
+
+const PREFERRED_AUTO_BACKEND: ReadAloudBackend = 'cpu';
+
+export const autoPrimaryBackend = (): ReadAloudBackend | null => {
+  const reverb = models.textToSpeech.REVERB;
+  const hasBothEngines = Boolean(reverb.VULKAN_INT4 && reverb.XNNPACK_8DA8W);
+  return hasBothEngines ? PREFERRED_AUTO_BACKEND : libraryDefaultBackend();
+};

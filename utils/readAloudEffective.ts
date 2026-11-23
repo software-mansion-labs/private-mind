@@ -16,7 +16,7 @@ import {
   type ReadAloudSelectionInput,
   type SpeedVerdict,
 } from './readAloudDelivery';
-import { libraryDefaultBackend } from './readAloudEngines';
+import { autoPrimaryBackend } from './readAloudEngines';
 
 export interface EffectiveReadAloud {
   engine: ReadAloudEngine;
@@ -51,7 +51,7 @@ export const effectiveReadAloudFor = (
   const input: ReadAloudSelectionInput = {
     os,
     ...choices,
-    primary: libraryDefaultBackend(),
+    primary: autoPrimaryBackend(),
     alternativeBlocked,
   };
   const engine = effectiveReadAloudEngine(input);

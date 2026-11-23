@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
 import { renderHook } from '@testing-library/react-native';
-import { libraryDefaultBackend } from '../utils/readAloudEngines';
+import { autoPrimaryBackend } from '../utils/readAloudEngines';
 import {
   blockAlternativeEngine,
   resetAlternativeEngineBlock,
@@ -17,7 +17,7 @@ import {
 } from '../utils/readAloudSupport';
 
 jest.mock('../utils/readAloudEngines', () => ({
-  libraryDefaultBackend: jest.fn(() => null),
+  autoPrimaryBackend: jest.fn(() => null),
 }));
 
 const GB = 1024 * 1024 * 1024;
@@ -119,7 +119,7 @@ describe('isReadAloudSupported under automatic quality and engine', () => {
       readAloudQuality: 'auto',
       readAloudFailedEngines: [],
     });
-    (libraryDefaultBackend as jest.Mock).mockReturnValue('cpu');
+    (autoPrimaryBackend as jest.Mock).mockReturnValue('cpu');
     resetAlternativeEngineBlock();
   });
 

@@ -1,5 +1,8 @@
 import { models } from 'react-native-executorch';
-import { libraryDefaultBackend } from '../utils/readAloudEngines';
+import {
+  autoPrimaryBackend,
+  libraryDefaultBackend,
+} from '../utils/readAloudEngines';
 
 const reverb = models.textToSpeech.REVERB as Record<string, any>;
 const original = { ...reverb };
@@ -35,5 +38,19 @@ describe('libraryDefaultBackend', () => {
     delete reverb.VULKAN_INT4;
     delete reverb.XNNPACK_8DA8W;
     expect(libraryDefaultBackend()).toBeNull();
+  });
+});
+
+describe('autoPrimaryBackend', () => {
+  it('starts on the cpu engine when both engines exist, whatever the library default is', () => {
+    reverb.VULKAN_INT4 = variant(reverb.DEFAULT.modelPaths.backbone);
+    reverb.XNNPACK_8DA8W = variant('other.pte');
+    expect(autoPrimaryBackend()).toBe('cpu');
+  });
+
+  it('follows the library default when an engine is missing', () => {
+    reverb.VULKAN_INT4 = variant(reverb.DEFAULT.modelPaths.backbone);
+    delete reverb.XNNPACK_8DA8W;
+    expect(autoPrimaryBackend()).toBe('gpu');
   });
 });

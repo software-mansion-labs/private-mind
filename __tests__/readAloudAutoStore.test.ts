@@ -12,7 +12,7 @@ import {
   isReadAloudDownloaded,
   localReadAloudModel,
 } from '../utils/readAloudModelFiles';
-import { libraryDefaultBackend } from '../utils/readAloudEngines';
+import { autoPrimaryBackend } from '../utils/readAloudEngines';
 import { resetAlternativeEngineBlock } from '../utils/readAloudEffective';
 import { currentSpeedVerdict } from '../utils/readAloudSupport';
 import { READ_ALOUD_ENGINE_TRIAL_MESSAGE } from '../constants/read-aloud';
@@ -54,7 +54,7 @@ jest.mock('../store/modelStore', () => ({
 jest.mock('../utils/pcmPlayer', () => ({ createPcmPlayer: jest.fn() }));
 
 jest.mock('../utils/readAloudEngines', () => ({
-  libraryDefaultBackend: jest.fn(() => 'cpu'),
+  autoPrimaryBackend: jest.fn(() => 'cpu'),
 }));
 
 jest.mock('../utils/readAloudModelFiles', () => ({
@@ -141,7 +141,7 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  (libraryDefaultBackend as jest.Mock).mockReturnValue('cpu');
+  (autoPrimaryBackend as jest.Mock).mockReturnValue('cpu');
   (createPcmPlayer as jest.Mock).mockImplementation(() => player());
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
   (localReadAloudModel as jest.Mock).mockImplementation(
