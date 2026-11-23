@@ -1732,3 +1732,211 @@ describe('winding down a reading', () => {
     await Promise.all([stopping, reading, next]);
   });
 });
+
+describe('taking the audio session', () => {
+  const activations = () =>
+    (AudioManager.setAudioSessionActivity as jest.Mock).mock.calls.filter(
+      ([active]) => active === true
+    );
+  const deactivations = () =>
+    (AudioManager.setAudioSessionActivity as jest.Mock).mock.calls.filter(
+      ([active]) => active === false
+    );
+  const activationOrder = () =>
+    (AudioManager.setAudioSessionActivity as jest.Mock).mock
+      .invocationCallOrder[0]!;
+
+  it('waits for the first audio instead of taking it when the reading starts', async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    await flush();
+    expect(activations()).toHaveLength(0);
+    expect(AudioManager.setAudioSessionOptions).not.toHaveBeenCalled();
+
+    await run.deliver(new Float32Array([0.1]), {
+      chunkIndex: 0,
+      totalChunks: 2,
+      duration: 1,
+    });
+    expect(activations()).toHaveLength(1);
+    expect(AudioManager.setAudioSessionOptions).toHaveBeenCalledTimes(1);
+    expect(activationOrder()).toBeLessThan(
+      player.enqueue.mock.invocationCallOrder[0]!
+    );
+
+    await run.deliver(new Float32Array([0.1]), {
+      chunkIndex: 1,
+      totalChunks: 2,
+      duration: 1,
+    });
+    expect(activations()).toHaveLength(1);
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    expect(deactivations()).toHaveLength(1);
+  });
+
+  it('keeps the session free while the audio is being prepared first', async () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: { 'ios:balanced': 2 },
+    });
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(new Float32Array([0.1]), {
+      chunkIndex: 0,
+      totalChunks: 2,
+      duration: 1,
+    });
+    expect(store().phase).toBe('synthesizing');
+    expect(activations()).toHaveLength(0);
+
+    await run.deliver(new Float32Array([0.1]), {
+      chunkIndex: 1,
+      totalChunks: 2,
+      duration: 1,
+    });
+    await run.end();
+    expect(activations()).toHaveLength(1);
+    expect(activationOrder()).toBeLessThan(
+      player.enqueue.mock.invocationCallOrder[0]!
+    );
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('never touches the session when the reading is stopped before any audio', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled();
+    expect(AudioManager.setAudioSessionOptions).not.toHaveBeenCalled();
+  });
+
+  it('does not take the session from dictation that started during the preparation', async () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: { 'ios:balanced': 2 },
+    });
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(new Float32Array([0.1]), {
+      chunkIndex: 0,
+      totalChunks: 2,
+      duration: 1,
+    });
+    useSTTStore.getState().claimAudioSession();
+    await run.deliver();
+    await reading;
+    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled();
+  });
+
+  it('takes it again just before a replay is heard', async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(new Float32Array([0.1]), SINGLE_CHUNK);
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    (AudioManager.setAudioSessionActivity as jest.Mock).mockClear();
+
+    const again = fakePlayer();
+    mockPlayer.mockReturnValue(again);
+    const replaying = store().replay();
+    await flush();
+    await flush();
+    expect(activations()).toHaveLength(1);
+    expect(activationOrder()).toBeLessThan(
+      again.enqueue.mock.invocationCallOrder[0]!
+    );
+    again.finishPlayback();
+    await replaying;
+  });
+});
+
+describe('stopping a reading whose audio is all there', () => {
+  const playToTheEnd = async (messageId = 7) => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(messageId, PLAN);
+    await run.deliver(new Float32Array([0.1]), SINGLE_CHUNK);
+    await run.end();
+    return { reading, player };
+  };
+
+  it('keeps it for listening again when its speaker is tapped', async () => {
+    const { reading } = await playToTheEnd();
+    await store().toggle(7, PLAN);
+    await reading;
+    expect(store().phase).toBe('finished');
+
+    mockCreate.mockClear();
+    const again = fakePlayer();
+    mockPlayer.mockReturnValue(again);
+    const replaying = store().replay();
+    await flush();
+    await flush();
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(again.enqueue).toHaveBeenCalled();
+    again.finishPlayback();
+    await replaying;
+  });
+
+  it('does not keep what was still being made when its speaker is tapped', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(new Float32Array([0.1]), {
+      chunkIndex: 0,
+      totalChunks: 3,
+      duration: 1,
+    });
+    const tapping = store().toggle(7, PLAN);
+    await run.deliver();
+    await Promise.all([tapping, reading]);
+    expect(store().phase).toBe('idle');
+  });
+
+  it('is still cleared by the close button', async () => {
+    const { reading } = await playToTheEnd();
+    await store().stop();
+    await reading;
+    expect(store().phase).toBe('idle');
+  });
+
+  it('is still cleared by reading another message', async () => {
+    const { reading } = await playToTheEnd();
+    const other = fakeRun();
+    mockCreate.mockResolvedValue(other.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const next = store().toggle(8, PLAN);
+    await other.deliver();
+    await reading.catch(() => {});
+    const stopping = store().stop();
+    await other.deliver();
+    await Promise.all([stopping, next]);
+    expect(store().phase).toBe('idle');
+    mockCreate.mockClear();
+    await store().replay();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+});

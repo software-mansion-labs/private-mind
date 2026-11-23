@@ -138,6 +138,7 @@ interface Session {
   player: PcmPlayer | null;
   module: ReverbTextToSpeech<ReverbDefaultVoiceName> | null;
   audioClaim: number;
+  audioActive: boolean;
   starved: boolean;
   synthesisDone: boolean;
   chunks: Float32Array[];
@@ -364,12 +365,21 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   };
 
   const activateAudio = async (session: Session) => {
+    if (session.cancelled) return false;
+    if (session.audioActive) return true;
+    session.audioActive = true;
     AudioManager.setAudioSessionOptions({
       iosCategory: 'playback',
       iosMode: 'spokenAudio',
     });
     await AudioManager.setAudioSessionActivity(true);
     return !session.cancelled;
+  };
+
+  const startPlayback = async (session: Session) => {
+    if (!(await activateAudio(session))) return false;
+    enqueuePending(session);
+    return true;
   };
 
   const announceVerdict = (session: Session) => {
@@ -410,14 +420,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
   const replayRecording = async (session: Session) => {
     const recorded = session.replayOf!;
-    if (!(await activateAudio(session))) return;
     session.chunks = recorded.chunks;
     session.sampleRate = recorded.sampleRate;
     session.seconds = recorded.seconds;
     session.synthesisDone = true;
     session.complete = true;
+    if (!(await startPlayback(session))) return;
     set({ phase: 'speaking', totalSeconds: recorded.seconds });
-    enqueuePending(session);
     await session.player?.finish();
     session.playedToEnd = !session.cancelled;
   };
@@ -523,7 +532,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
           if (mode === 'prepared') set({ phase: 'synthesizing' });
         }
         if (mode === 'streaming') {
-          enqueuePending(session);
+          if (!(await startPlayback(session))) break;
           if (!announced) {
             announced = true;
             set({ phase: 'speaking' });
@@ -557,8 +566,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     }
     rememberSpeeds(session, factorsByQuality);
     if (mode !== 'streaming') {
+      if (!(await startPlayback(session))) return;
       set({ phase: 'speaking', synthesisProgress: 1 });
-      enqueuePending(session);
     }
     await session.player?.finish();
     session.playedToEnd = !session.cancelled && session.chunks.length > 0;
@@ -594,7 +603,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   };
 
   const speak = async (session: Session) => {
-    if (!(await activateAudio(session))) return;
     for (;;) {
       const files = await fetchModel(session);
       if (!files || session.cancelled) return;
@@ -677,7 +685,9 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       } catch (error) {
         console.warn('Could not release the read-aloud model', error);
       }
-      if (useSTTStore.getState().audioSessionOwner === session.audioClaim) {
+      const ownsSession =
+        useSTTStore.getState().audioSessionOwner === session.audioClaim;
+      if (session.audioActive && ownsSession) {
         await waitAtMost(
           AudioManager.setAudioSessionActivity(false).catch(() => {}),
           READ_ALOUD_WIND_DOWN_TIMEOUT_MS
@@ -708,6 +718,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       player: null,
       module: null,
       audioClaim: useSTTStore.getState().claimAudioSession(),
+      audioActive: false,
       starved: false,
       synthesisDone: false,
       chunks: [],
@@ -829,7 +840,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         (messageId !== READ_ALOUD_PREVIEW_SLOT ||
           speaking.plan.voice === plan.voice);
       if (speaking && isSameReading) {
-        await cancel(speaking);
+        await cancel(speaking, { keep: true });
         return;
       }
       if (speaking) cancel(speaking);
