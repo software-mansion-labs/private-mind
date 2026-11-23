@@ -37,6 +37,66 @@ describe('readAloudPlanFor', () => {
     expect(plan?.text).not.toMatch(/成分/);
   });
 
+  it('closes the gap and the empty brackets a dropped foreign name leaves', () => {
+    const plan = readAloudPlanFor(
+      answer(
+        'The novel by Dostoevsky (Достоевский) was written in the nineteenth century by a famous author, and readers still talk about it in schools and libraries all around the world today.'
+      )
+    );
+    expect(plan?.text).toBe(
+      'The novel by Dostoevsky was written in the nineteenth century by a famous author, and readers still talk about it in schools and libraries all around the world today.'
+    );
+  });
+
+  it('removes nested emptied brackets and tightens punctuation', () => {
+    const plan = readAloudPlanFor(
+      answer(
+        'The famous capital city is Moscow ([Москва]) , which is a very large and busy place.'
+      )
+    );
+    expect(plan?.text).toBe(
+      'The famous capital city is Moscow, which is a very large and busy place.'
+    );
+  });
+
+  it('keeps an English answer that uses Greek letters as symbols', () => {
+    const plan = readAloudPlanFor(
+      answer(
+        'The angle θ and the wavelength λ are related by α = β in this simple model of the whole system.'
+      )
+    );
+    expect(plan?.language).toBe('en');
+    expect(plan?.text).toBe(
+      'The angle and the wavelength are related by = in this simple model of the whole system.'
+    );
+  });
+
+  it('keeps an English answer written with mathematical alphanumeric symbols', () => {
+    const plan = readAloudPlanFor(
+      answer(
+        'Let \u{1D465} and \u{1D466} be two numbers whose sum is ten and whose product is twenty one in total.'
+      )
+    );
+    expect(plan?.language).toBe('en');
+    expect(plan?.text).not.toMatch(/[\u{1D400}-\u{1D7FF}]/u);
+  });
+
+  it('still offers nothing when a Greek word carries the answer', () => {
+    expect(
+      readAloudPlanFor(
+        answer('Καλημέρα σε όλους, σήμερα έχει πολύ ωραίο καιρό και ήλιο.')
+      )
+    ).toBeNull();
+  });
+
+  it('still offers nothing when a long foreign phrase is more than a tenth of the letters', () => {
+    expect(
+      readAloudPlanFor(
+        answer('The Russian phrase Доброе утро всем means good morning to all.')
+      )
+    ).toBeNull();
+  });
+
   it('offers nothing when another script carries the answer', () => {
     expect(
       readAloudPlanFor({

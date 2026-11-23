@@ -36,20 +36,68 @@ const isLatinLetter = (char: string): boolean => {
 const isStrayScriptLetter = (char: string): boolean =>
   LETTER.test(char) && !isLatinLetter(char);
 
+const MATH_ALPHANUMERIC = /^[\u{1D400}-\u{1D7FF}]+$/u;
+const GREEK = /^[\u0370-\u03FF\u1F00-\u1FFF]+$/u;
+const MAX_GREEK_SYMBOL_LETTERS = 2;
+const EMPTY_BRACKETS = /\(\s*\)|\[\s*\]|\{\s*\}|«\s*»|“\s*”|"\s*"/g;
+const SPACE_BEFORE_PUNCTUATION = /\s+([.,;:!?])/g;
+
+const isSymbolRun = (run: string): boolean =>
+  MATH_ALPHANUMERIC.test(run) ||
+  (GREEK.test(run) && [...run].length <= MAX_GREEK_SYMBOL_LETTERS);
+
+const withoutEmptyBrackets = (text: string): string => {
+  let previous: string;
+  let current = text;
+  do {
+    previous = current;
+    current = current.replace(EMPTY_BRACKETS, '');
+  } while (current !== previous);
+  return current;
+};
+
+const tidied = (text: string): string =>
+  withoutEmptyBrackets(text)
+    .replace(/\s+/g, ' ')
+    .replace(SPACE_BEFORE_PUNCTUATION, '$1')
+    .trim();
+
+interface ScriptPiece {
+  text: string;
+  stray: boolean;
+}
+
+const scriptPieces = (text: string): ScriptPiece[] => {
+  const pieces: ScriptPiece[] = [];
+  for (const char of text) {
+    const stray = isStrayScriptLetter(char);
+    const last = pieces[pieces.length - 1];
+    if (stray && last?.stray) {
+      last.text += char;
+      continue;
+    }
+    pieces.push({ text: char, stray });
+  }
+  return pieces;
+};
+
 const withoutStrayScripts = (text: string): string | null => {
   let letters = 0;
   let stray = 0;
   let kept = '';
-  for (const char of text) {
-    if (LETTER.test(char)) letters += 1;
-    if (isStrayScriptLetter(char)) {
-      stray += 1;
+  for (const piece of scriptPieces(text)) {
+    if (!piece.stray) {
+      if (LETTER.test(piece.text)) letters += 1;
+      kept += piece.text;
       continue;
     }
-    kept += char;
+    if (isSymbolRun(piece.text)) continue;
+    const length = [...piece.text].length;
+    letters += length;
+    stray += length;
   }
   if (stray > letters * MAX_STRAY_SCRIPT_SHARE) return null;
-  return kept;
+  return tidied(kept);
 };
 
 export const readAloudPlanFor = (

@@ -1,5 +1,6 @@
 import {
   OPENER_MAX_CHARACTERS,
+  OPENER_MIN_CHARACTERS,
   OPENER_MIN_CLAUSE_CHARACTERS,
 } from '../constants/read-aloud';
 
@@ -16,14 +17,12 @@ const ABBREVIATIONS = new Set([
   'prof',
   'sr',
   'jr',
-  'st',
   'vs',
   'etc',
   'inc',
   'ltd',
   'ca',
   'nr',
-  'no',
   'fig',
   'approx',
   'np',
@@ -33,8 +32,6 @@ const ABBREVIATIONS = new Set([
   'tzw',
   'godz',
   'ul',
-  'al',
-  'ok',
   'zob',
   'mgr',
   'inż',
@@ -43,9 +40,6 @@ const ABBREVIATIONS = new Set([
   'ggf',
   'evtl',
   'bspw',
-  'str',
-  'tel',
-  'pl',
 ]);
 
 const WHITESPACE = /\s+/;
@@ -69,7 +63,7 @@ const endsAbbreviation = (word: string): boolean => {
   return ABBREVIATIONS.has(bare.toLowerCase());
 };
 
-const sentenceEnds = (text: string): number[] => {
+export const sentenceEnds = (text: string): number[] => {
   const ends: number[] = [];
   for (let i = 0; i < text.length - 1; i++) {
     if (text[i] !== ' ') continue;
@@ -115,7 +109,9 @@ export const splitSpeechOpener = (
   const clean = normalized(text);
   if (clean.length <= limit) return { opener: clean, rest: '' };
 
-  const wholeSentences = sentenceEnds(clean).filter((i) => i <= limit);
+  const wholeSentences = sentenceEnds(clean).filter(
+    (i) => i >= OPENER_MIN_CHARACTERS && i <= limit
+  );
   const cut = wholeSentences.pop() ?? cutUnderLimit(clean, limit);
   if (cut < 0) return { opener: clean, rest: '' };
   return { opener: clean.slice(0, cut), rest: clean.slice(cut + 1) };
