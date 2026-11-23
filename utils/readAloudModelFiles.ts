@@ -6,8 +6,11 @@ import {
 } from 'react-native-executorch';
 import { Platform } from 'react-native';
 import { isPresetVoice } from './readAloudVoices';
-import { useSettingsStore } from '../store/settingsStore';
-import { VOICE_CODEC_ENCODER_BYTES } from '../constants/read-aloud';
+import {
+  VOICE_CODEC_ENCODER_BYTES,
+  type ReadAloudEngine,
+} from '../constants/read-aloud';
+import { currentEffectiveReadAloud } from './readAloudEffective';
 import { File } from 'expo-file-system';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
@@ -29,10 +32,11 @@ const BACKBONE_BYTES_BY_FILE: Record<string, number> = {
   'reverb_xnnpack_8da8w.pte': 326 * MEGABYTE,
 };
 
-const remoteModel = (): ReverbTtsModel<ReverbDefaultVoiceName> => {
+const remoteModel = (
+  engine: ReadAloudEngine = currentEffectiveReadAloud().engine
+): ReverbTtsModel<ReverbDefaultVoiceName> => {
   const reverb = models.textToSpeech.REVERB;
   if (Platform.OS !== 'android') return reverb.DEFAULT;
-  const engine = useSettingsStore.getState().readAloudEngine;
   if (engine === 'cpu') return reverb.XNNPACK_8DA8W ?? reverb.DEFAULT;
   if (engine === 'gpu') return reverb.VULKAN_INT4 ?? reverb.DEFAULT;
   return reverb.DEFAULT;
@@ -46,17 +50,21 @@ export const fileNameOnDisk = (source: string): string =>
 
 export const readAloudSources = (
   voice: string,
-  withEncoder = false
+  withEncoder = false,
+  engine?: ReadAloudEngine
 ): string[] => {
-  const { modelPaths, tokenizerPath, voices } = remoteModel();
+  const { modelPaths, tokenizerPath, voices } = remoteModel(engine);
   const sources = [modelPaths.backbone, modelPaths.codecDecoder, tokenizerPath];
   if (isPresetVoice(voice)) sources.push(voices![voice]);
   if (withEncoder) sources.push(modelPaths.codecEncoder!);
   return sources;
 };
 
-export const readAloudDownloadBytes = (withEncoder = false): number => {
-  const backbone = lastSegment(remoteModel().modelPaths.backbone);
+export const readAloudDownloadBytes = (
+  withEncoder = false,
+  engine?: ReadAloudEngine
+): number => {
+  const backbone = lastSegment(remoteModel(engine).modelPaths.backbone);
   return (
     (BACKBONE_BYTES_BY_FILE[backbone] ?? UNKNOWN_BACKBONE_BYTES) +
     CODEC_DECODER_BYTES +
@@ -67,11 +75,12 @@ export const readAloudDownloadBytes = (withEncoder = false): number => {
 
 export const isReadAloudDownloaded = async (
   voice: string,
-  withEncoder = false
+  withEncoder = false,
+  engine?: ReadAloudEngine
 ): Promise<boolean> => {
   try {
     const files = await ExpoResourceFetcher.listDownloadedFiles();
-    return readAloudSources(voice, withEncoder).every((source) =>
+    return readAloudSources(voice, withEncoder, engine).every((source) =>
       files.some((file) => file.endsWith(fileNameOnDisk(source)))
     );
   } catch {
@@ -82,12 +91,13 @@ export const isReadAloudDownloaded = async (
 export const localReadAloudModel = async (
   voice: string,
   onProgress: (progress: number) => void,
-  withEncoder = false
+  withEncoder = false,
+  engine?: ReadAloudEngine
 ): Promise<ReverbTtsModel<ReverbDefaultVoiceName>> => {
-  if (!(await isReadAloudDownloaded(voice, withEncoder))) {
-    ensureStorageFor(readAloudDownloadBytes(withEncoder));
+  if (!(await isReadAloudDownloaded(voice, withEncoder, engine))) {
+    ensureStorageFor(readAloudDownloadBytes(withEncoder, engine));
   }
-  const sources = readAloudSources(voice, withEncoder);
+  const sources = readAloudSources(voice, withEncoder, engine);
   const paths = await ResourceFetcher.fetch(onProgress, ...sources);
   if (!paths || paths.length < sources.length) {
     throw new Error('The read-aloud model download did not finish.');
@@ -115,9 +125,13 @@ export const localReadAloudModel = async (
 export const cancelReadAloudFetch = (
   voice: string,
   isStillFetching: () => boolean,
-  withEncoder = false
+  withEncoder = false,
+  engine?: ReadAloudEngine
 ) =>
-  cancelFetchingSources(readAloudSources(voice, withEncoder), isStillFetching);
+  cancelFetchingSources(
+    readAloudSources(voice, withEncoder, engine),
+    isStillFetching
+  );
 
 const everyEngineModel = (): ReverbTtsModel<ReverbDefaultVoiceName>[] => {
   const reverb = models.textToSpeech.REVERB;

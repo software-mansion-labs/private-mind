@@ -1,6 +1,11 @@
 import { Platform } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
 import { renderHook } from '@testing-library/react-native';
+import { libraryDefaultBackend } from '../utils/readAloudEngines';
+import {
+  blockAlternativeEngine,
+  resetAlternativeEngineBlock,
+} from '../utils/readAloudEffective';
 import { useSettingsStore } from '../store/settingsStore';
 import { useReadAloudSupported } from '../hooks/useReadAloudSupported';
 import {
@@ -10,6 +15,10 @@ import {
   isReadAloudSupported,
   isReadAloudSupportedOn,
 } from '../utils/readAloudSupport';
+
+jest.mock('../utils/readAloudEngines', () => ({
+  libraryDefaultBackend: jest.fn(() => null),
+}));
 
 const GB = 1024 * 1024 * 1024;
 const setRam = (gb: number) =>
@@ -22,6 +31,7 @@ beforeEach(() => {
     readAloudUseAnyway: false,
     readAloudEngine: 'auto',
     readAloudQuality: 'balanced',
+    readAloudFailedEngines: [],
   });
 });
 
@@ -98,6 +108,64 @@ describe('isReadAloudSupported', () => {
     });
     expect(isReadAloudSupported()).toBe(true);
     useSettingsStore.setState({ readAloudEngine: 'cpu' });
+    expect(isReadAloudSupported()).toBe(false);
+  });
+});
+
+describe('isReadAloudSupported under automatic quality and engine', () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    useSettingsStore.setState({
+      readAloudQuality: 'auto',
+      readAloudFailedEngines: [],
+    });
+    (libraryDefaultBackend as jest.Mock).mockReturnValue('cpu');
+    resetAlternativeEngineBlock();
+  });
+
+  const SLOW = { 'cpu:balanced': 3, 'cpu:fast': 3 };
+
+  it('stays on while the alternative engine has not been tried', () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: SLOW });
+    expect(isReadAloudSupported()).toBe(true);
+  });
+
+  it('stays on while a lower quality has not been measured', () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: { 'cpu:balanced': 3 },
+    });
+    expect(isReadAloudSupported()).toBe(true);
+  });
+
+  it('turns off once both engines are too slow', () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: {
+        ...SLOW,
+        'gpu:balanced': 3,
+        'gpu:fast': 3,
+      },
+    });
+    expect(isReadAloudSupported()).toBe(false);
+  });
+
+  it('turns off when the alternative cannot be tried', () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: SLOW });
+    blockAlternativeEngine();
+    expect(isReadAloudSupported()).toBe(false);
+  });
+
+  it('stays on when no engine could start, so it can be tried again', () => {
+    useSettingsStore.setState({ readAloudFailedEngines: ['cpu', 'gpu'] });
+    expect(currentSpeedVerdict()).toBe('unusable');
+    expect(isReadAloudSupported()).toBe(true);
+  });
+
+  it('keeps the old behaviour with an explicit engine and quality', () => {
+    useSettingsStore.setState({
+      readAloudEngine: 'cpu',
+      readAloudQuality: 'fast',
+      readAloudSpeedByConfig: { 'cpu:fast': 3 },
+    });
     expect(isReadAloudSupported()).toBe(false);
   });
 });

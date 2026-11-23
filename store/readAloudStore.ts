@@ -20,13 +20,17 @@ import {
 } from '../utils/readAloudVoices';
 import {
   deliveryModeFor,
+  effectiveReadAloudQuality,
   modeForFactor,
   readAloudConfigKey,
   representativeFactor,
-  speedVerdictFor,
   synthesisFraction,
   type DeliveryMode,
 } from '../utils/readAloudDelivery';
+import {
+  blockAlternativeEngine,
+  currentEffectiveReadAloud,
+} from '../utils/readAloudEffective';
 import { splitSpeechOpener } from '../utils/speechOpener';
 import { isCreatingVoice } from '../utils/voiceCreationLock';
 import {
@@ -50,6 +54,9 @@ import {
   READ_ALOUD_PROGRESS_INTERVAL_MS,
   READ_ALOUD_QUALITY_STEPS,
   READ_ALOUD_CACHE_MAX_SECONDS,
+  READ_ALOUD_ENGINE_TRIAL_MESSAGE,
+  STREAMING_MAX_REAL_TIME_FACTOR,
+  type ReadAloudEngine,
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
   READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE,
   type ReadAloudQuality,
@@ -72,7 +79,7 @@ export interface ReadAloudRecording {
   text: string;
   speed: number;
   quality: ReadAloudQuality;
-  configKey: string;
+  choiceKey: string;
   sampleRate: number;
   chunks: Float32Array[];
   seconds: number;
@@ -132,6 +139,9 @@ interface Session {
   playedToEnd: boolean;
   replayOf: ReadAloudRecording | null;
   configKey: string;
+  choiceKey: string;
+  engine: ReadAloudEngine;
+  trialEngine: boolean;
   speed: number;
   quality: ReadAloudQuality;
 }
@@ -146,16 +156,16 @@ const IDLE_STATE = {
 
 const MS_PER_SECOND = 1000;
 
-const currentConfigKey = () => {
+const currentChoiceKey = () => {
   const { readAloudEngine, readAloudQuality } = useSettingsStore.getState();
-  return readAloudConfigKey(Platform.OS, readAloudEngine, readAloudQuality);
+  return `${readAloudEngine}:${readAloudQuality}`;
 };
 
 const isRecordingFresh = (recording: ReadAloudRecording): boolean => {
   const settings = useSettingsStore.getState();
   return (
     recording.speed === settings.readAloudSpeed &&
-    recording.configKey === currentConfigKey() &&
+    recording.choiceKey === currentChoiceKey() &&
     recording.voice ===
       chosenVoiceKey(recording.language, settings.readAloudVoices)
   );
@@ -183,7 +193,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       text: session.plan.text,
       speed: session.speed,
       quality: session.quality,
-      configKey: session.configKey,
+      choiceKey: session.choiceKey,
       sampleRate: session.sampleRate,
       chunks: session.chunks,
       seconds: session.seconds,
@@ -217,7 +227,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       console.warn('Could not stop the read-aloud synthesis', error);
     }
     if (session.fetching) {
-      cancelReadAloudFetch(session.plan.voice, () => session.fetching);
+      cancelReadAloudFetch(
+        session.plan.voice,
+        () => session.fetching,
+        false,
+        session.engine
+      );
     }
     return windingDown;
   };
@@ -228,16 +243,20 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     if (isOutOfSpaceError(error)) {
       showNotEnoughStorage(
         READ_ALOUD_MODEL_FILES_LABEL,
-        shortfallBehind(error, readAloudDownloadBytes())
+        shortfallBehind(error, readAloudDownloadBytes(false, session.engine))
       );
       return;
     }
     Toast.show({ type: 'defaultToast', text1: READ_ALOUD_FAILED_MESSAGE });
   };
 
-  const fetchModel = async (session: Session) => {
+  const fetchModelFiles = async (session: Session) => {
     const { voice } = session.plan;
-    const downloaded = await isReadAloudDownloaded(voice);
+    const downloaded = await isReadAloudDownloaded(
+      voice,
+      false,
+      session.engine
+    );
     if (session.cancelled) return null;
 
     let lastPublishedAt = 0;
@@ -249,7 +268,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       set({ downloadProgress: progress });
     };
 
-    const load = () => localReadAloudModel(voice, publish);
+    const load = () =>
+      localReadAloudModel(voice, publish, false, session.engine);
     session.fetching = true;
     try {
       if (downloaded) return await load();
@@ -258,6 +278,40 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     } finally {
       session.fetching = false;
     }
+  };
+
+  const announceEngineTrial = () => {
+    const settings = useSettingsStore.getState();
+    if (settings.readAloudEngineTrialNoticeShown) return;
+    settings.markReadAloudEngineTrialNoticeShown();
+    Toast.show({
+      type: 'defaultToast',
+      text1: READ_ALOUD_ENGINE_TRIAL_MESSAGE,
+    });
+  };
+
+  const settleOnEffective = (session: Session) => {
+    const effective = currentEffectiveReadAloud();
+    session.engine = effective.engine;
+    session.trialEngine = effective.isTrial;
+  };
+
+  const fetchModel = async (session: Session) => {
+    if (!session.trialEngine) return fetchModelFiles(session);
+    announceEngineTrial();
+    let files = null;
+    let failure: unknown = null;
+    try {
+      files = await fetchModelFiles(session);
+    } catch (error) {
+      failure = error;
+    }
+    if (files) return files;
+    blockAlternativeEngine();
+    if (session.cancelled) return null;
+    if (isOutOfSpaceError(failure)) report(session, failure);
+    settleOnEffective(session);
+    return fetchModelFiles(session);
   };
 
   const starve = (session: Session) => {
@@ -293,13 +347,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     return !session.cancelled;
   };
 
-  const rememberSpeed = (session: Session, factors: number[]) => {
-    const factor = representativeFactor(factors);
-    if (factor === null) return;
-    const settings = useSettingsStore.getState();
-    settings.recordReadAloudSpeed(session.configKey, factor);
+  const announceVerdict = (session: Session) => {
     if (session.messageId === READ_ALOUD_PREVIEW_SLOT) return;
-    const verdict = speedVerdictFor(factor);
+    const settings = useSettingsStore.getState();
+    const { verdict } = currentEffectiveReadAloud();
     if (verdict === 'slow' && !settings.readAloudSlowNoticeShown) {
       settings.markReadAloudSlowNoticeShown();
       Toast.show({
@@ -316,6 +367,22 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     }
   };
 
+  const rememberSpeeds = (
+    session: Session,
+    factorsByQuality: Map<ReadAloudQuality, number[]>
+  ) => {
+    const { recordReadAloudSpeed } = useSettingsStore.getState();
+    for (const [quality, factors] of factorsByQuality) {
+      const factor = representativeFactor(factors);
+      if (factor === null) continue;
+      recordReadAloudSpeed(
+        readAloudConfigKey(Platform.OS, session.engine, quality),
+        factor
+      );
+    }
+    announceVerdict(session);
+  };
+
   const replayRecording = async (session: Session) => {
     const recorded = session.replayOf!;
     if (!(await activateAudio(session))) return;
@@ -330,17 +397,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session.playedToEnd = !session.cancelled;
   };
 
-  const speak = async (session: Session) => {
-    const { text, language, voice } = session.plan;
-
-    if (!(await activateAudio(session))) return;
-
-    const files = await fetchModel(session);
-    if (!files || session.cancelled) return;
-
-    const speaker = await speakerFor(voice);
-    if (session.cancelled) return;
-
+  const synthesizeSpeech = async (
+    session: Session,
+    files: NonNullable<Awaited<ReturnType<typeof fetchModel>>>,
+    speaker: Awaited<ReturnType<typeof speakerFor>>
+  ) => {
+    const { text, language } = session.plan;
     set({ phase: 'preparing' });
     session.module = await createReverbTextToSpeech(files);
     if (session.cancelled) return;
@@ -348,8 +410,19 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const { readAloudSpeed, readAloudQuality, readAloudSpeedByConfig } =
       useSettingsStore.getState();
     session.speed = readAloudSpeed;
-    session.quality = readAloudQuality;
-    session.configKey = currentConfigKey();
+    session.quality = effectiveReadAloudQuality(
+      Platform.OS,
+      session.engine,
+      readAloudQuality,
+      readAloudSpeedByConfig
+    );
+    session.configKey = readAloudConfigKey(
+      Platform.OS,
+      session.engine,
+      session.quality
+    );
+    const mayLowerQuality =
+      readAloudQuality === 'auto' && session.quality === 'balanced';
     let mode: DeliveryMode = deliveryModeFor(
       readAloudSpeedByConfig[session.configKey]
     );
@@ -358,20 +431,24 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const { opener, rest } = splitSpeechOpener(text);
     const segments = rest ? [opener, rest] : [opener];
     const segmentLengths = segments.map((segment) => segment.length);
+    const factorsByQuality = new Map<ReadAloudQuality, number[]>();
     const factors: number[] = [];
+    let segmentQuality = session.quality;
     let announced = false;
     let chunksBefore = 0;
     let progress = 0;
     for (const [segmentIndex, segment] of segments.entries()) {
       if (session.cancelled) return;
       const isLastSegment = segmentIndex === segments.length - 1;
+      const segmentFactors = factorsByQuality.get(segmentQuality) ?? [];
+      factorsByQuality.set(segmentQuality, segmentFactors);
       let requestedAt = Date.now();
       let received = 0;
       for await (const chunk of session.module.synthesize(segment, {
         voice: speaker,
         language,
         speed: readAloudSpeed,
-        sampling: { steps: READ_ALOUD_QUALITY_STEPS[readAloudQuality] },
+        sampling: { steps: READ_ALOUD_QUALITY_STEPS[segmentQuality] },
       })) {
         if (session.cancelled) break;
         const computeSeconds = (Date.now() - requestedAt) / MS_PER_SECOND;
@@ -379,6 +456,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         if (chunk.duration > 0) {
           factor = computeSeconds / chunk.duration;
           factors.push(factor);
+          segmentFactors.push(factor);
           set({ lastRealTimeFactor: factor });
         }
         received += 1;
@@ -412,6 +490,18 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         requestedAt = Date.now();
       }
       chunksBefore += received;
+      const openerFactor = representativeFactor(segmentFactors);
+      const openerTooSlow =
+        openerFactor !== null && openerFactor > STREAMING_MAX_REAL_TIME_FACTOR;
+      if (segmentIndex === 0 && mayLowerQuality && openerTooSlow) {
+        segmentQuality = 'fast';
+        session.quality = 'fast';
+        session.configKey = readAloudConfigKey(
+          Platform.OS,
+          session.engine,
+          'fast'
+        );
+      }
     }
     session.synthesisDone = true;
     if (session.cancelled) return;
@@ -422,13 +512,58 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         `Read aloud real-time factor ${lastFactor.toFixed(2)} over ${chunksBefore} chunks`
       );
     }
-    rememberSpeed(session, factors);
+    rememberSpeeds(session, factorsByQuality);
     if (mode !== 'streaming') {
       set({ phase: 'speaking', synthesisProgress: 1 });
       enqueuePending(session);
     }
     await session.player?.finish();
     session.playedToEnd = !session.cancelled && session.chunks.length > 0;
+  };
+
+  const releaseModule = (session: Session) => {
+    try {
+      session.module?.dispose();
+    } catch (error) {
+      console.warn('Could not release the read-aloud model', error);
+    }
+    session.module = null;
+  };
+
+  const failOver = (session: Session, error: unknown): boolean => {
+    if (session.cancelled || isOutOfSpaceError(error)) return false;
+    if (session.chunks.length > 0) return false;
+    const settings = useSettingsStore.getState();
+    const failedEngine = session.engine;
+    if (
+      Platform.OS !== 'android' ||
+      settings.readAloudEngine !== 'auto' ||
+      failedEngine === 'auto'
+    ) {
+      return false;
+    }
+    console.warn('Read-aloud engine failed', failedEngine, error);
+    settings.markReadAloudEngineFailed(failedEngine);
+    releaseModule(session);
+    if (currentEffectiveReadAloud().verdict === 'unusable') return false;
+    settleOnEffective(session);
+    return session.engine !== failedEngine;
+  };
+
+  const speak = async (session: Session) => {
+    if (!(await activateAudio(session))) return;
+    for (;;) {
+      const files = await fetchModel(session);
+      if (!files || session.cancelled) return;
+      const speaker = await speakerFor(session.plan.voice);
+      if (session.cancelled) return;
+      try {
+        await synthesizeSpeech(session, files, speaker);
+        return;
+      } catch (error) {
+        if (!failOver(session, error)) throw error;
+      }
+    }
   };
 
   const watchForInterruptions = (session: Session) => {
@@ -485,6 +620,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     replayOf: ReadAloudRecording | null
   ) => {
     recording = replayOf;
+    const effective = currentEffectiveReadAloud();
     const previous = windingDown;
     const session: Session = {
       messageId,
@@ -503,9 +639,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       complete: false,
       playedToEnd: false,
       replayOf,
-      configKey: currentConfigKey(),
+      configKey: effective.configKey,
+      choiceKey: currentChoiceKey(),
+      engine: effective.engine,
+      trialEngine: effective.isTrial,
       speed: useSettingsStore.getState().readAloudSpeed,
-      quality: useSettingsStore.getState().readAloudQuality,
+      quality: effective.quality,
     };
     current = session;
     set({

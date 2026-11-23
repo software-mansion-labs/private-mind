@@ -40,7 +40,11 @@ export const isReadAloudEngine = (value: unknown): value is ReadAloudEngine =>
   READ_ALOUD_ENGINES.includes(value as ReadAloudEngine);
 
 export type ReadAloudQuality = keyof typeof READ_ALOUD_QUALITY_STEPS;
-export const DEFAULT_READ_ALOUD_QUALITY: ReadAloudQuality = 'balanced';
+export type ReadAloudQualityChoice = ReadAloudQuality | 'auto';
+export const DEFAULT_READ_ALOUD_QUALITY: ReadAloudQualityChoice = 'auto';
+export type ReadAloudBackend = 'gpu' | 'cpu';
+export const READ_ALOUD_ENGINE_TRIAL_MESSAGE =
+  'Trying a different speech engine to make reading faster.';
 
 export const isReadAloudSpeed = (value: unknown): value is number =>
   READ_ALOUD_SPEEDS.some((speed) => speed === value);
@@ -48,6 +52,11 @@ export const isReadAloudSpeed = (value: unknown): value is number =>
 export const isReadAloudQuality = (value: unknown): value is ReadAloudQuality =>
   typeof value === 'string' &&
   Object.prototype.hasOwnProperty.call(READ_ALOUD_QUALITY_STEPS, value);
+
+export const isReadAloudQualityChoice = (
+  value: unknown
+): value is ReadAloudQualityChoice =>
+  value === 'auto' || isReadAloudQuality(value);
 
 export const READ_ALOUD_LANGUAGES: ReverbLanguage[] = [
   'de',

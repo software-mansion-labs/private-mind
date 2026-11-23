@@ -531,7 +531,9 @@ describe('reading an answer aloud', () => {
     expect(store().phase).toBe('idle');
     expect(cancelReadAloudFetch).toHaveBeenCalledWith(
       PLAN.voice,
-      expect.any(Function)
+      expect.any(Function),
+      false,
+      'auto'
     );
 
     failDownload(new Error('interrupted'));

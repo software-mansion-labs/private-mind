@@ -63,10 +63,12 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState().showPerformanceMetrics).toBe(false);
   });
 
-  it('reads aloud at normal speed and balanced quality by default', () => {
+  it('reads aloud at normal speed and automatic quality by default', () => {
     const initial = useSettingsStore.getInitialState();
     expect(initial.readAloudSpeed).toBe(1);
-    expect(initial.readAloudQuality).toBe('balanced');
+    expect(initial.readAloudQuality).toBe('auto');
+    expect(initial.readAloudEngine).toBe('auto');
+    expect(initial.readAloudFailedEngines).toEqual([]);
   });
 
   it('keeps a chosen read-aloud speed and quality', () => {

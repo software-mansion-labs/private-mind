@@ -5,11 +5,8 @@ import {
   READ_ALOUD_MIN_RAM_BYTES_IOS,
 } from '../constants/read-aloud';
 import { useSettingsStore } from '../store/settingsStore';
-import {
-  readAloudConfigKey,
-  speedVerdictFor,
-  type SpeedVerdict,
-} from './readAloudDelivery';
+import type { SpeedVerdict } from './readAloudDelivery';
+import { currentEffectiveReadAloud } from './readAloudEffective';
 
 const BYTES_PER_GB = 1024 * 1024 * 1024;
 
@@ -39,16 +36,8 @@ export const isReadAloudAllowed = (
   useAnyway: boolean
 ): boolean => hasRam && (verdict !== 'too-slow' || useAnyway);
 
-export const currentSpeedVerdict = (): SpeedVerdict => {
-  const { readAloudEngine, readAloudQuality, readAloudSpeedByConfig } =
-    useSettingsStore.getState();
-  const key = readAloudConfigKey(
-    Platform.OS,
-    readAloudEngine,
-    readAloudQuality
-  );
-  return speedVerdictFor(readAloudSpeedByConfig[key]);
-};
+export const currentSpeedVerdict = (): SpeedVerdict =>
+  currentEffectiveReadAloud().verdict;
 
 export const isReadAloudSupported = (): boolean =>
   isReadAloudAllowed(

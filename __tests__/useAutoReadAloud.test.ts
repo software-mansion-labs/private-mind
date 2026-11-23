@@ -97,6 +97,7 @@ describe('useAutoReadAloud', () => {
 
   it('does not read when the phone was judged too slow', () => {
     useSettingsStore.setState({
+      readAloudQuality: 'balanced',
       readAloudSpeedByConfig: { 'ios:balanced': 2 },
     });
     renderHook(() => useAutoReadAloud(CHAT, false));
@@ -107,6 +108,7 @@ describe('useAutoReadAloud', () => {
 
   it('reads on a too slow phone when the owner chose to use it anyway', () => {
     useSettingsStore.setState({
+      readAloudQuality: 'balanced',
       readAloudSpeedByConfig: { 'ios:balanced': 2 },
       readAloudUseAnyway: true,
     });

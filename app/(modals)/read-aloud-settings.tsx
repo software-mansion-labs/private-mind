@@ -20,7 +20,7 @@ import { useReadAloudStore } from '../../store/readAloudStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import {
   READ_ALOUD_SPEEDS,
-  type ReadAloudQuality,
+  type ReadAloudQualityChoice,
   type ReadAloudEngine,
 } from '../../constants/read-aloud';
 import {
@@ -31,10 +31,10 @@ import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import {
-  readAloudConfigKey,
-  speedVerdictFor,
+  allQualityConfigKeys,
   type SpeedVerdict,
 } from '../../utils/readAloudDelivery';
+import { useEffectiveReadAloud } from '../../hooks/useEffectiveReadAloud';
 import ReplayIcon from '../../assets/icons/replay.svg';
 
 const VERDICT_TEXT: Record<SpeedVerdict, string> = {
@@ -42,6 +42,7 @@ const VERDICT_TEXT: Record<SpeedVerdict, string> = {
   'good': 'Works well on this phone',
   'slow': 'Slow on this phone — answers are prepared before they play',
   'too-slow': 'Too slow on this phone — turned off',
+  'unusable': 'Could not start on this phone',
 };
 
 const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
@@ -55,7 +56,20 @@ const ENGINE_OPTIONS: { value: ReadAloudEngine; label: string }[] = [
   { value: 'cpu', label: 'CPU' },
 ];
 
-const QUALITY_OPTIONS: { value: ReadAloudQuality; label: string }[] = [
+const ENGINE_LABELS: Record<ReadAloudEngine, string> = {
+  auto: 'Default',
+  gpu: 'GPU',
+  cpu: 'CPU',
+};
+
+const QUALITY_LABELS = {
+  fast: 'Fast',
+  balanced: 'Balanced',
+  best: 'Best',
+};
+
+const QUALITY_OPTIONS: { value: ReadAloudQualityChoice; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
   { value: 'fast', label: 'Fast' },
   { value: 'balanced', label: 'Balanced' },
   { value: 'best', label: 'Best' },
@@ -79,25 +93,31 @@ export default function ReadAloudSettingsScreen() {
   );
   const readAloudAuto = useSettingsStore((state) => state.readAloudAuto);
   const setReadAloudAuto = useSettingsStore((state) => state.setReadAloudAuto);
-  const speedFactor = useSettingsStore(
-    (state) =>
-      state.readAloudSpeedByConfig[
-        readAloudConfigKey(
-          Platform.OS,
-          state.readAloudEngine,
-          state.readAloudQuality
-        )
-      ]
-  );
+  const effective = useEffectiveReadAloud();
   const useAnyway = useSettingsStore((state) => state.readAloudUseAnyway);
   const setUseAnyway = useSettingsStore((state) => state.setReadAloudUseAnyway);
   const forgetSpeed = useSettingsStore((state) => state.forgetReadAloudSpeed);
-  const verdict = speedVerdictFor(speedFactor);
+  const clearFailedEngines = useSettingsStore(
+    (state) => state.clearReadAloudFailedEngines
+  );
+  const { verdict } = effective;
   const handleTestAgain = useCallback(() => {
-    forgetSpeed(
-      readAloudConfigKey(Platform.OS, readAloudEngine, readAloudQuality)
-    );
-  }, [forgetSpeed, readAloudEngine, readAloudQuality]);
+    const keys =
+      readAloudQuality === 'auto'
+        ? allQualityConfigKeys(Platform.OS, effective.engine)
+        : [effective.configKey];
+    keys.forEach(forgetSpeed);
+    clearFailedEngines();
+  }, [forgetSpeed, clearFailedEngines, readAloudQuality, effective]);
+  const autoActive =
+    readAloudQuality === 'auto' ||
+    (Platform.OS === 'android' && readAloudEngine === 'auto');
+  const autoUsing = [
+    Platform.OS === 'android' ? ENGINE_LABELS[effective.engine] : null,
+    QUALITY_LABELS[effective.quality],
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const readAloudPhase = useReadAloudStore((state) => state.phase);
   const voiceCreationPhase = useCustomVoiceStore((state) => state.phase);
   const { bytes: voiceModelBytes, refresh: refreshVoiceModelSize } =
@@ -151,6 +171,11 @@ export default function ReadAloudSettingsScreen() {
           <Text style={styles.verdict} testID="read-aloud-verdict">
             {VERDICT_TEXT[verdict]}
           </Text>
+          {autoActive && (
+            <Text style={styles.verdict} testID="read-aloud-auto-using">
+              Auto is using: {autoUsing}
+            </Text>
+          )}
           {verdict === 'too-slow' && (
             <SettingsToggleRow
               label="Use anyway"

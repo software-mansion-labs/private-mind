@@ -6,12 +6,13 @@ import type { ReverbLanguage } from 'react-native-executorch';
 import {
   DEFAULT_READ_ALOUD_QUALITY,
   DEFAULT_READ_ALOUD_SPEED,
-  isReadAloudQuality,
+  isReadAloudQualityChoice,
   DEFAULT_READ_ALOUD_ENGINE,
   isReadAloudEngine,
   type ReadAloudEngine,
   isReadAloudSpeed,
-  type ReadAloudQuality,
+  type ReadAloudQualityChoice,
+  type ReadAloudBackend,
 } from '../constants/read-aloud';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -29,8 +30,8 @@ export interface SettingsStore {
   setReadAloudSpeed: (speed: number) => void;
   readAloudEngine: ReadAloudEngine;
   setReadAloudEngine: (engine: ReadAloudEngine) => void;
-  readAloudQuality: ReadAloudQuality;
-  setReadAloudQuality: (quality: ReadAloudQuality) => void;
+  readAloudQuality: ReadAloudQualityChoice;
+  setReadAloudQuality: (quality: ReadAloudQualityChoice) => void;
   readAloudAuto: boolean;
   setReadAloudAuto: (enabled: boolean) => void;
   readAloudVoices: Partial<Record<ReverbLanguage, string>>;
@@ -43,6 +44,11 @@ export interface SettingsStore {
   markReadAloudSlowNoticeShown: () => void;
   readAloudTooSlowNoticeShown: boolean;
   markReadAloudTooSlowNoticeShown: () => void;
+  readAloudFailedEngines: ReadAloudBackend[];
+  markReadAloudEngineFailed: (engine: ReadAloudBackend) => void;
+  clearReadAloudFailedEngines: () => void;
+  readAloudEngineTrialNoticeShown: boolean;
+  markReadAloudEngineTrialNoticeShown: () => void;
   readAloudUseAnyway: boolean;
   setReadAloudUseAnyway: (enabled: boolean) => void;
   hasHydrated: boolean;
@@ -76,7 +82,8 @@ export const useSettingsStore = create<SettingsStore>()(
       },
       readAloudQuality: DEFAULT_READ_ALOUD_QUALITY,
       setReadAloudQuality: (readAloudQuality) => {
-        if (isReadAloudQuality(readAloudQuality)) set({ readAloudQuality });
+        if (isReadAloudQualityChoice(readAloudQuality))
+          set({ readAloudQuality });
       },
       readAloudAuto: false,
       setReadAloudAuto: (readAloudAuto) => set({ readAloudAuto }),
@@ -115,6 +122,17 @@ export const useSettingsStore = create<SettingsStore>()(
       readAloudTooSlowNoticeShown: false,
       markReadAloudTooSlowNoticeShown: () =>
         set({ readAloudTooSlowNoticeShown: true }),
+      readAloudFailedEngines: [],
+      markReadAloudEngineFailed: (engine) =>
+        set((state) => ({
+          readAloudFailedEngines: state.readAloudFailedEngines.includes(engine)
+            ? state.readAloudFailedEngines
+            : [...state.readAloudFailedEngines, engine],
+        })),
+      clearReadAloudFailedEngines: () => set({ readAloudFailedEngines: [] }),
+      readAloudEngineTrialNoticeShown: false,
+      markReadAloudEngineTrialNoticeShown: () =>
+        set({ readAloudEngineTrialNoticeShown: true }),
       readAloudUseAnyway: false,
       setReadAloudUseAnyway: (readAloudUseAnyway) =>
         set({ readAloudUseAnyway }),
@@ -136,6 +154,8 @@ export const useSettingsStore = create<SettingsStore>()(
         readAloudSpeedByConfig: state.readAloudSpeedByConfig,
         readAloudSlowNoticeShown: state.readAloudSlowNoticeShown,
         readAloudTooSlowNoticeShown: state.readAloudTooSlowNoticeShown,
+        readAloudFailedEngines: state.readAloudFailedEngines,
+        readAloudEngineTrialNoticeShown: state.readAloudEngineTrialNoticeShown,
         readAloudUseAnyway: state.readAloudUseAnyway,
       }),
       onRehydrateStorage: () => () => {
