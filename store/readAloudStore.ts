@@ -21,7 +21,8 @@ import {
 import {
   deliveryModeFor,
   effectiveReadAloudQuality,
-  modeForFactor,
+  isUsableFactor,
+  modeForOpenerFactor,
   readAloudConfigKey,
   recordedSpeedClass,
   representativeFactor,
@@ -61,6 +62,8 @@ import {
   READ_ALOUD_CACHE_MAX_SECONDS,
   READ_ALOUD_ENGINE_TRIAL_MESSAGE,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
+  OPENER_MAX_REAL_TIME_FACTOR,
+  MIN_CHUNKS_TO_RECORD_SPEED,
   AUDIO_INTERRUPTION_BEGAN,
   AUDIO_ROUTE_LOST_REASON,
   STREAMING_MAX_REAL_TIME_FACTOR,
@@ -285,10 +288,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     );
     if (session.cancelled) return null;
 
-    let lastPublishedAt = 0;
+    let lastPublishedAt = Number.NEGATIVE_INFINITY;
     const publish = (progress: number) => {
       if (session.cancelled) return;
-      const now = Date.now();
+      const now = performance.now();
       if (now - lastPublishedAt < READ_ALOUD_PROGRESS_INTERVAL_MS) return;
       lastPublishedAt = now;
       set({ downloadProgress: progress });
@@ -393,7 +396,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         text1: READ_ALOUD_SLOW_NOTICE_MESSAGE,
       });
     }
-    if (verdict === 'too-slow' && !settings.readAloudTooSlowNoticeShown) {
+    const turnedOff = verdict === 'too-slow' && !settings.readAloudUseAnyway;
+    if (turnedOff && !settings.readAloudTooSlowNoticeShown) {
       settings.markReadAloudTooSlowNoticeShown();
       Toast.show({
         type: 'defaultToast',
@@ -407,6 +411,11 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     factorsByQuality: Map<ReadAloudQuality, number[]>
   ) => {
     const { recordReadAloudSpeed } = useSettingsStore.getState();
+    const chunkCount = [...factorsByQuality.values()].reduce(
+      (total, factors) => total + factors.length,
+      0
+    );
+    if (chunkCount < MIN_CHUNKS_TO_RECORD_SPEED) return;
     for (const [quality, factors] of factorsByQuality) {
       const factor = representativeFactor(factors);
       if (factor === null) continue;
@@ -455,6 +464,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       session.engine,
       session.quality
     );
+    const openerLimit =
+      readAloudSpeedByConfig[session.configKey] === undefined
+        ? OPENER_MAX_REAL_TIME_FACTOR
+        : STREAMING_MAX_REAL_TIME_FACTOR;
     const mayLowerQuality =
       readAloudQuality === 'auto' && session.quality === 'balanced';
     let mode: DeliveryMode = deliveryModeFor(
@@ -493,7 +506,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       const isLastSegment = segmentIndex === segments.length - 1;
       const segmentFactors = factorsByQuality.get(segmentQuality) ?? [];
       factorsByQuality.set(segmentQuality, segmentFactors);
-      let requestedAt = Date.now();
+      let requestedAt = performance.now();
       let received = 0;
       for await (const chunk of session.module.synthesize(segment, {
         voice: speaker,
@@ -502,10 +515,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         sampling: { steps: READ_ALOUD_QUALITY_STEPS[segmentQuality] },
       })) {
         if (session.cancelled) break;
-        const computeSeconds = (Date.now() - requestedAt) / MS_PER_SECOND;
+        const computeSeconds =
+          (performance.now() - requestedAt) / MS_PER_SECOND;
         let factor: number | null = null;
-        if (chunk.duration > 0) {
-          factor = computeSeconds / chunk.duration;
+        const measured = computeSeconds / chunk.duration;
+        if (chunk.duration > 0 && isUsableFactor(measured)) {
+          factor = measured;
           factors.push(factor);
           segmentFactors.push(factor);
           set({ lastRealTimeFactor: factor });
@@ -528,7 +543,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         set({ synthesisProgress: progress });
 
         if (mode === 'undecided' && factor !== null) {
-          mode = modeForFactor(factor);
+          mode = modeForOpenerFactor(factor);
           if (mode === 'prepared') set({ phase: 'synthesizing' });
         }
         if (mode === 'streaming') {
@@ -538,12 +553,11 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
             set({ phase: 'speaking' });
           }
         }
-        requestedAt = Date.now();
+        requestedAt = performance.now();
       }
       chunksBefore += received;
       const openerFactor = representativeFactor(segmentFactors);
-      const openerTooSlow =
-        openerFactor !== null && openerFactor > STREAMING_MAX_REAL_TIME_FACTOR;
+      const openerTooSlow = openerFactor !== null && openerFactor > openerLimit;
       if (segmentIndex === 0 && mayLowerQuality && openerTooSlow) {
         segmentQuality = 'fast';
         session.quality = 'fast';

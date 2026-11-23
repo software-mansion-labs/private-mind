@@ -967,6 +967,7 @@ describe('delivery mode', () => {
   const CONFIG = 'ios:balanced';
   const FOUR: ChunkMeta = { chunkIndex: 0, totalChunks: 4, duration: 10 };
   let clock = 0;
+  let nowSpy: jest.SpyInstance;
 
   const chunkAt = (index: number, total = 4): ChunkMeta => ({
     chunkIndex: index,
@@ -1007,11 +1008,11 @@ describe('delivery mode', () => {
 
   beforeEach(() => {
     clock = 0;
-    jest.spyOn(Date, 'now').mockImplementation(() => clock);
+    nowSpy = jest.spyOn(performance, 'now').mockImplementation(() => clock);
   });
 
   afterEach(() => {
-    jest.spyOn(Date, 'now').mockRestore();
+    nowSpy.mockImplementation(() => Date.now());
   });
 
   it('streams from the first chunk when the stored factor is within the threshold', async () => {
@@ -1123,20 +1124,59 @@ describe('delivery mode', () => {
     ).toBeCloseTo(0.3, 5);
   });
 
-  it('stores the only factor when there is a single chunk', async () => {
+  it('does not store a factor from a reading of one chunk', async () => {
     const { run, player, reading } = start();
     await deliverTaking(run, 5, chunkAt(0, 1));
+    await complete(run, player, reading);
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
+    ).toBeUndefined();
+  });
+
+  it('stores the factor of the second chunk when a reading has two', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 9, chunkAt(0, 2));
+    await deliverTaking(run, 5, chunkAt(1, 2));
     await complete(run, player, reading);
     expect(
       useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
     ).toBeCloseTo(0.5, 5);
   });
 
+  it('keeps streaming when a first opener, warm-up included, is above 0.8 but not above 1', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 9, chunkAt(0, 2));
+    expect(player.enqueue).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('speaking');
+    await deliverTaking(run, 3, chunkAt(1, 2));
+    await complete(run, player, reading);
+  });
+
+  it('prepares everything when a first opener is just above 1', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 10.1, chunkAt(0, 2));
+    expect(player.enqueue).not.toHaveBeenCalled();
+    expect(store().phase).toBe('synthesizing');
+    await deliverTaking(run, 3, chunkAt(1, 2));
+    await complete(run, player, reading);
+  });
+
+  it('records nothing when the clock ran backwards', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 3, chunkAt(0, 3));
+    await deliverTaking(run, -5, chunkAt(1, 3));
+    await deliverTaking(run, 8, chunkAt(2, 3));
+    await complete(run, player, reading);
+    const stored = useSettingsStore.getState().readAloudSpeedByConfig[CONFIG];
+    expect(stored).toBeCloseTo(0.8, 5);
+  });
+
   it('tells a slow phone once that answers are prepared first', async () => {
     useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 1 } });
     for (let round = 0; round < 2; round++) {
       const { run, player, reading } = start();
-      await deliverTaking(run, 12, chunkAt(0, 1));
+      await deliverTaking(run, 12, chunkAt(0, 2));
+      await deliverTaking(run, 12, chunkAt(1, 2));
       await complete(run, player, reading);
     }
     const slowNotices = (Toast.show as jest.Mock).mock.calls.filter(([arg]) =>
@@ -1146,16 +1186,29 @@ describe('delivery mode', () => {
     expect(useSettingsStore.getState().readAloudSlowNoticeShown).toBe(true);
   });
 
-  it('tells a too slow phone once that reading aloud was turned off', async () => {
-    for (let round = 0; round < 2; round++) {
-      const { run, player, reading } = start();
-      await deliverTaking(run, 30, chunkAt(0, 1));
-      await complete(run, player, reading);
-    }
-    const notices = (Toast.show as jest.Mock).mock.calls.filter(([arg]) =>
+  const turnedOffNotices = () =>
+    (Toast.show as jest.Mock).mock.calls.filter(([arg]) =>
       arg.text1.includes('turned off')
     );
-    expect(notices).toHaveLength(1);
+
+  const readTooSlow = async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 30, chunkAt(0, 2));
+    await deliverTaking(run, 30, chunkAt(1, 2));
+    await complete(run, player, reading);
+  };
+
+  it('tells a too slow phone once that reading aloud was turned off', async () => {
+    await readTooSlow();
+    await readTooSlow();
+    expect(turnedOffNotices()).toHaveLength(1);
+  });
+
+  it('does not say it was turned off when the user forced it on', async () => {
+    useSettingsStore.setState({ readAloudUseAnyway: true });
+    await readTooSlow();
+    expect(turnedOffNotices()).toHaveLength(0);
+    expect(useSettingsStore.getState().readAloudTooSlowNoticeShown).toBe(false);
   });
 });
 
@@ -1629,6 +1682,8 @@ describe('audio interruptions', () => {
     mockPlayer.mockReset();
     mockPlayer.mockReturnValue(player);
     const reading = store().toggle(7, PLAN);
+    await flush();
+    await flush();
     await run.deliver(new Float32Array([0.1]), {
       chunkIndex: 0,
       totalChunks: finishLast ? 1 : 2,

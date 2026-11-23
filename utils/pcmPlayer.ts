@@ -32,6 +32,8 @@ export const createPcmPlayer = (
   let started = false;
   let paused = false;
   let starved = false;
+  let starvedAt = 0;
+  let starvedSeconds = 0;
 
   let settle!: () => void;
   const settled = new Promise<void>((resolve) => {
@@ -47,6 +49,7 @@ export const createPcmPlayer = (
     settleWhenDrained();
     if (stopped || sealed || starved || ended < enqueued) return;
     starved = true;
+    starvedAt = context.currentTime;
     onStarved?.();
   };
 
@@ -58,6 +61,7 @@ export const createPcmPlayer = (
     enqueued += 1;
     if (starved) {
       starved = false;
+      starvedSeconds += context.currentTime - starvedAt;
       onFed?.();
     }
     if (started) return;
@@ -116,7 +120,11 @@ export const createPcmPlayer = (
     return stopping;
   };
 
-  const elapsedSeconds = () => (started ? context.currentTime : 0);
+  const elapsedSeconds = () => {
+    if (!started) return 0;
+    const clock = starved ? starvedAt : context.currentTime;
+    return Math.max(0, clock - starvedSeconds);
+  };
 
   return { enqueue, finish, pause, resume, stop, elapsedSeconds };
 };

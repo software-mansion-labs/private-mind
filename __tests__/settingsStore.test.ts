@@ -168,6 +168,28 @@ describe('useSettingsStore', () => {
       expect(state().readAloudSpeedClassByConfig[KEY]?.speedClass).toBe('good');
     });
 
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.5])(
+      'ignores the unusable factor %p',
+      (factor) => {
+        record(0.85);
+        record(factor);
+        expect(state().readAloudSpeedByConfig[KEY]).toBe(0.85);
+        expect(state().readAloudSpeedClassByConfig[KEY]?.factor).toBe(0.85);
+      }
+    );
+
+    it('lets the notices be shown again once the speed is forgotten', () => {
+      useSettingsStore.setState({
+        readAloudSlowNoticeShown: true,
+        readAloudTooSlowNoticeShown: true,
+        readAloudEngineTrialNoticeShown: true,
+      });
+      state().forgetReadAloudSpeed(KEY);
+      expect(state().readAloudSlowNoticeShown).toBe(false);
+      expect(state().readAloudTooSlowNoticeShown).toBe(false);
+      expect(state().readAloudEngineTrialNoticeShown).toBe(false);
+    });
+
     it('forgets the factor and the class together', () => {
       record(0.85);
       state().forgetReadAloudSpeed(KEY);

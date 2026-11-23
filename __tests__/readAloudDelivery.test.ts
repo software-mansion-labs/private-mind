@@ -1,7 +1,9 @@
 import {
   classifySpeed,
   deliveryModeFor,
+  isUsableFactor,
   modeForFactor,
+  modeForOpenerFactor,
   readAloudConfigKey,
   recordedSpeedClass,
   representativeFactor,
@@ -29,6 +31,22 @@ describe('delivery mode', () => {
   it('streams up to the threshold and prepares above it', () => {
     expect(modeForFactor(0.8)).toBe('streaming');
     expect(modeForFactor(0.81)).toBe('prepared');
+  });
+
+  it('gives the opener, which carries the warm-up, a higher threshold', () => {
+    expect(modeForOpenerFactor(0.9)).toBe('streaming');
+    expect(modeForOpenerFactor(1)).toBe('streaming');
+    expect(modeForOpenerFactor(1.01)).toBe('prepared');
+  });
+
+  it.each([
+    [0, true],
+    [0.8, true],
+    [-0.1, false],
+    [Number.NaN, false],
+    [Number.POSITIVE_INFINITY, false],
+  ])('judges the factor %p usable: %p', (factor, usable) => {
+    expect(isUsableFactor(factor)).toBe(usable);
   });
 
   it('stays undecided without a stored factor', () => {

@@ -143,7 +143,7 @@ beforeEach(() => {
   clock = 0;
   enginesUsed.length = 0;
   resetAlternativeEngineBlock();
-  jest.spyOn(Date, 'now').mockImplementation(() => clock);
+  jest.spyOn(performance, 'now').mockImplementation(() => clock);
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   (autoPrimaryBackend as jest.Mock).mockReturnValue('cpu');

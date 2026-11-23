@@ -1,5 +1,6 @@
 import {
   GOOD_TO_SLOW_ABOVE_FACTOR,
+  OPENER_MAX_REAL_TIME_FACTOR,
   READ_ALOUD_MAX_REAL_TIME_FACTOR,
   SLOW_TO_GOOD_BELOW_FACTOR,
   SLOW_TO_TOO_SLOW_ABOVE_FACTOR,
@@ -97,6 +98,12 @@ const speedClassMode = (speedClass: SpeedClass): DeliveryMode =>
 
 export const modeForFactor = (factor: number): DeliveryMode =>
   speedClassMode(plainSpeedClass(factor));
+
+export const modeForOpenerFactor = (factor: number): DeliveryMode =>
+  factor > OPENER_MAX_REAL_TIME_FACTOR ? 'prepared' : 'streaming';
+
+export const isUsableFactor = (factor: number): boolean =>
+  Number.isFinite(factor) && factor >= 0;
 
 export const deliveryModeFor = (
   storedFactor: number | undefined,

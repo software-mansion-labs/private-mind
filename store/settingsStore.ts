@@ -5,6 +5,7 @@ import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
 import type { ReverbLanguage } from 'react-native-executorch';
 import {
   classifySpeed,
+  isUsableFactor,
   recordedSpeedClass,
   smoothedFactor,
   type SpeedClassRecord,
@@ -112,6 +113,7 @@ export const useSettingsStore = create<SettingsStore>()(
       readAloudSpeedClassByConfig: {},
       recordReadAloudSpeed: (configKey, realTimeFactor) =>
         set((state) => {
+          if (!isUsableFactor(realTimeFactor)) return state;
           const factor = smoothedFactor(
             state.readAloudSpeedByConfig[configKey],
             realTimeFactor
@@ -138,6 +140,9 @@ export const useSettingsStore = create<SettingsStore>()(
       forgetReadAloudSpeed: (configKey) => {
         resetAlternativeEngineBlock();
         set((state) => ({
+          readAloudSlowNoticeShown: false,
+          readAloudTooSlowNoticeShown: false,
+          readAloudEngineTrialNoticeShown: false,
           readAloudSpeedByConfig: Object.fromEntries(
             Object.entries(state.readAloudSpeedByConfig).filter(
               ([key]) => key !== configKey

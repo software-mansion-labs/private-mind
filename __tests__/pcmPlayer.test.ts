@@ -223,4 +223,35 @@ describe('elapsedSeconds', () => {
     ).lastContext.currentTime = 1.5;
     expect(player.elapsedSeconds()).toBe(1.5);
   });
+
+  it('does not count the time the queue sat empty', () => {
+    const player = createPcmPlayer(24000);
+    const clock = lastContext();
+    clock.currentTime = 0;
+    player.enqueue(chunk());
+    clock.currentTime = 5;
+    lastQueue().onBufferEnded({ isLastBufferInQueue: true });
+    clock.currentTime = 8;
+    expect(player.elapsedSeconds()).toBe(5);
+    player.enqueue(chunk());
+    clock.currentTime = 9;
+    expect(player.elapsedSeconds()).toBe(6);
+  });
+
+  it('subtracts every gap, not only the first', () => {
+    const player = createPcmPlayer(24000);
+    const clock = lastContext();
+    clock.currentTime = 0;
+    player.enqueue(chunk());
+    clock.currentTime = 2;
+    lastQueue().onBufferEnded({ isLastBufferInQueue: true });
+    clock.currentTime = 4;
+    player.enqueue(chunk());
+    clock.currentTime = 6;
+    lastQueue().onBufferEnded({ isLastBufferInQueue: true });
+    clock.currentTime = 7;
+    player.enqueue(chunk());
+    clock.currentTime = 8;
+    expect(player.elapsedSeconds()).toBe(5);
+  });
 });

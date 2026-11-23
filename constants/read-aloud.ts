@@ -167,3 +167,5 @@ export const PLAYBACK_FRACTION_CAP_BEFORE_END = 0.98;
 export const READ_ALOUD_WIND_DOWN_TIMEOUT_MS = 5_000;
 export const AUDIO_INTERRUPTION_BEGAN = 'began';
 export const AUDIO_ROUTE_LOST_REASON = 'OldDeviceUnavailable';
+export const OPENER_MAX_REAL_TIME_FACTOR = 1;
+export const MIN_CHUNKS_TO_RECORD_SPEED = 2;
