@@ -5,22 +5,36 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { radius, space } from '../../constants/design-system';
-import { pressedOpacity } from '../../styles/pressable';
+import { DIMMED_OPACITY, pressedOpacity } from '../../styles/pressable';
 
 interface Props {
   label: string;
   icon?: React.ReactNode;
   onPress: () => void;
   destructive?: boolean;
+  detail?: string;
+  disabled?: boolean;
 }
 
-export const SettingsRow = ({ label, icon, onPress, destructive }: Props) => {
+export const SettingsRow = ({
+  label,
+  icon,
+  onPress,
+  destructive,
+  detail,
+  disabled = false,
+}: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && pressedOpacity]}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.card,
+        disabled && styles.disabled,
+        pressed && pressedOpacity,
+      ]}
     >
       {icon}
       <Text
@@ -29,6 +43,7 @@ export const SettingsRow = ({ label, icon, onPress, destructive }: Props) => {
       >
         {label}
       </Text>
+      {detail && <Text style={styles.detail}>{detail}</Text>}
     </Pressable>
   );
 };
@@ -51,5 +66,13 @@ const createStyles = (theme: Theme) =>
     },
     destructive: {
       color: theme.text.error,
+    },
+    disabled: {
+      opacity: DIMMED_OPACITY,
+    },
+    detail: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.xs,
+      color: theme.text.defaultTertiary,
     },
   });

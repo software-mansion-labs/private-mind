@@ -1,7 +1,12 @@
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
+import { fileSizes } from '../__mocks__/expo-file-system';
 import {
+  allReadAloudSources,
   fileNameOnDisk,
+  formatReadAloudSize,
+  readAloudDiskBytes,
+  removeReadAloudFiles,
   isReadAloudDownloaded,
   localReadAloudModel,
   readAloudDownloadBytes,
@@ -160,5 +165,62 @@ describe('localReadAloudModel', () => {
     await expect(
       localReadAloudModel('de_female_standard', jest.fn())
     ).rejects.toThrow('did not finish');
+  });
+});
+
+describe('removing the voice model', () => {
+  it('names the backbone, decoder, encoder, tokenizer and every preset voice', () => {
+    const sources = allReadAloudSources();
+    expect(sources.filter((source) => /\/voices\//.test(source))).toHaveLength(
+      16
+    );
+    expect(sources.some((source) => /encoder/i.test(source))).toBe(true);
+    expect(sources.some((source) => /decoder/i.test(source))).toBe(true);
+    expect(sources.some((source) => /\.pte$/.test(source))).toBe(true);
+    expect(sources.some((source) => /tokenizer\.json$/.test(source))).toBe(
+      true
+    );
+  });
+
+  it('deletes exactly those files through the resource fetcher', async () => {
+    await removeReadAloudFiles();
+    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledWith(
+      ...allReadAloudSources()
+    );
+  });
+});
+
+describe('readAloudDiskBytes', () => {
+  afterEach(() => fileSizes.clear());
+
+  it('adds up the sizes of the read-aloud files and nothing else', async () => {
+    const [backbone, decoder] = allReadAloudSources();
+    const ours = [backbone!, decoder!].map(
+      (source) => `file:///docs/${fileNameOnDisk(source)}`
+    );
+    const other = 'file:///docs/some_other_model.pte';
+    fileSizes.set(ours[0]!, 300_000_000);
+    fileSizes.set(ours[1]!, 84_000_000);
+    fileSizes.set(other, 900_000_000);
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([
+      ...ours,
+      other,
+    ]);
+
+    await expect(readAloudDiskBytes()).resolves.toBe(384_000_000);
+  });
+
+  it('is zero when nothing is downloaded', async () => {
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      []
+    );
+    await expect(readAloudDiskBytes()).resolves.toBe(0);
+  });
+});
+
+describe('formatReadAloudSize', () => {
+  it('shows megabytes below a gigabyte and gigabytes above', () => {
+    expect(formatReadAloudSize(384_000_000)).toBe('384 MB');
+    expect(formatReadAloudSize(1_250_000_000)).toBe('1.25 GB');
   });
 });

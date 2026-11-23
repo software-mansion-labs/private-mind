@@ -17,11 +17,14 @@ import DownloadIcon from '../../assets/icons/download.svg';
 import VolumeIcon from '../../assets/icons/volume.svg';
 import TrashIcon from '../../assets/icons/trash.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
+import { useReadAloudDiskUsage } from '../../hooks/useReadAloudDiskUsage';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useImportChat } from '../../hooks/useImportChat';
 import { useVectorStore } from '../../context/VectorStoreContext';
 import { useChatStore } from '../../store/chatStore';
 import { useLLMStore } from '../../store/llmStore';
+import { useCustomVoiceStore } from '../../store/customVoiceStore';
+import { useReadAloudStore } from '../../store/readAloudStore';
 import {
   type ThemePreference,
   useSettingsStore,
@@ -30,6 +33,10 @@ import {
   READ_ALOUD_SPEEDS,
   type ReadAloudQuality,
 } from '../../constants/read-aloud';
+import {
+  formatReadAloudSize,
+  removeReadAloudFiles,
+} from '../../utils/readAloudModelFiles';
 import { Feedback } from '../../utils/Feedback';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
@@ -76,6 +83,12 @@ const SettingsScreen = () => {
   );
   const readAloudAuto = useSettingsStore((state) => state.readAloudAuto);
   const setReadAloudAuto = useSettingsStore((state) => state.setReadAloudAuto);
+  const readAloudPhase = useReadAloudStore((state) => state.phase);
+  const voiceCreationPhase = useCustomVoiceStore((state) => state.phase);
+  const { bytes: voiceModelBytes, refresh: refreshVoiceModelSize } =
+    useReadAloudDiskUsage(`${readAloudPhase}:${voiceCreationPhase}`);
+  const voiceModelBusy =
+    readAloudPhase !== 'idle' || voiceCreationPhase !== 'idle';
   const deleteAllChats = useChatStore((state) => state.deleteAllChats);
   const { vectorStore } = useVectorStore();
   const { confirm, ConfirmElement } = useConfirm();
@@ -85,6 +98,28 @@ const SettingsScreen = () => {
     (value: string) => setReadAloudSpeed(Number(value)),
     [setReadAloudSpeed]
   );
+
+  const handleRemoveVoiceModel = useCallback(async () => {
+    const confirmed = await confirm({
+      title: 'Remove the voice model?',
+      message:
+        'Reading aloud downloads it again when needed. Voices you created are kept.',
+      confirmLabel: 'Remove',
+    });
+    if (!confirmed) return;
+
+    try {
+      await removeReadAloudFiles();
+      Toast.show({ type: 'defaultToast', text1: 'Voice model removed' });
+    } catch (error) {
+      console.error('Error removing the voice model:', error);
+      Toast.show({
+        type: 'defaultToast',
+        text1: 'Could not remove the voice model. Try again.',
+      });
+    }
+    await refreshVoiceModelSize();
+  }, [confirm, refreshVoiceModelSize]);
 
   const handleDeleteAllChats = useCallback(async () => {
     const confirmed = await confirm({
@@ -163,6 +198,17 @@ const SettingsScreen = () => {
             label="Voices"
             icon={<VolumeIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={() => navigation.push('/read-aloud-voices')}
+          />
+          <SettingsRow
+            label="Remove voice model"
+            icon={<TrashIcon width={20} height={20} style={styles.rowIcon} />}
+            detail={
+              voiceModelBytes > 0
+                ? formatReadAloudSize(voiceModelBytes)
+                : 'Not downloaded'
+            }
+            disabled={voiceModelBytes === 0 || voiceModelBusy}
+            onPress={handleRemoveVoiceModel}
           />
         </SettingsSection>
         <SettingsSection title="Data controls">

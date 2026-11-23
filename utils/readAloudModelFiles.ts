@@ -6,12 +6,15 @@ import {
 } from 'react-native-executorch';
 import { isPresetVoice } from './readAloudVoices';
 import { VOICE_CODEC_ENCODER_BYTES } from '../constants/read-aloud';
+import { File } from 'expo-file-system';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
 
 const MEGABYTE = 1_000_000;
+const GIGABYTE = 1_000 * MEGABYTE;
+const SIZE_DECIMALS = 2;
 const UNKNOWN_BACKBONE_BYTES = 410 * MEGABYTE;
 const CODEC_DECODER_BYTES = 84 * MEGABYTE;
 const SMALL_FILES_BYTES = 2 * MEGABYTE;
@@ -107,3 +110,34 @@ export const cancelReadAloudFetch = (
   withEncoder = false
 ) =>
   cancelFetchingSources(readAloudSources(voice, withEncoder), isStillFetching);
+
+export const allReadAloudSources = (): string[] => {
+  const { modelPaths, tokenizerPath, voices } = remoteModel();
+  return [
+    modelPaths.backbone,
+    modelPaths.codecDecoder,
+    modelPaths.codecEncoder!,
+    tokenizerPath,
+    ...Object.values(voices ?? {}),
+  ];
+};
+
+export const readAloudDiskBytes = async (): Promise<number> => {
+  try {
+    const names = allReadAloudSources().map(fileNameOnDisk);
+    const files = await ExpoResourceFetcher.listDownloadedFiles();
+    return files
+      .filter((file) => names.some((name) => file.endsWith(name)))
+      .reduce((total, file) => total + (new File(file).size ?? 0), 0);
+  } catch {
+    return 0;
+  }
+};
+
+export const removeReadAloudFiles = (): Promise<void> =>
+  ExpoResourceFetcher.deleteResources(...allReadAloudSources());
+
+export const formatReadAloudSize = (bytes: number): string =>
+  bytes >= GIGABYTE
+    ? `${(bytes / GIGABYTE).toFixed(SIZE_DECIMALS)} GB`
+    : `${Math.round(bytes / MEGABYTE)} MB`;
