@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { READ_ALOUD_PREVIEW_SLOT } from '../constants/read-aloud';
@@ -21,6 +21,9 @@ jest.mock('../store/readAloudStore', () => {
       messageId: null,
       phase: 'idle',
       downloadProgress: 0,
+      chunkIndex: 0,
+      totalChunks: 0,
+      hasBuffered: false,
       pause: jest.fn(),
       resume: jest.fn(),
       stop: jest.fn(),
@@ -48,7 +51,14 @@ const shell = () =>
   });
 
 beforeEach(() => {
-  setStore({ messageId: null, phase: 'idle', downloadProgress: 0 });
+  setStore({
+    messageId: null,
+    phase: 'idle',
+    downloadProgress: 0,
+    chunkIndex: 0,
+    totalChunks: 0,
+    hasBuffered: false,
+  });
   jest.clearAllMocks();
 });
 
@@ -100,6 +110,52 @@ describe('ReadAloudPlaybackControl', () => {
     fireEvent.press(screen.getByLabelText('Preparing to read aloud'));
     expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
     expect(useReadAloudStore.getState().resume).not.toHaveBeenCalled();
+  });
+
+  it('shows a spinner and the label while buffering, without offering pause', () => {
+    setStore({ messageId: 5, phase: 'buffering' });
+    renderControl();
+    fireEvent.press(screen.getByLabelText('Preparing more speech'));
+    expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Pause reading')).toBeNull();
+    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
+  });
+
+  it('stops while buffering', () => {
+    setStore({ messageId: 5, phase: 'buffering' });
+    renderControl();
+    fireEvent.press(screen.getByLabelText('Stop reading'));
+    expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the chunk count only after a buffering episode with several chunks', () => {
+    setStore({
+      messageId: 5,
+      phase: 'speaking',
+      chunkIndex: 1,
+      totalChunks: 5,
+      hasBuffered: false,
+    });
+    renderControl();
+    expect(screen.queryByText('2/5')).toBeNull();
+
+    act(() => setStore({ hasBuffered: true }));
+    expect(screen.getByText('2/5')).toBeTruthy();
+
+    act(() => setStore({ totalChunks: 1 }));
+    expect(screen.queryByText('2/1')).toBeNull();
+  });
+
+  it('shows the chunk count next to the spinner while buffering', () => {
+    setStore({
+      messageId: 5,
+      phase: 'buffering',
+      chunkIndex: 1,
+      totalChunks: 5,
+      hasBuffered: true,
+    });
+    renderControl();
+    expect(screen.getByText('2/5')).toBeTruthy();
   });
 
   it('pauses when the pause button is pressed', () => {

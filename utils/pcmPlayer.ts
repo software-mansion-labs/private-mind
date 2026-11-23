@@ -8,10 +8,18 @@ export interface PcmPlayer {
   stop: () => Promise<void>;
 }
 
+export interface PcmPlayerListeners {
+  onStarved?: () => void;
+  onFed?: () => void;
+}
+
 const START_NOW = 0;
 const FROM_FIRST_SAMPLE = 0;
 
-export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
+export const createPcmPlayer = (
+  sampleRate: number,
+  { onStarved, onFed }: PcmPlayerListeners = {}
+): PcmPlayer => {
   const context = new AudioContext({ sampleRate });
   const queue = context.createBufferQueueSource();
   queue.connect(context.destination);
@@ -22,6 +30,7 @@ export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
   let stopped = false;
   let started = false;
   let paused = false;
+  let starved = false;
 
   let settle!: () => void;
   const settled = new Promise<void>((resolve) => {
@@ -35,6 +44,9 @@ export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
   queue.onBufferEnded = () => {
     ended += 1;
     settleWhenDrained();
+    if (stopped || sealed || starved || ended < enqueued) return;
+    starved = true;
+    onStarved?.();
   };
 
   const enqueue = (samples: Float32Array) => {
@@ -43,6 +55,10 @@ export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
     buffer.copyToChannel(Float32Array.from(samples), 0);
     queue.enqueueBuffer(buffer);
     enqueued += 1;
+    if (starved) {
+      starved = false;
+      onFed?.();
+    }
     if (started) return;
     started = true;
     queue.start(START_NOW, FROM_FIRST_SAMPLE);

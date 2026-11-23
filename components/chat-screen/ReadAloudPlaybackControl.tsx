@@ -50,6 +50,7 @@ const TOGGLE_LABELS: Record<ReadAloudPhase, string> = {
   downloading: 'Preparing to read aloud',
   preparing: 'Preparing to read aloud',
   speaking: 'Pause reading',
+  buffering: 'Preparing more speech',
   paused: 'Resume reading',
 };
 
@@ -70,6 +71,9 @@ export default function ReadAloudPlaybackControl({
   const messageId = useReadAloudStore((state) => state.messageId);
   const phase = useReadAloudStore((state) => state.phase);
   const downloadProgress = useReadAloudStore((state) => state.downloadProgress);
+  const chunkIndex = useReadAloudStore((state) => state.chunkIndex);
+  const totalChunks = useReadAloudStore((state) => state.totalChunks);
+  const hasBuffered = useReadAloudStore((state) => state.hasBuffered);
   const pause = useReadAloudStore((state) => state.pause);
   const resume = useReadAloudStore((state) => state.resume);
   const stop = useReadAloudStore((state) => state.stop);
@@ -118,32 +122,46 @@ export default function ReadAloudPlaybackControl({
   const placementStyle =
     placement === 'top' ? { top: offset } : { bottom: offset };
 
+  const isTransient =
+    shownPhase === 'downloading' ||
+    shownPhase === 'preparing' ||
+    shownPhase === 'buffering';
+  const showsProgress = hasBuffered && totalChunks > 1 && !isTransient;
+  const showsBufferingProgress =
+    hasBuffered && totalChunks > 1 && shownPhase === 'buffering';
+  const progressText = `${chunkIndex + 1}/${totalChunks}`;
+
   const renderToggle = () => {
-    if (shownPhase === 'downloading' || shownPhase === 'preparing') {
+    if (isTransient) {
       return (
         <>
           <ActivityIndicator size="small" color={theme.text.primary} />
           {shownPhase === 'downloading' && (
-            <Text style={styles.percent}>
+            <Text style={styles.caption}>
               {Math.round(downloadProgress * PERCENT)}%
             </Text>
+          )}
+          {showsBufferingProgress && (
+            <Text style={styles.caption}>{progressText}</Text>
           )}
         </>
       );
     }
     const Icon = shownPhase === 'paused' ? PlayIcon : PauseIcon;
     return (
-      <Icon
-        width={PLAY_ICON_SIZE}
-        height={PLAY_ICON_SIZE}
-        style={styles.icon}
-      />
+      <>
+        <Icon
+          width={PLAY_ICON_SIZE}
+          height={PLAY_ICON_SIZE}
+          style={styles.icon}
+        />
+        {showsProgress && <Text style={styles.caption}>{progressText}</Text>}
+      </>
     );
   };
 
-  const isTransient =
-    shownPhase === 'downloading' || shownPhase === 'preparing';
   const handleToggle = shownPhase === 'paused' ? resume : pause;
+  const widensSegment = isTransient || showsProgress;
 
   return (
     <Reanimated.View
@@ -157,7 +175,7 @@ export default function ReadAloudPlaybackControl({
         <Pressable
           style={({ pressed }) => [
             styles.segment,
-            isTransient && styles.transientSegment,
+            widensSegment && styles.widenedSegment,
             pressed && !isTransient && pressedOpacity,
           ]}
           onPress={handleToggle}
@@ -208,13 +226,13 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: space.one,
     },
-    transientSegment: {
+    widenedSegment: {
       paddingHorizontal: space.two,
     },
     icon: {
       color: theme.text.primary,
     },
-    percent: {
+    caption: {
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.xs,
       color: theme.text.primary,

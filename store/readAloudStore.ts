@@ -38,7 +38,7 @@ import {
 } from '../constants/read-aloud';
 
 export type ReadAloudPhase =
-  'idle' | 'downloading' | 'preparing' | 'speaking' | 'paused';
+  'idle' | 'downloading' | 'preparing' | 'speaking' | 'buffering' | 'paused';
 
 export const READ_ALOUD_FAILED_MESSAGE =
   'Could not read this answer aloud. Try again.';
@@ -66,6 +66,10 @@ export interface ReadAloudStore {
   voice: string | null;
   phase: ReadAloudPhase;
   downloadProgress: number;
+  chunkIndex: number;
+  totalChunks: number;
+  hasBuffered: boolean;
+  lastRealTimeFactor: number | null;
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
@@ -80,6 +84,8 @@ interface Session {
   player: PcmPlayer | null;
   module: ReverbTextToSpeech<ReverbDefaultVoiceName> | null;
   audioClaim: number;
+  starved: boolean;
+  synthesisDone: boolean;
 }
 
 const IDLE_STATE = {
@@ -87,7 +93,12 @@ const IDLE_STATE = {
   voice: null,
   phase: 'idle' as ReadAloudPhase,
   downloadProgress: 0,
+  chunkIndex: 0,
+  totalChunks: 0,
+  hasBuffered: false,
 };
+
+const MS_PER_SECOND = 1000;
 
 export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   let current: Session | null = null;
@@ -152,6 +163,19 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     }
   };
 
+  const starve = (session: Session) => {
+    if (session.cancelled || session.synthesisDone) return;
+    session.starved = true;
+    if (!isCurrent(session) || get().phase !== 'speaking') return;
+    set({ phase: 'buffering', hasBuffered: true });
+  };
+
+  const feed = (session: Session) => {
+    session.starved = false;
+    if (!isCurrent(session) || get().phase !== 'buffering') return;
+    set({ phase: 'speaking' });
+  };
+
   const speak = async (session: Session) => {
     const { text, language, voice } = session.plan;
 
@@ -176,8 +200,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const { opener, rest } = splitSpeechOpener(text);
     const segments = rest ? [opener, rest] : [opener];
     let announced = false;
-    for (const segment of segments) {
+    let chunksBefore = 0;
+    let lastFactor: number | null = null;
+    for (const [segmentIndex, segment] of segments.entries()) {
       if (session.cancelled) return;
+      const isLastSegment = segmentIndex === segments.length - 1;
+      let requestedAt = Date.now();
+      let received = 0;
       for await (const chunk of session.module.synthesize(segment, {
         voice: speaker,
         language,
@@ -185,14 +214,36 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         sampling: { steps: READ_ALOUD_QUALITY_STEPS[readAloudQuality] },
       })) {
         if (session.cancelled) break;
-        session.player ??= createPcmPlayer(chunk.sampleRate);
+        const computeSeconds = (Date.now() - requestedAt) / MS_PER_SECOND;
+        if (chunk.duration > 0) {
+          lastFactor = computeSeconds / chunk.duration;
+          set({ lastRealTimeFactor: lastFactor });
+        }
+        received += 1;
+        const totalChunks =
+          chunksBefore + chunk.totalChunks + (isLastSegment ? 0 : 1);
+        session.synthesisDone =
+          isLastSegment && chunk.chunkIndex + 1 >= chunk.totalChunks;
+        set({ chunkIndex: chunksBefore + chunk.chunkIndex, totalChunks });
+        session.player ??= createPcmPlayer(chunk.sampleRate, {
+          onStarved: () => starve(session),
+          onFed: () => feed(session),
+        });
         session.player.enqueue(chunk.audio);
+        requestedAt = Date.now();
         if (announced) continue;
         announced = true;
         set({ phase: 'speaking' });
       }
+      chunksBefore += received;
     }
+    session.synthesisDone = true;
     if (session.cancelled) return;
+    if (lastFactor !== null) {
+      console.log(
+        `Read aloud real-time factor ${lastFactor.toFixed(2)} over ${chunksBefore} chunks`
+      );
+    }
     await session.player?.finish();
   };
 
@@ -244,6 +295,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
   return {
     ...IDLE_STATE,
+    lastRealTimeFactor: null,
 
     pause: async () => {
       const session = current;
@@ -255,7 +307,11 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     resume: async () => {
       const session = current;
       if (!session || get().phase !== 'paused') return;
-      set({ phase: 'speaking' });
+      if (session.starved && !session.synthesisDone) {
+        set({ phase: 'buffering', hasBuffered: true });
+      } else {
+        set({ phase: 'speaking' });
+      }
       await session.player?.resume();
     },
 
@@ -299,6 +355,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         player: null,
         module: null,
         audioClaim: useSTTStore.getState().claimAudioSession(),
+        starved: false,
+        synthesisDone: false,
       };
       current = session;
       set({

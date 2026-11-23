@@ -73,22 +73,31 @@ const PLAN: ReadAloudPlan = {
   voice: 'en_female_narrator',
 };
 
+interface ChunkMeta {
+  chunkIndex: number;
+  totalChunks: number;
+  duration: number;
+}
+
+const SINGLE_CHUNK: ChunkMeta = { chunkIndex: 0, totalChunks: 1, duration: 1 };
+
 interface FakeRun {
   module: {
     synthesize: jest.Mock;
     synthesizeStop: jest.Mock;
     dispose: jest.Mock;
   };
-  deliver: (audio?: Float32Array) => Promise<void>;
+  deliver: (audio?: Float32Array, meta?: ChunkMeta) => Promise<void>;
   end: () => Promise<void>;
   generatorFinished: () => boolean;
 }
 
 const fakeRun = (): FakeRun => {
-  const waiting: ((chunk: Float32Array | null) => void)[] = [];
+  type Delivery = { audio: Float32Array; meta: ChunkMeta } | null;
+  const waiting: ((chunk: Delivery) => void)[] = [];
   let finished = false;
   const nextChunk = () =>
-    new Promise<Float32Array | null>((resolve) => waiting.push(resolve));
+    new Promise<Delivery>((resolve) => waiting.push(resolve));
 
   const module = {
     synthesize: jest.fn(async function* () {
@@ -96,7 +105,7 @@ const fakeRun = (): FakeRun => {
         for (;;) {
           const chunk = await nextChunk();
           if (!chunk) return;
-          yield { audio: chunk, sampleRate: 24000 };
+          yield { audio: chunk.audio, sampleRate: 24000, ...chunk.meta };
         }
       } finally {
         finished = true;
@@ -108,9 +117,9 @@ const fakeRun = (): FakeRun => {
 
   return {
     module,
-    deliver: async (audio = new Float32Array([0.1])) => {
+    deliver: async (audio = new Float32Array([0.1]), meta = SINGLE_CHUNK) => {
       await flush();
-      waiting.shift()?.(audio);
+      waiting.shift()?.({ audio, meta });
       await flush();
     },
     end: async () => {
@@ -146,6 +155,7 @@ const store = () => useReadAloudStore.getState();
 beforeEach(() => {
   jest.clearAllMocks();
   appStateHandler = null;
+  jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((
     _type: string,
     handler: (state: string) => void
@@ -771,5 +781,171 @@ describe('opening with a short first chunk', () => {
     expect(run.module.synthesize).toHaveBeenCalledTimes(1);
     const stopping = store().stop();
     await Promise.all([stopping, reading]);
+  });
+});
+
+describe('waiting for the next chunk', () => {
+  const MULTI: ChunkMeta = { chunkIndex: 0, totalChunks: 3, duration: 10 };
+
+  const listenersOf = () =>
+    mockPlayer.mock.calls[0][1] as {
+      onStarved: () => void;
+      onFed: () => void;
+    };
+
+  const startMulti = async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(undefined, MULTI);
+    return { run, player, reading };
+  };
+
+  const finishUp = async (run: FakeRun, reading: Promise<void>) => {
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  };
+
+  it('starts buffering when the queue runs dry mid-synthesis and leaves it with the next chunk', async () => {
+    const { run, reading } = await startMulti();
+    expect(store().phase).toBe('speaking');
+    expect(store().hasBuffered).toBe(false);
+
+    listenersOf().onStarved();
+    expect(store().phase).toBe('buffering');
+    expect(store().hasBuffered).toBe(true);
+
+    await run.deliver(undefined, { ...MULTI, chunkIndex: 1 });
+    listenersOf().onFed();
+    expect(store().phase).toBe('speaking');
+    expect(store().hasBuffered).toBe(true);
+
+    await finishUp(run, reading);
+  });
+
+  it('does not buffer when the queue empties after the last chunk', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(undefined, { ...MULTI, chunkIndex: 2 });
+
+    listenersOf().onStarved();
+
+    expect(store().phase).toBe('speaking');
+    expect(store().hasBuffered).toBe(false);
+    await finishUp(run, reading);
+  });
+
+  it('does not buffer while paused and buffers on resume when still dry', async () => {
+    const { run, player, reading } = await startMulti();
+    await store().pause();
+
+    listenersOf().onStarved();
+    expect(store().phase).toBe('paused');
+
+    await store().resume();
+    expect(store().phase).toBe('buffering');
+    expect(player.resume).toHaveBeenCalledTimes(1);
+
+    await finishUp(run, reading);
+  });
+
+  it('resumes into speaking when a chunk arrived during the pause', async () => {
+    const { run, reading } = await startMulti();
+    await store().pause();
+    listenersOf().onStarved();
+    listenersOf().onFed();
+
+    await store().resume();
+
+    expect(store().phase).toBe('speaking');
+    await finishUp(run, reading);
+  });
+
+  it('does not offer pause while buffering', async () => {
+    const { run, player, reading } = await startMulti();
+    listenersOf().onStarved();
+
+    await store().pause();
+
+    expect(store().phase).toBe('buffering');
+    expect(player.pause).not.toHaveBeenCalled();
+    await finishUp(run, reading);
+  });
+
+  it('stops while buffering', async () => {
+    const { run, player, reading } = await startMulti();
+    listenersOf().onStarved();
+
+    const stopping = store().stop();
+
+    expect(store().phase).toBe('idle');
+    expect(player.stop).toHaveBeenCalled();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  });
+
+  it('numbers chunks continuously across the opener and the remainder', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, {
+      ...PLAN,
+      text: 'The first sentence is short and clear. The second one is a bit longer than that. A third sentence follows after that, with a few more words to say.',
+    });
+
+    await run.deliver(undefined, SINGLE_CHUNK);
+    expect(store().chunkIndex).toBe(0);
+    expect(store().totalChunks).toBe(2);
+    await run.end();
+
+    await run.deliver(undefined, {
+      chunkIndex: 0,
+      totalChunks: 2,
+      duration: 5,
+    });
+    expect(store().chunkIndex).toBe(1);
+    expect(store().totalChunks).toBe(3);
+    await run.deliver(undefined, {
+      chunkIndex: 1,
+      totalChunks: 2,
+      duration: 5,
+    });
+    expect(store().chunkIndex).toBe(2);
+    expect(store().totalChunks).toBe(3);
+
+    await finishUp(run, reading);
+  });
+
+  it('records the real-time factor of the latest chunk and logs it once', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    jest.advanceTimersByTime(8000);
+    await run.deliver(undefined, {
+      chunkIndex: 0,
+      totalChunks: 1,
+      duration: 4,
+    });
+    jest.useRealTimers();
+
+    expect(store().lastRealTimeFactor).toBeCloseTo(2, 5);
+    await run.end();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('2.00'));
+
+    player.finishPlayback();
+    await reading;
+    expect(store().lastRealTimeFactor).toBeCloseTo(2, 5);
+    log.mockRestore();
   });
 });

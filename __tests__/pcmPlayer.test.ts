@@ -77,6 +77,42 @@ describe('createPcmPlayer', () => {
     await expect(player.stop()).resolves.toBeUndefined();
   });
 
+  describe('starving', () => {
+    const listeners = () => ({ onStarved: jest.fn(), onFed: jest.fn() });
+
+    it('reports starvation when every enqueued buffer has ended before finish', () => {
+      const hooks = listeners();
+      const player = createPcmPlayer(24000, hooks);
+      player.enqueue(chunk());
+      player.enqueue(chunk());
+      lastQueue().onBufferEnded({ isLastBufferInQueue: false });
+      expect(hooks.onStarved).not.toHaveBeenCalled();
+      lastQueue().onBufferEnded({ isLastBufferInQueue: true });
+      expect(hooks.onStarved).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports being fed once when a chunk arrives after starving', () => {
+      const hooks = listeners();
+      const player = createPcmPlayer(24000, hooks);
+      player.enqueue(chunk());
+      expect(hooks.onFed).not.toHaveBeenCalled();
+      lastQueue().onBufferEnded({ isLastBufferInQueue: true });
+      player.enqueue(chunk());
+      player.enqueue(chunk());
+      expect(hooks.onFed).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not report starvation once finish has sealed the queue', async () => {
+      const hooks = listeners();
+      const player = createPcmPlayer(24000, hooks);
+      player.enqueue(chunk());
+      const done = player.finish();
+      lastQueue().onBufferEnded({ isLastBufferInQueue: true });
+      await done;
+      expect(hooks.onStarved).not.toHaveBeenCalled();
+    });
+  });
+
   describe('pausing', () => {
     const lastContext = () =>
       (AudioContext as unknown as { lastContext: any }).lastContext;
