@@ -1,7 +1,11 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
+import {
+  BottomSheetModalProvider,
+  type BottomSheetModal,
+} from '@gorhom/bottom-sheet';
 import Toast from 'react-native-toast-message';
 import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
@@ -19,12 +23,16 @@ import { useCustomVoiceStore } from '../../store/customVoiceStore';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import {
+  READ_ALOUD_MODEL_DESCRIPTION,
+  READ_ALOUD_MODEL_NAME,
+  READ_ALOUD_MODEL_PROVIDER,
   READ_ALOUD_SPEEDS,
   type ReadAloudQualityChoice,
   type ReadAloudEngine,
 } from '../../constants/read-aloud';
 import {
   formatReadAloudSize,
+  readAloudModelPageUrl,
   removeReadAloudFiles,
 } from '../../utils/readAloudModelFiles';
 import { Theme } from '../../styles/colors';
@@ -35,6 +43,10 @@ import {
   type SpeedVerdict,
 } from '../../utils/readAloudDelivery';
 import { useEffectiveReadAloud } from '../../hooks/useEffectiveReadAloud';
+import SwmAttributionCard from '../../components/model-hub/SwmAttributionCard';
+import SwmAttributionSheet, {
+  type SwmAttributionSheetData,
+} from '../../components/bottomSheets/SwmAttributionSheet';
 import ReplayIcon from '../../assets/icons/replay.svg';
 
 const VERDICT_TEXT: Record<SpeedVerdict, string> = {
@@ -159,88 +171,116 @@ export default function ReadAloudSettingsScreen() {
     await refreshVoiceModelSize();
   }, [confirm, refreshVoiceModelSize]);
 
+  const attributionSheetRef =
+    useRef<BottomSheetModal<SwmAttributionSheetData> | null>(null);
+
+  const handleOpenAttribution = useCallback(() => {
+    attributionSheetRef.current?.present({
+      family: READ_ALOUD_MODEL_NAME,
+      provider: READ_ALOUD_MODEL_PROVIDER,
+      role: 'optimized',
+      modelUrl: readAloudModelPageUrl(),
+    });
+  }, []);
+
   const handleBack = useCallback(() => router.back(), [router]);
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <SettingsSection title="This phone">
-          <Text style={styles.verdict} testID="read-aloud-verdict">
-            {VERDICT_TEXT[verdict]}
-          </Text>
-          {autoActive && (
-            <Text style={styles.verdict} testID="read-aloud-auto-using">
-              Auto is using: {autoUsing}
+    <BottomSheetModalProvider>
+      <View style={styles.container}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <SettingsSection title="This phone">
+            <Text style={styles.verdict} testID="read-aloud-verdict">
+              {VERDICT_TEXT[verdict]}
             </Text>
-          )}
-          {verdict === 'too-slow' && (
-            <SettingsToggleRow
-              label="Use anyway"
-              value={useAnyway}
-              onValueChange={setUseAnyway}
+            {autoActive && (
+              <Text style={styles.verdict} testID="read-aloud-auto-using">
+                Auto is using: {autoUsing}
+              </Text>
+            )}
+            {verdict === 'too-slow' && (
+              <SettingsToggleRow
+                label="Use anyway"
+                value={useAnyway}
+                onValueChange={setUseAnyway}
+              />
+            )}
+            <SettingsRow
+              label="Test speed again"
+              icon={
+                <ReplayIcon width={20} height={20} style={styles.rowIcon} />
+              }
+              onPress={handleTestAgain}
             />
-          )}
-          <SettingsRow
-            label="Test speed again"
-            icon={<ReplayIcon width={20} height={20} style={styles.rowIcon} />}
-            onPress={handleTestAgain}
-          />
-        </SettingsSection>
-        <SettingsSection title="Playback (experimental)">
-          <SettingsChoiceRow
-            label="Speed"
-            options={SPEED_OPTIONS}
-            value={String(readAloudSpeed)}
-            onValueChange={handleSpeedChange}
-          />
-          <SettingsChoiceRow
-            label="Quality"
-            options={QUALITY_OPTIONS}
-            value={readAloudQuality}
-            onValueChange={setReadAloudQuality}
-          />
-          {Platform.OS === 'android' && (
+          </SettingsSection>
+          <SettingsSection title="Playback (experimental)">
             <SettingsChoiceRow
-              label="Engine"
-              options={ENGINE_OPTIONS}
-              value={readAloudEngine}
-              onValueChange={setReadAloudEngine}
+              label="Speed"
+              options={SPEED_OPTIONS}
+              value={String(readAloudSpeed)}
+              onValueChange={handleSpeedChange}
             />
-          )}
-          <SettingsToggleRow
-            label="Play new answers automatically"
-            description="A finished answer in the open chat starts playing by itself."
-            value={readAloudAuto}
-            onValueChange={setReadAloudAuto}
-          />
-        </SettingsSection>
-        <SettingsSection title="Voices">
-          <SettingsRow
-            label="Voices"
-            icon={<VolumeIcon width={20} height={20} style={styles.rowIcon} />}
-            onPress={handleOpenVoices}
-          />
-        </SettingsSection>
-        <SettingsSection title="Storage">
-          <SettingsRow
-            label="Remove voice model"
-            icon={<TrashIcon width={20} height={20} style={styles.rowIcon} />}
-            detail={
-              voiceModelBytes > 0
-                ? formatReadAloudSize(voiceModelBytes)
-                : 'Not downloaded'
-            }
-            disabled={voiceModelBytes === 0 || voiceModelBusy}
-            onPress={handleRemoveVoiceModel}
-          />
-        </SettingsSection>
-      </ScrollView>
-      <GlassScreenHeader title="Listen to answers" onBack={handleBack} />
-      {ConfirmElement}
-    </View>
+            <SettingsChoiceRow
+              label="Quality"
+              options={QUALITY_OPTIONS}
+              value={readAloudQuality}
+              onValueChange={setReadAloudQuality}
+            />
+            {Platform.OS === 'android' && (
+              <SettingsChoiceRow
+                label="Engine"
+                options={ENGINE_OPTIONS}
+                value={readAloudEngine}
+                onValueChange={setReadAloudEngine}
+              />
+            )}
+            <SettingsToggleRow
+              label="Play new answers automatically"
+              description="A finished answer in the open chat starts playing by itself."
+              value={readAloudAuto}
+              onValueChange={setReadAloudAuto}
+            />
+          </SettingsSection>
+          <SettingsSection title="Voices">
+            <SettingsRow
+              label="Voices"
+              icon={
+                <VolumeIcon width={20} height={20} style={styles.rowIcon} />
+              }
+              onPress={handleOpenVoices}
+            />
+          </SettingsSection>
+          <SettingsSection title="Voice model">
+            <Text style={styles.modelName}>{READ_ALOUD_MODEL_NAME}</Text>
+            <Text style={styles.verdict}>{READ_ALOUD_MODEL_DESCRIPTION}</Text>
+            <SwmAttributionCard
+              role="optimized"
+              provider={READ_ALOUD_MODEL_PROVIDER}
+              onPress={handleOpenAttribution}
+            />
+          </SettingsSection>
+          <SettingsSection title="Storage">
+            <SettingsRow
+              label="Remove voice model"
+              icon={<TrashIcon width={20} height={20} style={styles.rowIcon} />}
+              detail={
+                voiceModelBytes > 0
+                  ? formatReadAloudSize(voiceModelBytes)
+                  : 'Not downloaded'
+              }
+              disabled={voiceModelBytes === 0 || voiceModelBusy}
+              onPress={handleRemoveVoiceModel}
+            />
+          </SettingsSection>
+        </ScrollView>
+        <GlassScreenHeader title="Listen to answers" onBack={handleBack} />
+        <SwmAttributionSheet bottomSheetModalRef={attributionSheetRef} />
+        {ConfirmElement}
+      </View>
+    </BottomSheetModalProvider>
   );
 }
 
@@ -257,6 +297,11 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       paddingBottom: theme.insets.bottom + 16,
     },
     rowIcon: {
+      color: theme.text.primary,
+    },
+    modelName: {
+      fontFamily: fontFamily.medium,
+      fontSize: fontSizes.md,
       color: theme.text.primary,
     },
     verdict: {

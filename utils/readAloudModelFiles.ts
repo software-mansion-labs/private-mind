@@ -16,6 +16,7 @@ import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
+import { huggingFaceRepoUrl } from './huggingFaceRepoUrl';
 
 const MEGABYTE = 1_000_000;
 const GIGABYTE = 1_000 * MEGABYTE;
@@ -41,6 +42,9 @@ const remoteModel = (
   if (engine === 'gpu') return reverb.VULKAN_INT4 ?? reverb.DEFAULT;
   return reverb.DEFAULT;
 };
+
+export const readAloudModelPageUrl = (): string | undefined =>
+  huggingFaceRepoUrl(models.textToSpeech.REVERB.DEFAULT.tokenizerPath);
 
 const lastSegment = (source: string): string =>
   source.split('?')[0]!.split('/').pop() ?? source;

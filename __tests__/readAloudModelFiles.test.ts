@@ -1,3 +1,4 @@
+import { models } from 'react-native-executorch';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { fileSizes } from '../__mocks__/expo-file-system';
@@ -10,6 +11,7 @@ import {
   isReadAloudDownloaded,
   localReadAloudModel,
   readAloudDownloadBytes,
+  readAloudModelPageUrl,
   readAloudSources,
 } from '../utils/readAloudModelFiles';
 
@@ -222,5 +224,29 @@ describe('formatReadAloudSize', () => {
   it('shows megabytes below a gigabyte and gigabytes above', () => {
     expect(formatReadAloudSize(384_000_000)).toBe('384 MB');
     expect(formatReadAloudSize(1_250_000_000)).toBe('1.25 GB');
+  });
+});
+
+describe('readAloudModelPageUrl', () => {
+  const reverb = models.textToSpeech.REVERB.DEFAULT as {
+    tokenizerPath: string;
+  };
+  const original = reverb.tokenizerPath;
+
+  afterEach(() => {
+    reverb.tokenizerPath = original;
+  });
+
+  it('points at the repository page of the voice model', () => {
+    reverb.tokenizerPath =
+      'https://huggingface.co/software-mansion/Reverb-TTS/resolve/v1.0.0/model/tokenizer.json';
+    expect(readAloudModelPageUrl()).toBe(
+      'https://huggingface.co/software-mansion/Reverb-TTS'
+    );
+  });
+
+  it('gives nothing when the model is not on Hugging Face', () => {
+    reverb.tokenizerPath = 'https://example.com/tokenizer.json';
+    expect(readAloudModelPageUrl()).toBeUndefined();
   });
 });

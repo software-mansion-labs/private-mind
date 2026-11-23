@@ -20,6 +20,10 @@ export const MAX_STRAY_SCRIPT_SHARE = 0.1;
 export const MIN_SPOKEN_CHARACTERS = 2;
 export const PLAYBACK_START_TIMEOUT_MS = 30_000;
 export const READ_ALOUD_MODEL_FILES_LABEL = 'Voice';
+export const READ_ALOUD_MODEL_NAME = 'Reverb TTS';
+export const READ_ALOUD_MODEL_PROVIDER = 'Software Mansion';
+export const READ_ALOUD_MODEL_DESCRIPTION =
+  'Runs on this phone. Nothing you listen to leaves the device.';
 export const READ_ALOUD_PROGRESS_INTERVAL_MS = 250;
 export const OPENER_MAX_CHARACTERS = 90;
 export const OPENER_MIN_CLAUSE_CHARACTERS = 30;
