@@ -98,6 +98,13 @@ function RootNavigator() {
         }}
       />
       <Stack.Screen
+        name="(modals)/read-aloud-settings"
+        options={{
+          headerShown: false,
+          animation: 'ios_from_right',
+        }}
+      />
+      <Stack.Screen
         name="(modals)/read-aloud-voices"
         options={{
           headerShown: false,
