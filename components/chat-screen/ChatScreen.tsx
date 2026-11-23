@@ -25,7 +25,6 @@ import Animated, {
   FadeOutUp,
   useAnimatedStyle,
   useReducedMotion,
-  useDerivedValue,
   useSharedValue,
   type SharedValue,
   withTiming,
@@ -73,11 +72,6 @@ import { retryWithPinnedModel } from './loadModelPinnedToChat';
 import { useMemoryStallCard } from './useMemoryStallCard';
 import { startPhantomChat } from '../../utils/startPhantomChat';
 import { CHAT_ENTRY_ACTION } from '../../constants/chat-route-params';
-
-const SCROLL_BUTTON_SIZE = 40;
-const SCROLL_BUTTON_BOTTOM_GAP = 16;
-const BOTTOM_CONTROL_CLEARANCE =
-  SCROLL_BUTTON_BOTTOM_GAP + SCROLL_BUTTON_SIZE + space.three;
 
 interface Props {
   chatId: number;
@@ -141,9 +135,6 @@ export default function ChatScreen({
   // Shared values for KeyboardChatScrollView
   const extraContentPadding = useSharedValue(0);
   const [chatBarHeight, setChatBarHeight] = useState(0);
-  const bottomControlLift = useDerivedValue(
-    () => keyboardLift.value - extraContentPadding.value
-  );
   const messageIds = useMemo(
     () => messageHistory.map((message) => message.id),
     [messageHistory]
@@ -544,12 +535,6 @@ export default function ChatScreen({
         messageIds={messageIds}
         placement="top"
         offset={headerHeight + space.two}
-      />
-      <ReadAloudPlaybackControl
-        messageIds={messageIds}
-        placement="bottom"
-        offset={chatBarHeight + BOTTOM_CONTROL_CLEARANCE}
-        lift={bottomControlLift}
       />
 
       {userActionMenuPosition && (

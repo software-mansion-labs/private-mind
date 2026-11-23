@@ -26,13 +26,14 @@ import {
   SCROLL_BUTTON_ENTER_MS,
   SCROLL_BUTTON_EXIT_MS,
 } from './ScrollToLatestButton';
+import { GLASS_BUTTON_SIZE } from '../../constants/header-actions';
 
 export type ReadAloudControlPlacement = 'top' | 'bottom';
 
-const PILL_HEIGHT = 40;
-const SEGMENT_WIDTH = 40;
-const PLAY_ICON_SIZE = 20;
-const CLOSE_ICON_SIZE = 12;
+const PILL_HEIGHT = GLASS_BUTTON_SIZE;
+const SEGMENT_WIDTH = GLASS_BUTTON_SIZE;
+const PLAY_ICON_SIZE = 22;
+const CLOSE_ICON_SIZE = 14;
 const HIDDEN_SCALE = 0.6;
 const HIDDEN_DRIFT_PX = 10;
 const PERCENT = 100;

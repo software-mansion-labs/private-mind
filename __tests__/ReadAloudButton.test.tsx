@@ -45,27 +45,17 @@ describe('ReadAloudButton', () => {
     expect(useReadAloudStore.getState().toggle).toHaveBeenCalledWith(5, PLAN);
   });
 
-  it('shows the download percentage and offers to cancel it', () => {
-    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
-    render(<ReadAloudButton messageId={5} plan={PLAN} />);
-    expect(screen.getByText('42%')).toBeTruthy();
-    expect(screen.getByLabelText('Cancel download')).toBeTruthy();
-  });
-
-  it('offers to stop while preparing and while speaking', () => {
-    setStore({ messageId: 5, phase: 'preparing' });
-    const view = render(<ReadAloudButton messageId={5} plan={PLAN} />);
-    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
-    setStore({ phase: 'speaking' });
-    view.rerender(<ReadAloudButton messageId={5} plan={PLAN} />);
-    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
-  });
-
-  it('offers to stop while the reading is paused', () => {
-    setStore({ messageId: 5, phase: 'paused' });
-    render(<ReadAloudButton messageId={5} plan={PLAN} />);
-    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
-  });
+  it.each(['downloading', 'preparing', 'speaking', 'paused'] as const)(
+    'stays a speaker and ignores presses while its answer is %s',
+    (phase) => {
+      setStore({ messageId: 5, phase });
+      (useReadAloudStore.getState().toggle as jest.Mock).mockClear();
+      render(<ReadAloudButton messageId={5} plan={PLAN} />);
+      fireEvent.press(screen.getByLabelText('Reading aloud'));
+      expect(useReadAloudStore.getState().toggle).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText('Stop reading')).toBeNull();
+    }
+  );
 
   it('stays idle on a message that is not the one being read', () => {
     setStore({ messageId: 9, phase: 'speaking' });
