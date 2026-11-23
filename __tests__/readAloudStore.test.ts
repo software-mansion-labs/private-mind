@@ -1,5 +1,6 @@
 import { AppState, Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
+import { AudioManager } from 'react-native-audio-api';
 import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
 import {
@@ -10,6 +11,7 @@ import { useSTTStore } from '../store/sttStore';
 import {
   READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_BUSY_MESSAGE,
+  READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
 } from '../constants/read-aloud';
 import { saveCustomVoice } from '../utils/customVoices';
 import { setCreatingVoice } from '../utils/voiceCreationLock';
@@ -1420,6 +1422,7 @@ describe('the playback total', () => {
   it('still plays the reading when the estimate cannot be made, and marks no engine failed', async () => {
     const unreadable = {
       frames: 150,
+      speechFrames: 120,
       get transcript(): string {
         throw new TypeError('transcript is unreadable');
       },
@@ -1545,5 +1548,187 @@ describe('the playback total', () => {
     expect(playedTo(second, 3)).toBeCloseTo(0.5, 5);
     second.finishPlayback();
     await replaying;
+  });
+});
+
+describe('a queued reading that must not start', () => {
+  const queueSecondBehindFirst = async () => {
+    const first = fakeRun();
+    mockCreate.mockResolvedValueOnce(first.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const reading = store().toggle(7, PLAN);
+    await first.deliver();
+    const second = store().toggle(8, PLAN);
+    await flush();
+    return { first, reading, second };
+  };
+
+  const settleFirst = async ({
+    first,
+    reading,
+    second,
+  }: Awaited<ReturnType<typeof queueSecondBehindFirst>>) => {
+    await first.deliver();
+    await Promise.all([reading, second]);
+  };
+
+  afterEach(() => {
+    useSTTStore.getState().setDictating(false);
+  });
+
+  it('does not start when dictation began while it waited', async () => {
+    const queued = await queueSecondBehindFirst();
+    useSTTStore.getState().setDictating(true);
+    await settleFirst(queued);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('idle');
+  });
+
+  it('does not start when the audio session now belongs to someone else', async () => {
+    const queued = await queueSecondBehindFirst();
+    useSTTStore.getState().claimAudioSession();
+    await settleFirst(queued);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('idle');
+  });
+
+  it('does not start when the chat model began generating while it waited', async () => {
+    const queued = await queueSecondBehindFirst();
+    useLLMStore.setState({ isGenerating: true });
+    await settleFirst(queued);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('idle');
+  });
+
+  it('starts when nothing changed while it waited', async () => {
+    const queued = await queueSecondBehindFirst();
+    const second = fakeRun();
+    mockCreate.mockResolvedValueOnce(second.module);
+    await queued.first.deliver();
+    await queued.reading;
+    await second.deliver();
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    const stopping = store().stop();
+    await second.deliver();
+    await Promise.all([stopping, queued.second]);
+  });
+});
+
+describe('audio interruptions', () => {
+  const handlerFor = (name: string) => {
+    const call = (AudioManager.addSystemEventListener as jest.Mock).mock.calls
+      .filter(([event]) => event === name)
+      .pop();
+    return call?.[1] as (event: unknown) => void;
+  };
+
+  const readThrough = async (finishLast: boolean) => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await run.deliver(new Float32Array([0.1]), {
+      chunkIndex: 0,
+      totalChunks: finishLast ? 1 : 2,
+      duration: 1,
+    });
+    if (finishLast) await run.end();
+    return { run, player, reading };
+  };
+
+  it('stops and keeps the finished recording when a call begins', async () => {
+    const { player, reading } = await readThrough(true);
+    handlerFor('interruption')({ type: 'began', shouldResume: false });
+    expect(store().phase).toBe('finished');
+    await reading;
+    expect(player.stop).toHaveBeenCalled();
+    mockCreate.mockClear();
+    const again = fakePlayer();
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(again);
+    const replaying = store().replay();
+    await flush();
+    await flush();
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(again.enqueue).toHaveBeenCalled();
+    again.finishPlayback();
+    await replaying;
+  });
+
+  it('drops a reading that is not complete yet', async () => {
+    const { run, reading } = await readThrough(false);
+    handlerFor('interruption')({ type: 'began', shouldResume: false });
+    expect(store().phase).toBe('idle');
+    await run.deliver();
+    await reading;
+  });
+
+  it('ignores the end of an interruption', async () => {
+    const { player, reading } = await readThrough(true);
+    handlerFor('interruption')({ type: 'ended', shouldResume: true });
+    expect(store().phase).toBe('speaking');
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('stops when the output device goes away', async () => {
+    const { run, reading } = await readThrough(false);
+    handlerFor('routeChange')({ reason: 'NewDeviceAvailable' });
+    expect(store().phase).toBe('speaking');
+    handlerFor('routeChange')({ reason: 'OldDeviceUnavailable' });
+    expect(store().phase).toBe('idle');
+    await run.deliver();
+    await reading;
+  });
+
+  it('stops listening to the system when the reading ends', async () => {
+    const { player, reading } = await readThrough(true);
+    const subscriptions = (
+      AudioManager.addSystemEventListener as jest.Mock
+    ).mock.results.map((result) => result.value);
+    player.finishPlayback();
+    await reading;
+    expect(subscriptions).toHaveLength(2);
+    subscriptions.forEach((subscription) =>
+      expect(subscription.remove).toHaveBeenCalled()
+    );
+  });
+});
+
+describe('winding down a reading', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('does not let a hung audio context block the next reading for ever', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    const hung = { ...fakePlayer(), finish: jest.fn(async () => {}) };
+    hung.stop = jest.fn(() => new Promise<void>(() => {}));
+    const first = fakeRun();
+    mockCreate.mockResolvedValueOnce(first.module);
+    mockPlayer.mockReset();
+    mockPlayer.mockReturnValue(hung);
+    const reading = store().toggle(7, PLAN);
+    await first.deliver(new Float32Array([0.1]), SINGLE_CHUNK);
+    await first.end();
+
+    const second = fakeRun();
+    mockCreate.mockResolvedValueOnce(second.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const next = store().toggle(8, PLAN);
+    await flush();
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(READ_ALOUD_WIND_DOWN_TIMEOUT_MS);
+    await flush();
+    await flush();
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+
+    jest.useRealTimers();
+    const stopping = store().stop();
+    await second.deliver();
+    await Promise.all([stopping, reading, next]);
   });
 });

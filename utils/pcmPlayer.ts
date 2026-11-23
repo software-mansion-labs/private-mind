@@ -92,8 +92,9 @@ export const createPcmPlayer = (
     settleWhenDrained();
   };
 
-  const stop = async () => {
-    if (stopped) return;
+  let stopping: Promise<void> | null = null;
+
+  const stopOnce = async () => {
     stopped = true;
     settle();
     try {
@@ -108,6 +109,11 @@ export const createPcmPlayer = (
     } catch (error) {
       console.warn('Could not close the read-aloud audio context', error);
     }
+  };
+
+  const stop = () => {
+    stopping ??= stopOnce();
+    return stopping;
   };
 
   const elapsedSeconds = () => (started ? context.currentTime : 0);

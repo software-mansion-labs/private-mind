@@ -60,6 +60,9 @@ import {
   READ_ALOUD_QUALITY_STEPS,
   READ_ALOUD_CACHE_MAX_SECONDS,
   READ_ALOUD_ENGINE_TRIAL_MESSAGE,
+  READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
+  AUDIO_INTERRUPTION_BEGAN,
+  AUDIO_ROUTE_LOST_REASON,
   STREAMING_MAX_REAL_TIME_FACTOR,
   type ReadAloudEngine,
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
@@ -164,6 +167,18 @@ const IDLE_STATE = {
 };
 
 const MS_PER_SECOND = 1000;
+
+const waitAtMost = async (work: Promise<unknown>, limitMs: number) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, limitMs);
+  });
+  try {
+    await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 const currentChoiceKey = () => {
   const { readAloudEngine, readAloudQuality } = useSettingsStore.getState();
@@ -609,14 +624,41 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       if (state.isDictating) interrupt();
       if (state.audioSessionOwner !== session.audioClaim) interrupt();
     });
+    const interruption = AudioManager.addSystemEventListener(
+      'interruption',
+      (event) => {
+        if (event.type === AUDIO_INTERRUPTION_BEGAN) interrupt();
+      }
+    );
+    const route = AudioManager.addSystemEventListener(
+      'routeChange',
+      (event) => {
+        if (event.reason === AUDIO_ROUTE_LOST_REASON) interrupt();
+      }
+    );
     return () => {
       appState.remove();
       llm();
       stt();
+      interruption?.remove();
+      route?.remove();
     };
   };
 
+  const isStartRefused = (session: Session): boolean => {
+    const stt = useSTTStore.getState();
+    return (
+      stt.isDictating ||
+      stt.audioSessionOwner !== session.audioClaim ||
+      readAloudBlockedByModel(useLLMStore.getState())
+    );
+  };
+
   const run = async (session: Session) => {
+    if (isStartRefused(session)) {
+      cancel(session, { keep: true });
+      return;
+    }
     const unwatch = watchForInterruptions(session);
     try {
       await (session.replayOf ? replayRecording(session) : speak(session));
@@ -624,14 +666,22 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       report(session, error);
     } finally {
       unwatch();
-      await session.player?.stop();
+      if (session.player) {
+        await waitAtMost(
+          session.player.stop(),
+          READ_ALOUD_WIND_DOWN_TIMEOUT_MS
+        );
+      }
       try {
         session.module?.dispose();
       } catch (error) {
         console.warn('Could not release the read-aloud model', error);
       }
       if (useSTTStore.getState().audioSessionOwner === session.audioClaim) {
-        await AudioManager.setAudioSessionActivity(false).catch(() => {});
+        await waitAtMost(
+          AudioManager.setAudioSessionActivity(false).catch(() => {}),
+          READ_ALOUD_WIND_DOWN_TIMEOUT_MS
+        );
       }
       if (isCurrent(session)) {
         current = null;

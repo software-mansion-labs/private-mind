@@ -4,6 +4,9 @@ import { createPcmPlayer } from '../utils/pcmPlayer';
 const lastQueue = () =>
   (AudioContext as unknown as { lastQueue: any }).lastQueue;
 
+const lastContext = () =>
+  (AudioContext as unknown as { lastContext: any }).lastContext;
+
 const chunk = () => new Float32Array([0.1, 0.2, 0.3]);
 
 describe('createPcmPlayer', () => {
@@ -75,6 +78,30 @@ describe('createPcmPlayer', () => {
     const player = createPcmPlayer(24000);
     await player.stop();
     await expect(player.stop()).resolves.toBeUndefined();
+  });
+
+  it('keeps a second stop waiting for the context that is still closing', async () => {
+    const player = createPcmPlayer(24000);
+    let closed!: () => void;
+    lastContext().close.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          closed = resolve;
+        })
+    );
+    const first = player.stop();
+    const second = player.stop();
+    let secondDone = false;
+    second.then(() => {
+      secondDone = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(secondDone).toBe(false);
+    expect(lastContext().close).toHaveBeenCalledTimes(1);
+    closed();
+    await Promise.all([first, second]);
+    expect(secondDone).toBe(true);
   });
 
   describe('starving', () => {

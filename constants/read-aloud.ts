@@ -18,7 +18,6 @@ export const MAX_SPOKEN_CHARACTERS = 3000;
 export const LANGUAGE_SAMPLE_CHARACTERS = 600;
 export const MAX_STRAY_SCRIPT_SHARE = 0.1;
 export const MIN_SPOKEN_CHARACTERS = 2;
-export const PLAYBACK_START_TIMEOUT_MS = 30_000;
 export const READ_ALOUD_MODEL_FILES_LABEL = 'Voice';
 export const READ_ALOUD_MODEL_NAME = 'Reverb TTS';
 export const READ_ALOUD_MODEL_PROVIDER = 'Software Mansion';
@@ -165,3 +164,6 @@ export const REVERB_PAUSE_SECONDS: Record<string, number> = {
   '-': 0.2,
 };
 export const PLAYBACK_FRACTION_CAP_BEFORE_END = 0.98;
+export const READ_ALOUD_WIND_DOWN_TIMEOUT_MS = 5_000;
+export const AUDIO_INTERRUPTION_BEGAN = 'began';
+export const AUDIO_ROUTE_LOST_REASON = 'OldDeviceUnavailable';

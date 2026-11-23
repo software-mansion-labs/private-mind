@@ -2,6 +2,7 @@ export const AudioManager = {
   requestRecordingPermissions: jest.fn(() => Promise.resolve('Granted')),
   setAudioSessionOptions: jest.fn(),
   setAudioSessionActivity: jest.fn(() => Promise.resolve()),
+  addSystemEventListener: jest.fn(() => ({ remove: jest.fn() })),
 };
 
 export class AudioRecorder {

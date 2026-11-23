@@ -81,9 +81,9 @@ describe('isEngineFault', () => {
 
   it('does not count an error from our own code', () => {
     expect(isEngineFault(new TypeError('x is undefined'))).toBe(false);
-    expect(isEngineFault(Object.assign(new Error('x'), { code: 'UNKNOWN' }))).toBe(
-      false
-    );
+    expect(
+      isEngineFault(Object.assign(new Error('x'), { code: 'UNKNOWN' }))
+    ).toBe(false);
   });
 
   it.each([null, undefined, 'EXECUTION_FAILED', 7])(
