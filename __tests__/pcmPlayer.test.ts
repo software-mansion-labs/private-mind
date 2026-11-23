@@ -19,6 +19,15 @@ describe('createPcmPlayer', () => {
     expect(lastQueue().start).toHaveBeenCalledWith(0, 0);
   });
 
+  it('hands the chunk to the audio buffer without copying it first', () => {
+    const player = createPcmPlayer(24000);
+    const samples = chunk();
+    player.enqueue(samples);
+    const buffer = lastContext().createBuffer.mock.results[0].value;
+    expect(buffer.copyToChannel).toHaveBeenCalledTimes(1);
+    expect(buffer.copyToChannel.mock.calls[0][0]).toBe(samples);
+  });
+
   it('finishes only once every queued buffer has ended', async () => {
     const player = createPcmPlayer(24000);
     player.enqueue(chunk());

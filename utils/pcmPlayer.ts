@@ -1,7 +1,7 @@
 import { AudioContext } from 'react-native-audio-api';
 
 export interface PcmPlayer {
-  enqueue: (samples: Float32Array) => void;
+  enqueue: (samples: Float32Array<ArrayBuffer>) => void;
   finish: () => Promise<void>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
@@ -53,10 +53,10 @@ export const createPcmPlayer = (
     onStarved?.();
   };
 
-  const enqueue = (samples: Float32Array) => {
+  const enqueue = (samples: Float32Array<ArrayBuffer>) => {
     if (stopped || sealed || samples.length === 0) return;
     const buffer = context.createBuffer(1, samples.length, sampleRate);
-    buffer.copyToChannel(Float32Array.from(samples), 0);
+    buffer.copyToChannel(samples, 0);
     queue.enqueueBuffer(buffer);
     enqueued += 1;
     if (starved) {

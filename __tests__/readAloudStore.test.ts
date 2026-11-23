@@ -315,6 +315,41 @@ describe('previewing a voice', () => {
   });
 });
 
+describe('a reading whose settings change while its model loads', () => {
+  it('uses and labels the settings it started with', async () => {
+    let finishLoading!: (module: unknown) => void;
+    mockCreate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishLoading = resolve;
+        })
+    );
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    useSettingsStore.setState({
+      readAloudSpeed: 1.5,
+      readAloudQuality: 'best',
+    });
+    finishLoading(run.module);
+    await run.deliver(new Float32Array([0.1]), SINGLE_CHUNK);
+    await run.end();
+    player.finishPlayback();
+    await reading;
+
+    const options = run.module.synthesize.mock.calls[0][1];
+    expect(options.speed).toBe(1);
+    expect(options.sampling.steps).toBe(6);
+    expect(store().phase).toBe('finished');
+    mockCreate.mockClear();
+    await store().replay();
+    expect(store().phase).toBe('idle');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe('reading with the chosen speed and quality', () => {
   it('hands the stored speed and the steps of the stored quality to the synthesis', async () => {
     useSettingsStore.setState({
@@ -932,34 +967,6 @@ describe('waiting for the next chunk', () => {
     expect(store().synthesisProgress).toBe(1);
 
     await finishUp(run, reading);
-  });
-
-  it('records the real-time factor of the latest chunk and logs it once', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
-    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
-    const run = fakeRun();
-    const player = fakePlayer();
-    mockCreate.mockResolvedValue(run.module);
-    mockPlayer.mockReturnValue(player);
-    const reading = store().toggle(7, PLAN);
-    await flush();
-    jest.advanceTimersByTime(8000);
-    await run.deliver(undefined, {
-      chunkIndex: 0,
-      totalChunks: 1,
-      duration: 4,
-    });
-    jest.useRealTimers();
-
-    expect(store().lastRealTimeFactor).toBeCloseTo(2, 5);
-    await run.end();
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('2.00'));
-
-    player.finishPlayback();
-    await reading;
-    expect(store().lastRealTimeFactor).toBeCloseTo(2, 5);
-    log.mockRestore();
   });
 });
 

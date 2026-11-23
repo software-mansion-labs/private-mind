@@ -71,6 +71,7 @@ import {
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
   READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE,
   type ReadAloudQuality,
+  type ReadAloudQualityChoice,
 } from '../constants/read-aloud';
 
 export type ReadAloudPhase =
@@ -89,10 +90,9 @@ export interface ReadAloudRecording {
   language: ReverbLanguage;
   text: string;
   speed: number;
-  quality: ReadAloudQuality;
   choiceKey: string;
   sampleRate: number;
-  chunks: Float32Array[];
+  chunks: Float32Array<ArrayBuffer>[];
   seconds: number;
 }
 
@@ -124,7 +124,6 @@ export interface ReadAloudStore {
   downloadProgress: number;
   synthesisProgress: number;
   totalSeconds: number | null;
-  lastRealTimeFactor: number | null;
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   replay: () => Promise<void>;
   getPlaybackFraction: () => number;
@@ -144,7 +143,7 @@ interface Session {
   audioActive: boolean;
   starved: boolean;
   synthesisDone: boolean;
-  chunks: Float32Array[];
+  chunks: Float32Array<ArrayBuffer>[];
   fed: number;
   sampleRate: number;
   seconds: number;
@@ -155,6 +154,7 @@ interface Session {
   replayOf: ReadAloudRecording | null;
   configKey: string;
   choiceKey: string;
+  qualityChoice: ReadAloudQualityChoice;
   engine: ReadAloudEngine;
   trialEngine: boolean;
   speed: number;
@@ -220,7 +220,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       language: session.plan.language,
       text: session.plan.text,
       speed: session.speed,
-      quality: session.quality,
       choiceKey: session.choiceKey,
       sampleRate: session.sampleRate,
       chunks: session.chunks,
@@ -450,13 +449,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session.module = await createReverbTextToSpeech(files);
     if (session.cancelled) return;
 
-    const { readAloudSpeed, readAloudQuality, readAloudSpeedByConfig } =
-      useSettingsStore.getState();
-    session.speed = readAloudSpeed;
+    const { readAloudSpeedByConfig } = useSettingsStore.getState();
+    const { speed, qualityChoice } = session;
     session.quality = effectiveReadAloudQuality(
       Platform.OS,
       session.engine,
-      readAloudQuality,
+      qualityChoice,
       readAloudSpeedByConfig
     );
     session.configKey = readAloudConfigKey(
@@ -469,7 +467,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         ? OPENER_MAX_REAL_TIME_FACTOR
         : STREAMING_MAX_REAL_TIME_FACTOR;
     const mayLowerQuality =
-      readAloudQuality === 'auto' && session.quality === 'balanced';
+      qualityChoice === 'auto' && session.quality === 'balanced';
     let mode: DeliveryMode = deliveryModeFor(
       readAloudSpeedByConfig[session.configKey],
       recordedSpeedClass(
@@ -489,17 +487,15 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       session.estimatedSeconds = tryEstimateSpeechSeconds({
         segments,
         voice: reference,
-        speed: readAloudSpeed,
+        speed,
       });
       if (session.estimatedSeconds !== null) {
         set({ totalSeconds: session.estimatedSeconds });
       }
     }
     const factorsByQuality = new Map<ReadAloudQuality, number[]>();
-    const factors: number[] = [];
     let segmentQuality = session.quality;
     let announced = false;
-    let chunksBefore = 0;
     let progress = 0;
     for (const [segmentIndex, segment] of segments.entries()) {
       if (session.cancelled) return;
@@ -507,11 +503,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       const segmentFactors = factorsByQuality.get(segmentQuality) ?? [];
       factorsByQuality.set(segmentQuality, segmentFactors);
       let requestedAt = performance.now();
-      let received = 0;
       for await (const chunk of session.module.synthesize(segment, {
         voice: speaker,
         language,
-        speed: readAloudSpeed,
+        speed,
         sampling: { steps: READ_ALOUD_QUALITY_STEPS[segmentQuality] },
       })) {
         if (session.cancelled) break;
@@ -521,11 +516,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         const measured = computeSeconds / chunk.duration;
         if (chunk.duration > 0 && isUsableFactor(measured)) {
           factor = measured;
-          factors.push(factor);
           segmentFactors.push(factor);
-          set({ lastRealTimeFactor: factor });
         }
-        received += 1;
         session.synthesisDone =
           isLastSegment && chunk.chunkIndex + 1 >= chunk.totalChunks;
         session.chunks.push(Float32Array.from(chunk.audio));
@@ -555,7 +547,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         }
         requestedAt = performance.now();
       }
-      chunksBefore += received;
       const openerFactor = representativeFactor(segmentFactors);
       const openerTooSlow = openerFactor !== null && openerFactor > openerLimit;
       if (segmentIndex === 0 && mayLowerQuality && openerTooSlow) {
@@ -572,12 +563,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     if (session.cancelled) return;
     session.complete = true;
     set({ totalSeconds: session.seconds });
-    const lastFactor = factors[factors.length - 1];
-    if (lastFactor !== undefined) {
-      console.log(
-        `Read aloud real-time factor ${lastFactor.toFixed(2)} over ${chunksBefore} chunks`
-      );
-    }
     rememberSpeeds(session, factorsByQuality);
     if (mode !== 'streaming') {
       if (!(await startPlayback(session))) return;
@@ -746,6 +731,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       replayOf,
       configKey: effective.configKey,
       choiceKey: currentChoiceKey(),
+      qualityChoice: useSettingsStore.getState().readAloudQuality,
       engine: effective.engine,
       trialEngine: effective.isTrial,
       speed: useSettingsStore.getState().readAloudSpeed,
@@ -792,7 +778,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
   return {
     ...IDLE_STATE,
-    lastRealTimeFactor: null,
 
     getPlaybackFraction: () => {
       const session = current;
