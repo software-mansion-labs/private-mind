@@ -58,6 +58,7 @@ import { toChatTitle } from '../../utils/chatLabel';
 import { stripThinkMarkers } from '../../utils/thinking';
 import { useChatStore } from '../../store/chatStore';
 import { useLLMStore } from '../../store/llmStore';
+import { useReadAloudStore } from '../../store/readAloudStore';
 import { useSourceStore } from '../../store/sourceStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
 import { useEmbeddingModelStore } from '../../store/embeddingModelStore';
@@ -122,6 +123,7 @@ export const useSendChatMessage = ({
     if (!userInput.trim() && !imagePath && !hasDocuments) {
       return 'nothing-to-send';
     }
+    useReadAloudStore.getState().stop();
     // TEMPORARY FIX (#437 A2): remove with utils/cpuSupport.ts.
     if (useCpuSupportStore.getState().lacksLseAtomics) return 'cpu-unsupported';
     let pinnedModel = model;

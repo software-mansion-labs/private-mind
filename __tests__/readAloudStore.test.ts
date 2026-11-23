@@ -130,6 +130,8 @@ const fakePlayer = () => {
   return {
     enqueue: jest.fn(),
     finish: jest.fn(() => drained),
+    pause: jest.fn(async () => {}),
+    resume: jest.fn(async () => {}),
     stop: jest.fn(async () => release()),
     finishPlayback: () => release(),
   };
@@ -549,5 +551,162 @@ describe('reading an answer aloud', () => {
     await Promise.all([stopping, reading]);
 
     expect(run.module.synthesize).not.toHaveBeenCalled();
+  });
+});
+
+describe('pausing a reading', () => {
+  const startSpeaking = async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await run.deliver();
+    return { run, player, reading };
+  };
+
+  const stopAndDrain = async (run: FakeRun, reading: Promise<void>) => {
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  };
+
+  it('goes from speaking to paused and back, pausing and resuming the player', async () => {
+    const { run, player, reading } = await startSpeaking();
+
+    await store().pause();
+    expect(store().phase).toBe('paused');
+    expect(player.pause).toHaveBeenCalledTimes(1);
+
+    await store().resume();
+    expect(store().phase).toBe('speaking');
+    expect(player.resume).toHaveBeenCalledTimes(1);
+
+    await stopAndDrain(run, reading);
+  });
+
+  it('keeps buffering synthesized chunks while paused', async () => {
+    const { run, player, reading } = await startSpeaking();
+
+    await store().pause();
+    await run.deliver();
+
+    expect(player.enqueue).toHaveBeenCalledTimes(2);
+    expect(store().phase).toBe('paused');
+
+    await stopAndDrain(run, reading);
+  });
+
+  it('stops a paused reading', async () => {
+    const { run, player, reading } = await startSpeaking();
+    await store().pause();
+
+    const stopping = store().stop();
+
+    expect(store().phase).toBe('idle');
+    expect(store().messageId).toBeNull();
+    expect(player.stop).toHaveBeenCalled();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops a paused reading when its own message is tapped', async () => {
+    const { run, reading } = await startSpeaking();
+    await store().pause();
+
+    const stopping = store().toggle(7, PLAN);
+
+    expect(store().phase).toBe('idle');
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  });
+
+  it('ignores pause and resume when nothing is speaking', async () => {
+    await store().pause();
+    await store().resume();
+    expect(store().phase).toBe('idle');
+
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    expect(store().phase).toBe('preparing');
+
+    await store().pause();
+    expect(store().phase).toBe('preparing');
+    expect(player.pause).not.toHaveBeenCalled();
+
+    await run.deliver();
+    await store().resume();
+    expect(store().phase).toBe('speaking');
+    expect(player.resume).not.toHaveBeenCalled();
+
+    await stopAndDrain(run, reading);
+  });
+
+  it('ignores a second pause', async () => {
+    const { run, player, reading } = await startSpeaking();
+    await store().pause();
+    await store().pause();
+    expect(player.pause).toHaveBeenCalledTimes(1);
+    await stopAndDrain(run, reading);
+  });
+
+  describe('every interruption still ends a paused reading', () => {
+    const interruptions: [string, () => void][] = [
+      [
+        'the chat model starts generating',
+        () => useLLMStore.setState({ isGenerating: true }),
+      ],
+      [
+        'the chat model starts processing a prompt',
+        () => useLLMStore.setState({ isProcessingPrompt: true }),
+      ],
+      [
+        'a benchmark starts',
+        () => useLLMStore.setState({ isBenchmarking: true }),
+      ],
+      [
+        'a model starts loading',
+        () => useLLMStore.setState({ isLoading: true }),
+      ],
+      ['dictation starts', () => useSTTStore.getState().setDictating(true)],
+      [
+        'dictation claims the audio session',
+        () => {
+          useSTTStore.getState().claimAudioSession();
+        },
+      ],
+      ['the app goes to the background', () => appStateHandler?.('background')],
+    ];
+
+    it.each(interruptions)('when %s', async (_name, interrupt) => {
+      const { run, player, reading } = await startSpeaking();
+      await store().pause();
+
+      interrupt();
+
+      expect(store().phase).toBe('idle');
+      expect(player.stop).toHaveBeenCalled();
+      await run.deliver();
+      await reading;
+      useSTTStore.getState().setDictating(false);
+    });
+
+    it('when another reading is asked for while a voice is being created', async () => {
+      const { run, reading } = await startSpeaking();
+      await store().pause();
+
+      setCreatingVoice(true);
+      await store().toggle(READ_ALOUD_PREVIEW_SLOT, PLAN);
+      setCreatingVoice(false);
+
+      expect(store().phase).toBe('idle');
+      await run.deliver();
+      await reading;
+    });
   });
 });

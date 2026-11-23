@@ -61,6 +61,12 @@ describe('ReadAloudButton', () => {
     expect(screen.getByLabelText('Stop reading')).toBeTruthy();
   });
 
+  it('offers to stop while the reading is paused', () => {
+    setStore({ messageId: 5, phase: 'paused' });
+    render(<ReadAloudButton messageId={5} plan={PLAN} />);
+    expect(screen.getByLabelText('Stop reading')).toBeTruthy();
+  });
+
   it('stays idle on a message that is not the one being read', () => {
     setStore({ messageId: 9, phase: 'speaking' });
     render(<ReadAloudButton messageId={5} plan={PLAN} />);

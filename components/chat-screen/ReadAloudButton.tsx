@@ -50,7 +50,7 @@ export default function ReadAloudButton({
     if (phase === 'preparing') {
       return <ActivityIndicator size="small" color={theme.text.primary} />;
     }
-    if (phase === 'speaking') {
+    if (phase === 'speaking' || phase === 'paused') {
       return (
         <StopIcon
           width={STOP_ICON_SIZE}
@@ -69,6 +69,7 @@ export default function ReadAloudButton({
     downloading: 'Cancel download',
     preparing: 'Stop reading',
     speaking: 'Stop reading',
+    paused: 'Stop reading',
   };
 
   return (

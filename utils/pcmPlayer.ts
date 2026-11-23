@@ -3,6 +3,8 @@ import { AudioContext } from 'react-native-audio-api';
 export interface PcmPlayer {
   enqueue: (samples: Float32Array) => void;
   finish: () => Promise<void>;
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
   stop: () => Promise<void>;
 }
 
@@ -19,6 +21,7 @@ export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
   let sealed = false;
   let stopped = false;
   let started = false;
+  let paused = false;
 
   let settle!: () => void;
   const settled = new Promise<void>((resolve) => {
@@ -26,7 +29,7 @@ export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
   });
 
   const settleWhenDrained = () => {
-    if (stopped || (sealed && ended >= enqueued)) settle();
+    if (stopped || (sealed && !paused && ended >= enqueued)) settle();
   };
 
   queue.onBufferEnded = () => {
@@ -51,6 +54,27 @@ export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
     return settled;
   };
 
+  const pause = async () => {
+    if (stopped || paused) return;
+    paused = true;
+    try {
+      await context.suspend();
+    } catch (error) {
+      console.warn('Could not pause the read-aloud playback', error);
+    }
+  };
+
+  const resume = async () => {
+    if (stopped || !paused) return;
+    paused = false;
+    try {
+      await context.resume();
+    } catch (error) {
+      console.warn('Could not resume the read-aloud playback', error);
+    }
+    settleWhenDrained();
+  };
+
   const stop = async () => {
     if (stopped) return;
     stopped = true;
@@ -69,5 +93,5 @@ export const createPcmPlayer = (sampleRate: number): PcmPlayer => {
     }
   };
 
-  return { enqueue, finish, stop };
+  return { enqueue, finish, pause, resume, stop };
 };

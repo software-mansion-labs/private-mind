@@ -36,7 +36,8 @@ import {
   READ_ALOUD_QUALITY_STEPS,
 } from '../constants/read-aloud';
 
-export type ReadAloudPhase = 'idle' | 'downloading' | 'preparing' | 'speaking';
+export type ReadAloudPhase =
+  'idle' | 'downloading' | 'preparing' | 'speaking' | 'paused';
 
 export const READ_ALOUD_FAILED_MESSAGE =
   'Could not read this answer aloud. Try again.';
@@ -65,6 +66,8 @@ export interface ReadAloudStore {
   phase: ReadAloudPhase;
   downloadProgress: number;
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
   stop: () => Promise<void>;
 }
 
@@ -85,7 +88,7 @@ const IDLE_STATE = {
   downloadProgress: 0,
 };
 
-export const useReadAloudStore = create<ReadAloudStore>((set) => {
+export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   let current: Session | null = null;
   let windingDown: Promise<void> = Promise.resolve();
 
@@ -235,6 +238,20 @@ export const useReadAloudStore = create<ReadAloudStore>((set) => {
 
   return {
     ...IDLE_STATE,
+
+    pause: async () => {
+      const session = current;
+      if (!session || get().phase !== 'speaking') return;
+      set({ phase: 'paused' });
+      await session.player?.pause();
+    },
+
+    resume: async () => {
+      const session = current;
+      if (!session || get().phase !== 'paused') return;
+      set({ phase: 'speaking' });
+      await session.player?.resume();
+    },
 
     stop: async () => {
       if (current) await cancel(current);

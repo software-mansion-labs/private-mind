@@ -25,8 +25,14 @@ export class FakeBufferQueueSource {
 
 export class AudioContext {
   static lastQueue: FakeBufferQueueSource | null = null;
+  static lastContext: AudioContext | null = null;
+  constructor() {
+    AudioContext.lastContext = this;
+  }
   destination = {};
   close = jest.fn(() => Promise.resolve());
+  suspend = jest.fn(() => Promise.resolve());
+  resume = jest.fn(() => Promise.resolve());
   createBuffer = jest.fn((_channels: number, length: number) => ({
     length,
     copyToChannel: jest.fn(),

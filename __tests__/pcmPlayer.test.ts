@@ -76,4 +76,76 @@ describe('createPcmPlayer', () => {
     await player.stop();
     await expect(player.stop()).resolves.toBeUndefined();
   });
+
+  describe('pausing', () => {
+    const lastContext = () =>
+      (AudioContext as unknown as { lastContext: any }).lastContext;
+
+    it('suspends the audio context on pause and resumes it on resume', async () => {
+      const player = createPcmPlayer(24000);
+      player.enqueue(chunk());
+
+      await player.pause();
+      expect(lastContext().suspend).toHaveBeenCalledTimes(1);
+
+      await player.resume();
+      expect(lastContext().resume).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not suspend twice or resume what is not paused', async () => {
+      const player = createPcmPlayer(24000);
+      await player.resume();
+      await player.pause();
+      await player.pause();
+      expect(lastContext().resume).not.toHaveBeenCalled();
+      expect(lastContext().suspend).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps accepting chunks while paused', async () => {
+      const player = createPcmPlayer(24000);
+      player.enqueue(chunk());
+      await player.pause();
+      player.enqueue(chunk());
+      expect(lastQueue().enqueueBuffer).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not finish while paused even when every buffer has ended', async () => {
+      const player = createPcmPlayer(24000);
+      player.enqueue(chunk());
+      await player.pause();
+      lastQueue().onBufferEnded({ isLastBufferInQueue: true });
+      let finished = false;
+      const done = player.finish().then(() => {
+        finished = true;
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(finished).toBe(false);
+
+      await player.resume();
+      await done;
+      expect(finished).toBe(true);
+    });
+
+    it('stops from paused, releasing a pending finish and closing the context', async () => {
+      const player = createPcmPlayer(24000);
+      player.enqueue(chunk());
+      await player.pause();
+      const done = player.finish();
+
+      await player.stop();
+      await done;
+
+      expect(lastQueue().clearBuffers).toHaveBeenCalled();
+      expect(lastContext().close).toHaveBeenCalled();
+    });
+
+    it('cannot be resumed after stop', async () => {
+      const player = createPcmPlayer(24000);
+      await player.pause();
+      await player.stop();
+      await player.resume();
+      expect(lastContext().resume).not.toHaveBeenCalled();
+    });
+  });
 });

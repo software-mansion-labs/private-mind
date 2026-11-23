@@ -13,6 +13,11 @@ import type { Attachment } from '../hooks/useAttachment';
 import { WEB_SKIP_COPY } from '../constants/web-copy';
 import { useCpuSupportStore } from '../store/cpuSupportStore';
 
+const mockStopReadAloud = jest.fn();
+jest.mock('../store/readAloudStore', () => ({
+  useReadAloudStore: { getState: () => ({ stop: mockStopReadAloud }) },
+}));
+
 jest.mock('../utils/afterUiUpdates', () => ({
   runAfterUiUpdates: (callback: () => void) => callback(),
   dismissKeyboardAfterUiUpdates: () =>
@@ -180,6 +185,29 @@ beforeEach(() => {
   Object.keys(webEnabledByChat).forEach(
     (key) => delete webEnabledByChat[Number(key)]
   );
+});
+
+describe('a reading that is running while the user sends', () => {
+  beforeEach(() => mockStopReadAloud.mockClear());
+
+  it('ends when a message is sent', async () => {
+    await useSend(1)('hello');
+    expect(mockStopReadAloud).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends even when the send is refused as busy', async () => {
+    const state = mockedState();
+    state.isGenerating = true;
+    state.generatingForChatId = 1;
+
+    expect(await useSend(1)('again')).toBe('busy');
+    expect(mockStopReadAloud).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps running when there is nothing to send', async () => {
+    expect(await useSend(1)('   ')).toBe('nothing-to-send');
+    expect(mockStopReadAloud).not.toHaveBeenCalled();
+  });
 });
 
 describe('sending while another turn is open', () => {
