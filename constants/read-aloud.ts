@@ -82,6 +82,17 @@ export const READ_ALOUD_LANGUAGE_NAMES: Record<ReverbLanguage, string> = {
   pt: 'Portuguese',
 };
 
+export const READ_ALOUD_LANGUAGE_NATIVE_NAMES: Record<ReverbLanguage, string> =
+  {
+    de: 'Deutsch',
+    en: 'English',
+    es: 'Español',
+    fr: 'Français',
+    it: 'Italiano',
+    pl: 'Polski',
+    pt: 'Português',
+  };
+
 export const READ_ALOUD_PREVIEW_SENTENCES: Record<ReverbLanguage, string> = {
   de: 'Hallo, so klingt diese Stimme, wenn sie Ihnen eine Antwort vorliest.',
   en: 'Hello, this is how this voice sounds when it reads an answer to you.',

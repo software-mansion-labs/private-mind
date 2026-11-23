@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import GlassScreenHeader, {
 import { ReadAloudVoiceRow } from '../../components/settings/ReadAloudVoiceRow';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingsRow } from '../../components/settings/SettingsRow';
+import SearchField from '../../components/SearchField';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useCustomVoiceStore } from '../../store/customVoiceStore';
@@ -21,12 +22,13 @@ import {
   customVoiceKey,
   presetVoiceLabel,
   presetVoicesFor,
+  readAloudLanguagesMatching,
 } from '../../utils/readAloudVoices';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
 import {
-  READ_ALOUD_LANGUAGES,
   READ_ALOUD_LANGUAGE_NAMES,
+  READ_ALOUD_LANGUAGE_NATIVE_NAMES,
 } from '../../constants/read-aloud';
 
 interface LanguageVoicesProps {
@@ -47,7 +49,7 @@ const LanguageVoices = ({ language, onDeleteVoice }: LanguageVoicesProps) => {
   const selectedKey = chosenVoiceKey(language, choices);
 
   return (
-    <SettingsSection title={READ_ALOUD_LANGUAGE_NAMES[language]}>
+    <SettingsSection title={`${READ_ALOUD_LANGUAGE_NAMES[language]} voices`}>
       {presetVoicesFor(language).map((voice) => (
         <ReadAloudVoiceRow
           key={voice}
@@ -73,11 +75,76 @@ const LanguageVoices = ({ language, onDeleteVoice }: LanguageVoicesProps) => {
   );
 };
 
+const DEFAULT_VOICES_LANGUAGE: ReverbLanguage = 'en';
+
+const languageLabel = (language: ReverbLanguage): string => {
+  const english = READ_ALOUD_LANGUAGE_NAMES[language];
+  const native = READ_ALOUD_LANGUAGE_NATIVE_NAMES[language];
+  return english === native ? english : `${english} · ${native}`;
+};
+
+interface LanguageSelectProps {
+  language: ReverbLanguage;
+  onSelect: (language: ReverbLanguage) => void;
+}
+
+const LanguageSelect = ({ language, onSelect }: LanguageSelectProps) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const matches = useMemo(() => readAloudLanguagesMatching(query), [query]);
+
+  const handleToggle = () => setOpen((wasOpen) => !wasOpen);
+
+  const handleSelect = (next: ReverbLanguage) => {
+    onSelect(next);
+    setQuery('');
+    setOpen(false);
+  };
+
+  return (
+    <SettingsSection title="Language">
+      <SettingsRow
+        label={languageLabel(language)}
+        detail={open ? 'Close' : 'Change'}
+        onPress={handleToggle}
+      />
+      {open && (
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search language"
+          autoCorrect={false}
+          autoCapitalize="none"
+          accessibilityLabel="Search language"
+          testID="read-aloud-language-search"
+        />
+      )}
+      {open &&
+        matches.map((match) => (
+          <SettingsRow
+            key={match}
+            label={languageLabel(match)}
+            detail={match === language ? 'Selected' : undefined}
+            onPress={() => handleSelect(match)}
+          />
+        ))}
+      {open && matches.length === 0 && (
+        <SettingsRow
+          label="No language found"
+          disabled
+          onPress={handleToggle}
+        />
+      )}
+    </SettingsSection>
+  );
+};
+
 export default function ReadAloudVoicesScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight();
   const { styles } = useThemedStyles(createStyles, headerHeight);
 
+  const [language, setLanguage] = useState(DEFAULT_VOICES_LANGUAGE);
   const { confirm, ConfirmElement } = useConfirm();
   const refreshVoices = useCustomVoiceStore((state) => state.refresh);
   const removeVoice = useCustomVoiceStore((state) => state.remove);
@@ -119,15 +186,15 @@ export default function ReadAloudVoicesScreen() {
     <View style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {READ_ALOUD_LANGUAGES.map((language) => (
-          <LanguageVoices
-            key={language}
-            language={language}
-            onDeleteVoice={handleDeleteVoice}
-          />
-        ))}
+        <LanguageSelect language={language} onSelect={setLanguage} />
+        <LanguageVoices
+          key={language}
+          language={language}
+          onDeleteVoice={handleDeleteVoice}
+        />
         <SettingsSection title="Your voice (experimental)">
           <SettingsRow
             label="Create a voice from your own recording"
