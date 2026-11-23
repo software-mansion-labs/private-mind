@@ -26,14 +26,14 @@ import {
   SCROLL_BUTTON_ENTER_MS,
   SCROLL_BUTTON_EXIT_MS,
 } from './ScrollToLatestButton';
-import { GLASS_BUTTON_SIZE } from '../../constants/header-actions';
 
 export type ReadAloudControlPlacement = 'top' | 'bottom';
 
-const PILL_HEIGHT = GLASS_BUTTON_SIZE;
-const SEGMENT_WIDTH = GLASS_BUTTON_SIZE;
-const PLAY_ICON_SIZE = 22;
-const CLOSE_ICON_SIZE = 14;
+const PILL_HEIGHT = 56;
+const TOGGLE_SEGMENT_WIDTH = 56;
+const CLOSE_SEGMENT_WIDTH = 44;
+const PLAY_ICON_SIZE = 28;
+const CLOSE_ICON_SIZE = 16;
 const HIDDEN_SCALE = 0.6;
 const HIDDEN_DRIFT_PX = 10;
 const PERCENT = 100;
@@ -135,7 +135,7 @@ export default function ReadAloudPlaybackControl({
     if (isTransient) {
       return (
         <>
-          <ActivityIndicator size="small" color={theme.text.primary} />
+          <ActivityIndicator size="large" color={theme.text.primary} />
           {shownPhase === 'downloading' && (
             <Text style={styles.caption}>
               {Math.round(downloadProgress * PERCENT)}%
@@ -187,7 +187,11 @@ export default function ReadAloudPlaybackControl({
           {renderToggle()}
         </Pressable>
         <Pressable
-          style={({ pressed }) => [styles.segment, pressed && pressedOpacity]}
+          style={({ pressed }) => [
+            styles.segment,
+            styles.closeSegment,
+            pressed && pressedOpacity,
+          ]}
           onPress={stop}
           accessibilityRole="button"
           accessibilityLabel="Stop reading"
@@ -219,7 +223,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
     },
     segment: {
-      minWidth: SEGMENT_WIDTH,
+      minWidth: TOGGLE_SEGMENT_WIDTH,
       height: PILL_HEIGHT,
       flexDirection: 'row',
       justifyContent: 'center',
@@ -229,12 +233,15 @@ const createStyles = (theme: Theme) =>
     widenedSegment: {
       paddingHorizontal: space.two,
     },
+    closeSegment: {
+      minWidth: CLOSE_SEGMENT_WIDTH,
+    },
     icon: {
       color: theme.text.primary,
     },
     caption: {
       fontFamily: fontFamily.medium,
-      fontSize: fontSizes.xs,
+      fontSize: fontSizes.sm,
       color: theme.text.primary,
     },
   });

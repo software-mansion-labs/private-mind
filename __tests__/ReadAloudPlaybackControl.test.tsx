@@ -179,6 +179,22 @@ describe('ReadAloudPlaybackControl', () => {
     expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
   });
 
+  it('makes the pause segment larger than the close segment', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    const toggle = StyleSheet.flatten(
+      screen.getByTestId('read-aloud-control-toggle').props.style
+    );
+    const close = StyleSheet.flatten(
+      screen.getByTestId('read-aloud-control-stop').props.style
+    );
+    expect(toggle).toMatchObject({ minWidth: 56, height: 56 });
+    expect(close).toMatchObject({ minWidth: 44, height: 56 });
+    expect(StyleSheet.flatten(shell().props.style)).toMatchObject({
+      height: 56,
+    });
+  });
+
   it('anchors to the top or the bottom edge by placement', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     const view = renderControl('top');
