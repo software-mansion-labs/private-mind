@@ -1,8 +1,17 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { ReverbLanguage } from 'react-native-executorch';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import { useReadAloudStore } from '../../store/readAloudStore';
+import {
+  useReadAloudStore,
+  type ReadAloudPhase,
+} from '../../store/readAloudStore';
 import { previewPlanFor } from '../../utils/readAloudVoices';
 import { Feedback } from '../../utils/Feedback';
 import { Theme } from '../../styles/colors';
@@ -19,6 +28,15 @@ const ICON_SIZE = 18;
 const STOP_ICON_SIZE = 12;
 const BUTTON_SIZE = 32;
 const PERCENT = 100;
+
+const ACTIVE_PREVIEW_PHASES: ReadAloudPhase[] = [
+  'downloading',
+  'preparing',
+  'synthesizing',
+  'speaking',
+  'buffering',
+  'paused',
+];
 
 interface Props {
   language: ReverbLanguage;
@@ -43,7 +61,11 @@ export const ReadAloudVoiceRow = ({
       ? state.phase
       : 'idle'
   );
-  const downloadProgress = useReadAloudStore((state) => state.downloadProgress);
+  const downloadProgress = useReadAloudStore((state) =>
+    state.messageId === READ_ALOUD_PREVIEW_SLOT && state.voice === voice
+      ? state.downloadProgress
+      : 0
+  );
   const toggle = useReadAloudStore((state) => state.toggle);
 
   const handleSelect = useCallback(() => {
@@ -54,6 +76,11 @@ export const ReadAloudVoiceRow = ({
   const handlePreview = useCallback(() => {
     toggle(READ_ALOUD_PREVIEW_SLOT, previewPlanFor(language, voice));
   }, [toggle, language, voice]);
+
+  const previewActive = ACTIVE_PREVIEW_PHASES.includes(phase);
+  const previewLabel = previewActive
+    ? `Stop preview ${label}`
+    : `Preview ${label}`;
 
   const renderPreviewGlyph = () => {
     if (phase === 'downloading') {
@@ -81,21 +108,26 @@ export const ReadAloudVoiceRow = ({
   };
 
   return (
-    <Pressable
-      onPress={handleSelect}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      testID={`read-aloud-voice-${voice}`}
-      style={({ pressed }) => [styles.card, pressed && pressedOpacity]}
-    >
-      <CheckIcon
-        width={ICON_SIZE}
-        height={ICON_SIZE}
-        style={selected ? styles.icon : styles.hidden}
-      />
-      <Text numberOfLines={1} style={styles.label}>
-        {label}
-      </Text>
+    <View style={styles.card}>
+      <Pressable
+        onPress={handleSelect}
+        accessibilityRole="radio"
+        accessibilityState={{ selected }}
+        testID={`read-aloud-voice-${voice}`}
+        style={({ pressed }) => [styles.select, pressed && pressedOpacity]}
+      >
+        {selected ? (
+          <CheckIcon width={ICON_SIZE} height={ICON_SIZE} style={styles.icon} />
+        ) : (
+          <View
+            style={styles.checkSpacer}
+            testID="read-aloud-voice-check-spacer"
+          />
+        )}
+        <Text numberOfLines={1} style={styles.label}>
+          {label}
+        </Text>
+      </Pressable>
       {onDelete && (
         <Pressable
           onPress={onDelete}
@@ -111,13 +143,13 @@ export const ReadAloudVoiceRow = ({
         onPress={handlePreview}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={`Preview ${label}`}
+        accessibilityLabel={previewLabel}
         testID={`read-aloud-preview-${voice}`}
         style={({ pressed }) => [styles.button, pressed && pressedOpacity]}
       >
         {renderPreviewGlyph()}
       </Pressable>
-    </Pressable>
+    </View>
   );
 };
 
@@ -131,6 +163,13 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: space.three,
     },
+    select: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.three,
+    },
     label: {
       flex: 1,
       fontFamily: fontFamily.medium,
@@ -140,8 +179,9 @@ const createStyles = (theme: Theme) =>
     icon: {
       color: theme.text.primary,
     },
-    hidden: {
-      opacity: 0,
+    checkSpacer: {
+      width: ICON_SIZE,
+      height: ICON_SIZE,
     },
     button: {
       minWidth: BUTTON_SIZE,

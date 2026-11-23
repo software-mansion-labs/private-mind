@@ -14,6 +14,8 @@ interface Props {
   destructive?: boolean;
   detail?: string;
   disabled?: boolean;
+  selected?: boolean;
+  expanded?: boolean;
 }
 
 export const SettingsRow = ({
@@ -23,6 +25,8 @@ export const SettingsRow = ({
   destructive,
   detail,
   disabled = false,
+  selected,
+  expanded,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -30,6 +34,8 @@ export const SettingsRow = ({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled, selected, expanded }}
       style={({ pressed }) => [
         styles.card,
         disabled && styles.disabled,
@@ -43,7 +49,7 @@ export const SettingsRow = ({
       >
         {label}
       </Text>
-      {detail && <Text style={styles.detail}>{detail}</Text>}
+      {!!detail && <Text style={styles.detail}>{detail}</Text>}
     </Pressable>
   );
 };
