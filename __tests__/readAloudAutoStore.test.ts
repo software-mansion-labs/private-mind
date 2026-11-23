@@ -279,6 +279,49 @@ describe('engine under auto on Android', () => {
     expect(settings().readAloudFailedEngines).toEqual([]);
   });
 
+  it('offers the alternative again after the user cancelled its trial download', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
+    scriptEngines({ cpu: () => TOO_SLOW, gpu: () => FAST_ENOUGH });
+    let abort!: (error: Error) => void;
+    (localReadAloudModel as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          abort = reject;
+        })
+    );
+
+    const cancelled = read();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const stopping = useReadAloudStore.getState().stop();
+    abort(new Error('download cancelled'));
+    await Promise.all([stopping, cancelled]);
+    expect(enginesUsed).toEqual([]);
+
+    await read();
+    expect(enginesFetched()).toEqual(['gpu', 'gpu']);
+    expect(enginesUsed).toEqual(['gpu']);
+  });
+
+  it('offers the alternative again after the speed is forgotten', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
+    scriptEngines({ cpu: () => TOO_SLOW });
+    (localReadAloudModel as jest.Mock).mockImplementationOnce(async () => {
+      throw new Error('network down');
+    });
+    await read();
+    expect(enginesUsed).toEqual(['cpu']);
+
+    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
+    await read();
+    expect(enginesUsed).toEqual(['cpu', 'cpu']);
+
+    settings().forgetReadAloudSpeed('cpu:balanced');
+    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
+    scriptEngines({ cpu: () => TOO_SLOW, gpu: () => FAST_ENOUGH });
+    await read();
+    expect(enginesUsed).toEqual(['cpu', 'cpu', 'gpu']);
+  });
+
   it('does not mark the alternative unusable when the download ran out of storage', async () => {
     useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
     scriptEngines({ cpu: () => TOO_SLOW });

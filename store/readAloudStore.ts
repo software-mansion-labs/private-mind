@@ -317,8 +317,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       failure = error;
     }
     if (files) return files;
-    blockAlternativeEngine();
     if (session.cancelled) return null;
+    blockAlternativeEngine();
     if (isOutOfSpaceError(failure)) report(session, failure);
     settleOnEffective(session);
     return fetchModelFiles(session);

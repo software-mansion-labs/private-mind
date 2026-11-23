@@ -19,6 +19,12 @@ import {
   type SpeedVerdict,
 } from './readAloudDelivery';
 import { autoPrimaryBackend } from './readAloudEngines';
+import { isAlternativeEngineBlocked } from './readAloudAlternativeBlock';
+
+export {
+  blockAlternativeEngine,
+  resetAlternativeEngineBlock,
+} from './readAloudAlternativeBlock';
 
 export interface EffectiveReadAloud {
   engine: ReadAloudEngine;
@@ -37,16 +43,6 @@ export interface ReadAloudChoices {
   failed: ReadAloudBackend[];
 }
 
-let alternativeBlocked = false;
-
-export const blockAlternativeEngine = () => {
-  alternativeBlocked = true;
-};
-
-export const resetAlternativeEngineBlock = () => {
-  alternativeBlocked = false;
-};
-
 export const effectiveReadAloudFor = (
   choices: ReadAloudChoices,
   os: string
@@ -55,7 +51,7 @@ export const effectiveReadAloudFor = (
     os,
     ...choices,
     primary: autoPrimaryBackend(),
-    alternativeBlocked,
+    alternativeBlocked: isAlternativeEngineBlocked(),
   };
   const engine = effectiveReadAloudEngine(input);
   const quality = effectiveReadAloudQuality(

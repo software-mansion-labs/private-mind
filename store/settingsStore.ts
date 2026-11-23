@@ -9,6 +9,7 @@ import {
   smoothedFactor,
   type SpeedClassRecord,
 } from '../utils/readAloudDelivery';
+import { resetAlternativeEngineBlock } from '../utils/readAloudAlternativeBlock';
 import {
   DEFAULT_READ_ALOUD_QUALITY,
   DEFAULT_READ_ALOUD_SPEED,
@@ -134,7 +135,8 @@ export const useSettingsStore = create<SettingsStore>()(
             },
           };
         }),
-      forgetReadAloudSpeed: (configKey) =>
+      forgetReadAloudSpeed: (configKey) => {
+        resetAlternativeEngineBlock();
         set((state) => ({
           readAloudSpeedByConfig: Object.fromEntries(
             Object.entries(state.readAloudSpeedByConfig).filter(
@@ -146,7 +148,8 @@ export const useSettingsStore = create<SettingsStore>()(
               ([key]) => key !== configKey
             )
           ),
-        })),
+        }));
+      },
       readAloudSlowNoticeShown: false,
       markReadAloudSlowNoticeShown: () =>
         set({ readAloudSlowNoticeShown: true }),
