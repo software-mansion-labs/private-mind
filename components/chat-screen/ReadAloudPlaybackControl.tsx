@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,8 +15,8 @@ import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import {
   useReadAloudStore,
@@ -41,8 +43,6 @@ import {
   SCROLL_BUTTON_EXIT_MS,
 } from './ScrollToLatestButton';
 
-export type ReadAloudControlPlacement = 'top' | 'bottom';
-
 const PILL_HEIGHT = 56;
 const TOGGLE_SEGMENT_WIDTH = 56;
 const CLOSE_SEGMENT_WIDTH = 44;
@@ -59,11 +59,6 @@ const HIDDEN_DRIFT_PX = 10;
 const ENTER_OVERSHOOT = 1.8;
 const OPACITY_RAMP = 1.6;
 
-const ENTRY_DRIFT_SIGN: Record<ReadAloudControlPlacement, number> = {
-  top: -1,
-  bottom: 1,
-};
-
 type MainAction = 'spinner' | 'pause' | 'play' | 'replay';
 type ProgressSource = 'download' | 'synthesis' | 'playback' | 'none';
 
@@ -76,6 +71,17 @@ const STATUS_TEXT: Record<ReadAloudPhase, (percent: number) => string> = {
   buffering: () => 'Preparing more…',
   paused: () => 'Paused',
   finished: () => 'Listen again',
+};
+
+const PHASE_ANNOUNCEMENTS: Record<ReadAloudPhase, string> = {
+  idle: '',
+  downloading: 'Downloading voice',
+  preparing: 'Getting ready',
+  synthesizing: 'Preparing audio',
+  speaking: 'Playing',
+  buffering: 'Preparing more',
+  paused: 'Paused',
+  finished: 'Finished',
 };
 
 const MAIN_ACTION: Record<ReadAloudPhase, MainAction> = {
@@ -136,16 +142,12 @@ const toPercent = (fraction: number) =>
 
 interface Props {
   messageIds: number[];
-  placement: ReadAloudControlPlacement;
   offset: number;
-  lift?: SharedValue<number>;
 }
 
 export default function ReadAloudPlaybackControl({
   messageIds,
-  placement,
   offset,
-  lift,
 }: Props) {
   const { styles, theme } = useThemedStyles(createStyles);
   const messageId = useReadAloudStore((state) => state.messageId);
@@ -169,22 +171,40 @@ export default function ReadAloudPlaybackControl({
     messageId !== READ_ALOUD_PREVIEW_SLOT &&
     messageIds.includes(messageId);
 
-  const lastVisiblePhase = useRef<ReadAloudPhase>('speaking');
-  if (visible) lastVisiblePhase.current = phase;
-  const shownPhase = visible ? phase : lastVisiblePhase.current;
+  const [lastVisiblePhase, setLastVisiblePhase] =
+    useState<ReadAloudPhase>('speaking');
+  const [mounted, setMounted] = useState(visible);
+  const shownPhase = visible ? phase : lastVisiblePhase;
+
+  useEffect(() => {
+    if (visible) setLastVisiblePhase(phase);
+  }, [visible, phase]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !visible) return;
+    AccessibilityInfo.announceForAccessibility(PHASE_ANNOUNCEMENTS[phase]);
+  }, [visible, phase]);
 
   const shown = useSharedValue(visible ? 1 : 0);
   useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      shown.set(
+        withTiming(1, {
+          duration: SCROLL_BUTTON_ENTER_MS,
+          easing: Easing.out(Easing.back(ENTER_OVERSHOOT)),
+        })
+      );
+      return;
+    }
     shown.set(
-      visible
-        ? withTiming(1, {
-            duration: SCROLL_BUTTON_ENTER_MS,
-            easing: Easing.out(Easing.back(ENTER_OVERSHOOT)),
-          })
-        : withTiming(0, {
-            duration: SCROLL_BUTTON_EXIT_MS,
-            easing: Easing.in(Easing.quad),
-          })
+      withTiming(
+        0,
+        { duration: SCROLL_BUTTON_EXIT_MS, easing: Easing.in(Easing.quad) },
+        (finished) => {
+          if (finished) scheduleOnRN(setMounted, false);
+        }
+      )
     );
   }, [shown, visible]);
 
@@ -193,19 +213,13 @@ export default function ReadAloudPlaybackControl({
     return {
       opacity: Math.min(1, entrance * OPACITY_RAMP),
       transform: [
-        { translateY: lift ? lift.get() : 0 },
         {
-          translateY:
-            ENTRY_DRIFT_SIGN[placement] *
-            interpolate(entrance, [0, 1], [HIDDEN_DRIFT_PX, 0]),
+          translateY: -interpolate(entrance, [0, 1], [HIDDEN_DRIFT_PX, 0]),
         },
         { scale: interpolate(entrance, [0, 1], [HIDDEN_SCALE, 1]) },
       ],
     };
   });
-
-  const placementStyle =
-    placement === 'top' ? { top: offset } : { bottom: offset };
 
   const [playbackFraction, setPlaybackFraction] = useState(0);
   const followsPlayback = PROGRESS_SOURCES[shownPhase] === 'playback';
@@ -231,26 +245,20 @@ export default function ReadAloudPlaybackControl({
   );
   const status = STATUS_TEXT[shownPhase](statusPercent);
 
-  const pressHandlers: Record<ReadAloudPhase, () => void> = {
-    idle: pause,
-    downloading: stop,
-    preparing: stop,
-    synthesizing: stop,
-    speaking: pause,
-    buffering: stop,
-    paused: resume,
-    finished: replay,
-  };
+  const mainHandlers = { pause, play: resume, replay };
   const action = MAIN_ACTION[shownPhase];
   const isSpinner = action === 'spinner';
   const ActionIcon = isSpinner ? null : ACTION_ICONS[action];
+  const handleMainPress = isSpinner ? undefined : mainHandlers[action];
+
+  if (!visible && !mounted) return null;
 
   return (
     <Reanimated.View
       style={[
         styles.shell,
         { maxWidth: windowWidth - 2 * space.four },
-        placementStyle,
+        { top: offset },
         animatedStyle,
       ]}
       pointerEvents={visible ? 'box-none' : 'none'}
@@ -258,13 +266,17 @@ export default function ReadAloudPlaybackControl({
       importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
       testID="read-aloud-control-shell"
     >
-      <Glass radius={PILL_HEIGHT / 2} style={styles.pill}>
+      <Glass
+        radius={PILL_HEIGHT / 2}
+        style={styles.pill}
+        testID="read-aloud-control-pill"
+      >
         <Pressable
           style={({ pressed }) => [
             styles.main,
             pressed && !isSpinner && pressedOpacity,
           ]}
-          onPress={pressHandlers[shownPhase]}
+          onPress={handleMainPress}
           disabled={isSpinner}
           accessibilityRole="button"
           accessibilityLabel={MAIN_LABELS[shownPhase]}
@@ -281,6 +293,7 @@ export default function ReadAloudPlaybackControl({
           <Text
             style={styles.status}
             numberOfLines={1}
+            accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
             testID="read-aloud-control-status"
           >
@@ -340,10 +353,14 @@ const createStyles = (theme: Theme) =>
     },
     pill: {
       height: PILL_HEIGHT,
+      flexShrink: 1,
+      minWidth: 0,
+      maxWidth: '100%',
       flexDirection: 'row',
       alignItems: 'center',
     },
     speaker: {
+      flexShrink: 0,
       width: SPEAKER_SEGMENT_WIDTH,
       height: PILL_HEIGHT,
       paddingLeft: space.three,
@@ -351,6 +368,7 @@ const createStyles = (theme: Theme) =>
     },
     status: {
       flexShrink: 1,
+      minWidth: 0,
       paddingHorizontal: space.two,
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.sm,
@@ -359,10 +377,12 @@ const createStyles = (theme: Theme) =>
     main: {
       height: PILL_HEIGHT,
       flexShrink: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
     },
     segment: {
+      flexShrink: 0,
       minWidth: TOGGLE_SEGMENT_WIDTH,
       height: PILL_HEIGHT,
       justifyContent: 'center',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { Model } from '../database/modelRepository';
 
 jest.mock('../context/ThemeContext', () => ({
@@ -97,6 +97,16 @@ jest.mock('../utils/modelUpdate', () => ({
   requiresUpdate: (model: unknown) => mockRequiresUpdate(model),
 }));
 
+jest.mock('../components/chat-screen/ReadAloudPlaybackControl', () => {
+  const { Text } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ offset }: { offset: number }) => (
+      <Text testID="read-aloud-offset">{String(offset)}</Text>
+    ),
+  };
+});
+
 jest.mock('../utils/startPhantomChat', () => ({
   startPhantomChat: jest.fn(() => Promise.resolve()),
 }));
@@ -155,5 +165,21 @@ describe('the model update notice in a chat', () => {
     mockNeedsUpdate.mockReturnValue(true);
     renderChat([]);
     expect(screen.queryByText('update Qwen 3 - 0.6B')).toBeNull();
+  });
+
+  it('keeps the read aloud pill below the update notice', () => {
+    mockNeedsUpdate.mockReturnValue(true);
+    renderChat(earlierTurn);
+    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('111');
+    fireEvent(screen.getByTestId('update-banner-overlay'), 'layout', {
+      nativeEvent: { layout: { height: 60 } },
+    });
+    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('179');
+  });
+
+  it('puts the read aloud pill right under the header without a notice', () => {
+    mockNeedsUpdate.mockReturnValue(false);
+    renderChat(earlierTurn);
+    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('111');
   });
 });

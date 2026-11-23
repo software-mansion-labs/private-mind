@@ -1,6 +1,11 @@
 import React from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  AccessibilityInfo,
+  Dimensions,
+  Platform,
+  StyleSheet,
+} from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { READ_ALOUD_PREVIEW_SLOT } from '../constants/read-aloud';
@@ -36,17 +41,13 @@ const MESSAGE_IDS = [4, 5, 6];
 const setStore = (state: Record<string, unknown>) =>
   useReadAloudStore.setState(state as never);
 
-const renderControl = (placement: 'top' | 'bottom' = 'top') =>
-  render(
-    <ReadAloudPlaybackControl
-      messageIds={MESSAGE_IDS}
-      placement={placement}
-      offset={80}
-    />
-  );
+const renderControl = () =>
+  render(<ReadAloudPlaybackControl messageIds={MESSAGE_IDS} offset={80} />);
 
-const shell = () =>
-  screen.getByTestId('read-aloud-control-shell', {
+const shell = () => screen.getByTestId('read-aloud-control-shell');
+
+const queryShell = () =>
+  screen.queryByTestId('read-aloud-control-shell', {
     includeHiddenElements: true,
   });
 
@@ -61,17 +62,36 @@ beforeEach(() => {
 });
 
 describe('ReadAloudPlaybackControl', () => {
-  it('is hidden and takes no touches when nothing is being read', () => {
+  it('is not mounted when nothing is being read', () => {
     renderControl();
+    expect(queryShell()).toBeNull();
     expect(screen.queryByLabelText('Pause')).toBeNull();
-    expect(shell().props.pointerEvents).toBe('none');
   });
 
-  it('is hidden while a message of another chat is being read', () => {
+  it('is not mounted while a message of another chat is being read', () => {
     setStore({ messageId: 99, phase: 'speaking' });
     renderControl();
-    expect(screen.queryByLabelText('Pause')).toBeNull();
-    expect(shell().props.pointerEvents).toBe('none');
+    expect(queryShell()).toBeNull();
+  });
+
+  it('unmounts once the exit animation completes so no stale buttons stay reachable', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(screen.getByLabelText('Pause')).toBeTruthy();
+    act(() => setStore({ messageId: null, phase: 'idle' }));
+    expect(queryShell()).toBeNull();
+    expect(
+      screen.queryByLabelText('Pause', { includeHiddenElements: true })
+    ).toBeNull();
+    expect(
+      screen.queryByLabelText('Stop', { includeHiddenElements: true })
+    ).toBeNull();
+  });
+
+  it('mounts again when reading starts after having been hidden', () => {
+    renderControl();
+    act(() => setStore({ messageId: 5, phase: 'speaking' }));
+    expect(screen.getByLabelText('Pause')).toBeTruthy();
   });
 
   it('is hidden for a voice preview from Settings', () => {
@@ -226,7 +246,7 @@ describe('ReadAloudPlaybackControl', () => {
 
   it('stops when the close button is pressed', () => {
     setStore({ messageId: 5, phase: 'paused' });
-    renderControl('bottom');
+    renderControl();
     fireEvent.press(screen.getByLabelText('Stop'));
     expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
   });
@@ -247,19 +267,89 @@ describe('ReadAloudPlaybackControl', () => {
     });
   });
 
-  it('anchors to the top or the bottom edge by placement', () => {
+  it('anchors to the top edge at the given offset', () => {
     setStore({ messageId: 5, phase: 'speaking' });
-    const view = renderControl('top');
+    renderControl();
     expect(StyleSheet.flatten(shell().props.style)).toMatchObject({ top: 80 });
-    view.rerender(
-      <ReadAloudPlaybackControl
-        messageIds={MESSAGE_IDS}
-        placement="bottom"
-        offset={80}
-      />
-    );
-    expect(StyleSheet.flatten(shell().props.style)).toMatchObject({
-      bottom: 80,
+  });
+
+  it('lets the pill and the status shrink so the text truncates on narrow screens', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.5 });
+    renderControl();
+    const status = screen.getByTestId('read-aloud-control-status');
+    expect(status.props.numberOfLines).toBe(1);
+    expect(status.props.maxFontSizeMultiplier).toBe(1.5);
+    expect(StyleSheet.flatten(status.props.style)).toMatchObject({
+      flexShrink: 1,
+      minWidth: 0,
+    });
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('read-aloud-control-toggle').props.style
+      )
+    ).toMatchObject({ flexShrink: 1, minWidth: 0 });
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('read-aloud-control-pill').props.style
+      )
+    ).toMatchObject({ flexShrink: 1, minWidth: 0, maxWidth: '100%' });
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('read-aloud-control-stop').props.style
+      )
+    ).toMatchObject({ flexShrink: 0 });
+  });
+
+  describe('screen reader', () => {
+    const originalOS = Platform.OS;
+    let announce: jest.SpyInstance;
+
+    beforeEach(() => {
+      announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      Platform.OS = originalOS;
+      announce.mockRestore();
+    });
+
+    it('marks the status as a polite live region', () => {
+      setStore({ messageId: 5, phase: 'speaking' });
+      renderControl();
+      expect(
+        screen.getByTestId('read-aloud-control-status').props
+          .accessibilityLiveRegion
+      ).toBe('polite');
+    });
+
+    it('announces each phase change on iOS but not percent ticks', () => {
+      Platform.OS = 'ios';
+      setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.1 });
+      renderControl();
+      expect(announce).toHaveBeenLastCalledWith('Downloading voice');
+      announce.mockClear();
+      act(() => setStore({ downloadProgress: 0.2 }));
+      act(() => setStore({ downloadProgress: 0.3 }));
+      expect(announce).not.toHaveBeenCalled();
+      act(() => setStore({ phase: 'speaking' }));
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenLastCalledWith('Playing');
+    });
+
+    it('does not announce on Android, where the live region speaks', () => {
+      Platform.OS = 'android';
+      setStore({ messageId: 5, phase: 'speaking' });
+      renderControl();
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('does not announce while hidden', () => {
+      Platform.OS = 'ios';
+      renderControl();
+      act(() => setStore({ messageId: 99, phase: 'speaking' }));
+      expect(announce).not.toHaveBeenCalled();
     });
   });
 
