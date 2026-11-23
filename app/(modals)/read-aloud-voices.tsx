@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
@@ -35,8 +35,10 @@ interface LanguageVoicesProps {
 }
 
 const LanguageVoices = ({ language, onDeleteVoice }: LanguageVoicesProps) => {
-  const customVoices = useCustomVoiceStore((state) =>
-    state.voices.filter((voice) => voice.language === language)
+  const allCustomVoices = useCustomVoiceStore((state) => state.voices);
+  const customVoices = useMemo(
+    () => allCustomVoices.filter((voice) => voice.language === language),
+    [allCustomVoices, language]
   );
   const choices = useSettingsStore((state) => state.readAloudVoices);
   const setReadAloudVoice = useSettingsStore(
