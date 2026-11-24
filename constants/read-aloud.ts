@@ -122,13 +122,13 @@ export const VOICE_CODEC_ENCODER_BYTES = 90_000_000;
 export const VOICE_FILE_TYPES = ['audio/*'];
 
 export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
-  de: 'Heute Morgen bin ich früh aufgestanden, habe einen starken Kaffee gekocht und aus dem Fenster auf die ruhige Straße geschaut. Danach habe ich einen langen Spaziergang am Fluss gemacht und mich auf den Tag gefreut.',
-  en: 'This morning I woke up early, made a strong cup of coffee and watched the quiet street from my window. Then I took a long walk along the river and looked forward to everything the day would bring.',
-  es: 'Esta mañana me levanté temprano, preparé un café bien fuerte y miré la calle tranquila desde mi ventana. Después di un largo paseo junto al río y me alegré de todo lo que traería el día.',
-  fr: "Ce matin, je me suis levé tôt, j'ai préparé un café bien fort et j'ai regardé la rue calme depuis ma fenêtre. Ensuite, j'ai fait une longue promenade au bord de la rivière en pensant à la journée qui commençait.",
-  it: 'Stamattina mi sono alzato presto, ho preparato un caffè forte e ho guardato la strada tranquilla dalla finestra. Poi ho fatto una lunga passeggiata lungo il fiume, felice di quello che mi aspettava durante la giornata.',
-  pl: 'Dziś rano wstałem wcześnie, zaparzyłem mocną kawę i patrzyłem przez okno na cichą ulicę. Potem poszedłem na długi spacer nad rzeką i cieszyłem się na wszystko, co przyniesie ten dzień.',
-  pt: 'Esta manhã acordei cedo, preparei um café bem forte e olhei pela janela para a rua tranquila. Depois fiz uma longa caminhada junto ao rio e fiquei contente com tudo o que o dia ia trazer.',
+  de: 'Jeden Morgen öffne ich das Fenster und höre den Vögeln draußen zu. Dann koche ich mir einen heißen Kaffee und setze mich an den Küchentisch. Das ist die ruhigste Zeit meines Tages.',
+  en: 'Every morning I open the window and listen to the birds outside. Then I make a hot cup of coffee and sit at the kitchen table. It is the calmest part of my day.',
+  es: 'Cada mañana abro la ventana y escucho cantar a los pájaros. Después preparo un café con leche y me siento a la mesa de la cocina. Es el momento más tranquilo de mi día.',
+  fr: "Chaque matin, j'ouvre la fenêtre et j'écoute chanter les oiseaux. Ensuite, je prépare un café chaud et je m'assois à la table de la cuisine. C'est le moment le plus calme de ma journée.",
+  it: 'Ogni mattina apro la finestra e ascolto gli uccelli che cantano fuori. Poi preparo un caffè caldo e mi siedo al tavolo della cucina. Sono i minuti più tranquilli della mia giornata.',
+  pl: 'Każdego ranka otwieram okno i słucham, jak na drzewach śpiewają ptaki. Potem robię sobie gorącą kawę i siadam przy kuchennym stole. To najspokojniejsza pora mojego dnia.',
+  pt: 'Todas as manhãs abro a janela e ouço os pássaros lá fora. Depois preparo um café quente e me sento à mesa da cozinha. Gosto muito deste momento tranquilo do meu dia.',
 };
 
 export const VOICE_TRANSCRIPTION_LANGUAGES: Partial<
