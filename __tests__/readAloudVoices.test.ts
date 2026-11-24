@@ -29,10 +29,19 @@ describe('presetVoicesFor', () => {
 });
 
 describe('presetVoiceLabel', () => {
-  it('turns a preset name into gender and style', () => {
-    expect(presetVoiceLabel('de_female_standard')).toBe('Female · standard');
-    expect(presetVoiceLabel('en_male_narrator_1')).toBe('Male · narrator 1');
-    expect(presetVoiceLabel('it_male_expressive')).toBe('Male · expressive');
+  it('names a standard voice by its gender alone', () => {
+    expect(presetVoiceLabel('de_female_standard')).toBe('Female');
+    expect(presetVoiceLabel('es_male_standard_2')).toBe('Male 2');
+  });
+
+  it('adds a capitalised style to the gender', () => {
+    expect(presetVoiceLabel('en_male_narrator_1')).toBe('Male · Narrator 1');
+    expect(presetVoiceLabel('it_male_expressive')).toBe('Male · Expressive');
+    expect(presetVoiceLabel('en_female_whisper')).toBe('Female · Whisper');
+  });
+
+  it('calls the angry voice intense', () => {
+    expect(presetVoiceLabel('en_male_angry')).toBe('Male · Intense');
   });
 });
 
