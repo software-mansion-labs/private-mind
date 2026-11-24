@@ -1,4 +1,8 @@
-import { playbackFractionOf } from '../utils/readAloudProgress';
+import {
+  elapsedSecondsOf,
+  formatPlaybackClock,
+  playbackFractionOf,
+} from '../utils/readAloudProgress';
 
 const base = {
   estimatedSeconds: 10,
@@ -68,5 +72,33 @@ describe('playbackFractionOf', () => {
         elapsed: 0,
       })
     ).toBe(0);
+  });
+});
+
+describe('elapsedSecondsOf', () => {
+  it('scales the playback fraction by the total length', () => {
+    expect(elapsedSecondsOf(0.25, 48)).toBe(12);
+  });
+
+  it('stays within zero and the total length', () => {
+    expect(elapsedSecondsOf(-0.2, 48)).toBe(0);
+    expect(elapsedSecondsOf(1.4, 48)).toBe(48);
+  });
+
+  it('is zero while the total length is unknown', () => {
+    expect(elapsedSecondsOf(0.5, null)).toBe(0);
+    expect(elapsedSecondsOf(0.5, 0)).toBe(0);
+  });
+});
+
+describe('formatPlaybackClock', () => {
+  it.each([
+    [0, '0:00'],
+    [12.9, '0:12'],
+    [65, '1:05'],
+    [600, '10:00'],
+    [-3, '0:00'],
+  ])('shows %s seconds as %s', (seconds, text) => {
+    expect(formatPlaybackClock(seconds)).toBe(text);
   });
 });

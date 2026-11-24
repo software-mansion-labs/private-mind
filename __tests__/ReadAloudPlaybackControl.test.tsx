@@ -6,9 +6,15 @@ import {
   StyleSheet,
 } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { useReadAloudStore } from '../store/readAloudStore';
-import { READ_ALOUD_PREVIEW_SLOT } from '../constants/read-aloud';
+import {
+  READ_ALOUD_PLAYBACK_POLL_MS,
+  READ_ALOUD_PREVIEW_SLOT,
+} from '../constants/read-aloud';
+import { lightTheme } from '../styles/colors';
+import { fontFamily, fontSizes } from '../styles/fontStyles';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({
@@ -19,6 +25,11 @@ jest.mock('../context/ThemeContext', () => ({
   }),
 }));
 
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
+  useReducedMotion: jest.fn(() => false),
+}));
+
 jest.mock('../store/readAloudStore', () => {
   const { create } = jest.requireActual('zustand');
   return {
@@ -27,6 +38,7 @@ jest.mock('../store/readAloudStore', () => {
       phase: 'idle',
       downloadProgress: 0,
       synthesisProgress: 0,
+      totalSeconds: null,
       getPlaybackFraction: jest.fn(() => 0),
       pause: jest.fn(),
       resume: jest.fn(),
@@ -47,6 +59,19 @@ const renderControl = () =>
 
 const shell = () => screen.getByTestId('read-aloud-control-shell');
 
+const playAt = (fraction: number) =>
+  (
+    useReadAloudStore.getState().getPlaybackFraction as jest.Mock
+  ).mockReturnValue(fraction);
+
+const fill = () =>
+  StyleSheet.flatten(screen.getByTestId('read-aloud-control-fill').props.style);
+
+const toggleValue = () =>
+  screen.getByTestId('read-aloud-control-toggle').props.accessibilityValue;
+
+const status = () => screen.getByTestId('read-aloud-control-status');
+
 const queryShell = () =>
   screen.queryByTestId('read-aloud-control-shell', {
     includeHiddenElements: true,
@@ -58,8 +83,11 @@ beforeEach(() => {
     phase: 'idle',
     downloadProgress: 0,
     synthesisProgress: 0,
+    totalSeconds: null,
   });
   jest.clearAllMocks();
+  playAt(0);
+  (useReducedMotion as jest.Mock).mockReturnValue(false);
 });
 
 describe('ReadAloudPlaybackControl', () => {
@@ -116,80 +144,156 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.queryByLabelText('Pause')).toBeNull();
   });
 
-  it('shows the download percentage with the speaker and a spinner while downloading', () => {
+  it.each(['downloading', 'preparing', 'synthesizing'])(
+    'says it is preparing without a percentage and sweeps the pill while %s',
+    (phase) => {
+      setStore({
+        messageId: 5,
+        phase,
+        downloadProgress: 0.42,
+        synthesisProgress: 0.4,
+      });
+      renderControl();
+      expect(status().props.children).toBe('Preparing…');
+      expect(screen.queryByText(/%/)).toBeNull();
+      expect(screen.getByTestId('read-aloud-control-sweep')).toBeTruthy();
+      expect(screen.queryByTestId('read-aloud-control-fill')).toBeNull();
+      expect(toggleValue()).toEqual({ text: 'Preparing' });
+    }
+  );
+
+  it('does not offer pause or resume while preparing', () => {
     setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
     renderControl();
-    expect(screen.getByText('Downloading voice 42%')).toBeTruthy();
     expect(screen.getByLabelText('Stop')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Downloading voice'));
-    expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
-  });
-
-  it('says it is getting ready while the model loads, without offering pause', () => {
-    setStore({ messageId: 5, phase: 'preparing' });
-    renderControl();
-    expect(screen.getByText('Getting ready…')).toBeTruthy();
+    act(() => setStore({ phase: 'preparing' }));
     fireEvent.press(screen.getByLabelText('Getting ready'));
+    act(() => setStore({ phase: 'synthesizing' }));
+    fireEvent.press(screen.getByLabelText('Preparing audio'));
     expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
     expect(useReadAloudStore.getState().resume).not.toHaveBeenCalled();
   });
 
-  it('shows how much of the text is prepared while preparing audio', () => {
-    setStore({ messageId: 5, phase: 'synthesizing', synthesisProgress: 0.4 });
+  it('shows a still tint instead of the sweep when motion is reduced', () => {
+    (useReducedMotion as jest.Mock).mockReturnValue(true);
+    setStore({ messageId: 5, phase: 'preparing' });
     renderControl();
-    expect(screen.getByText('Preparing audio 40%')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Preparing audio'));
-    expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
-    expect(
-      screen.getByTestId('read-aloud-control-progress').props.style
-    ).toEqual(
-      expect.arrayContaining([expect.objectContaining({ width: '40%' })])
-    );
+    expect(screen.queryByTestId('read-aloud-control-sweep')).toBeNull();
+    expect(screen.getByTestId('read-aloud-control-still-tint')).toBeTruthy();
   });
 
-  it('does not show 100% before the preparation is done', () => {
-    setStore({ messageId: 5, phase: 'synthesizing', synthesisProgress: 0.999 });
+  it('shows the elapsed time in bold while speaking and fills the pill up to the playback position', () => {
+    playAt(0.25);
+    setStore({ messageId: 5, phase: 'speaking', totalSeconds: 48 });
     renderControl();
-    expect(screen.getByText('Preparing audio 99%')).toBeTruthy();
+    expect(status().props.children).toBe('0:12');
+    expect(StyleSheet.flatten(status().props.style)).toMatchObject({
+      fontFamily: fontFamily.bold,
+      fontSize: fontSizes.lg,
+      fontVariant: ['tabular-nums'],
+    });
+    expect(fill()).toMatchObject({
+      width: '25%',
+      backgroundColor: lightTheme.bg.progressFill,
+    });
+    expect(screen.queryByTestId('read-aloud-control-sweep')).toBeNull();
   });
 
-  it('says reading while speaking and follows the playback position', () => {
-    (
-      useReadAloudStore.getState().getPlaybackFraction as jest.Mock
-    ).mockReturnValue(0.25);
-    setStore({ messageId: 5, phase: 'speaking' });
+  it('formats minutes and seconds past the first minute', () => {
+    playAt(0.5);
+    setStore({ messageId: 5, phase: 'speaking', totalSeconds: 130 });
     renderControl();
-    expect(screen.getByText('Playing')).toBeTruthy();
-    expect(
-      screen.getByTestId('read-aloud-control-progress').props.style
-    ).toEqual(
-      expect.arrayContaining([expect.objectContaining({ width: '25%' })])
-    );
+    expect(status().props.children).toBe('1:05');
   });
 
-  it('says it is preparing more and does not offer pause while buffering', () => {
+  it('shows 0:00 while the total length is unknown', () => {
+    playAt(0.5);
+    setStore({ messageId: 5, phase: 'speaking', totalSeconds: null });
+    renderControl();
+    expect(status().props.children).toBe('0:00');
+    expect(toggleValue()).toEqual({ text: 'Playing, 0:00' });
+  });
+
+  it('follows the playback position as it advances', () => {
+    jest.useFakeTimers();
+    try {
+      playAt(0.25);
+      setStore({ messageId: 5, phase: 'speaking', totalSeconds: 48 });
+      renderControl();
+      playAt(0.5);
+      act(() => jest.advanceTimersByTime(READ_ALOUD_PLAYBACK_POLL_MS));
+      expect(status().props.children).toBe('0:24');
+      expect(fill()).toMatchObject({ width: '50%' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the elapsed time and the fill and sweeps over them while buffering', () => {
+    playAt(0.5);
+    setStore({ messageId: 5, phase: 'buffering', totalSeconds: 48 });
+    renderControl();
+    expect(status().props.children).toBe('0:24');
+    expect(fill()).toMatchObject({ width: '50%' });
+    expect(screen.getByTestId('read-aloud-control-sweep')).toBeTruthy();
+    expect(toggleValue()).toEqual({ text: 'Preparing more, 0:24 of 0:48' });
+  });
+
+  it('does not offer pause while buffering', () => {
     setStore({ messageId: 5, phase: 'buffering' });
     renderControl();
-    expect(screen.getByText('Preparing more…')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Preparing more speech'));
     expect(useReadAloudStore.getState().pause).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Pause')).toBeNull();
     expect(screen.getByLabelText('Stop')).toBeTruthy();
   });
 
-  it('says paused while paused', () => {
-    setStore({ messageId: 5, phase: 'paused' });
+  it('keeps the elapsed time and turns the fill neutral while paused', () => {
+    playAt(0.75);
+    setStore({ messageId: 5, phase: 'paused', totalSeconds: 48 });
     renderControl();
-    expect(screen.getByText('Paused')).toBeTruthy();
+    expect(status().props.children).toBe('0:36');
+    expect(fill()).toMatchObject({
+      width: '75%',
+      backgroundColor: lightTheme.bg.progressFillPaused,
+    });
+    expect(screen.queryByTestId('read-aloud-control-sweep')).toBeNull();
   });
 
-  it('offers to listen again once finished and replays on press', () => {
-    setStore({ messageId: 5, phase: 'finished' });
+  it('offers to play again once finished, with a full faded fill, and replays on press', () => {
+    setStore({ messageId: 5, phase: 'finished', totalSeconds: 48 });
     renderControl();
-    expect(screen.getByText('Listen again')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Listen again'));
+    expect(status().props.children).toBe('Play again');
+    expect(fill()).toMatchObject({
+      width: '100%',
+      backgroundColor: lightTheme.bg.progressFill,
+      opacity: 0.5,
+    });
+    fireEvent.press(screen.getByLabelText('Play again'));
     expect(useReadAloudStore.getState().replay).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Listen again')).toBeNull();
+  });
+
+  it('fills the pill inside its rounded shape instead of drawing a line under it', () => {
+    playAt(0.25);
+    setStore({ messageId: 5, phase: 'speaking', totalSeconds: 48 });
+    renderControl();
     expect(screen.queryByTestId('read-aloud-control-progress')).toBeNull();
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('read-aloud-control-track').props.style
+      )
+    ).toMatchObject({
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0,
+      borderRadius: 28,
+      overflow: 'hidden',
+    });
+    expect(fill()).toMatchObject({ left: 0, top: 0, bottom: 0 });
   });
 
   it('labels the close button Close once finished and dismisses on press', () => {
@@ -199,12 +303,15 @@ describe('ReadAloudPlaybackControl', () => {
     expect(useReadAloudStore.getState().dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('exposes the status text as the value of the main action', () => {
-    setStore({ messageId: 5, phase: 'synthesizing', synthesisProgress: 0.5 });
+  it.each([
+    ['speaking', 'Playing, 0:12 of 0:48'],
+    ['paused', 'Paused, 0:12 of 0:48'],
+    ['finished', 'Finished'],
+  ])('tells screen readers the state and position while %s', (phase, text) => {
+    playAt(0.25);
+    setStore({ messageId: 5, phase, totalSeconds: 48 });
     renderControl();
-    expect(
-      screen.getByTestId('read-aloud-control-toggle').props.accessibilityValue
-    ).toEqual({ text: 'Preparing audio 50%' });
+    expect(toggleValue()).toEqual({ text });
   });
 
   it('never shows a chunk counter', () => {
@@ -277,10 +384,9 @@ describe('ReadAloudPlaybackControl', () => {
   it('lets the pill and the status shrink so the text truncates on narrow screens', () => {
     setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.5 });
     renderControl();
-    const status = screen.getByTestId('read-aloud-control-status');
-    expect(status.props.numberOfLines).toBe(1);
-    expect(status.props.maxFontSizeMultiplier).toBe(1.5);
-    expect(StyleSheet.flatten(status.props.style)).toMatchObject({
+    expect(status().props.numberOfLines).toBe(1);
+    expect(status().props.maxFontSizeMultiplier).toBe(1.5);
+    expect(StyleSheet.flatten(status().props.style)).toMatchObject({
       flexShrink: 1,
       minWidth: 0,
     });
@@ -316,13 +422,25 @@ describe('ReadAloudPlaybackControl', () => {
       announce.mockRestore();
     });
 
-    it('marks the status as a polite live region', () => {
-      setStore({ messageId: 5, phase: 'speaking' });
-      renderControl();
-      expect(
-        screen.getByTestId('read-aloud-control-status').props
-          .accessibilityLiveRegion
-      ).toBe('polite');
+    it('keeps the ticking time out of the live region and announces only the phase', () => {
+      jest.useFakeTimers();
+      try {
+        playAt(0.25);
+        setStore({ messageId: 5, phase: 'speaking', totalSeconds: 48 });
+        renderControl();
+        const announcer = () =>
+          screen.getByTestId('read-aloud-control-announcer');
+        expect(status().props.accessibilityLiveRegion).toBeUndefined();
+        expect(announcer().props.accessibilityLiveRegion).toBe('polite');
+        expect(announcer().props.children).toBe('Playing');
+        playAt(0.5);
+        act(() => jest.advanceTimersByTime(READ_ALOUD_PLAYBACK_POLL_MS));
+        expect(announcer().props.children).toBe('Playing');
+        act(() => setStore({ phase: 'paused' }));
+        expect(announcer().props.children).toBe('Paused');
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('announces each phase change on iOS but not percent ticks', () => {

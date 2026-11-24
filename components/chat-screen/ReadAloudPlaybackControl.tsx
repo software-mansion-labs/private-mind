@@ -8,12 +8,17 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, {
   Easing,
+  cancelAnimation,
   interpolate,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -23,13 +28,16 @@ import {
   type ReadAloudPhase,
 } from '../../store/readAloudStore';
 import {
-  READ_ALOUD_MAX_PERCENT,
   READ_ALOUD_PLAYBACK_POLL_MS,
   READ_ALOUD_PREVIEW_SLOT,
 } from '../../constants/read-aloud';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { space } from '../../constants/design-system';
-import { Theme } from '../../styles/colors';
+import { Theme, withAlpha } from '../../styles/colors';
+import {
+  elapsedSecondsOf,
+  formatPlaybackClock,
+} from '../../utils/readAloudProgress';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { pressedOpacity } from '../../styles/pressable';
 import { Glass } from '../Glass';
@@ -50,27 +58,60 @@ const PLAY_ICON_SIZE = 28;
 const CLOSE_ICON_SIZE = 16;
 const SPEAKER_ICON_SIZE = 20;
 const SPEAKER_SEGMENT_WIDTH = 36;
-const PROGRESS_HEIGHT = 2;
-const PROGRESS_BOTTOM = 5;
-const PROGRESS_INSET = 20;
-const TRACK_OPACITY = 0.15;
+const SWEEP_BAND_WIDTH = 120;
+const SWEEP_DURATION_MS = 1400;
+const SWEEP_PEAK_ALPHA = 0.28;
+const STILL_TINT_ALPHA = 0.1;
+const FINISHED_FILL_OPACITY = 0.5;
+const ANNOUNCER_SIZE = 1;
 const HIDDEN_SCALE = 0.6;
 const HIDDEN_DRIFT_PX = 10;
 const ENTER_OVERSHOOT = 1.8;
 const OPACITY_RAMP = 1.6;
 
 type MainAction = 'spinner' | 'pause' | 'play' | 'replay';
-type ProgressSource = 'download' | 'synthesis' | 'playback' | 'none';
+type FillSource = 'none' | 'playback' | 'full';
+type FillTone = 'accent' | 'neutral' | 'finished';
+type StatusKind = 'word' | 'clock';
 
-const STATUS_TEXT: Record<ReadAloudPhase, (percent: number) => string> = {
-  idle: () => 'Playing',
-  downloading: (percent) => `Downloading voice ${percent}%`,
-  preparing: () => 'Getting ready…',
-  synthesizing: (percent) => `Preparing audio ${percent}%`,
-  speaking: () => 'Playing',
-  buffering: () => 'Preparing more…',
-  paused: () => 'Paused',
-  finished: () => 'Listen again',
+interface Clock {
+  elapsed: string;
+  position: string;
+}
+
+const PREPARING_TEXT = 'Preparing…';
+
+const STATUS_TEXT: Record<ReadAloudPhase, (clock: Clock) => string> = {
+  idle: () => '',
+  downloading: () => PREPARING_TEXT,
+  preparing: () => PREPARING_TEXT,
+  synthesizing: () => PREPARING_TEXT,
+  speaking: ({ elapsed }) => elapsed,
+  buffering: ({ elapsed }) => elapsed,
+  paused: ({ elapsed }) => elapsed,
+  finished: () => 'Play again',
+};
+
+const STATUS_KIND: Record<ReadAloudPhase, StatusKind> = {
+  idle: 'word',
+  downloading: 'word',
+  preparing: 'word',
+  synthesizing: 'word',
+  speaking: 'clock',
+  buffering: 'clock',
+  paused: 'clock',
+  finished: 'word',
+};
+
+const SPOKEN_STATUS: Record<ReadAloudPhase, (clock: Clock) => string> = {
+  idle: () => '',
+  downloading: () => 'Preparing',
+  preparing: () => 'Preparing',
+  synthesizing: () => 'Preparing',
+  speaking: ({ position }) => `Playing, ${position}`,
+  buffering: ({ position }) => `Preparing more, ${position}`,
+  paused: ({ position }) => `Paused, ${position}`,
+  finished: () => 'Finished',
 };
 
 const PHASE_ANNOUNCEMENTS: Record<ReadAloudPhase, string> = {
@@ -109,7 +150,7 @@ const MAIN_LABELS: Record<ReadAloudPhase, string> = {
   speaking: 'Pause',
   buffering: 'Preparing more speech',
   paused: 'Resume',
-  finished: 'Listen again',
+  finished: 'Play again',
 };
 
 const CLOSE_LABELS: Record<ReadAloudPhase, string> = {
@@ -123,22 +164,44 @@ const CLOSE_LABELS: Record<ReadAloudPhase, string> = {
   finished: 'Close',
 };
 
-const PROGRESS_SOURCES: Record<ReadAloudPhase, ProgressSource> = {
+const FILL_SOURCES: Record<ReadAloudPhase, FillSource> = {
   idle: 'none',
-  downloading: 'download',
+  downloading: 'none',
   preparing: 'none',
-  synthesizing: 'synthesis',
+  synthesizing: 'none',
   speaking: 'playback',
   buffering: 'playback',
   paused: 'playback',
-  finished: 'none',
+  finished: 'full',
 };
 
-const toPercent = (fraction: number) =>
-  Math.min(
-    READ_ALOUD_MAX_PERCENT,
-    Math.floor(fraction * READ_ALOUD_MAX_PERCENT)
-  );
+const FILL_TONES: Record<ReadAloudPhase, FillTone> = {
+  idle: 'accent',
+  downloading: 'accent',
+  preparing: 'accent',
+  synthesizing: 'accent',
+  speaking: 'accent',
+  buffering: 'accent',
+  paused: 'neutral',
+  finished: 'finished',
+};
+
+const SHOWS_SWEEP: Record<ReadAloudPhase, boolean> = {
+  idle: false,
+  downloading: true,
+  preparing: true,
+  synthesizing: true,
+  speaking: false,
+  buffering: true,
+  paused: false,
+  finished: false,
+};
+
+const toPercentWidth = (fraction: number) =>
+  `${Math.min(1, Math.max(0, fraction)) * 100}%` as const;
+
+const positionOf = (elapsed: string, totalSeconds: number | null) =>
+  totalSeconds ? `${elapsed} of ${formatPlaybackClock(totalSeconds)}` : elapsed;
 
 interface Props {
   messageIds: number[];
@@ -152,10 +215,7 @@ export default function ReadAloudPlaybackControl({
   const { styles, theme } = useThemedStyles(createStyles);
   const messageId = useReadAloudStore((state) => state.messageId);
   const phase = useReadAloudStore((state) => state.phase);
-  const downloadProgress = useReadAloudStore((state) => state.downloadProgress);
-  const synthesisProgress = useReadAloudStore(
-    (state) => state.synthesisProgress
-  );
+  const totalSeconds = useReadAloudStore((state) => state.totalSeconds);
   const getPlaybackFraction = useReadAloudStore(
     (state) => state.getPlaybackFraction
   );
@@ -222,8 +282,10 @@ export default function ReadAloudPlaybackControl({
   });
 
   const [playbackFraction, setPlaybackFraction] = useState(0);
-  const followsPlayback = PROGRESS_SOURCES[shownPhase] === 'playback';
+  const fillSource = FILL_SOURCES[shownPhase];
+  const followsPlayback = fillSource === 'playback';
   useEffect(() => {
+    if (!followsPlayback) setPlaybackFraction(0);
     if (!visible || !followsPlayback) return;
     const poll = () => setPlaybackFraction(getPlaybackFraction());
     poll();
@@ -231,19 +293,65 @@ export default function ReadAloudPlaybackControl({
     return () => clearInterval(timer);
   }, [visible, followsPlayback, getPlaybackFraction]);
 
-  const progressFractions: Record<ProgressSource, number> = {
-    download: downloadProgress,
-    synthesis: synthesisProgress,
-    playback: playbackFraction,
+  const reducedMotion = useReducedMotion();
+  const sweeping = visible && SHOWS_SWEEP[shownPhase];
+  const animatesSweep = sweeping && !reducedMotion;
+  const trackWidth = useSharedValue(0);
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    cancelAnimation(sweep);
+    sweep.set(0);
+    if (!animatesSweep) return;
+    sweep.set(
+      withRepeat(
+        withTiming(1, { duration: SWEEP_DURATION_MS, easing: Easing.linear }),
+        -1,
+        false
+      )
+    );
+  }, [animatesSweep, sweep]);
+
+  const sweepStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: interpolate(
+          sweep.get(),
+          [0, 1],
+          [-SWEEP_BAND_WIDTH, trackWidth.get()]
+        ),
+      },
+    ],
+  }));
+
+  const handleTrackLayout = (event: LayoutChangeEvent) =>
+    trackWidth.set(event.nativeEvent.layout.width);
+
+  const fillFractions: Record<FillSource, number> = {
     none: 0,
+    playback: playbackFraction,
+    full: 1,
   };
-  const progressPercent = toPercent(
-    progressFractions[PROGRESS_SOURCES[shownPhase]]
+  const fillFraction = fillFractions[fillSource];
+  const fillToneStyles = {
+    accent: styles.fillAccent,
+    neutral: styles.fillNeutral,
+    finished: styles.fillFinished,
+  };
+  const sweepColors: [string, string, string] = [
+    withAlpha(theme.text.accent, 0),
+    withAlpha(theme.text.accent, SWEEP_PEAK_ALPHA),
+    withAlpha(theme.text.accent, 0),
+  ];
+
+  const elapsed = formatPlaybackClock(
+    elapsedSecondsOf(playbackFraction, totalSeconds)
   );
-  const statusPercent = toPercent(
-    shownPhase === 'downloading' ? downloadProgress : synthesisProgress
-  );
-  const status = STATUS_TEXT[shownPhase](statusPercent);
+  const clock = { elapsed, position: positionOf(elapsed, totalSeconds) };
+  const status = STATUS_TEXT[shownPhase](clock);
+  const statusStyles: Record<StatusKind, typeof styles.status> = {
+    word: styles.status,
+    clock: styles.clock,
+  };
 
   const mainHandlers = { pause, play: resume, replay };
   const action = MAIN_ACTION[shownPhase];
@@ -271,6 +379,42 @@ export default function ReadAloudPlaybackControl({
         style={styles.pill}
         testID="read-aloud-control-pill"
       >
+        <View
+          pointerEvents="none"
+          style={styles.track}
+          onLayout={handleTrackLayout}
+          testID="read-aloud-control-track"
+        >
+          {fillFraction > 0 && (
+            <View
+              style={[
+                styles.fill,
+                fillToneStyles[FILL_TONES[shownPhase]],
+                { width: toPercentWidth(fillFraction) },
+              ]}
+              testID="read-aloud-control-fill"
+            />
+          )}
+          {animatesSweep && (
+            <Reanimated.View
+              style={[styles.sweep, sweepStyle]}
+              testID="read-aloud-control-sweep"
+            >
+              <LinearGradient
+                colors={sweepColors}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={StyleSheet.absoluteFill}
+              />
+            </Reanimated.View>
+          )}
+          {sweeping && reducedMotion && (
+            <View
+              style={styles.stillTint}
+              testID="read-aloud-control-still-tint"
+            />
+          )}
+        </View>
         <Pressable
           style={({ pressed }) => [
             styles.main,
@@ -280,7 +424,7 @@ export default function ReadAloudPlaybackControl({
           disabled={isSpinner}
           accessibilityRole="button"
           accessibilityLabel={MAIN_LABELS[shownPhase]}
-          accessibilityValue={{ text: status }}
+          accessibilityValue={{ text: SPOKEN_STATUS[shownPhase](clock) }}
           testID="read-aloud-control-toggle"
         >
           <View style={styles.speaker}>
@@ -291,13 +435,20 @@ export default function ReadAloudPlaybackControl({
             />
           </View>
           <Text
-            style={styles.status}
+            style={statusStyles[STATUS_KIND[shownPhase]]}
             numberOfLines={1}
-            accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
             testID="read-aloud-control-status"
           >
             {status}
+          </Text>
+          <Text
+            style={styles.announcer}
+            accessibilityLiveRegion="polite"
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            testID="read-aloud-control-announcer"
+          >
+            {PHASE_ANNOUNCEMENTS[shownPhase]}
           </Text>
           <View style={styles.segment}>
             {ActionIcon ? (
@@ -328,15 +479,6 @@ export default function ReadAloudPlaybackControl({
             style={styles.icon}
           />
         </Pressable>
-        {progressPercent > 0 && (
-          <View pointerEvents="none" style={styles.progress}>
-            <View style={styles.track} />
-            <View
-              style={[styles.fill, { width: `${progressPercent}%` }]}
-              testID="read-aloud-control-progress"
-            />
-          </View>
-        )}
       </Glass>
     </Reanimated.View>
   );
@@ -374,6 +516,21 @@ const createStyles = (theme: Theme) =>
       fontSize: fontSizes.sm,
       color: theme.text.primary,
     },
+    clock: {
+      flexShrink: 1,
+      minWidth: 0,
+      paddingHorizontal: space.two,
+      fontFamily: fontFamily.bold,
+      fontSize: fontSizes.lg,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.primary,
+    },
+    announcer: {
+      position: 'absolute',
+      width: ANNOUNCER_SIZE,
+      height: ANNOUNCER_SIZE,
+      opacity: 0,
+    },
     main: {
       height: PILL_HEIGHT,
       flexShrink: 1,
@@ -394,26 +551,37 @@ const createStyles = (theme: Theme) =>
     icon: {
       color: theme.text.primary,
     },
-    progress: {
-      position: 'absolute',
-      left: PROGRESS_INSET,
-      right: PROGRESS_INSET,
-      bottom: PROGRESS_BOTTOM,
-      height: PROGRESS_HEIGHT,
-    },
     track: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      top: 0,
-      bottom: 0,
-      borderRadius: PROGRESS_HEIGHT / 2,
-      backgroundColor: theme.text.primary,
-      opacity: TRACK_OPACITY,
+      ...StyleSheet.absoluteFill,
+      borderRadius: PILL_HEIGHT / 2,
+      borderCurve: 'continuous',
+      overflow: 'hidden',
     },
     fill: {
-      height: PROGRESS_HEIGHT,
-      borderRadius: PROGRESS_HEIGHT / 2,
-      backgroundColor: theme.text.primary,
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      bottom: 0,
+    },
+    fillAccent: {
+      backgroundColor: theme.bg.progressFill,
+    },
+    fillNeutral: {
+      backgroundColor: theme.bg.progressFillPaused,
+    },
+    fillFinished: {
+      backgroundColor: theme.bg.progressFill,
+      opacity: FINISHED_FILL_OPACITY,
+    },
+    sweep: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      bottom: 0,
+      width: SWEEP_BAND_WIDTH,
+    },
+    stillTint: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: withAlpha(theme.text.accent, STILL_TINT_ALPHA),
     },
   });
