@@ -162,7 +162,7 @@ export default function ReadAloudPlaybackControl({
   const pause = useReadAloudStore((state) => state.pause);
   const resume = useReadAloudStore((state) => state.resume);
   const replay = useReadAloudStore((state) => state.replay);
-  const stop = useReadAloudStore((state) => state.stop);
+  const dismiss = useReadAloudStore((state) => state.dismiss);
   const { width: windowWidth } = useWindowDimensions();
 
   const visible =
@@ -317,7 +317,7 @@ export default function ReadAloudPlaybackControl({
             styles.closeSegment,
             pressed && pressedOpacity,
           ]}
-          onPress={stop}
+          onPress={dismiss}
           accessibilityRole="button"
           accessibilityLabel={CLOSE_LABELS[shownPhase]}
           testID="read-aloud-control-stop"

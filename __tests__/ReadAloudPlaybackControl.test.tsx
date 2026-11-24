@@ -32,6 +32,7 @@ jest.mock('../store/readAloudStore', () => {
       resume: jest.fn(),
       replay: jest.fn(),
       stop: jest.fn(),
+      dismiss: jest.fn(),
     })),
   };
 });
@@ -191,11 +192,11 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.queryByTestId('read-aloud-control-progress')).toBeNull();
   });
 
-  it('labels the close button Close once finished and stops on press', () => {
+  it('labels the close button Close once finished and dismisses on press', () => {
     setStore({ messageId: 5, phase: 'finished' });
     renderControl();
     fireEvent.press(screen.getByLabelText('Close'));
-    expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
+    expect(useReadAloudStore.getState().dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('exposes the status text as the value of the main action', () => {
@@ -227,7 +228,7 @@ describe('ReadAloudPlaybackControl', () => {
     setStore({ messageId: 5, phase: 'buffering' });
     renderControl();
     fireEvent.press(screen.getByLabelText('Stop'));
-    expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
+    expect(useReadAloudStore.getState().dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('pauses when the pause button is pressed', () => {
@@ -248,7 +249,7 @@ describe('ReadAloudPlaybackControl', () => {
     setStore({ messageId: 5, phase: 'paused' });
     renderControl();
     fireEvent.press(screen.getByLabelText('Stop'));
-    expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
+    expect(useReadAloudStore.getState().dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('gives the main area the full pill height and the close segment a narrower width', () => {
@@ -367,7 +368,7 @@ describe('ReadAloudPlaybackControl', () => {
         jest.Mock
       >;
       expect(state[action]).toHaveBeenCalledTimes(1);
-      expect(state.stop).not.toHaveBeenCalled();
+      expect(state.dismiss).not.toHaveBeenCalled();
     });
 
     it.each(['downloading', 'preparing', 'synthesizing', 'buffering'])(
@@ -383,7 +384,7 @@ describe('ReadAloudPlaybackControl', () => {
         expect(state.pause).not.toHaveBeenCalled();
         expect(state.resume).not.toHaveBeenCalled();
         expect(state.replay).not.toHaveBeenCalled();
-        expect(state.stop).not.toHaveBeenCalled();
+        expect(state.dismiss).not.toHaveBeenCalled();
       }
     );
 
@@ -392,7 +393,7 @@ describe('ReadAloudPlaybackControl', () => {
       renderControl();
       expect(screen.getAllByRole('button')).toHaveLength(2);
       fireEvent.press(screen.getByLabelText('Close'));
-      expect(useReadAloudStore.getState().stop).toHaveBeenCalledTimes(1);
+      expect(useReadAloudStore.getState().dismiss).toHaveBeenCalledTimes(1);
       expect(useReadAloudStore.getState().replay).not.toHaveBeenCalled();
     });
   });

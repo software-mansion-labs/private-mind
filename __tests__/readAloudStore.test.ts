@@ -1419,6 +1419,36 @@ describe('replaying a finished reading', () => {
     await replaying;
   });
 
+  it('hides the control on dismiss yet replays from the speaker without the model', async () => {
+    await readOnce();
+    await store().dismiss();
+    expect(store().phase).toBe('idle');
+    mockCreate.mockClear();
+    const { player, replaying } = await startReplay(() =>
+      store().toggle(7, PLAN)
+    );
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(player.enqueue).toHaveBeenCalledWith(AUDIO);
+    player.finishPlayback();
+    await replaying;
+  });
+
+  it('keeps the recording when dismissed in the middle of a replay', async () => {
+    await readOnce();
+    const first = await startReplay(() => store().replay());
+    await store().dismiss();
+    await first.replaying;
+    expect(store().phase).toBe('idle');
+    mockCreate.mockClear();
+    const { player, replaying } = await startReplay(() =>
+      store().toggle(7, PLAN)
+    );
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(player.enqueue).toHaveBeenCalledWith(AUDIO);
+    player.finishPlayback();
+    await replaying;
+  });
+
   it.each([
     ['speed', () => useSettingsStore.setState({ readAloudSpeed: 1.5 })],
     ['quality', () => useSettingsStore.setState({ readAloudQuality: 'best' })],
