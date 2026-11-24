@@ -238,7 +238,7 @@ export default function ReadAloudSettingsScreen() {
               onPress={handleOpenSpeed}
             />
             <SettingsToggleRow
-              label="Play new answers automatically"
+              label="Autoplay new answers"
               value={readAloudAuto}
               onValueChange={setReadAloudAuto}
             />
