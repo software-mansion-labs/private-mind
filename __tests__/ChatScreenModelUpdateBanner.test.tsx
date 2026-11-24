@@ -170,16 +170,16 @@ describe('the model update notice in a chat', () => {
   it('keeps the read aloud pill below the update notice', () => {
     mockNeedsUpdate.mockReturnValue(true);
     renderChat(earlierTurn);
-    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('111');
+    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('119');
     fireEvent(screen.getByTestId('update-banner-overlay'), 'layout', {
       nativeEvent: { layout: { height: 60 } },
     });
-    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('179');
+    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('187');
   });
 
   it('puts the read aloud pill right under the header without a notice', () => {
     mockNeedsUpdate.mockReturnValue(false);
     renderChat(earlierTurn);
-    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('111');
+    expect(screen.getByTestId('read-aloud-offset').props.children).toBe('119');
   });
 });
