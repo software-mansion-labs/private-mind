@@ -534,7 +534,7 @@ export default function ChatScreen({
 
       <ReadAloudPlaybackControl
         messageIds={messageIds}
-        offset={messagesTopInset + space.two}
+        offset={messagesTopInset + space.four}
       />
 
       {userActionMenuPosition && (
