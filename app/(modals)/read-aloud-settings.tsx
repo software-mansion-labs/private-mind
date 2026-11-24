@@ -17,6 +17,7 @@ import { SettingsChoiceRow } from '../../components/settings/SettingsChoiceRow';
 import TrashIcon from '../../assets/icons/trash.svg';
 import { ReadAloudVoiceCarousel } from '../../components/settings/ReadAloudVoiceCarousel';
 import ReadAloudLanguageSheet from '../../components/bottomSheets/ReadAloudLanguageSheet';
+import OptionListSheet from '../../components/bottomSheets/OptionListSheet';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useReadAloudDiskUsage } from '../../hooks/useReadAloudDiskUsage';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -50,9 +51,11 @@ import SwmAttributionSheet, {
 
 const ROW_ICON_SIZE = 20;
 
+const speedLabel = (speed: number) => `${speed}×`;
+
 const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
   value: String(speed),
-  label: `${speed}×`,
+  label: speedLabel(speed),
 }));
 
 const ENGINE_OPTIONS: { value: ReadAloudEngine; label: string }[] = [
@@ -111,6 +114,7 @@ export default function ReadAloudSettingsScreen() {
   const refreshVoices = useCustomVoiceStore((state) => state.refresh);
   const removeVoice = useCustomVoiceStore((state) => state.remove);
   const languageSheetRef = useRef<BottomSheetModal | null>(null);
+  const speedSheetRef = useRef<BottomSheetModal | null>(null);
   const languageLabel = readAloudLanguageLabel(language);
 
   useEffect(() => {
@@ -142,6 +146,11 @@ export default function ReadAloudSettingsScreen() {
       Toast.show({ type: 'defaultToast', text1: 'Voice deleted' });
     },
     [confirm, removeVoice]
+  );
+
+  const handleOpenSpeed = useCallback(
+    () => speedSheetRef.current?.present(),
+    []
   );
 
   const handleOpenLanguage = useCallback(
@@ -223,11 +232,11 @@ export default function ReadAloudSettingsScreen() {
             />
           </SettingsSection>
           <SettingsSection title="Playback">
-            <SettingsChoiceRow
+            <SettingsRow
               label="Speed"
-              options={SPEED_OPTIONS}
-              value={String(readAloudSpeed)}
-              onValueChange={handleSpeedChange}
+              detail={speedLabel(readAloudSpeed)}
+              accessibilityLabel={`Speed: ${speedLabel(readAloudSpeed)}`}
+              onPress={handleOpenSpeed}
             />
             <SettingsToggleRow
               label="Play new answers automatically"
@@ -280,6 +289,14 @@ export default function ReadAloudSettingsScreen() {
         </ScrollView>
         <GlassScreenHeader title="Voice" onBack={handleBack} />
         <SwmAttributionSheet bottomSheetModalRef={attributionSheetRef} />
+        <OptionListSheet
+          bottomSheetModalRef={speedSheetRef}
+          title="Speed"
+          options={SPEED_OPTIONS}
+          value={String(readAloudSpeed)}
+          onSelect={handleSpeedChange}
+          testIDPrefix="read-aloud-speed"
+        />
         <ReadAloudLanguageSheet
           bottomSheetModalRef={languageSheetRef}
           language={language}

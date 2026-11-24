@@ -187,7 +187,7 @@ describe('the Voice settings screen', () => {
     render(<ReadAloudSettingsScreen />);
     expect(screen.queryByTestId('read-aloud-verdict')).toBeNull();
     expect(screen.queryByText('Test speed again')).toBeNull();
-    expect(screen.getByText('Speed')).toBeTruthy();
+    expect(screen.getAllByText('Speed').length).toBeGreaterThan(0);
   });
 
   it('shows the preset voices, then your voices of the language, then Create', () => {
@@ -224,8 +224,14 @@ describe('the Voice settings screen', () => {
       nativeEvent: { layout: { width: 360, height: 140, x: 0, y: 0 } },
     });
     expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(scrollTo).toHaveBeenCalledWith({ x: 316, animated: false });
+    expect(scrollTo).toHaveBeenCalledWith({ x: 424, animated: false });
     scrollTo.mockRestore();
+  });
+
+  it('shows the speed as a row that opens a list of speeds', () => {
+    render(<ReadAloudSettingsScreen />);
+    expect(screen.getByRole('button', { name: 'Speed: 1×' })).toBeTruthy();
+    expect(screen.getByTestId('read-aloud-speed-1.5')).toBeTruthy();
   });
 
   it('selects a tapped voice for the language', () => {

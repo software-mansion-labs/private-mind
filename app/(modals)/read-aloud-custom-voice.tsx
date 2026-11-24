@@ -364,7 +364,7 @@ export default function ReadAloudCustomVoiceScreen() {
   return (
     <BottomSheetModalProvider>
       <CustomKeyboardAvoidingView
-        isModalScreen
+        underTransparentHeader
         style={styles.keyboardAvoidingView}
       >
         <View style={styles.container}>

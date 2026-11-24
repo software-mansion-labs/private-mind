@@ -26,7 +26,7 @@ import PlusIcon from '../../assets/icons/plus.svg';
 import SoundwaveIcon from '../../assets/icons/soundwave.svg';
 import StopIcon from '../../assets/icons/pause_icon.svg';
 
-export const VOICE_TILE_SIZE = 96;
+export const VOICE_TILE_SIZE = 120;
 export const VOICE_TILE_GAP = space.three;
 
 const GLYPH_SIZE = 28;
