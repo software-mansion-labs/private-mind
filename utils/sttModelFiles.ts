@@ -9,7 +9,7 @@ import { toLocalPath } from './localPath';
 const WHISPER_TINY_EN_COREML_BYTES = 76_477_024;
 const WHISPER_TINY_EN_XNNPACK_BYTES = 232_606_208;
 const WHISPER_TINY_EN_TOKENIZER_BYTES = 2_405_679;
-const FSMN_VAD_BYTES = 1_827_808;
+export const FSMN_VAD_BYTES = 1_827_808;
 
 export const WHISPER_DOWNLOAD_SIZE_BYTES =
   (Platform.OS === 'ios'

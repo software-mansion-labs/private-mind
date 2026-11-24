@@ -1,8 +1,12 @@
 import Toast from 'react-native-toast-message';
 import {
   createReverbTextToSpeech,
+  createWhisperSpeechToText,
+  WHISPER_SAMPLE_RATE_HZ,
   type ReverbLanguage,
   type ReverbTextToSpeech,
+  type WhisperLanguage,
+  type WhisperSpeechToText,
 } from 'react-native-executorch';
 import { create } from 'zustand';
 import { useLLMStore } from './llmStore';
@@ -29,16 +33,23 @@ import {
   showNotEnoughStorage,
 } from '../utils/storageSpace';
 import { setCreatingVoice } from '../utils/voiceCreationLock';
+import { clipSeconds, resampleLinear } from '../utils/voiceClip';
+import { heardSpeech } from '../utils/voiceTranscript';
+import { localVoiceTranscriberModel } from '../utils/voiceTranscriberFiles';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
   READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
+  VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
 
-export type VoiceCreationPhase = 'idle' | 'downloading' | 'encoding';
+export type VoiceCreationPhase =
+  'idle' | 'downloading' | 'transcribing' | 'encoding';
 
 export const VOICE_CREATION_FAILED_MESSAGE =
   'Could not create the voice. Try again.';
+export const VOICE_NOT_UNDERSTOOD_MESSAGE =
+  'Could not understand the recording. Try again in a quiet place.';
 export const VOICE_FILES_LABEL = 'Voice creation';
 
 export interface VoiceRequest {
@@ -53,6 +64,10 @@ export interface CustomVoiceStore {
   phase: VoiceCreationPhase;
   downloadProgress: number;
   refresh: () => Promise<void>;
+  transcribe: (
+    clip: Float32Array,
+    language: WhisperLanguage
+  ) => Promise<string | null>;
   create: (request: VoiceRequest) => Promise<CustomVoiceInfo | null>;
   cancel: () => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -61,7 +76,16 @@ export interface CustomVoiceStore {
 interface Attempt {
   cancelled: boolean;
   fetching: boolean;
+  stopTranscribing: (() => void) | null;
 }
+
+const release = (module: { dispose: () => void } | null, what: string) => {
+  try {
+    module?.dispose();
+  } catch (error) {
+    console.warn(`Could not release the ${what}`, error);
+  }
+};
 
 export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
   let current: Attempt | null = null;
@@ -128,11 +152,75 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
         request.language
       );
     } finally {
-      try {
-        module?.dispose();
-      } catch (error) {
-        console.warn('Could not release the voice encoder', error);
-      }
+      release(module, 'voice encoder');
+    }
+  };
+
+  const listen = async (
+    attempt: Attempt,
+    clip: Float32Array,
+    language: WhisperLanguage
+  ) => {
+    const files = await fetchFiles(attempt);
+    if (!files || attempt.cancelled) return null;
+
+    set({ phase: 'transcribing' });
+    const model = await localVoiceTranscriberModel();
+    if (attempt.cancelled) return null;
+    let module: WhisperSpeechToText | null = null;
+    try {
+      module = await createWhisperSpeechToText(model);
+      if (attempt.cancelled) return null;
+      attempt.stopTranscribing = module.transcribeStop;
+      const audio = resampleLinear(
+        clip,
+        VOICE_SAMPLE_RATE,
+        WHISPER_SAMPLE_RATE_HZ
+      );
+      return await module.transcribe(audio, { language });
+    } catch (error) {
+      if (attempt.cancelled) return null;
+      console.warn('Checking the recording failed', error);
+      return '';
+    } finally {
+      attempt.stopTranscribing = null;
+      release(module, 'voice checker');
+    }
+  };
+
+  const exclusively = async <T>(
+    startingPhase: VoiceCreationPhase,
+    work: (attempt: Attempt) => Promise<T | null>
+  ): Promise<T | null> => {
+    if (current) return null;
+    if (readAloudBlockedByModel(useLLMStore.getState())) {
+      Toast.show({ type: 'defaultToast', text1: READ_ALOUD_BUSY_MESSAGE });
+      return null;
+    }
+
+    const attempt: Attempt = {
+      cancelled: false,
+      fetching: false,
+      stopTranscribing: null,
+    };
+    current = attempt;
+    setCreatingVoice(true);
+    set({ phase: startingPhase, downloadProgress: 0 });
+    const unwatch = useLLMStore.subscribe((state) => {
+      if (readAloudBlockedByModel(state)) get().cancel();
+    });
+
+    try {
+      await useReadAloudStore.getState().stop();
+      return await work(attempt);
+    } catch (error) {
+      if (!attempt.cancelled) failed(error);
+      return null;
+    } finally {
+      unwatch();
+      current = null;
+      setCreatingVoice(false);
+      set({ phase: 'idle', downloadProgress: 0 });
     }
   };
 
@@ -149,23 +237,22 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       }
     },
 
-    create: async (request) => {
-      if (current) return null;
-      if (readAloudBlockedByModel(useLLMStore.getState())) {
-        Toast.show({ type: 'defaultToast', text1: READ_ALOUD_BUSY_MESSAGE });
-        return null;
-      }
+    transcribe: (clip, language) =>
+      exclusively('transcribing', async (attempt) => {
+        const raw = await listen(attempt, clip, language);
+        if (raw === null || attempt.cancelled) return null;
+        const heard = heardSpeech(raw, clipSeconds(clip));
+        if (heard === null) {
+          Toast.show({
+            type: 'defaultToast',
+            text1: VOICE_NOT_UNDERSTOOD_MESSAGE,
+          });
+        }
+        return heard;
+      }),
 
-      const attempt: Attempt = { cancelled: false, fetching: false };
-      current = attempt;
-      setCreatingVoice(true);
-      set({ phase: 'encoding', downloadProgress: 0 });
-      const unwatch = useLLMStore.subscribe((state) => {
-        if (readAloudBlockedByModel(state)) get().cancel();
-      });
-
-      try {
-        await useReadAloudStore.getState().stop();
+    create: (request) =>
+      exclusively('encoding', async (attempt) => {
         const voice = await encode(attempt, request);
         if (!voice || attempt.cancelled) return null;
         const info: CustomVoiceInfo = {
@@ -176,21 +263,13 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
         await saveCustomVoice(info, voice);
         await get().refresh();
         return info;
-      } catch (error) {
-        if (!attempt.cancelled) failed(error);
-        return null;
-      } finally {
-        unwatch();
-        current = null;
-        setCreatingVoice(false);
-        set({ phase: 'idle', downloadProgress: 0 });
-      }
-    },
+      }),
 
     cancel: async () => {
       const attempt = current;
       if (!attempt || attempt.cancelled) return;
       attempt.cancelled = true;
+      attempt.stopTranscribing?.();
       if (attempt.fetching) {
         await cancelReadAloudFetch(
           CUSTOM_VOICE_KEY_PREFIX,

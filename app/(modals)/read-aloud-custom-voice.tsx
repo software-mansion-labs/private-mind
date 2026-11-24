@@ -23,12 +23,19 @@ import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingsToggleRow } from '../../components/settings/SettingsToggleRow';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
-import { useCustomVoiceStore } from '../../store/customVoiceStore';
+import {
+  useCustomVoiceStore,
+  type VoiceCreationPhase,
+} from '../../store/customVoiceStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { useReadAloudVoicesLanguageStore } from '../../store/readAloudVoicesLanguageStore';
 import { clipSeconds } from '../../utils/voiceClip';
 import { decodePickedVoiceFile } from '../../utils/decodeVoiceFile';
 import { customVoiceTranscriptIssue } from '../../utils/customVoiceFormat';
+import {
+  recordingTranscript,
+  whisperLanguageFor,
+} from '../../utils/voiceTranscript';
 import {
   customVoiceKey,
   readAloudLanguageLabel,
@@ -55,6 +62,7 @@ interface Clip {
   samples: Float32Array;
   origin: ClipOrigin;
   label: string;
+  heard: string | null;
 }
 
 const RECORD_BUTTON_SIZE = 56;
@@ -80,6 +88,17 @@ const clockLabel = (seconds: number) => {
 const sampleSummary = (clip: Clip) =>
   `${clip.label} · ${Math.round(clipSeconds(clip.samples))} s`;
 
+const progressTextOf = (
+  phase: VoiceCreationPhase,
+  downloadProgress: number
+) => {
+  if (phase === 'downloading') {
+    return `Downloading voice files… ${Math.round(downloadProgress * PERCENT)}%`;
+  }
+  if (phase === 'transcribing') return 'Checking the recording…';
+  return 'Creating your voice…';
+};
+
 export default function ReadAloudCustomVoiceScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight();
@@ -100,6 +119,7 @@ export default function ReadAloudCustomVoiceScreen() {
     (state) => state.downloadProgress
   );
   const createVoice = useCustomVoiceStore((state) => state.create);
+  const transcribeClip = useCustomVoiceStore((state) => state.transcribe);
   const cancelCreation = useCustomVoiceStore((state) => state.cancel);
   const setReadAloudVoice = useSettingsStore(
     (state) => state.setReadAloudVoice
@@ -109,9 +129,48 @@ export default function ReadAloudCustomVoiceScreen() {
     Toast.show({ type: 'defaultToast', text1: message });
   }, []);
 
-  const handleRecordedClip = useCallback((samples: Float32Array) => {
-    setClip({ samples, origin: 'recording', label: 'Recording' });
-  }, []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      cancelCreation();
+    };
+  }, [cancelCreation]);
+
+  const listenTo = useCallback(
+    async (sample: Clip, sampleLanguage: ReverbLanguage) => {
+      const whisperLanguage = whisperLanguageFor(sampleLanguage);
+      if (!whisperLanguage) return;
+      const heard = await transcribeClip(sample.samples, whisperLanguage);
+      if (!mounted.current) return;
+      const isSameSample = (current: Clip | null) =>
+        current?.samples === sample.samples;
+      if (heard === null) {
+        setClip((current) => (isSameSample(current) ? null : current));
+        return;
+      }
+      if (sample.origin === 'file') setFileTranscript(heard);
+      setClip((current) =>
+        isSameSample(current) ? { ...sample, heard } : current
+      );
+    },
+    [transcribeClip]
+  );
+
+  const handleRecordedClip = useCallback(
+    (samples: Float32Array) => {
+      const sample: Clip = {
+        samples,
+        origin: 'recording',
+        label: 'Recording',
+        heard: null,
+      };
+      setClip(sample);
+      listenTo(sample, language);
+    },
+    [language, listenTo]
+  );
 
   const {
     recording,
@@ -123,15 +182,6 @@ export default function ReadAloudCustomVoiceScreen() {
     onClip: handleRecordedClip,
     onError: showError,
   });
-
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      cancelCreation();
-    };
-  }, [cancelCreation]);
 
   const creating = phase !== 'idle';
   const busy = creating || recording || picking;
@@ -147,11 +197,10 @@ export default function ReadAloudCustomVoiceScreen() {
       abortRecording();
       setLanguage(next);
       setFileTranscript('');
-      setClip((previous) =>
-        previous?.origin === 'recording' ? null : previous
-      );
+      if (clip?.origin === 'recording') setClip(null);
+      if (clip?.origin === 'file') listenTo(clip, next);
     },
-    [abortRecording, language]
+    [abortRecording, clip, language, listenTo]
   );
 
   const handleChooseFile = useCallback(async () => {
@@ -163,8 +212,14 @@ export default function ReadAloudCustomVoiceScreen() {
       });
       const asset = picked.canceled ? null : picked.assets[0];
       if (!asset) return;
-      const samples = await decodePickedVoiceFile(asset.uri);
-      setClip({ samples, origin: 'file', label: asset.name });
+      const sample: Clip = {
+        samples: await decodePickedVoiceFile(asset.uri),
+        origin: 'file',
+        label: asset.name,
+        heard: null,
+      };
+      setClip(sample);
+      listenTo(sample, language);
     } catch (error) {
       console.warn('Could not use the audio file', error);
       showError(
@@ -173,7 +228,7 @@ export default function ReadAloudCustomVoiceScreen() {
     } finally {
       setPicking(false);
     }
-  }, [showError]);
+  }, [language, listenTo, showError]);
 
   const handleRecordPress = recording ? stopRecording : startRecording;
 
@@ -184,7 +239,7 @@ export default function ReadAloudCustomVoiceScreen() {
 
   const transcript =
     clip?.origin === 'recording'
-      ? CUSTOM_VOICE_SENTENCES[language]
+      ? recordingTranscript(CUSTOM_VOICE_SENTENCES[language], clip.heard)
       : fileTranscript.trim();
   const transcriptIssue =
     clip === null ? null : customVoiceTranscriptIssue(transcript);
@@ -217,10 +272,7 @@ export default function ReadAloudCustomVoiceScreen() {
 
   const handleBack = useCallback(() => router.back(), [router]);
 
-  const progressText =
-    phase === 'downloading'
-      ? `Downloading voice files… ${Math.round(downloadProgress * PERCENT)}%`
-      : 'Creating your voice…';
+  const progressText = progressTextOf(phase, downloadProgress);
   const languageLabel = readAloudLanguageLabel(language);
   const recordDisabled = !recording && busy;
   const recorderTitle = recording

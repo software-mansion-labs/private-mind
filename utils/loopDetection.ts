@@ -222,6 +222,9 @@ const loopSpans = (text: string): LoopSpan[] =>
     findRepeatedPhraseRun(text),
   ].filter((span): span is LoopSpan => span !== null);
 
+export const hasRepetitionLoop = (text: string): boolean =>
+  loopSpans(text).length > 0;
+
 export const isRepetitionFromTheStart = (text: string): boolean => {
   const earliest = earliestSpan(loopSpans(text));
   return earliest !== null && earliest.first === 0;

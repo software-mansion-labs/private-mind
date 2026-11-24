@@ -90,6 +90,23 @@ const ALL_VOICE_JSONS = PRESET_VOICES.map(voiceJson);
 
 const MEGABYTES = 1_000_000;
 
+const WHISPER_SMALL = 'https://huggingface.co/mock/whisper-small';
+const TRANSCRIBER = {
+  ios: [
+    `${WHISPER_SMALL}/mlx/whisper_small.pte`,
+    `${WHISPER_SMALL}/mlx/tokenizer.json`,
+  ],
+  android: [
+    `${WHISPER_SMALL}/xnnpack/whisper_small.pte`,
+    `${WHISPER_SMALL}/xnnpack/tokenizer.json`,
+  ],
+};
+const SHARED_VAD = 'https://huggingface.co/mock/fsmn-vad/vad.pte';
+const TRANSCRIBER_BYTES = {
+  ios: 289_455_744 + 2_480_466 + 1_827_808,
+  android: 534_980_224 + 2_480_466 + 1_827_808,
+};
+
 describe('readAloudSources', () => {
   it('asks for the backbone, decoder, tokenizer and one voice on iOS', () => {
     useOS('ios');
@@ -160,7 +177,7 @@ describe('readAloudSources for other voices', () => {
 });
 
 describe('readAloudSources with the encoder', () => {
-  it('adds the codec encoder last, only when a voice is being created', () => {
+  it('adds the codec encoder and the voice checker, only when a voice is being created', () => {
     useOS('ios');
     expect(readAloudSources('custom:x')).toEqual([
       MLX.backbone,
@@ -172,7 +189,21 @@ describe('readAloudSources with the encoder', () => {
       MLX.decoder,
       TOKENIZER,
       XNNPACK.encoder,
+      ...TRANSCRIBER.ios,
+      SHARED_VAD,
     ]);
+  });
+
+  it('checks recordings with multilingual Whisper small on MLX on iOS and XNNPACK on Android', () => {
+    useOS('ios');
+    expect(readAloudSources('custom:x', true)).toEqual(
+      expect.arrayContaining(TRANSCRIBER.ios)
+    );
+    useOS('android');
+    expect(readAloudSources('custom:x', true, 'gpu')).toEqual(
+      expect.arrayContaining(TRANSCRIBER.android)
+    );
+    expect(readAloudSources('custom:x', true).join()).not.toContain('coreml');
   });
 
   it('encodes on the CPU on iOS, where the Core ML encoder crashed creating a voice', () => {
@@ -182,18 +213,38 @@ describe('readAloudSources with the encoder', () => {
 
   it('keeps each Android engine on its own encoder', () => {
     useOS('android');
-    expect(readAloudSources('custom:x', true, 'gpu').at(-1)).toBe(
-      VULKAN.encoder
-    );
-    expect(readAloudSources('custom:x', true, 'cpu').at(-1)).toBe(
+    expect(readAloudSources('custom:x', true, 'gpu')).toContain(VULKAN.encoder);
+    expect(readAloudSources('custom:x', true, 'gpu')).not.toContain(
       XNNPACK.encoder
+    );
+    expect(readAloudSources('custom:x', true, 'cpu')).toContain(
+      XNNPACK.encoder
+    );
+    expect(readAloudSources('custom:x', true, 'cpu')).not.toContain(
+      VULKAN.encoder
     );
   });
 
-  it('counts the encoder in the download size only when asked', () => {
+  it('counts the encoder and the voice checker in the download size only when asked', () => {
+    useOS('ios');
     expect(readAloudDownloadBytes(true) - readAloudDownloadBytes()).toBe(
-      90 * MEGABYTES
+      90 * MEGABYTES + TRANSCRIBER_BYTES.ios
     );
+    useOS('android');
+    expect(readAloudDownloadBytes(true) - readAloudDownloadBytes()).toBe(
+      90 * MEGABYTES + TRANSCRIBER_BYTES.android
+    );
+  });
+
+  it('is not complete for creation while the voice checker is missing', async () => {
+    useOS('ios');
+    const withoutChecker = readAloudSources('custom:x', true).filter(
+      (source) => !TRANSCRIBER.ios.includes(source)
+    );
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      withoutChecker.map((source) => `file:///docs/${fileNameOnDisk(source)}`)
+    );
+    await expect(isReadAloudDownloaded('custom:x', true)).resolves.toBe(false);
   });
 
   it('is not complete without the encoder when creation needs it', async () => {
@@ -216,6 +267,9 @@ describe('readAloudSources with the encoder', () => {
       'file:///d/decoder.pte',
       'file:///d/tokenizer.json',
       'file:///d/encoder.pte',
+      'file:///d/whisper.pte',
+      'file:///d/whisper_tokenizer.json',
+      'file:///d/vad.pte',
     ]);
     const model = await localReadAloudModel('custom:x', jest.fn(), true);
     expect(model.modelPaths.codecEncoder).toBe('/d/encoder.pte');
@@ -279,16 +333,15 @@ describe('the storage check before a download', () => {
     expect(mockEnsureStorage).not.toHaveBeenCalled();
   });
 
-  it('demands the encoder alone when it is the only file missing', async () => {
+  it('demands the encoder and the voice checker when only they are missing', async () => {
     onDisk(readAloudSources('custom:x'));
-    mockFetch.mockResolvedValue([
-      'file:///d/b.pte',
-      'file:///d/d.pte',
-      'file:///d/t.json',
-      'file:///d/e.pte',
-    ]);
+    mockFetch.mockResolvedValue(
+      readAloudSources('custom:x', true).map((_, i) => `file:///d/${i}`)
+    );
     await localReadAloudModel('custom:x', jest.fn(), true);
-    expect(mockEnsureStorage).toHaveBeenCalledWith(90 * MEGABYTES);
+    expect(mockEnsureStorage).toHaveBeenCalledWith(
+      90 * MEGABYTES + TRANSCRIBER_BYTES.ios
+    );
   });
 });
 
@@ -369,7 +422,7 @@ describe('localReadAloudModel', () => {
 });
 
 describe('removing the voice model', () => {
-  it('names every file of the one engine on iOS, both encoders included', () => {
+  it('names every file of the one engine on iOS, both encoders and the voice checker included', () => {
     useOS('ios');
     expect(allReadAloudSources()).toEqual([
       MLX.backbone,
@@ -378,7 +431,12 @@ describe('removing the voice model', () => {
       XNNPACK.encoder,
       TOKENIZER,
       ...ALL_VOICE_JSONS,
+      ...TRANSCRIBER.ios,
     ]);
+  });
+
+  it('keeps the speech detector that dictation shares with the voice checker', () => {
+    expect(allReadAloudSources()).not.toContain(SHARED_VAD);
   });
 
   it('names the files of every Android engine once each', () => {
@@ -392,6 +450,7 @@ describe('removing the voice model', () => {
       XNNPACK.backbone,
       XNNPACK.decoder,
       XNNPACK.encoder,
+      ...TRANSCRIBER.android,
     ]);
   });
 
@@ -404,7 +463,8 @@ describe('removing the voice model', () => {
       MLX.encoder,
       XNNPACK.encoder,
       TOKENIZER,
-      ...ALL_VOICE_JSONS
+      ...ALL_VOICE_JSONS,
+      ...TRANSCRIBER.ios
     );
   });
 
@@ -419,7 +479,8 @@ describe('removing the voice model', () => {
       ...ALL_VOICE_JSONS,
       XNNPACK.backbone,
       XNNPACK.decoder,
-      XNNPACK.encoder
+      XNNPACK.encoder,
+      ...TRANSCRIBER.android
     );
   });
 });

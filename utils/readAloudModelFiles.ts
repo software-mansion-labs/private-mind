@@ -17,6 +17,11 @@ import { cancelFetchingSources } from './cancelFetching';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
 import { huggingFaceRepoUrl } from './huggingFaceRepoUrl';
+import { whisperSources } from './sttModelFiles';
+import {
+  voiceTranscriberFiles,
+  voiceTranscriberSources,
+} from './voiceTranscriberFiles';
 
 const MEGABYTE = 1_000_000;
 const GIGABYTE = 1_000 * MEGABYTE;
@@ -82,10 +87,13 @@ const sourceSizes = (
   ];
   if (isPresetVoice(voice)) sizes.push({ source: voices![voice], bytes: 0 });
   if (withEncoder) {
-    sizes.push({
-      source: voiceEncoderSource(modelPaths),
-      bytes: VOICE_CODEC_ENCODER_BYTES,
-    });
+    sizes.push(
+      {
+        source: voiceEncoderSource(modelPaths),
+        bytes: VOICE_CODEC_ENCODER_BYTES,
+      },
+      ...voiceTranscriberFiles()
+    );
   }
   return sizes;
 };
@@ -155,7 +163,10 @@ export const localReadAloudModel = async (
   const local = paths.map(toLocalPath);
   const [backbone, codecDecoder, tokenizerPath] = local;
   const voicePath = isPresetVoice(voice) ? local[3] : undefined;
-  const codecEncoder = withEncoder ? local[sources.length - 1] : undefined;
+  const encoderIndex = sources.indexOf(
+    voiceEncoderSource(remoteModel(engine).modelPaths)
+  );
+  const codecEncoder = withEncoder ? local[encoderIndex] : undefined;
   const model: ReverbTtsModel<ReverbDefaultVoiceName> = {
     name: 'reverb',
     modelPaths: {
@@ -191,17 +202,25 @@ const everyEngineModel = (): ReverbTtsModel<ReverbDefaultVoiceName>[] => {
   );
 };
 
+const transcriberFilesOfItsOwn = (): string[] => {
+  const dictationFiles = whisperSources();
+  return voiceTranscriberSources().filter(
+    (source) => !dictationFiles.includes(source)
+  );
+};
+
 export const allReadAloudSources = (): string[] => [
-  ...new Set(
-    everyEngineModel().flatMap(({ modelPaths, tokenizerPath, voices }) => [
+  ...new Set([
+    ...everyEngineModel().flatMap(({ modelPaths, tokenizerPath, voices }) => [
       modelPaths.backbone,
       modelPaths.codecDecoder,
       modelPaths.codecEncoder!,
       voiceEncoderSource(modelPaths),
       tokenizerPath,
       ...Object.values(voices ?? {}),
-    ])
-  ),
+    ]),
+    ...transcriberFilesOfItsOwn(),
+  ]),
 ];
 
 export const readAloudDiskBytes = async (): Promise<number> => {

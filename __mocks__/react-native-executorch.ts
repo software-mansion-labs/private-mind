@@ -192,6 +192,18 @@ const whisperVariant = (backend: string) => ({
   },
 });
 
+const smallWhisperVariant = (backend: string) => ({
+  modelPath: `https://huggingface.co/mock/whisper-small/${backend}/whisper_small.pte`,
+  tokenizerPath: `https://huggingface.co/mock/whisper-small/${backend}/tokenizer.json`,
+  supportedLanguages: ['en', 'de', 'es', 'fr', 'it', 'pl', 'pt'],
+  vadModel: {
+    modelPath: 'https://huggingface.co/mock/fsmn-vad/vad.pte',
+    defaultOptions: { speechThreshold: 0.6 },
+  },
+});
+
+export const WHISPER_SAMPLE_RATE_HZ = 16000;
+
 const HF_ORG_URL = 'https://huggingface.co/software-mansion';
 const V1_VERSION_TAG = 'resolve/v1.0.0';
 const REVERB_ROOT = `${HF_ORG_URL}/Reverb-TTS/${V1_VERSION_TAG}`;
@@ -263,6 +275,11 @@ export const models = {
   },
   speechToText: {
     WHISPER: {
+      SMALL: {
+        MLX_INT8: smallWhisperVariant('mlx'),
+        XNNPACK_INT8: smallWhisperVariant('xnnpack'),
+        COREML_FP16: smallWhisperVariant('coreml'),
+      },
       EN: {
         TINY: {
           COREML_FP16: whisperVariant('coreml'),

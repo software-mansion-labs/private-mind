@@ -2,6 +2,7 @@ import { SWM_AI_LABS_NAME } from './model-attribution';
 import type {
   ReverbDefaultVoiceName,
   ReverbLanguage,
+  WhisperLanguage,
 } from 'react-native-executorch';
 
 export const READ_ALOUD_VOICES: Record<ReverbLanguage, ReverbDefaultVoiceName> =
@@ -130,6 +131,19 @@ export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
   pt: 'Esta manhã acordei cedo, preparei um café bem forte e olhei pela janela para a rua tranquila. Depois fiz uma longa caminhada junto ao rio e fiquei contente com tudo o que o dia ia trazer.',
 };
 
+export const VOICE_TRANSCRIPTION_LANGUAGES: Partial<
+  Record<ReverbLanguage, WhisperLanguage>
+> = {
+  de: 'de',
+  en: 'en',
+  es: 'es',
+  fr: 'fr',
+  it: 'it',
+  pl: 'pl',
+  pt: 'pt',
+};
+export const SENTENCE_MATCH_MAX_WORD_ERROR_RATE = 0.15;
+export const MIN_HEARD_LETTERS_PER_SECOND = 3;
 export const VOICE_CLIP_FRAME_SECONDS = 0.02;
 export const VOICE_CLIP_PADDING_SECONDS = 0.15;
 export const VOICE_CLIP_SPEECH_SHARE_OF_PEAK = 0.1;

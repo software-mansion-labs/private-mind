@@ -1,7 +1,13 @@
 import Toast from 'react-native-toast-message';
-import { createReverbTextToSpeech } from 'react-native-executorch';
+import {
+  createReverbTextToSpeech,
+  createWhisperSpeechToText,
+} from 'react-native-executorch';
 import { existingFiles, writtenFiles } from '../__mocks__/expo-file-system';
-import { useCustomVoiceStore } from '../store/customVoiceStore';
+import {
+  useCustomVoiceStore,
+  VOICE_NOT_UNDERSTOOD_MESSAGE,
+} from '../store/customVoiceStore';
 import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
@@ -49,6 +55,11 @@ jest.mock('../utils/readAloudModelFiles', () => ({
   isReadAloudDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(async () => ({ name: 'reverb' })),
   readAloudDownloadBytes: jest.fn(() => 500_000_000),
+}));
+
+const mockTranscriberModel = { modelPath: '/d/whisper_small.pte' };
+jest.mock('../utils/voiceTranscriberFiles', () => ({
+  localVoiceTranscriberModel: jest.fn(async () => mockTranscriberModel),
 }));
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -307,5 +318,121 @@ describe('cancelling before the download starts', () => {
     expect(await created).toBeNull();
     expect(isReadAloudDownloaded).not.toHaveBeenCalled();
     expect(localReadAloudModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('checking what was said in a sample', () => {
+  const CLIP_SECONDS = 4;
+  const clip = new Float32Array(CLIP_SECONDS * 24_000).fill(0.1);
+  const mockWhisper = createWhisperSpeechToText as jest.Mock;
+
+  const fakeTranscriber = (text: string) => ({
+    transcribe: jest.fn(async () => text),
+    transcribeStop: jest.fn(),
+    dispose: jest.fn(),
+  });
+
+  it('transcribes the clip at 16 kHz in its language and releases Whisper right after', async () => {
+    const whisper = fakeTranscriber(' Every morning I open the window. ');
+    mockWhisper.mockResolvedValue(whisper);
+
+    const heard = await store().transcribe(clip, 'pl');
+
+    expect(heard).toBe('Every morning I open the window.');
+    expect(localReadAloudModel).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Function),
+      true
+    );
+    expect(mockWhisper).toHaveBeenCalledWith(mockTranscriberModel);
+    const [audio, options] = whisper.transcribe.mock.calls[0] as unknown as [
+      Float32Array,
+      unknown,
+    ];
+    expect(audio).toHaveLength(CLIP_SECONDS * 16_000);
+    expect(options).toEqual({ language: 'pl' });
+    expect(whisper.dispose).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(store().phase).toBe('idle');
+    expect(isCreatingVoice()).toBe(false);
+  });
+
+  it('shows the checking phase while Whisper listens', async () => {
+    const whisper = fakeTranscriber('');
+    let finish!: (text: string) => void;
+    whisper.transcribe.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        })
+    );
+    mockWhisper.mockResolvedValue(whisper);
+
+    const checking = store().transcribe(clip, 'en');
+    await flush();
+    await flush();
+    expect(store().phase).toBe('transcribing');
+    finish('Every morning I open the window and listen to the birds.');
+    await checking;
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['only a note about silence', '[BLANK_AUDIO]'],
+    ['too little for the length of the clip', 'So sad.'],
+    ['a loop', 'Thank you. Thank you. Thank you. Thank you. Thank you.'],
+  ])('says it could not understand when Whisper hears %s', async (_, text) => {
+    const whisper = fakeTranscriber(text);
+    mockWhisper.mockResolvedValue(whisper);
+
+    expect(await store().transcribe(clip, 'en')).toBeNull();
+
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: VOICE_NOT_UNDERSTOOD_MESSAGE })
+    );
+    expect(whisper.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it could not understand when Whisper fails, and still releases it', async () => {
+    const whisper = fakeTranscriber('');
+    whisper.transcribe.mockRejectedValue(new Error('boom'));
+    mockWhisper.mockResolvedValue(whisper);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await store().transcribe(clip, 'en')).toBeNull();
+
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: VOICE_NOT_UNDERSTOOD_MESSAGE })
+    );
+    expect(whisper.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops Whisper when cancelled and stays quiet about it', async () => {
+    const whisper = fakeTranscriber('');
+    let finish!: (text: string) => void;
+    whisper.transcribe.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        })
+    );
+    whisper.transcribeStop.mockImplementation(() => finish('Every'));
+    mockWhisper.mockResolvedValue(whisper);
+
+    const checking = store().transcribe(clip, 'en');
+    await flush();
+    await flush();
+    await store().cancel();
+
+    expect(await checking).toBeNull();
+    expect(whisper.transcribeStop).toHaveBeenCalledTimes(1);
+    expect(whisper.dispose).toHaveBeenCalledTimes(1);
+    expect(Toast.show).not.toHaveBeenCalled();
+  });
+
+  it('refuses while a chat model is generating', async () => {
+    useLLMStore.setState({ isGenerating: true });
+    expect(await store().transcribe(clip, 'en')).toBeNull();
+    expect(mockWhisper).not.toHaveBeenCalled();
   });
 });
