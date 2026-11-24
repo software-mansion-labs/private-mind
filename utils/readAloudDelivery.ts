@@ -7,18 +7,14 @@ import {
   SPEED_PREVIOUS_READING_WEIGHT,
   STREAMING_MAX_REAL_TIME_FACTOR,
   TOO_SLOW_TO_SLOW_BELOW_FACTOR,
-  READ_ALOUD_QUALITY_STEPS,
-  type ReadAloudBackend,
-  type ReadAloudEngine,
   type ReadAloudQuality,
   type ReadAloudQualityChoice,
 } from '../constants/read-aloud';
 
 export const readAloudConfigKey = (
   os: string,
-  engine: ReadAloudEngine,
   quality: ReadAloudQuality
-): string => `${os === 'android' ? engine : 'ios'}:${quality}`;
+): string => `${os === 'android' ? 'cpu' : 'ios'}:${quality}`;
 
 export type SpeedVerdict =
   'unknown' | 'good' | 'slow' | 'too-slow' | 'unusable';
@@ -120,139 +116,18 @@ export const synthesisFraction = (
   return Math.min(1, (before + within) / total);
 };
 
-export interface ReadAloudSelectionInput {
-  os: string;
-  engine: ReadAloudEngine;
-  quality: ReadAloudQualityChoice;
-  factors: Record<string, number>;
-  speedClasses?: Record<string, SpeedClassRecord>;
-  primary: ReadAloudBackend | null;
-  alternativeBlocked?: boolean;
-  failed?: ReadAloudBackend[];
-}
-
-const ALTERNATIVE_OF: Record<ReadAloudBackend, ReadAloudBackend> = {
-  gpu: 'cpu',
-  cpu: 'gpu',
-};
-
-const ALL_QUALITIES = Object.keys(
-  READ_ALOUD_QUALITY_STEPS
-) as ReadAloudQuality[];
-
 export const effectiveReadAloudQuality = (
   os: string,
-  engine: ReadAloudEngine,
   choice: ReadAloudQualityChoice,
   factors: Record<string, number>
 ): ReadAloudQuality => {
   if (choice !== 'auto') return choice;
-  const balanced = factors[readAloudConfigKey(os, engine, 'balanced')];
+  const balanced = factors[readAloudConfigKey(os, 'balanced')];
   if (balanced !== undefined && balanced > STREAMING_MAX_REAL_TIME_FACTOR) {
     return 'fast';
   }
   return 'balanced';
 };
-
-const factorAtEffectiveQuality = (
-  input: ReadAloudSelectionInput,
-  engine: ReadAloudEngine
-): number | undefined => {
-  const quality = effectiveReadAloudQuality(
-    input.os,
-    engine,
-    input.quality,
-    input.factors
-  );
-  return input.factors[readAloudConfigKey(input.os, engine, quality)];
-};
-
-const speedClassAtEffectiveQuality = (
-  input: ReadAloudSelectionInput,
-  engine: ReadAloudEngine
-): SpeedClass | undefined => {
-  const quality = effectiveReadAloudQuality(
-    input.os,
-    engine,
-    input.quality,
-    input.factors
-  );
-  const key = readAloudConfigKey(input.os, engine, quality);
-  const factor = input.factors[key];
-  if (factor === undefined) return undefined;
-  return classifySpeed(
-    factor,
-    recordedSpeedClass(input.factors, input.speedClasses ?? {}, key)
-  );
-};
-
-export const storedFactorsFor = (
-  os: string,
-  engine: ReadAloudEngine,
-  factors: Record<string, number>
-): number[] =>
-  ALL_QUALITIES.map(
-    (quality) => factors[readAloudConfigKey(os, engine, quality)]
-  ).filter((factor): factor is number => factor !== undefined);
-
-const alternativeFactor = (
-  input: ReadAloudSelectionInput,
-  alternative: ReadAloudBackend
-): number | undefined => {
-  const atQuality = factorAtEffectiveQuality(input, alternative);
-  if (atQuality !== undefined) return atQuality;
-  const stored = storedFactorsFor(input.os, alternative, input.factors);
-  return stored.length > 0 ? Math.min(...stored) : undefined;
-};
-
-export const effectiveReadAloudEngine = (
-  input: ReadAloudSelectionInput
-): ReadAloudEngine => {
-  const { os, engine, primary } = input;
-  if (os !== 'android') return 'auto';
-  if (engine !== 'auto') return engine;
-  if (primary === null) return 'auto';
-  const failed = input.failed ?? [];
-  const alternative = ALTERNATIVE_OF[primary];
-  if (failed.includes(primary)) {
-    return failed.includes(alternative) ? primary : alternative;
-  }
-  if (failed.includes(alternative)) return primary;
-  const primaryFactor = factorAtEffectiveQuality(input, primary);
-  if (primaryFactor === undefined) return primary;
-  const measured = alternativeFactor(input, alternative);
-  if (measured !== undefined) {
-    return measured < primaryFactor ? alternative : primary;
-  }
-  const tooSlow = speedClassAtEffectiveQuality(input, primary) === 'too-slow';
-  return tooSlow && !input.alternativeBlocked ? alternative : primary;
-};
-
-export const isUntriedAlternative = (
-  input: ReadAloudSelectionInput,
-  engine: ReadAloudEngine
-): boolean =>
-  input.os === 'android' &&
-  input.engine === 'auto' &&
-  input.primary !== null &&
-  engine !== 'auto' &&
-  engine !== input.primary &&
-  storedFactorsFor(input.os, engine, input.factors).length === 0;
-
-export const allQualityConfigKeys = (
-  os: string,
-  engine: ReadAloudEngine
-): string[] =>
-  ALL_QUALITIES.map((quality) => readAloudConfigKey(os, engine, quality));
-
-export const areBothEnginesUnusable = (
-  input: ReadAloudSelectionInput
-): boolean =>
-  input.os === 'android' &&
-  input.engine === 'auto' &&
-  input.primary !== null &&
-  (input.failed ?? []).includes(input.primary) &&
-  (input.failed ?? []).includes(ALTERNATIVE_OF[input.primary]);
 
 export const expectedChunkFactor = (
   stored: number | undefined,

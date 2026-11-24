@@ -67,8 +67,6 @@ describe('useSettingsStore', () => {
     const initial = useSettingsStore.getInitialState();
     expect(initial.readAloudSpeed).toBe(1);
     expect(initial.readAloudQuality).toBe('auto');
-    expect(initial.readAloudEngine).toBe('auto');
-    expect(initial.readAloudFailedEngines).toEqual([]);
   });
 
   it('keeps a chosen read-aloud speed and quality', () => {
@@ -111,6 +109,29 @@ describe('useSettingsStore', () => {
     it('keeps a speed on offer', async () => {
       expect(await rehydrateWithSpeed(1.25)).toBe(1.25);
     });
+  });
+
+  it('drops the engine choice and fault list an earlier version stored', async () => {
+    await AsyncStorage.setItem(
+      'app-settings',
+      JSON.stringify({
+        state: {
+          readAloudSpeed: 1.25,
+          readAloudEngine: 'gpu',
+          readAloudFailedEngines: ['cpu'],
+          readAloudEngineTrialNoticeShown: true,
+          readAloudSpeedByConfig: { 'cpu:balanced': 0.5 },
+        },
+        version: 0,
+      })
+    );
+    await useSettingsStore.persist.rehydrate();
+    const state = useSettingsStore.getState();
+    expect(state.readAloudSpeed).toBe(1.25);
+    expect(state.readAloudSpeedByConfig).toEqual({ 'cpu:balanced': 0.5 });
+    expect(state).not.toHaveProperty('readAloudEngine');
+    expect(state).not.toHaveProperty('readAloudFailedEngines');
+    expect(state).not.toHaveProperty('readAloudEngineTrialNoticeShown');
   });
 
   it('persists the read-aloud choices', async () => {
@@ -210,12 +231,10 @@ describe('useSettingsStore', () => {
       useSettingsStore.setState({
         readAloudSlowNoticeShown: true,
         readAloudTooSlowNoticeShown: true,
-        readAloudEngineTrialNoticeShown: true,
       });
       state().forgetReadAloudSpeed(KEY);
       expect(state().readAloudSlowNoticeShown).toBe(false);
       expect(state().readAloudTooSlowNoticeShown).toBe(false);
-      expect(state().readAloudEngineTrialNoticeShown).toBe(false);
     });
 
     it('forgets the factor and the class together', () => {

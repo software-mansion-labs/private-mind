@@ -21,10 +21,6 @@ jest.mock('../utils/storageSpace', () => ({
   ensureStorageFor: jest.fn(),
 }));
 
-jest.mock('../utils/readAloudEffective', () => ({
-  currentEffectiveReadAloud: () => ({ engine: 'auto' }),
-}));
-
 const mockFetch = ResourceFetcher.fetch as jest.Mock;
 const mockEnsureStorage = ensureStorageFor as jest.Mock;
 
@@ -118,9 +114,9 @@ describe('readAloudSources', () => {
     ]);
   });
 
-  it('asks for the XNNPACK files on Android with the CPU engine', () => {
+  it('asks for the XNNPACK files on Android, whatever the library default is', () => {
     useOS('android');
-    expect(readAloudSources('pl_male_standard', false, 'cpu')).toEqual([
+    expect(readAloudSources('pl_male_standard')).toEqual([
       XNNPACK.backbone,
       XNNPACK.decoder,
       TOKENIZER,
@@ -128,31 +124,15 @@ describe('readAloudSources', () => {
     ]);
   });
 
-  it('asks for the Vulkan files on Android with the GPU engine', () => {
+  it('never asks for the Vulkan files on Android', () => {
     useOS('android');
-    expect(readAloudSources('pl_male_standard', false, 'gpu')).toEqual([
-      VULKAN.backbone,
-      VULKAN.decoder,
-      TOKENIZER,
-      voiceJson('pl_male_standard'),
-    ]);
-  });
-
-  it('asks for the default files on Android with the automatic engine', () => {
-    useOS('android');
-    expect(readAloudSources('pl_male_standard', false, 'auto')).toEqual([
-      VULKAN.backbone,
-      VULKAN.decoder,
-      TOKENIZER,
-      voiceJson('pl_male_standard'),
-    ]);
-  });
-
-  it('ignores the Android engine on iOS', () => {
-    useOS('ios');
-    expect(readAloudSources('pl_male_standard', false, 'cpu')).toEqual(
-      readAloudSources('pl_male_standard', false, 'gpu')
-    );
+    const asked = [
+      ...readAloudSources('pl_male_standard'),
+      ...readAloudSources('custom:x', true),
+    ];
+    expect(asked).not.toContain(VULKAN.backbone);
+    expect(asked).not.toContain(VULKAN.decoder);
+    expect(asked).not.toContain(VULKAN.encoder);
   });
 });
 
@@ -200,7 +180,7 @@ describe('readAloudSources with the encoder', () => {
       expect.arrayContaining(TRANSCRIBER.ios)
     );
     useOS('android');
-    expect(readAloudSources('custom:x', true, 'gpu')).toEqual(
+    expect(readAloudSources('custom:x', true)).toEqual(
       expect.arrayContaining(TRANSCRIBER.android)
     );
     expect(readAloudSources('custom:x', true).join()).not.toContain('coreml');
@@ -211,18 +191,10 @@ describe('readAloudSources with the encoder', () => {
     expect(readAloudSources('custom:x', true)).not.toContain(MLX.encoder);
   });
 
-  it('keeps each Android engine on its own encoder', () => {
+  it('encodes with the XNNPACK encoder on Android', () => {
     useOS('android');
-    expect(readAloudSources('custom:x', true, 'gpu')).toContain(VULKAN.encoder);
-    expect(readAloudSources('custom:x', true, 'gpu')).not.toContain(
-      XNNPACK.encoder
-    );
-    expect(readAloudSources('custom:x', true, 'cpu')).toContain(
-      XNNPACK.encoder
-    );
-    expect(readAloudSources('custom:x', true, 'cpu')).not.toContain(
-      VULKAN.encoder
-    );
+    expect(readAloudSources('custom:x', true)).toContain(XNNPACK.encoder);
+    expect(readAloudSources('custom:x', true)).not.toContain(VULKAN.encoder);
   });
 
   it('counts the encoder and the voice checker in the download size only when asked', () => {
@@ -283,18 +255,9 @@ describe('readAloudDownloadBytes', () => {
     expect(readAloudDownloadBytes()).toBe((352 + 84 + 2) * MEGABYTES);
   });
 
-  it('counts the XNNPACK backbone on Android with the CPU engine', () => {
+  it('counts the XNNPACK backbone on Android', () => {
     useOS('android');
-    expect(readAloudDownloadBytes(false, 'cpu')).toBe(
-      (326 + 84 + 2) * MEGABYTES
-    );
-  });
-
-  it('counts the Vulkan backbone on Android with the GPU engine', () => {
-    useOS('android');
-    expect(readAloudDownloadBytes(false, 'gpu')).toBe(
-      (233 + 84 + 2) * MEGABYTES
-    );
+    expect(readAloudDownloadBytes()).toBe((326 + 84 + 2) * MEGABYTES);
   });
 });
 
@@ -439,7 +402,7 @@ describe('removing the voice model', () => {
     expect(allReadAloudSources()).not.toContain(SHARED_VAD);
   });
 
-  it('names the files of every Android engine once each', () => {
+  it('still names the Vulkan files of an earlier download, once each', () => {
     useOS('android');
     expect(allReadAloudSources()).toEqual([
       VULKAN.backbone,
@@ -452,6 +415,16 @@ describe('removing the voice model', () => {
       XNNPACK.encoder,
       ...TRANSCRIBER.android,
     ]);
+  });
+
+  it('lists the Vulkan files an earlier download left, though nothing downloads them', () => {
+    useOS('android');
+    const removed = allReadAloudSources();
+    const downloaded = readAloudSources('pl_male_standard', true);
+    for (const file of [VULKAN.backbone, VULKAN.decoder, VULKAN.encoder]) {
+      expect(removed).toContain(file);
+      expect(downloaded).not.toContain(file);
+    }
   });
 
   it('deletes exactly the iOS files through the resource fetcher', async () => {

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { createReverbTextToSpeech } from 'react-native-executorch';
@@ -7,16 +8,13 @@ import {
   useReadAloudStore,
 } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { createPcmPlayer } from '../utils/pcmPlayer';
 import {
   isReadAloudDownloaded,
   localReadAloudModel,
 } from '../utils/readAloudModelFiles';
-import { autoPrimaryBackend } from '../utils/readAloudEngines';
-import { resetAlternativeEngineBlock } from '../utils/readAloudEffective';
 import { currentSpeedVerdict } from '../utils/readAloudSupport';
-import { READ_ALOUD_ENGINE_TRIAL_MESSAGE } from '../constants/read-aloud';
+import { READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE } from '../constants/read-aloud';
 import type { ReadAloudPlan } from '../utils/readAloudPlan';
 
 jest.mock('../store/llmStore', () => {
@@ -53,11 +51,6 @@ jest.mock('../store/modelStore', () => ({
 }));
 
 jest.mock('../utils/pcmPlayer', () => ({ createPcmPlayer: jest.fn() }));
-
-jest.mock('../utils/readAloudEngines', () => ({
-  ...jest.requireActual('../utils/readAloudEngines'),
-  autoPrimaryBackend: jest.fn(() => 'cpu'),
-}));
 
 jest.mock('../utils/readAloudModelFiles', () => ({
   cancelReadAloudFetch: jest.fn(async () => 'landed'),
@@ -142,24 +135,15 @@ beforeEach(() => {
   jest.clearAllMocks();
   clock = 0;
   enginesUsed.length = 0;
-  resetAlternativeEngineBlock();
   jest.spyOn(performance, 'now').mockImplementation(() => clock);
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  (autoPrimaryBackend as jest.Mock).mockReturnValue('cpu');
   (createPcmPlayer as jest.Mock).mockImplementation(() => player());
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
-  (localReadAloudModel as jest.Mock).mockImplementation(
-    async (
-      _voice: string,
-      _progress: unknown,
-      _enc: boolean,
-      engine: string
-    ) => ({
-      name: 'reverb',
-      engine,
-    })
-  );
+  (localReadAloudModel as jest.Mock).mockImplementation(async () => ({
+    name: 'reverb',
+    engine: 'auto',
+  }));
   useLLMStore.setState({
     isGenerating: false,
     isProcessingPrompt: false,
@@ -169,13 +153,10 @@ beforeEach(() => {
   useSettingsStore.setState({
     readAloudSpeed: 1,
     readAloudQuality: 'auto',
-    readAloudEngine: 'auto',
     readAloudVoices: {},
     readAloudSpeedByConfig: {},
-    readAloudFailedEngines: [],
     readAloudSlowNoticeShown: false,
     readAloudTooSlowNoticeShown: false,
-    readAloudEngineTrialNoticeShown: false,
     readAloudUseAnyway: false,
   });
 });
@@ -237,218 +218,99 @@ describe('quality under auto', () => {
   });
 });
 
-describe('engine under auto on Android', () => {
+describe('the engine on Android', () => {
+  const SLOW_CPU = { 'cpu:balanced': 2, 'cpu:fast': 2 };
+  const VERY_SLOW: Step = { factor: 2, chunks: 3 };
+
   beforeEach(() => {
     jest.replaceProperty(Platform, 'OS', 'android');
   });
 
-  const SLOW_PRIMARY = { 'cpu:balanced': 2, 'cpu:fast': 2 };
-  const enginesFetched = () =>
-    (localReadAloudModel as jest.Mock).mock.calls.map((call) => call[3]);
-
-  it('starts on the library default', async () => {
+  it('loads the model without naming an engine, so only the CPU files are fetched', async () => {
     scriptEngines({});
     await read();
-    expect(enginesFetched()).toEqual(['cpu']);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+    expect((localReadAloudModel as jest.Mock).mock.calls[0]).toHaveLength(2);
   });
 
-  it('tries the alternative once, says so once, then keeps the faster engine', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({
-      gpu: () => ({ factor: 2.5, chunks: 3 }),
-      cpu: () => TOO_SLOW,
-    });
+  it('records the speed under the CPU key', async () => {
+    scriptEngines({ auto: () => FAST_ENOUGH });
+    await read();
+    expect(settings().readAloudSpeedByConfig['cpu:balanced']).toBeCloseTo(0.4);
+    expect(Object.keys(settings().readAloudSpeedByConfig)).toEqual([
+      'cpu:balanced',
+    ]);
+  });
 
+  it('does not switch to another engine when the CPU is too slow', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_CPU } });
+    scriptEngines({ auto: () => VERY_SLOW });
     await read();
     await read();
-    await read();
+    expect(enginesUsed).toEqual(['auto', 'auto']);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(2);
+    expect(Object.keys(settings().readAloudSpeedByConfig)).not.toContain(
+      'gpu:balanced'
+    );
+    expect(toastTexts()).not.toContain(
+      'Trying a different speech engine to make listening faster.'
+    );
+  });
 
-    expect(enginesFetched()).toEqual(['gpu', 'cpu', 'cpu']);
+  it('turns listening off once, with the usual notice, when the CPU is too slow', async () => {
+    scriptEngines({ auto: () => VERY_SLOW });
+    await read();
+    await read();
+    expect(currentSpeedVerdict()).toBe('too-slow');
     expect(
-      toastTexts().filter((text) => text === READ_ALOUD_ENGINE_TRIAL_MESSAGE)
+      toastTexts().filter((text) => text === READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE)
     ).toHaveLength(1);
   });
 
-  it('never tries the alternative on a phone that is slow but not too slow (S20 FE story)', async () => {
-    useSettingsStore.setState({
-      readAloudSpeedByConfig: { 'cpu:balanced': 2, 'cpu:fast': 0.9 },
-    });
-    scriptEngines({ cpu: () => ({ factor: 0.9, chunks: 3 }) });
-    await read();
-    await read();
-    expect(enginesFetched()).toEqual(['cpu', 'cpu']);
-    expect(toastTexts()).not.toContain(READ_ALOUD_ENGINE_TRIAL_MESSAGE);
-  });
-
-  it('moves to the alternative for good when it is faster', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({ gpu: () => FAST_ENOUGH });
-    await read();
-    await read();
-    expect(enginesFetched()).toEqual(['gpu', 'gpu']);
-  });
-
-  it('keeps the primary in use when the alternative cannot be downloaded', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({ cpu: () => TOO_SLOW });
-    (localReadAloudModel as jest.Mock).mockImplementation(
-      async (_v: string, _p: unknown, _e: boolean, engine: string) => {
-        if (engine === 'gpu') throw new Error('network down');
-        return { name: 'reverb', engine };
-      }
+  it('reads on the CPU even when an older version stored the GPU as the engine', async () => {
+    await AsyncStorage.setItem(
+      'app-settings',
+      JSON.stringify({
+        state: {
+          readAloudQuality: 'auto',
+          readAloudEngine: 'gpu',
+          readAloudFailedEngines: ['cpu'],
+          readAloudSpeedByConfig: { 'gpu:balanced': 0.3 },
+        },
+        version: 0,
+      })
     );
-
+    await useSettingsStore.persist.rehydrate();
+    scriptEngines({ auto: () => FAST_ENOUGH });
     await read();
-    await read();
-
-    expect(enginesUsed).toEqual(['cpu', 'cpu']);
-    expect(toastTexts()).not.toContain(READ_ALOUD_FAILED_MESSAGE);
-    expect(settings().readAloudSpeedByConfig['gpu:balanced']).toBeUndefined();
-    expect(settings().readAloudFailedEngines).toEqual([]);
+    expect(enginesUsed).toEqual(['auto']);
+    expect(settings().readAloudSpeedByConfig['cpu:balanced']).toBeCloseTo(0.4);
+    expect(currentSpeedVerdict()).toBe('good');
   });
 
-  it('offers the alternative again after the user cancelled its trial download', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({ cpu: () => TOO_SLOW, gpu: () => FAST_ENOUGH });
-    let abort!: (error: Error) => void;
-    (localReadAloudModel as jest.Mock).mockImplementationOnce(
-      () =>
-        new Promise((_resolve, reject) => {
-          abort = reject;
-        })
-    );
-
-    const cancelled = read();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    const stopping = useReadAloudStore.getState().stop();
-    abort(new Error('download cancelled'));
-    await Promise.all([stopping, cancelled]);
-    expect(enginesUsed).toEqual([]);
-
+  it('shows the failure once and tries no other engine when the CPU faults', async () => {
+    scriptEngines({ auto: () => libraryError('EXECUTION_FAILED') });
     await read();
-    expect(enginesFetched()).toEqual(['gpu', 'gpu']);
-    expect(enginesUsed).toEqual(['gpu']);
-  });
-
-  it('offers the alternative again after the speed is forgotten', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({ cpu: () => TOO_SLOW });
-    (localReadAloudModel as jest.Mock).mockImplementationOnce(async () => {
-      throw new Error('network down');
-    });
-    await read();
-    expect(enginesUsed).toEqual(['cpu']);
-
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    await read();
-    expect(enginesUsed).toEqual(['cpu', 'cpu']);
-
-    settings().forgetReadAloudSpeed('cpu:balanced');
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({ cpu: () => TOO_SLOW, gpu: () => FAST_ENOUGH });
-    await read();
-    expect(enginesUsed).toEqual(['cpu', 'cpu', 'gpu']);
-  });
-
-  it('does not mark the alternative unusable when the download ran out of storage', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({ cpu: () => TOO_SLOW });
-    (localReadAloudModel as jest.Mock).mockImplementation(
-      async (_v: string, _p: unknown, _e: boolean, engine: string) => {
-        if (engine === 'gpu') throw new Error('ENOSPC: no space left');
-        return { name: 'reverb', engine };
-      }
-    );
-    await read();
-    expect(enginesUsed).toEqual(['cpu']);
-    expect(settings().readAloudFailedEngines).toEqual([]);
-  });
-
-  it('plays on the primary in the same reading when the alternative throws, and never tries it again', async () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: { ...SLOW_PRIMARY } });
-    scriptEngines({
-      gpu: () =>
-        libraryError('EXECUTION_FAILED', 'Resource deadlock would occur'),
-      cpu: () => TOO_SLOW,
-    });
-
-    await read();
-    expect(enginesUsed).toEqual(['gpu', 'cpu']);
-    expect(toastTexts()).not.toContain(READ_ALOUD_FAILED_MESSAGE);
-    expect(settings().readAloudFailedEngines).toEqual(['gpu']);
-
-    await read();
-    expect(enginesUsed).toEqual(['gpu', 'cpu', 'cpu']);
-  });
-
-  it('plays on the alternative when the primary throws', async () => {
-    scriptEngines({
-      cpu: () => libraryError('EXECUTION_FAILED'),
-      gpu: () => FAST_ENOUGH,
-    });
-    await read();
-    expect(enginesUsed).toEqual(['cpu', 'gpu']);
-    expect(toastTexts()).not.toContain(READ_ALOUD_FAILED_MESSAGE);
-    expect(settings().readAloudFailedEngines).toEqual(['cpu']);
-  });
-
-  it('shows the failure once when both engines throw, and reports it as unusable', async () => {
-    scriptEngines({
-      cpu: () => libraryError('EXECUTION_FAILED'),
-      gpu: () => libraryError('LOAD_FAILED'),
-    });
-    await read();
-    expect(enginesUsed).toEqual(['cpu', 'gpu']);
+    expect(enginesUsed).toEqual(['auto']);
     expect(
       toastTexts().filter((text) => text === READ_ALOUD_FAILED_MESSAGE)
     ).toHaveLength(1);
-    expect(currentSpeedVerdict()).toBe('unusable');
+    expect(currentSpeedVerdict()).toBe('unknown');
   });
 
   it.each([
     ['an invalid argument', () => libraryError('INVALID_ARGUMENT')],
-    ['an invalid state', () => libraryError('INVALID_STATE')],
-    ['a busy resource', () => libraryError('RESOURCE_BUSY')],
     ['an error of our own', () => new TypeError('x is undefined')],
-  ])(
-    'does not mark an engine failed for %s, and shows the failure once',
-    async (_name, makeError) => {
-      scriptEngines({ cpu: () => makeError(), gpu: () => FAST_ENOUGH });
-      await read();
-      expect(enginesUsed).toEqual(['cpu']);
-      expect(settings().readAloudFailedEngines).toEqual([]);
-      expect(
-        toastTexts().filter((text) => text === READ_ALOUD_FAILED_MESSAGE)
-      ).toHaveLength(1);
-    }
-  );
-
-  it('shows one failure per tap and loads nothing again when both engines are unusable', async () => {
-    useSettingsStore.setState({ readAloudFailedEngines: ['cpu', 'gpu'] });
-    scriptEngines({ cpu: () => libraryError('EXECUTION_FAILED') });
-
+  ])('shows the failure once for %s', async (_name, makeError) => {
+    scriptEngines({ auto: () => makeError() });
     await read();
-    await read();
-
-    expect(enginesUsed).toEqual(['cpu', 'cpu']);
+    expect(enginesUsed).toEqual(['auto']);
     expect(
       toastTexts().filter((text) => text === READ_ALOUD_FAILED_MESSAGE)
-    ).toHaveLength(2);
-    expect(localReadAloudModel).toHaveBeenCalledTimes(2);
-    expect(pauseModelDownloadsWhile).not.toHaveBeenCalled();
-    expect(settings().readAloudFailedEngines).toEqual(['cpu', 'gpu']);
+    ).toHaveLength(1);
   });
 
-  it('leaves an explicit engine alone when it throws', async () => {
-    useSettingsStore.setState({ readAloudEngine: 'gpu' });
-    scriptEngines({ gpu: () => libraryError('EXECUTION_FAILED') });
-    await read();
-    expect(enginesUsed).toEqual(['gpu']);
-    expect(toastTexts()).toContain(READ_ALOUD_FAILED_MESSAGE);
-    expect(settings().readAloudFailedEngines).toEqual([]);
-  });
-
-  it('marks nothing when the user stops the reading', async () => {
+  it('shows nothing when the user stops the reading', async () => {
     let fail!: (error: Error) => void;
     (createReverbTextToSpeech as jest.Mock).mockImplementation(async () => ({
       synthesize: jest.fn(async function* () {
@@ -465,7 +327,6 @@ describe('engine under auto on Android', () => {
     const stopping = useReadAloudStore.getState().stop();
     fail(new Error('interrupted'));
     await Promise.all([stopping, reading]);
-    expect(settings().readAloudFailedEngines).toEqual([]);
     expect(toastTexts()).toEqual([]);
   });
 });

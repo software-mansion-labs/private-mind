@@ -1,4 +1,4 @@
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { AudioManager } from 'react-native-audio-api';
 import { createReverbTextToSpeech } from 'react-native-executorch';
@@ -187,7 +187,6 @@ beforeEach(() => {
   useSettingsStore.setState({
     readAloudSpeed: 1,
     readAloudQuality: 'balanced',
-    readAloudEngine: 'auto',
     readAloudVoices: {},
     readAloudSpeedByConfig: {},
     readAloudSlowNoticeShown: false,
@@ -583,9 +582,7 @@ describe('reading an answer aloud', () => {
     expect(store().phase).toBe('idle');
     expect(cancelReadAloudFetch).toHaveBeenCalledWith(
       PLAN.voice,
-      expect.any(Function),
-      false,
-      'auto'
+      expect.any(Function)
     );
 
     failDownload(new Error('interrupted'));
@@ -1499,17 +1496,6 @@ describe('replaying a finished reading', () => {
     await Promise.all([stopping, reading]);
   });
 
-  it('is not replayed after the engine changed on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    await readOnce();
-    useSettingsStore.setState({ readAloudEngine: 'cpu' });
-    mockCreate.mockClear();
-    await store().replay();
-    expect(store().phase).toBe('idle');
-    expect(mockCreate).not.toHaveBeenCalled();
-    jest.restoreAllMocks();
-  });
-
   it('is not kept for a voice preview', async () => {
     await readOnce({ ...PLAN }, READ_ALOUD_PREVIEW_SLOT);
     expect(store().phase).toBe('idle');
@@ -1651,7 +1637,7 @@ describe('the playback total', () => {
     await reading;
   });
 
-  it('still plays the reading when the estimate cannot be made, and marks no engine failed', async () => {
+  it('still plays the reading when the estimate cannot be made, and shows no error', async () => {
     const unreadable = {
       frames: 150,
       speechFrames: 120,
@@ -1671,7 +1657,6 @@ describe('the playback total', () => {
     player.finishPlayback();
     await reading;
     expect(Toast.show).not.toHaveBeenCalled();
-    expect(useSettingsStore.getState().readAloudFailedEngines).toEqual([]);
   });
 
   it('only moves forward and ends at one when the estimate was too short', async () => {

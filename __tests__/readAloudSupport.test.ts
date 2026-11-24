@@ -1,11 +1,6 @@
 import { Platform } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
 import { renderHook } from '@testing-library/react-native';
-import { autoPrimaryBackend } from '../utils/readAloudEngines';
-import {
-  blockAlternativeEngine,
-  resetAlternativeEngineBlock,
-} from '../utils/readAloudEffective';
 import { useSettingsStore } from '../store/settingsStore';
 import { useReadAloudSupported } from '../hooks/useReadAloudSupported';
 import {
@@ -16,10 +11,6 @@ import {
   isReadAloudSupportedOn,
 } from '../utils/readAloudSupport';
 
-jest.mock('../utils/readAloudEngines', () => ({
-  autoPrimaryBackend: jest.fn(() => null),
-}));
-
 const GB = 1024 * 1024 * 1024;
 const setRam = (gb: number) =>
   (DeviceInfo.getTotalMemorySync as jest.Mock).mockReturnValue(gb * GB);
@@ -29,9 +20,7 @@ beforeEach(() => {
   useSettingsStore.setState({
     readAloudSpeedByConfig: {},
     readAloudUseAnyway: false,
-    readAloudEngine: 'auto',
     readAloudQuality: 'balanced',
-    readAloudFailedEngines: [],
   });
 });
 
@@ -100,34 +89,20 @@ describe('isReadAloudSupported', () => {
     expect(isReadAloudSupported()).toBe(true);
   });
 
-  it('judges each config by its own factor on Android', () => {
+  it('judges Android by the CPU factor alone, whatever a GPU run once measured', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     useSettingsStore.setState({
-      readAloudEngine: 'gpu',
       readAloudSpeedByConfig: { 'cpu:balanced': 3, 'gpu:balanced': 0.4 },
     });
-    expect(isReadAloudSupported()).toBe(true);
-    useSettingsStore.setState({ readAloudEngine: 'cpu' });
+    expect(currentSpeedVerdict()).toBe('too-slow');
     expect(isReadAloudSupported()).toBe(false);
   });
 });
 
-describe('isReadAloudSupported under automatic quality and engine', () => {
+describe('isReadAloudSupported under automatic quality on Android', () => {
   beforeEach(() => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    useSettingsStore.setState({
-      readAloudQuality: 'auto',
-      readAloudFailedEngines: [],
-    });
-    (autoPrimaryBackend as jest.Mock).mockReturnValue('cpu');
-    resetAlternativeEngineBlock();
-  });
-
-  const SLOW = { 'cpu:balanced': 3, 'cpu:fast': 3 };
-
-  it('stays on while the alternative engine has not been tried', () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: SLOW });
-    expect(isReadAloudSupported()).toBe(true);
+    useSettingsStore.setState({ readAloudQuality: 'auto' });
   });
 
   it('stays on while a lower quality has not been measured', () => {
@@ -137,32 +112,24 @@ describe('isReadAloudSupported under automatic quality and engine', () => {
     expect(isReadAloudSupported()).toBe(true);
   });
 
-  it('turns off once both engines are too slow', () => {
+  it('turns off when the CPU is too slow, with no other engine to try', () => {
     useSettingsStore.setState({
-      readAloudSpeedByConfig: {
-        ...SLOW,
-        'gpu:balanced': 3,
-        'gpu:fast': 3,
-      },
+      readAloudSpeedByConfig: { 'cpu:balanced': 3, 'cpu:fast': 3 },
     });
+    expect(currentSpeedVerdict()).toBe('too-slow');
     expect(isReadAloudSupported()).toBe(false);
   });
 
-  it('turns off when the alternative cannot be tried', () => {
-    useSettingsStore.setState({ readAloudSpeedByConfig: SLOW });
-    blockAlternativeEngine();
-    expect(isReadAloudSupported()).toBe(false);
-  });
-
-  it('stays on when no engine could start, so it can be tried again', () => {
-    useSettingsStore.setState({ readAloudFailedEngines: ['cpu', 'gpu'] });
-    expect(currentSpeedVerdict()).toBe('unusable');
+  it('turns back on with "Use on this phone anyway"', () => {
+    useSettingsStore.setState({
+      readAloudSpeedByConfig: { 'cpu:balanced': 3, 'cpu:fast': 3 },
+      readAloudUseAnyway: true,
+    });
     expect(isReadAloudSupported()).toBe(true);
   });
 
-  it('keeps the old behaviour with an explicit engine and quality', () => {
+  it('keeps the old behaviour with an explicit quality', () => {
     useSettingsStore.setState({
-      readAloudEngine: 'cpu',
       readAloudQuality: 'fast',
       readAloudSpeedByConfig: { 'cpu:fast': 3 },
     });

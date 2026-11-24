@@ -7,19 +7,14 @@ import {
 } from '../utils/readAloudEffective';
 
 export const useEffectiveReadAloud = (): EffectiveReadAloud => {
-  const engine = useSettingsStore((state) => state.readAloudEngine);
   const quality = useSettingsStore((state) => state.readAloudQuality);
   const factors = useSettingsStore((state) => state.readAloudSpeedByConfig);
   const speedClasses = useSettingsStore(
     (state) => state.readAloudSpeedClassByConfig
   );
-  const failed = useSettingsStore((state) => state.readAloudFailedEngines);
   return useMemo(
     () =>
-      effectiveReadAloudFor(
-        { engine, quality, factors, speedClasses, failed },
-        Platform.OS
-      ),
-    [engine, quality, factors, speedClasses, failed]
+      effectiveReadAloudFor({ quality, factors, speedClasses }, Platform.OS),
+    [quality, factors, speedClasses]
   );
 };

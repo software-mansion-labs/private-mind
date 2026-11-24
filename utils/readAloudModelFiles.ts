@@ -6,11 +6,7 @@ import {
 } from 'react-native-executorch';
 import { Platform } from 'react-native';
 import { isPresetVoice } from './readAloudVoices';
-import {
-  VOICE_CODEC_ENCODER_BYTES,
-  type ReadAloudEngine,
-} from '../constants/read-aloud';
-import { currentEffectiveReadAloud } from './readAloudEffective';
+import { VOICE_CODEC_ENCODER_BYTES } from '../constants/read-aloud';
 import { File } from 'expo-file-system';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
@@ -38,14 +34,10 @@ const BACKBONE_BYTES_BY_FILE: Record<string, number> = {
   'reverb_xnnpack_8da8w.pte': 326 * MEGABYTE,
 };
 
-const remoteModel = (
-  engine: ReadAloudEngine = currentEffectiveReadAloud().engine
-): ReverbTtsModel<ReverbDefaultVoiceName> => {
+const remoteModel = (): ReverbTtsModel<ReverbDefaultVoiceName> => {
   const reverb = models.textToSpeech.REVERB;
   if (Platform.OS !== 'android') return reverb.DEFAULT;
-  if (engine === 'cpu') return reverb.XNNPACK_8DA8W ?? reverb.DEFAULT;
-  if (engine === 'gpu') return reverb.VULKAN_INT4 ?? reverb.DEFAULT;
-  return reverb.DEFAULT;
+  return reverb.XNNPACK_8DA8W ?? reverb.DEFAULT;
 };
 
 export const readAloudModelPageUrl = (): string | undefined =>
@@ -69,12 +61,8 @@ const voiceEncoderSource = (modelPaths: { codecEncoder?: string }): string => {
   return modelPaths.codecEncoder!;
 };
 
-const sourceSizes = (
-  voice: string,
-  withEncoder: boolean,
-  engine?: ReadAloudEngine
-): SourceSize[] => {
-  const { modelPaths, tokenizerPath, voices } = remoteModel(engine);
+const sourceSizes = (voice: string, withEncoder: boolean): SourceSize[] => {
+  const { modelPaths, tokenizerPath, voices } = remoteModel();
   const sizes: SourceSize[] = [
     {
       source: modelPaths.backbone,
@@ -100,25 +88,20 @@ const sourceSizes = (
 
 export const readAloudSources = (
   voice: string,
-  withEncoder = false,
-  engine?: ReadAloudEngine
-): string[] =>
-  sourceSizes(voice, withEncoder, engine).map(({ source }) => source);
+  withEncoder = false
+): string[] => sourceSizes(voice, withEncoder).map(({ source }) => source);
 
 const totalBytes = (sizes: SourceSize[]): number =>
   sizes.reduce((total, { bytes }) => total + bytes, 0);
 
-export const readAloudDownloadBytes = (
-  withEncoder = false,
-  engine?: ReadAloudEngine
-): number => totalBytes(sourceSizes('custom:', withEncoder, engine));
+export const readAloudDownloadBytes = (withEncoder = false): number =>
+  totalBytes(sourceSizes('custom:', withEncoder));
 
 export const missingReadAloudBytes = async (
   voice: string,
-  withEncoder = false,
-  engine?: ReadAloudEngine
+  withEncoder = false
 ): Promise<number> => {
-  const sizes = sourceSizes(voice, withEncoder, engine);
+  const sizes = sourceSizes(voice, withEncoder);
   try {
     const files = await ExpoResourceFetcher.listDownloadedFiles();
     return totalBytes(
@@ -134,12 +117,11 @@ export const missingReadAloudBytes = async (
 
 export const isReadAloudDownloaded = async (
   voice: string,
-  withEncoder = false,
-  engine?: ReadAloudEngine
+  withEncoder = false
 ): Promise<boolean> => {
   try {
     const files = await ExpoResourceFetcher.listDownloadedFiles();
-    return readAloudSources(voice, withEncoder, engine).every((source) =>
+    return readAloudSources(voice, withEncoder).every((source) =>
       files.some((file) => file.endsWith(fileNameOnDisk(source)))
     );
   } catch {
@@ -150,12 +132,11 @@ export const isReadAloudDownloaded = async (
 export const localReadAloudModel = async (
   voice: string,
   onProgress: (progress: number) => void,
-  withEncoder = false,
-  engine?: ReadAloudEngine
+  withEncoder = false
 ): Promise<ReverbTtsModel<ReverbDefaultVoiceName>> => {
-  const missingBytes = await missingReadAloudBytes(voice, withEncoder, engine);
+  const missingBytes = await missingReadAloudBytes(voice, withEncoder);
   if (missingBytes > 0) ensureStorageFor(missingBytes);
-  const sources = readAloudSources(voice, withEncoder, engine);
+  const sources = readAloudSources(voice, withEncoder);
   const paths = await ResourceFetcher.fetch(onProgress, ...sources);
   if (!paths || paths.length < sources.length) {
     throw new Error('The read-aloud model download did not finish.');
@@ -164,7 +145,7 @@ export const localReadAloudModel = async (
   const [backbone, codecDecoder, tokenizerPath] = local;
   const voicePath = isPresetVoice(voice) ? local[3] : undefined;
   const encoderIndex = sources.indexOf(
-    voiceEncoderSource(remoteModel(engine).modelPaths)
+    voiceEncoderSource(remoteModel().modelPaths)
   );
   const codecEncoder = withEncoder ? local[encoderIndex] : undefined;
   const model: ReverbTtsModel<ReverbDefaultVoiceName> = {
@@ -186,15 +167,11 @@ export const localReadAloudModel = async (
 export const cancelReadAloudFetch = (
   voice: string,
   isStillFetching: () => boolean,
-  withEncoder = false,
-  engine?: ReadAloudEngine
+  withEncoder = false
 ) =>
-  cancelFetchingSources(
-    readAloudSources(voice, withEncoder, engine),
-    isStillFetching
-  );
+  cancelFetchingSources(readAloudSources(voice, withEncoder), isStillFetching);
 
-const everyEngineModel = (): ReverbTtsModel<ReverbDefaultVoiceName>[] => {
+const everyDownloadedModel = (): ReverbTtsModel<ReverbDefaultVoiceName>[] => {
   const reverb = models.textToSpeech.REVERB;
   if (Platform.OS !== 'android') return [reverb.DEFAULT];
   return [reverb.DEFAULT, reverb.VULKAN_INT4, reverb.XNNPACK_8DA8W].filter(
@@ -211,14 +188,16 @@ const transcriberFilesOfItsOwn = (): string[] => {
 
 export const allReadAloudSources = (): string[] => [
   ...new Set([
-    ...everyEngineModel().flatMap(({ modelPaths, tokenizerPath, voices }) => [
-      modelPaths.backbone,
-      modelPaths.codecDecoder,
-      modelPaths.codecEncoder!,
-      voiceEncoderSource(modelPaths),
-      tokenizerPath,
-      ...Object.values(voices ?? {}),
-    ]),
+    ...everyDownloadedModel().flatMap(
+      ({ modelPaths, tokenizerPath, voices }) => [
+        modelPaths.backbone,
+        modelPaths.codecDecoder,
+        modelPaths.codecEncoder!,
+        voiceEncoderSource(modelPaths),
+        tokenizerPath,
+        ...Object.values(voices ?? {}),
+      ]
+    ),
     ...transcriberFilesOfItsOwn(),
   ]),
 ];

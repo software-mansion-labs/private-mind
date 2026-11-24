@@ -10,19 +10,27 @@ import {
   smoothedFactor,
   type SpeedClassRecord,
 } from '../utils/readAloudDelivery';
-import { resetAlternativeEngineBlock } from '../utils/readAloudAlternativeBlock';
 import {
   DEFAULT_READ_ALOUD_QUALITY,
   DEFAULT_READ_ALOUD_SPEED,
   isReadAloudQualityChoice,
-  DEFAULT_READ_ALOUD_ENGINE,
-  isReadAloudEngine,
-  type ReadAloudEngine,
   isReadAloudSpeed,
   nearestReadAloudSpeed,
   type ReadAloudQualityChoice,
-  type ReadAloudBackend,
 } from '../constants/read-aloud';
+
+const RETIRED_READ_ALOUD_KEYS = [
+  'readAloudEngine',
+  'readAloudFailedEngines',
+  'readAloudEngineTrialNoticeShown',
+];
+
+const withoutRetiredKeys = (persisted: unknown): Partial<SettingsStore> =>
+  Object.fromEntries(
+    Object.entries((persisted ?? {}) as Record<string, unknown>).filter(
+      ([key]) => !RETIRED_READ_ALOUD_KEYS.includes(key)
+    )
+  ) as Partial<SettingsStore>;
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -37,8 +45,6 @@ export interface SettingsStore {
   setThemePreference: (preference: ThemePreference) => void;
   readAloudSpeed: number;
   setReadAloudSpeed: (speed: number) => void;
-  readAloudEngine: ReadAloudEngine;
-  setReadAloudEngine: (engine: ReadAloudEngine) => void;
   readAloudQuality: ReadAloudQualityChoice;
   setReadAloudQuality: (quality: ReadAloudQualityChoice) => void;
   readAloudAuto: boolean;
@@ -54,11 +60,6 @@ export interface SettingsStore {
   markReadAloudSlowNoticeShown: () => void;
   readAloudTooSlowNoticeShown: boolean;
   markReadAloudTooSlowNoticeShown: () => void;
-  readAloudFailedEngines: ReadAloudBackend[];
-  markReadAloudEngineFailed: (engine: ReadAloudBackend) => void;
-  clearReadAloudFailedEngines: () => void;
-  readAloudEngineTrialNoticeShown: boolean;
-  markReadAloudEngineTrialNoticeShown: () => void;
   readAloudUseAnyway: boolean;
   setReadAloudUseAnyway: (enabled: boolean) => void;
   hasHydrated: boolean;
@@ -85,10 +86,6 @@ export const useSettingsStore = create<SettingsStore>()(
       readAloudSpeed: DEFAULT_READ_ALOUD_SPEED,
       setReadAloudSpeed: (readAloudSpeed) => {
         if (isReadAloudSpeed(readAloudSpeed)) set({ readAloudSpeed });
-      },
-      readAloudEngine: DEFAULT_READ_ALOUD_ENGINE,
-      setReadAloudEngine: (readAloudEngine) => {
-        if (isReadAloudEngine(readAloudEngine)) set({ readAloudEngine });
       },
       readAloudQuality: DEFAULT_READ_ALOUD_QUALITY,
       setReadAloudQuality: (readAloudQuality) => {
@@ -138,12 +135,10 @@ export const useSettingsStore = create<SettingsStore>()(
             },
           };
         }),
-      forgetReadAloudSpeed: (configKey) => {
-        resetAlternativeEngineBlock();
+      forgetReadAloudSpeed: (configKey) =>
         set((state) => ({
           readAloudSlowNoticeShown: false,
           readAloudTooSlowNoticeShown: false,
-          readAloudEngineTrialNoticeShown: false,
           readAloudSpeedByConfig: Object.fromEntries(
             Object.entries(state.readAloudSpeedByConfig).filter(
               ([key]) => key !== configKey
@@ -154,25 +149,13 @@ export const useSettingsStore = create<SettingsStore>()(
               ([key]) => key !== configKey
             )
           ),
-        }));
-      },
+        })),
       readAloudSlowNoticeShown: false,
       markReadAloudSlowNoticeShown: () =>
         set({ readAloudSlowNoticeShown: true }),
       readAloudTooSlowNoticeShown: false,
       markReadAloudTooSlowNoticeShown: () =>
         set({ readAloudTooSlowNoticeShown: true }),
-      readAloudFailedEngines: [],
-      markReadAloudEngineFailed: (engine) =>
-        set((state) => ({
-          readAloudFailedEngines: state.readAloudFailedEngines.includes(engine)
-            ? state.readAloudFailedEngines
-            : [...state.readAloudFailedEngines, engine],
-        })),
-      clearReadAloudFailedEngines: () => set({ readAloudFailedEngines: [] }),
-      readAloudEngineTrialNoticeShown: false,
-      markReadAloudEngineTrialNoticeShown: () =>
-        set({ readAloudEngineTrialNoticeShown: true }),
       readAloudUseAnyway: false,
       setReadAloudUseAnyway: (readAloudUseAnyway) =>
         set({ readAloudUseAnyway }),
@@ -188,19 +171,16 @@ export const useSettingsStore = create<SettingsStore>()(
         themePreference: state.themePreference,
         readAloudSpeed: state.readAloudSpeed,
         readAloudQuality: state.readAloudQuality,
-        readAloudEngine: state.readAloudEngine,
         readAloudVoices: state.readAloudVoices,
         readAloudAuto: state.readAloudAuto,
         readAloudSpeedByConfig: state.readAloudSpeedByConfig,
         readAloudSpeedClassByConfig: state.readAloudSpeedClassByConfig,
         readAloudSlowNoticeShown: state.readAloudSlowNoticeShown,
         readAloudTooSlowNoticeShown: state.readAloudTooSlowNoticeShown,
-        readAloudFailedEngines: state.readAloudFailedEngines,
-        readAloudEngineTrialNoticeShown: state.readAloudEngineTrialNoticeShown,
         readAloudUseAnyway: state.readAloudUseAnyway,
       }),
       merge: (persisted, current) => {
-        const stored = (persisted ?? {}) as Partial<SettingsStore>;
+        const stored = withoutRetiredKeys(persisted);
         return {
           ...current,
           ...stored,

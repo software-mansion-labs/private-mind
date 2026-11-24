@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import {
@@ -33,7 +33,6 @@ import {
   READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_SPEEDS,
   type ReadAloudQualityChoice,
-  type ReadAloudEngine,
 } from '../../constants/read-aloud';
 import {
   formatReadAloudSize,
@@ -56,12 +55,6 @@ const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
   value: String(speed),
   label: speedLabel(speed),
 }));
-
-const ENGINE_OPTIONS: { value: ReadAloudEngine; label: string }[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'gpu', label: 'GPU' },
-  { value: 'cpu', label: 'CPU' },
-];
 
 const optionLabel = <T extends string>(
   options: { value: T; label: string }[],
@@ -92,10 +85,6 @@ export default function ReadAloudSettingsScreen() {
   const setReadAloudQuality = useSettingsStore(
     (state) => state.setReadAloudQuality
   );
-  const readAloudEngine = useSettingsStore((state) => state.readAloudEngine);
-  const setReadAloudEngine = useSettingsStore(
-    (state) => state.setReadAloudEngine
-  );
   const readAloudAuto = useSettingsStore((state) => state.readAloudAuto);
   const setReadAloudAuto = useSettingsStore((state) => state.setReadAloudAuto);
   const effective = useEffectiveReadAloud();
@@ -120,7 +109,6 @@ export default function ReadAloudSettingsScreen() {
   const languageSheetRef = useRef<BottomSheetModal | null>(null);
   const speedSheetRef = useRef<BottomSheetModal | null>(null);
   const qualitySheetRef = useRef<BottomSheetModal | null>(null);
-  const engineSheetRef = useRef<BottomSheetModal | null>(null);
   const languageLabel = readAloudLanguageLabel(language);
 
   useEffect(() => {
@@ -156,11 +144,6 @@ export default function ReadAloudSettingsScreen() {
 
   const handleOpenQuality = useCallback(
     () => qualitySheetRef.current?.present(),
-    []
-  );
-
-  const handleOpenEngine = useCallback(
-    () => engineSheetRef.current?.present(),
     []
   );
 
@@ -274,14 +257,6 @@ export default function ReadAloudSettingsScreen() {
               accessibilityLabel={`Quality: ${optionLabel(QUALITY_OPTIONS, readAloudQuality)}`}
               onPress={handleOpenQuality}
             />
-            {Platform.OS === 'android' && (
-              <SettingsRow
-                label="Engine"
-                detail={optionLabel(ENGINE_OPTIONS, readAloudEngine)}
-                accessibilityLabel={`Engine: ${optionLabel(ENGINE_OPTIONS, readAloudEngine)}`}
-                onPress={handleOpenEngine}
-              />
-            )}
           </SettingsSection>
           <SettingsSection title="Storage">
             <SettingsRow
@@ -314,17 +289,6 @@ export default function ReadAloudSettingsScreen() {
           testIDPrefix="read-aloud-quality"
           layout="row"
         />
-        {Platform.OS === 'android' && (
-          <OptionListSheet
-            bottomSheetModalRef={engineSheetRef}
-            title="Engine"
-            options={ENGINE_OPTIONS}
-            value={readAloudEngine}
-            onSelect={setReadAloudEngine}
-            testIDPrefix="read-aloud-engine"
-            layout="row"
-          />
-        )}
         <OptionListSheet
           bottomSheetModalRef={speedSheetRef}
           title="Speed"

@@ -56,9 +56,9 @@ describe('representativeFactor', () => {
 });
 
 describe('readAloudConfigKey', () => {
-  it('uses the engine on Android and a single key on iOS', () => {
-    expect(readAloudConfigKey('android', 'gpu', 'fast')).toBe('gpu:fast');
-    expect(readAloudConfigKey('ios', 'gpu', 'fast')).toBe('ios:fast');
+  it('keys Android readings under the CPU engine and iOS under its own', () => {
+    expect(readAloudConfigKey('android', 'fast')).toBe('cpu:fast');
+    expect(readAloudConfigKey('ios', 'fast')).toBe('ios:fast');
   });
 });
 
