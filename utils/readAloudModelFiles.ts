@@ -57,6 +57,13 @@ interface SourceSize {
   bytes: number;
 }
 
+const voiceEncoderSource = (modelPaths: { codecEncoder?: string }): string => {
+  const cpuEncoder =
+    models.textToSpeech.REVERB.XNNPACK_8DA8W?.modelPaths.codecEncoder;
+  if (Platform.OS === 'ios' && cpuEncoder) return cpuEncoder;
+  return modelPaths.codecEncoder!;
+};
+
 const sourceSizes = (
   voice: string,
   withEncoder: boolean,
@@ -76,7 +83,7 @@ const sourceSizes = (
   if (isPresetVoice(voice)) sizes.push({ source: voices![voice], bytes: 0 });
   if (withEncoder) {
     sizes.push({
-      source: modelPaths.codecEncoder!,
+      source: voiceEncoderSource(modelPaths),
       bytes: VOICE_CODEC_ENCODER_BYTES,
     });
   }
@@ -190,6 +197,7 @@ export const allReadAloudSources = (): string[] => [
       modelPaths.backbone,
       modelPaths.codecDecoder,
       modelPaths.codecEncoder!,
+      voiceEncoderSource(modelPaths),
       tokenizerPath,
       ...Object.values(voices ?? {}),
     ])

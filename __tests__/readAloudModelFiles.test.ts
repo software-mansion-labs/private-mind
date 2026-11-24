@@ -161,6 +161,7 @@ describe('readAloudSources for other voices', () => {
 
 describe('readAloudSources with the encoder', () => {
   it('adds the codec encoder last, only when a voice is being created', () => {
+    useOS('ios');
     expect(readAloudSources('custom:x')).toEqual([
       MLX.backbone,
       MLX.decoder,
@@ -170,8 +171,23 @@ describe('readAloudSources with the encoder', () => {
       MLX.backbone,
       MLX.decoder,
       TOKENIZER,
-      MLX.encoder,
+      XNNPACK.encoder,
     ]);
+  });
+
+  it('encodes on the CPU on iOS, where the Core ML encoder crashed creating a voice', () => {
+    useOS('ios');
+    expect(readAloudSources('custom:x', true)).not.toContain(MLX.encoder);
+  });
+
+  it('keeps each Android engine on its own encoder', () => {
+    useOS('android');
+    expect(readAloudSources('custom:x', true, 'gpu').at(-1)).toBe(
+      VULKAN.encoder
+    );
+    expect(readAloudSources('custom:x', true, 'cpu').at(-1)).toBe(
+      XNNPACK.encoder
+    );
   });
 
   it('counts the encoder in the download size only when asked', () => {
@@ -353,12 +369,13 @@ describe('localReadAloudModel', () => {
 });
 
 describe('removing the voice model', () => {
-  it('names every file of the one engine on iOS', () => {
+  it('names every file of the one engine on iOS, both encoders included', () => {
     useOS('ios');
     expect(allReadAloudSources()).toEqual([
       MLX.backbone,
       MLX.decoder,
       MLX.encoder,
+      XNNPACK.encoder,
       TOKENIZER,
       ...ALL_VOICE_JSONS,
     ]);
@@ -385,6 +402,7 @@ describe('removing the voice model', () => {
       MLX.backbone,
       MLX.decoder,
       MLX.encoder,
+      XNNPACK.encoder,
       TOKENIZER,
       ...ALL_VOICE_JSONS
     );
