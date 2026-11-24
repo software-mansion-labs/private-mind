@@ -24,18 +24,19 @@ interface Props {
   role: SwmModelRole;
   provider: string;
   onPress: () => void;
+  subtitle?: string;
 }
 
-const SwmAttributionCard = ({ role, provider, onPress }: Props) => {
+const SwmAttributionCard = ({ role, provider, onPress, subtitle }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const title = SWM_ROLE_TITLES[role];
-  const subtitle = `Original model by ${provider}`;
+  const shownSubtitle = subtitle ?? `Original model by ${provider}`;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${subtitle}`}
+      accessibilityLabel={`${title}. ${shownSubtitle}`}
       accessibilityHint={ATTRIBUTION_CARD_HINT}
       style={({ pressed }) => [styles.card, pressed && pressedOpacity]}
       testID="swm-attribution-card"
@@ -55,7 +56,7 @@ const SwmAttributionCard = ({ role, provider, onPress }: Props) => {
         >
           {SWM_AI_LABS_NAME}
         </Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        <Text style={styles.subtitle}>{shownSubtitle}</Text>
       </View>
       <ChevronRightIcon
         width={rowChevron.width}

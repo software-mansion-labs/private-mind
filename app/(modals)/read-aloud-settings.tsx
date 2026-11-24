@@ -1,5 +1,5 @@
 import React, { useCallback, useRef } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import {
@@ -23,7 +23,6 @@ import { useCustomVoiceStore } from '../../store/customVoiceStore';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import {
-  READ_ALOUD_MODEL_DESCRIPTION,
   READ_ALOUD_MODEL_NAME,
   READ_ALOUD_MODEL_PROVIDER,
   READ_ALOUD_SPEEDS,
@@ -37,27 +36,13 @@ import {
 } from '../../utils/readAloudModelFiles';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
-import { fontFamily, fontSizes } from '../../styles/fontStyles';
-import {
-  allQualityConfigKeys,
-  type SpeedVerdict,
-} from '../../utils/readAloudDelivery';
 import { useEffectiveReadAloud } from '../../hooks/useEffectiveReadAloud';
 import SwmAttributionCard from '../../components/model-hub/SwmAttributionCard';
 import SwmAttributionSheet, {
   type SwmAttributionSheetData,
 } from '../../components/bottomSheets/SwmAttributionSheet';
-import ReplayIcon from '../../assets/icons/replay.svg';
 
 const ROW_ICON_SIZE = 20;
-
-const VERDICT_TEXT: Record<SpeedVerdict, string> = {
-  'unknown': 'Speed is measured the first time you listen to an answer',
-  'good': 'Works well on this phone',
-  'slow': 'Slow on this phone — listening starts after a short wait',
-  'too-slow': 'Too slow on this phone — turned off',
-  'unusable': 'Could not start on this phone',
-};
 
 const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
   value: String(speed),
@@ -69,18 +54,6 @@ const ENGINE_OPTIONS: { value: ReadAloudEngine; label: string }[] = [
   { value: 'gpu', label: 'GPU' },
   { value: 'cpu', label: 'CPU' },
 ];
-
-const ENGINE_LABELS: Record<ReadAloudEngine, string> = {
-  auto: 'Default',
-  gpu: 'GPU',
-  cpu: 'CPU',
-};
-
-const QUALITY_LABELS = {
-  fast: 'Fast',
-  balanced: 'Balanced',
-  best: 'Best',
-};
 
 const QUALITY_OPTIONS: { value: ReadAloudQualityChoice; label: string }[] = [
   { value: 'auto', label: 'Auto' },
@@ -112,28 +85,7 @@ export default function ReadAloudSettingsScreen() {
   const setAllowSlowPhone = useSettingsStore(
     (state) => state.setReadAloudUseAnyway
   );
-  const forgetSpeed = useSettingsStore((state) => state.forgetReadAloudSpeed);
-  const clearFailedEngines = useSettingsStore(
-    (state) => state.clearReadAloudFailedEngines
-  );
   const { verdict } = effective;
-  const handleTestAgain = useCallback(() => {
-    const keys =
-      readAloudQuality === 'auto'
-        ? allQualityConfigKeys(Platform.OS, effective.engine)
-        : [effective.configKey];
-    keys.forEach(forgetSpeed);
-    clearFailedEngines();
-  }, [forgetSpeed, clearFailedEngines, readAloudQuality, effective]);
-  const autoActive =
-    readAloudQuality === 'auto' ||
-    (Platform.OS === 'android' && readAloudEngine === 'auto');
-  const autoUsing = [
-    Platform.OS === 'android' ? ENGINE_LABELS[effective.engine] : null,
-    QUALITY_LABELS[effective.quality],
-  ]
-    .filter(Boolean)
-    .join(' · ');
   const readAloudPhase = useReadAloudStore((state) => state.phase);
   const voiceCreationPhase = useCustomVoiceStore((state) => state.phase);
   const { bytes: voiceModelBytes, refresh: refreshVoiceModelSize } =
@@ -196,61 +148,31 @@ export default function ReadAloudSettingsScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <SettingsSection title="This phone">
-            <Text style={styles.verdict} testID="read-aloud-verdict">
-              {VERDICT_TEXT[verdict]}
-            </Text>
-            {autoActive && (
-              <Text style={styles.verdict} testID="read-aloud-auto-using">
-                Auto is using: {autoUsing}
-              </Text>
-            )}
-            {verdict === 'too-slow' && (
-              <SettingsToggleRow
-                label="Use anyway"
-                value={allowSlowPhone}
-                onValueChange={setAllowSlowPhone}
-              />
-            )}
-            <SettingsRow
-              label="Test speed again"
-              icon={
-                <ReplayIcon
-                  width={ROW_ICON_SIZE}
-                  height={ROW_ICON_SIZE}
-                  style={styles.rowIcon}
-                />
-              }
-              onPress={handleTestAgain}
-            />
-          </SettingsSection>
-          <SettingsSection title="Playback (experimental)">
+          <SwmAttributionCard
+            role="optimized"
+            provider={READ_ALOUD_MODEL_PROVIDER}
+            subtitle={READ_ALOUD_MODEL_NAME}
+            onPress={handleOpenAttribution}
+          />
+          <SettingsSection title="Playback">
             <SettingsChoiceRow
               label="Speed"
               options={SPEED_OPTIONS}
               value={String(readAloudSpeed)}
               onValueChange={handleSpeedChange}
             />
-            <SettingsChoiceRow
-              label="Quality"
-              options={QUALITY_OPTIONS}
-              value={readAloudQuality}
-              onValueChange={setReadAloudQuality}
-            />
-            {Platform.OS === 'android' && (
-              <SettingsChoiceRow
-                label="Engine"
-                options={ENGINE_OPTIONS}
-                value={readAloudEngine}
-                onValueChange={setReadAloudEngine}
-              />
-            )}
             <SettingsToggleRow
               label="Play new answers automatically"
-              description="A finished answer in the open chat starts playing by itself."
               value={readAloudAuto}
               onValueChange={setReadAloudAuto}
             />
+            {verdict === 'too-slow' && (
+              <SettingsToggleRow
+                label="Use on this phone anyway"
+                value={allowSlowPhone}
+                onValueChange={setAllowSlowPhone}
+              />
+            )}
           </SettingsSection>
           <SettingsSection title="Voice">
             <SettingsRow
@@ -265,14 +187,21 @@ export default function ReadAloudSettingsScreen() {
               onPress={handleOpenVoices}
             />
           </SettingsSection>
-          <SettingsSection title="Voice model">
-            <Text style={styles.modelName}>{READ_ALOUD_MODEL_NAME}</Text>
-            <Text style={styles.verdict}>{READ_ALOUD_MODEL_DESCRIPTION}</Text>
-            <SwmAttributionCard
-              role="optimized"
-              provider={READ_ALOUD_MODEL_PROVIDER}
-              onPress={handleOpenAttribution}
+          <SettingsSection title="Advanced">
+            <SettingsChoiceRow
+              label="Quality"
+              options={QUALITY_OPTIONS}
+              value={readAloudQuality}
+              onValueChange={setReadAloudQuality}
             />
+            {Platform.OS === 'android' && (
+              <SettingsChoiceRow
+                label="Engine"
+                options={ENGINE_OPTIONS}
+                value={readAloudEngine}
+                onValueChange={setReadAloudEngine}
+              />
+            )}
           </SettingsSection>
           <SettingsSection title="Storage">
             <SettingsRow
@@ -316,15 +245,5 @@ const createStyles = (theme: Theme, headerHeight: number) =>
     },
     rowIcon: {
       color: theme.text.primary,
-    },
-    modelName: {
-      fontFamily: fontFamily.medium,
-      fontSize: fontSizes.md,
-      color: theme.text.primary,
-    },
-    verdict: {
-      fontFamily: fontFamily.regular,
-      fontSize: fontSizes.sm,
-      color: theme.text.defaultSecondary,
     },
   });

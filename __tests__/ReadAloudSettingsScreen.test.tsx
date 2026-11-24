@@ -90,11 +90,11 @@ beforeEach(() => {
 });
 
 describe('the Listen to answers settings screen', () => {
-  it('words the unmeasured speed as something the user does', () => {
+  it('shows no speed report or speed test, only settings', () => {
     render(<ReadAloudSettingsScreen />);
-    expect(screen.getByTestId('read-aloud-verdict').props.children).toBe(
-      'Speed is measured the first time you listen to an answer'
-    );
+    expect(screen.queryByTestId('read-aloud-verdict')).toBeNull();
+    expect(screen.queryByText('Test speed again')).toBeNull();
+    expect(screen.getByText('Speed')).toBeTruthy();
   });
 
   it('does not repeat a section title in its only row', () => {
@@ -131,9 +131,9 @@ describe('the Listen to answers settings screen', () => {
 
   it('offers to use it anyway only on a phone judged too slow', () => {
     const view = render(<ReadAloudSettingsScreen />);
-    expect(screen.queryByText('Use anyway')).toBeNull();
+    expect(screen.queryByText('Use on this phone anyway')).toBeNull();
     mockEffective.verdict = 'too-slow';
     view.rerender(<ReadAloudSettingsScreen />);
-    expect(screen.getByText('Use anyway')).toBeTruthy();
+    expect(screen.getByText('Use on this phone anyway')).toBeTruthy();
   });
 });
