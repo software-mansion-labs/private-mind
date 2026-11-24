@@ -67,21 +67,21 @@ jest.mock('../utils/readAloudSupport', () => ({
   currentSpeedVerdict: jest.fn(() => 'too-slow'),
 }));
 
-describe('the Listen to answers entry in Settings', () => {
+describe('the Voice entry in Settings', () => {
   it('stays on a phone judged too slow, where Use anyway lives', () => {
     render(<SettingsScreen />);
-    expect(screen.getByText('Listen to answers')).toBeTruthy();
+    expect(screen.getByText('Voice')).toBeTruthy();
   });
 
   it('is named for what it is, not repeated as its own section title', () => {
     render(<SettingsScreen />);
-    expect(screen.getAllByText('Listen to answers')).toHaveLength(1);
+    expect(screen.getAllByText('Voice')).toHaveLength(1);
     expect(screen.getByText('Audio')).toBeTruthy();
   });
 
   it('is hidden on a phone without enough memory', () => {
     (hasReadAloudRam as jest.Mock).mockReturnValueOnce(false);
     render(<SettingsScreen />);
-    expect(screen.queryByText('Listen to answers')).toBeNull();
+    expect(screen.queryByText('Voice')).toBeNull();
   });
 });

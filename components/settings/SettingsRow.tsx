@@ -16,6 +16,7 @@ interface Props {
   disabled?: boolean;
   selected?: boolean;
   expanded?: boolean;
+  accessibilityLabel?: string;
 }
 
 export const SettingsRow = ({
@@ -27,6 +28,7 @@ export const SettingsRow = ({
   disabled = false,
   selected,
   expanded,
+  accessibilityLabel,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -35,6 +37,7 @@ export const SettingsRow = ({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected, expanded }}
       style={({ pressed }) => [
         styles.card,

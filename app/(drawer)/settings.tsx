@@ -132,7 +132,7 @@ const SettingsScreen = () => {
         {readAloudSettingsReachable && (
           <SettingsSection title="Audio">
             <SettingsRow
-              label="Listen to answers"
+              label="Voice"
               icon={
                 <VolumeIcon
                   width={ROW_ICON_SIZE}

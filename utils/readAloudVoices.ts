@@ -5,7 +5,6 @@ import {
 } from 'react-native-executorch';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
-  READ_ALOUD_LANGUAGES,
   READ_ALOUD_LANGUAGE_NAMES,
   READ_ALOUD_LANGUAGE_NATIVE_NAMES,
   READ_ALOUD_PREVIEW_SENTENCES,
@@ -63,21 +62,6 @@ export const previewPlanFor = (language: ReverbLanguage, voice: string) => ({
   language,
   voice,
 });
-
-const withoutDiacritics = (text: string): string =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-
-export const readAloudLanguagesMatching = (query: string): ReverbLanguage[] => {
-  const needle = withoutDiacritics(query);
-  if (!needle) return [...READ_ALOUD_LANGUAGES];
-  return READ_ALOUD_LANGUAGES.filter((language) =>
-    [
-      language,
-      READ_ALOUD_LANGUAGE_NAMES[language],
-      READ_ALOUD_LANGUAGE_NATIVE_NAMES[language],
-    ].some((name) => withoutDiacritics(name).includes(needle))
-  );
-};
 
 export const readAloudLanguageLabel = (language: ReverbLanguage): string => {
   const english = READ_ALOUD_LANGUAGE_NAMES[language];

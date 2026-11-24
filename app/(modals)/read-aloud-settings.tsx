@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
@@ -14,17 +14,23 @@ import { SettingsRow } from '../../components/settings/SettingsRow';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingsToggleRow } from '../../components/settings/SettingsToggleRow';
 import { SettingsChoiceRow } from '../../components/settings/SettingsChoiceRow';
-import VolumeIcon from '../../assets/icons/volume.svg';
 import TrashIcon from '../../assets/icons/trash.svg';
+import { ReadAloudVoiceCarousel } from '../../components/settings/ReadAloudVoiceCarousel';
+import ReadAloudLanguageSheet from '../../components/bottomSheets/ReadAloudLanguageSheet';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useReadAloudDiskUsage } from '../../hooks/useReadAloudDiskUsage';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useCustomVoiceStore } from '../../store/customVoiceStore';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useReadAloudVoicesLanguageStore } from '../../store/readAloudVoicesLanguageStore';
+import type { CustomVoiceInfo } from '../../utils/customVoiceFormat';
+import { readAloudLanguageLabel } from '../../utils/readAloudVoices';
+import type { ReverbLanguage } from 'react-native-executorch';
 import {
   READ_ALOUD_MODEL_NAME,
   READ_ALOUD_MODEL_PROVIDER,
+  READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_SPEEDS,
   type ReadAloudQualityChoice,
   type ReadAloudEngine,
@@ -62,6 +68,11 @@ const QUALITY_OPTIONS: { value: ReadAloudQualityChoice; label: string }[] = [
   { value: 'best', label: 'Best' },
 ];
 
+const stopVoicePreview = () => {
+  const reading = useReadAloudStore.getState();
+  if (reading.messageId === READ_ALOUD_PREVIEW_SLOT) reading.stop();
+};
+
 export default function ReadAloudSettingsScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight();
@@ -93,15 +104,58 @@ export default function ReadAloudSettingsScreen() {
   const voiceModelBusy =
     readAloudPhase !== 'idle' || voiceCreationPhase !== 'idle';
   const { confirm, ConfirmElement } = useConfirm();
+  const language = useReadAloudVoicesLanguageStore((state) => state.language);
+  const setLanguage = useReadAloudVoicesLanguageStore(
+    (state) => state.setLanguage
+  );
+  const refreshVoices = useCustomVoiceStore((state) => state.refresh);
+  const removeVoice = useCustomVoiceStore((state) => state.remove);
+  const languageSheetRef = useRef<BottomSheetModal | null>(null);
+  const languageLabel = readAloudLanguageLabel(language);
+
+  useEffect(() => {
+    refreshVoices();
+  }, [refreshVoices]);
+
+  useEffect(() => stopVoicePreview, []);
 
   const handleSpeedChange = useCallback(
     (value: string) => setReadAloudSpeed(Number(value)),
     [setReadAloudSpeed]
   );
 
-  const handleOpenVoices = useCallback(
-    () => router.push('/read-aloud-voices'),
+  const handleCreateVoice = useCallback(
+    () => router.push('/read-aloud-custom-voice'),
     [router]
+  );
+
+  const handleDeleteVoice = useCallback(
+    async (voice: CustomVoiceInfo) => {
+      const confirmed = await confirm({
+        title: `Delete ${voice.name}?`,
+        message: 'This voice is removed from this device.',
+        confirmLabel: 'Delete',
+      });
+      if (!confirmed) return;
+      await useReadAloudStore.getState().stop();
+      await removeVoice(voice.id);
+      Toast.show({ type: 'defaultToast', text1: 'Voice deleted' });
+    },
+    [confirm, removeVoice]
+  );
+
+  const handleOpenLanguage = useCallback(
+    () => languageSheetRef.current?.present(),
+    []
+  );
+
+  const handleLanguageChange = useCallback(
+    (next: ReverbLanguage) => {
+      if (next === language) return;
+      stopVoicePreview();
+      setLanguage(next);
+    },
+    [language, setLanguage]
   );
 
   const handleRemoveVoiceModel = useCallback(async () => {
@@ -154,6 +208,20 @@ export default function ReadAloudSettingsScreen() {
             subtitle={READ_ALOUD_MODEL_NAME}
             onPress={handleOpenAttribution}
           />
+          <SettingsSection title="Voice">
+            <ReadAloudVoiceCarousel
+              key={language}
+              language={language}
+              onDeleteVoice={handleDeleteVoice}
+              onCreateVoice={handleCreateVoice}
+            />
+            <SettingsRow
+              label={languageLabel}
+              detail="Change"
+              accessibilityLabel={`Language: ${languageLabel}`}
+              onPress={handleOpenLanguage}
+            />
+          </SettingsSection>
           <SettingsSection title="Playback">
             <SettingsChoiceRow
               label="Speed"
@@ -173,19 +241,6 @@ export default function ReadAloudSettingsScreen() {
                 onValueChange={setAllowSlowPhone}
               />
             )}
-          </SettingsSection>
-          <SettingsSection title="Voice">
-            <SettingsRow
-              label="Choose a voice"
-              icon={
-                <VolumeIcon
-                  width={ROW_ICON_SIZE}
-                  height={ROW_ICON_SIZE}
-                  style={styles.rowIcon}
-                />
-              }
-              onPress={handleOpenVoices}
-            />
           </SettingsSection>
           <SettingsSection title="Advanced">
             <SettingsChoiceRow
@@ -223,8 +278,13 @@ export default function ReadAloudSettingsScreen() {
             />
           </SettingsSection>
         </ScrollView>
-        <GlassScreenHeader title="Listen to answers" onBack={handleBack} />
+        <GlassScreenHeader title="Voice" onBack={handleBack} />
         <SwmAttributionSheet bottomSheetModalRef={attributionSheetRef} />
+        <ReadAloudLanguageSheet
+          bottomSheetModalRef={languageSheetRef}
+          language={language}
+          onSelect={handleLanguageChange}
+        />
         {ConfirmElement}
       </View>
     </BottomSheetModalProvider>
