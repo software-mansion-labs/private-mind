@@ -19,6 +19,7 @@ import {
   isReadAloudEngine,
   type ReadAloudEngine,
   isReadAloudSpeed,
+  nearestReadAloudSpeed,
   type ReadAloudQualityChoice,
   type ReadAloudBackend,
 } from '../constants/read-aloud';
@@ -198,6 +199,16 @@ export const useSettingsStore = create<SettingsStore>()(
         readAloudEngineTrialNoticeShown: state.readAloudEngineTrialNoticeShown,
         readAloudUseAnyway: state.readAloudUseAnyway,
       }),
+      merge: (persisted, current) => {
+        const stored = (persisted ?? {}) as Partial<SettingsStore>;
+        return {
+          ...current,
+          ...stored,
+          readAloudSpeed: nearestReadAloudSpeed(
+            stored.readAloudSpeed ?? current.readAloudSpeed
+          ),
+        };
+      },
       onRehydrateStorage: () => () => {
         useSettingsStore.setState({ hasHydrated: true });
       },

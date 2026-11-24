@@ -29,7 +29,7 @@ export const READ_ALOUD_PROGRESS_INTERVAL_MS = 250;
 export const OPENER_MAX_CHARACTERS = 90;
 export const OPENER_MIN_CLAUSE_CHARACTERS = 30;
 
-export const READ_ALOUD_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
+export const READ_ALOUD_SPEEDS = [0.75, 1, 1.25, 1.5] as const;
 export const DEFAULT_READ_ALOUD_SPEED = 1;
 
 export const READ_ALOUD_QUALITY_STEPS = {
@@ -53,6 +53,15 @@ export const READ_ALOUD_ENGINE_TRIAL_MESSAGE =
 
 export const isReadAloudSpeed = (value: unknown): value is number =>
   READ_ALOUD_SPEEDS.some((speed) => speed === value);
+
+export const nearestReadAloudSpeed = (value: unknown): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_READ_ALOUD_SPEED;
+  }
+  return READ_ALOUD_SPEEDS.reduce((nearest, speed) =>
+    Math.abs(speed - value) < Math.abs(nearest - value) ? speed : nearest
+  );
+};
 
 export const isReadAloudQuality = (value: unknown): value is ReadAloudQuality =>
   typeof value === 'string' &&

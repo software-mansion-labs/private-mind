@@ -241,6 +241,11 @@ describe('the Voice settings screen', () => {
     expect(screen.queryByTestId('read-aloud-speed-check')).toBeNull();
   });
 
+  it('offers no speed above 1.5×', () => {
+    render(<ReadAloudSettingsScreen />);
+    expect(screen.queryByTestId('read-aloud-speed-2')).toBeNull();
+  });
+
   it('selects a tapped voice for the language', () => {
     render(<ReadAloudSettingsScreen />);
     fireEvent.press(voiceTile('en_male_angry'));

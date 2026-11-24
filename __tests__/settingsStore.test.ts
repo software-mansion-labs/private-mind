@@ -79,19 +79,47 @@ describe('useSettingsStore', () => {
   });
 
   it('ignores a speed or quality it does not offer', () => {
-    useSettingsStore.getState().setReadAloudSpeed(3);
+    useSettingsStore.getState().setReadAloudSpeed(2);
     useSettingsStore.getState().setReadAloudQuality('ultra' as never);
     expect(useSettingsStore.getState().readAloudSpeed).toBe(1);
     expect(useSettingsStore.getState().readAloudQuality).toBe('balanced');
   });
 
+  describe('a stored read-aloud speed', () => {
+    const rehydrateWithSpeed = async (readAloudSpeed: unknown) => {
+      await AsyncStorage.setItem(
+        'app-settings',
+        JSON.stringify({ state: { readAloudSpeed }, version: 0 })
+      );
+      await useSettingsStore.persist.rehydrate();
+      return useSettingsStore.getState().readAloudSpeed;
+    };
+
+    it('comes back as 1.5 when it was above the maximum', async () => {
+      expect(await rehydrateWithSpeed(2)).toBe(1.5);
+    });
+
+    it('snaps to the nearest speed on offer', async () => {
+      expect(await rehydrateWithSpeed(1.1)).toBe(1);
+      expect(await rehydrateWithSpeed(0.2)).toBe(0.75);
+    });
+
+    it('falls back to normal speed when it is not a number', async () => {
+      expect(await rehydrateWithSpeed('fast')).toBe(1);
+    });
+
+    it('keeps a speed on offer', async () => {
+      expect(await rehydrateWithSpeed(1.25)).toBe(1.25);
+    });
+  });
+
   it('persists the read-aloud choices', async () => {
-    useSettingsStore.getState().setReadAloudSpeed(2);
+    useSettingsStore.getState().setReadAloudSpeed(1.5);
     useSettingsStore.getState().setReadAloudQuality('best');
     const stored = JSON.parse(
       (await AsyncStorage.getItem('app-settings')) ?? '{}'
     );
-    expect(stored.state.readAloudSpeed).toBe(2);
+    expect(stored.state.readAloudSpeed).toBe(1.5);
     expect(stored.state.readAloudQuality).toBe('best');
   });
 
