@@ -1,7 +1,11 @@
 import {
   MAX_VOICE_CLIP_SECONDS,
   MIN_VOICE_CLIP_SECONDS,
+  VOICE_CLIP_FRAME_SECONDS,
   VOICE_CLIP_MIN_RMS,
+  VOICE_CLIP_MIN_SPEECH_FRAMES,
+  VOICE_CLIP_PADDING_SECONDS,
+  VOICE_CLIP_SPEECH_SHARE_OF_PEAK,
   VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
 
@@ -65,6 +69,44 @@ export const resampleLinear = (
   return resampled;
 };
 
+const FRAME_SAMPLES = Math.round(VOICE_CLIP_FRAME_SECONDS * VOICE_SAMPLE_RATE);
+const PADDING_SAMPLES = Math.round(
+  VOICE_CLIP_PADDING_SECONDS * VOICE_SAMPLE_RATE
+);
+
+const frameLoudness = (samples: Float32Array): number[] =>
+  Array.from({ length: Math.ceil(samples.length / FRAME_SAMPLES) }, (_, i) =>
+    rmsOf(samples.subarray(i * FRAME_SAMPLES, (i + 1) * FRAME_SAMPLES))
+  );
+
+const firstSpeechRun = (voiced: boolean[]): number => {
+  let run = 0;
+  for (let i = 0; i < voiced.length; i += 1) {
+    run = voiced[i] ? run + 1 : 0;
+    if (run === VOICE_CLIP_MIN_SPEECH_FRAMES) return i - run + 1;
+  }
+  return -1;
+};
+
+export const trimSilence = (samples: Float32Array): Float32Array => {
+  const loudness = frameLoudness(samples);
+  const peak = loudness.reduce((loudest, level) => Math.max(loudest, level), 0);
+  const threshold = Math.max(
+    VOICE_CLIP_MIN_RMS,
+    peak * VOICE_CLIP_SPEECH_SHARE_OF_PEAK
+  );
+  const voiced = loudness.map((level) => level >= threshold);
+  const firstFrame = firstSpeechRun(voiced);
+  if (firstFrame < 0) return samples;
+  const lastFrame = voiced.length - 1 - firstSpeechRun([...voiced].reverse());
+  const start = Math.max(0, firstFrame * FRAME_SAMPLES - PADDING_SAMPLES);
+  const end = Math.min(
+    samples.length,
+    (lastFrame + 1) * FRAME_SAMPLES + PADDING_SAMPLES
+  );
+  return samples.slice(start, end);
+};
+
 export const prepareVoiceClip = ({
   channels,
   sampleRate,
@@ -75,10 +117,12 @@ export const prepareVoiceClip = ({
     VOICE_SAMPLE_RATE
   );
   if (mono.length === 0) throw new VoiceClipError(VOICE_CLIP_EMPTY_MESSAGE);
-  if (clipSeconds(mono) < MIN_VOICE_CLIP_SECONDS) {
+  const kept = trimSilence(
+    trimSilence(mono).slice(0, MAX_VOICE_CLIP_SECONDS * VOICE_SAMPLE_RATE)
+  );
+  if (clipSeconds(kept) < MIN_VOICE_CLIP_SECONDS) {
     throw new VoiceClipError(VOICE_CLIP_TOO_SHORT_MESSAGE);
   }
-  const kept = mono.slice(0, MAX_VOICE_CLIP_SECONDS * VOICE_SAMPLE_RATE);
   if (rmsOf(kept) < VOICE_CLIP_MIN_RMS) {
     throw new VoiceClipError(VOICE_CLIP_SILENT_MESSAGE);
   }

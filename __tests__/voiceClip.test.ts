@@ -3,6 +3,7 @@ import {
   downmixToMono,
   prepareVoiceClip,
   resampleLinear,
+  trimSilence,
   VOICE_CLIP_EMPTY_MESSAGE,
   VOICE_CLIP_SILENT_MESSAGE,
   VOICE_CLIP_TOO_SHORT_MESSAGE,
@@ -10,6 +11,55 @@ import {
 
 const tone = (seconds: number, rate: number, value = 0.5) =>
   new Float32Array(Math.round(seconds * rate)).fill(value);
+
+const RATE = 24_000;
+const PADDING_SECONDS = 0.15;
+
+const joined = (...parts: Float32Array[]) => {
+  const all = new Float32Array(parts.reduce((sum, p) => sum + p.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    all.set(part, offset);
+    offset += part.length;
+  }
+  return all;
+};
+
+describe('trimSilence', () => {
+  it('cuts silence at both ends and keeps a little padding around the speech', () => {
+    const clip = joined(tone(2, RATE, 0), tone(3, RATE, 0.3), tone(1, RATE, 0));
+    expect(clipSeconds(trimSilence(clip))).toBeCloseTo(
+      3 + 2 * PADDING_SECONDS,
+      2
+    );
+  });
+
+  it('treats a background hum far below the voice as silence', () => {
+    const clip = joined(
+      tone(1, RATE, 0.01),
+      tone(3, RATE, 0.3),
+      tone(1, RATE, 0.01)
+    );
+    expect(clipSeconds(trimSilence(clip))).toBeCloseTo(
+      3 + 2 * PADDING_SECONDS,
+      2
+    );
+  });
+
+  it('does not start the clip at a click before the speech', () => {
+    const clip = joined(
+      tone(0.02, RATE, 0.9),
+      tone(1, RATE, 0),
+      tone(3, RATE, 0.3)
+    );
+    expect(clipSeconds(trimSilence(clip))).toBeCloseTo(3 + PADDING_SECONDS, 2);
+  });
+
+  it('leaves a clip with no clear speech as it is', () => {
+    const clip = tone(3, RATE, 0.001);
+    expect(trimSilence(clip)).toBe(clip);
+  });
+});
 
 describe('downmixToMono', () => {
   it('averages the channels sample by sample', () => {
@@ -47,6 +97,24 @@ describe('resampleLinear', () => {
 });
 
 describe('prepareVoiceClip', () => {
+  it('trims the silence before keeping the first 20 seconds', () => {
+    const clip = prepareVoiceClip({
+      channels: [joined(tone(5, RATE, 0), tone(25, RATE, 0.3))],
+      sampleRate: RATE,
+    });
+    expect(clipSeconds(clip)).toBe(20);
+    expect(clip[Math.round(PADDING_SECONDS * RATE)]).toBeCloseTo(0.3, 5);
+  });
+
+  it('measures the length after trimming the silence', () => {
+    expect(() =>
+      prepareVoiceClip({
+        channels: [joined(tone(3, RATE, 0), tone(0.5, RATE, 0.3))],
+        sampleRate: RATE,
+      })
+    ).toThrow(VOICE_CLIP_TOO_SHORT_MESSAGE);
+  });
+
   it('turns stereo 48 kHz audio into mono 24 kHz', () => {
     const clip = prepareVoiceClip({
       channels: [tone(3, 48_000, 0.2), tone(3, 48_000, 0.4)],

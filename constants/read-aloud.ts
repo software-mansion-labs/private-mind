@@ -130,6 +130,11 @@ export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
   pt: 'Esta manhã acordei cedo, preparei um café bem forte e olhei pela janela para a rua tranquila. Depois fiz uma longa caminhada junto ao rio e fiquei contente com tudo o que o dia ia trazer.',
 };
 
+export const VOICE_CLIP_FRAME_SECONDS = 0.02;
+export const VOICE_CLIP_PADDING_SECONDS = 0.15;
+export const VOICE_CLIP_SPEECH_SHARE_OF_PEAK = 0.1;
+export const VOICE_CLIP_MIN_SPEECH_FRAMES = 3;
+
 export const STREAMING_MAX_REAL_TIME_FACTOR = 0.8;
 export const READ_ALOUD_MAX_REAL_TIME_FACTOR = 1.5;
 export const SPEED_PREVIOUS_READING_WEIGHT = 0.5;
