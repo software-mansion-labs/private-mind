@@ -124,7 +124,8 @@ jest.mock('../store/customVoiceStore', () => {
     useCustomVoiceStore: create(() => ({
       phase: 'idle',
       downloadProgress: 0,
-      transcribe: jest.fn(),
+      checkReading: jest.fn(),
+      transcribeFile: jest.fn(),
       create: jest.fn(),
       cancel: jest.fn(),
     })),
@@ -149,7 +150,7 @@ const pickFile = async () => {
   );
   fireEvent.press(screen.getByText('Choose audio file'));
   await screen.findByLabelText('Sample: voice.m4a · 2 s');
-  await waitFor(() => expect(store().transcribe).toHaveBeenCalled());
+  await waitFor(() => expect(store().transcribeFile).toHaveBeenCalled());
   await act(async () => {});
 };
 
@@ -191,7 +192,8 @@ beforeEach(() => {
   useReadAloudVoicesLanguageStore.setState({ language: 'en' });
   setStore({
     phase: 'idle',
-    transcribe: jest.fn(async () => ENGLISH_AS_HEARD),
+    checkReading: jest.fn(async () => true),
+    transcribeFile: jest.fn(async () => ENGLISH_AS_HEARD),
     create: jest.fn(),
     cancel: jest.fn(),
   });
@@ -285,14 +287,16 @@ describe('the custom voice screen', () => {
     render(<ReadAloudCustomVoiceScreen />);
     await pickFile();
     fireEvent.changeText(transcriptField(), 'Hello there.');
-    (store().transcribe as jest.Mock).mockResolvedValueOnce('Guten Morgen.');
+    (store().transcribeFile as jest.Mock).mockResolvedValueOnce(
+      'Guten Morgen.'
+    );
     chooseLanguage('de');
     expect(mockRecorder.abort).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Sample: voice.m4a · 2 s')).toBeTruthy();
     await waitFor(() =>
       expect(transcriptField().props.value).toBe('Guten Morgen.')
     );
-    expect(store().transcribe).toHaveBeenLastCalledWith(
+    expect(store().transcribeFile).toHaveBeenLastCalledWith(
       expect.any(Float32Array),
       'de'
     );
@@ -469,37 +473,53 @@ describe('the custom voice screen', () => {
     );
   });
 
-  it('checks a recording in its language', async () => {
+  it('checks a recording against the sentence in its language', async () => {
     render(<ReadAloudCustomVoiceScreen />);
     recordSeconds(8);
     await waitFor(() =>
-      expect(store().transcribe).toHaveBeenCalledWith(
+      expect(store().checkReading).toHaveBeenCalledWith(
         expect.any(Float32Array),
-        'en'
+        'en',
+        CUSTOM_VOICE_SENTENCES.en
       )
     );
   });
 
-  it('keeps the written sentence when the recording matches it closely', async () => {
+  it('keeps Create disabled until the recording has been checked', async () => {
+    let finish: (accepted: boolean) => void = () => {};
     setStore({
-      transcribe: jest.fn(async () =>
-        ENGLISH_AS_HEARD.replace('hot cup', 'hot mug')
+      checkReading: jest.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finish = resolve;
+          })
       ),
     });
     render(<ReadAloudCustomVoiceScreen />);
-    expect(await createFromRecording()).toBe(CUSTOM_VOICE_SENTENCES.en);
+    recordSeconds(8);
+    fireEvent.changeText(screen.getByLabelText('Name of the voice'), 'Mine');
+    fireEvent.press(screen.getByTestId('consent'));
+    fireEvent.press(screen.getByText('Create voice'));
+    expect(store().create).not.toHaveBeenCalled();
+    await act(async () => finish(true));
+    fireEvent.press(screen.getByText('Create voice'));
+    expect(store().create).toHaveBeenCalledWith(
+      expect.objectContaining({ transcript: CUSTOM_VOICE_SENTENCES.en })
+    );
   });
 
-  it('uses what Whisper heard when the recording differs from the sentence', async () => {
-    const heard = 'Every morning I open the window. Then I sit at the table.';
-    setStore({ transcribe: jest.fn(async () => heard) });
+  it('drops a recording that did not match the sentence and offers the recorder again', async () => {
+    setStore({ checkReading: jest.fn(async () => false) });
     render(<ReadAloudCustomVoiceScreen />);
-    expect(await createFromRecording()).toBe(heard);
+    recordSeconds(8);
+    await waitFor(() => expect(screen.queryByLabelText(/^Sample:/)).toBeNull());
+    expect(recordButton()).toBeTruthy();
+    expect(store().create).not.toHaveBeenCalled();
   });
 
   it('fills the file transcript with what Whisper heard and lets it be edited', async () => {
     setStore({
-      transcribe: jest.fn(async () => 'Good morning, everyone.'),
+      transcribeFile: jest.fn(async () => 'Good morning, everyone.'),
       create: jest.fn(async () => null),
     });
     render(<ReadAloudCustomVoiceScreen />);
@@ -512,8 +532,8 @@ describe('the custom voice screen', () => {
     );
   });
 
-  it('drops a sample that could not be understood and offers the recorder again', async () => {
-    setStore({ transcribe: jest.fn(async () => null) });
+  it('drops a recording that could not be understood and offers the recorder again', async () => {
+    setStore({ checkReading: jest.fn(async () => false) });
     render(<ReadAloudCustomVoiceScreen />);
     recordSeconds(8);
     await waitFor(() => expect(screen.queryByLabelText(/^Sample:/)).toBeNull());
@@ -521,8 +541,8 @@ describe('the custom voice screen', () => {
     expect(store().create).not.toHaveBeenCalled();
   });
 
-  it('drops a file that could not be understood', async () => {
-    setStore({ transcribe: jest.fn(async () => null) });
+  it('drops a file that could not be transcribed reliably', async () => {
+    setStore({ transcribeFile: jest.fn(async () => null) });
     render(<ReadAloudCustomVoiceScreen />);
     (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValue({
       canceled: false,
@@ -532,7 +552,7 @@ describe('the custom voice screen', () => {
       new Float32Array(48_000)
     );
     fireEvent.press(screen.getByText('Choose audio file'));
-    await waitFor(() => expect(store().transcribe).toHaveBeenCalled());
+    await waitFor(() => expect(store().transcribeFile).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByLabelText(/^Sample:/)).toBeNull());
     expect(screen.queryByLabelText('What is said in the audio')).toBeNull();
   });
@@ -560,7 +580,7 @@ describe('the custom voice screen', () => {
     it('creates from a recording with the written sentence, unchecked', async () => {
       render(<ReadAloudCustomVoiceScreen />);
       expect(await createFromRecording()).toBe(CUSTOM_VOICE_SENTENCES.en);
-      expect(store().transcribe).not.toHaveBeenCalled();
+      expect(store().checkReading).not.toHaveBeenCalled();
     });
 
     it('leaves the file transcript for the owner to type', async () => {
@@ -575,7 +595,7 @@ describe('the custom voice screen', () => {
       fireEvent.press(screen.getByText('Choose audio file'));
       await screen.findByLabelText('Sample: voice.m4a · 2 s');
       expect(transcriptField().props.value).toBe('');
-      expect(store().transcribe).not.toHaveBeenCalled();
+      expect(store().transcribeFile).not.toHaveBeenCalled();
     });
   });
 });

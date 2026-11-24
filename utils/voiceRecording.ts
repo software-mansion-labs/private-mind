@@ -1,7 +1,7 @@
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
 import type { OnAudioReadyEventType } from 'react-native-audio-api/lib/typescript/events/types';
 import { useSTTStore } from '../store/sttStore';
-import { prepareVoiceClip, VoiceClipError } from './voiceClip';
+import { prepareRecordedClip, VoiceClipError } from './voiceClip';
 import {
   MAX_VOICE_CLIP_SECONDS,
   VOICE_RECORDING_BUFFER_SAMPLES,
@@ -141,7 +141,7 @@ export const createVoiceRecording = ({
 
   const stop = async () => {
     await halt();
-    return prepareVoiceClip({
+    return prepareRecordedClip({
       channels: [concatenated(chunks, total)],
       sampleRate,
     });

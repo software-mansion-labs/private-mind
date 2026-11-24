@@ -32,10 +32,7 @@ import { useReadAloudVoicesLanguageStore } from '../../store/readAloudVoicesLang
 import { clipSeconds } from '../../utils/voiceClip';
 import { decodePickedVoiceFile } from '../../utils/decodeVoiceFile';
 import { customVoiceTranscriptIssue } from '../../utils/customVoiceFormat';
-import {
-  recordingTranscript,
-  whisperLanguageFor,
-} from '../../utils/voiceTranscript';
+import { whisperLanguageFor } from '../../utils/voiceTranscript';
 import {
   customVoiceKey,
   readAloudLanguageLabel,
@@ -62,7 +59,7 @@ interface Clip {
   samples: Float32Array;
   origin: ClipOrigin;
   label: string;
-  heard: string | null;
+  checked: boolean;
 }
 
 const RECORD_BUTTON_SIZE = 56;
@@ -119,7 +116,8 @@ export default function ReadAloudCustomVoiceScreen() {
     (state) => state.downloadProgress
   );
   const createVoice = useCustomVoiceStore((state) => state.create);
-  const transcribeClip = useCustomVoiceStore((state) => state.transcribe);
+  const checkReading = useCustomVoiceStore((state) => state.checkReading);
+  const transcribeFile = useCustomVoiceStore((state) => state.transcribeFile);
   const cancelCreation = useCustomVoiceStore((state) => state.cancel);
   const setReadAloudVoice = useSettingsStore(
     (state) => state.setReadAloudVoice
@@ -138,24 +136,37 @@ export default function ReadAloudCustomVoiceScreen() {
     };
   }, [cancelCreation]);
 
+  const settle = useCallback((sample: Clip, accepted: boolean) => {
+    if (!mounted.current) return;
+    setClip((current) => {
+      if (current?.samples !== sample.samples) return current;
+      if (!accepted) return null;
+      return { ...sample, checked: true };
+    });
+  }, []);
+
   const listenTo = useCallback(
     async (sample: Clip, sampleLanguage: ReverbLanguage) => {
       const whisperLanguage = whisperLanguageFor(sampleLanguage);
-      if (!whisperLanguage) return;
-      const heard = await transcribeClip(sample.samples, whisperLanguage);
-      if (!mounted.current) return;
-      const isSameSample = (current: Clip | null) =>
-        current?.samples === sample.samples;
-      if (heard === null) {
-        setClip((current) => (isSameSample(current) ? null : current));
+      if (!whisperLanguage) {
+        settle(sample, true);
         return;
       }
-      if (sample.origin === 'file') setFileTranscript(heard);
-      setClip((current) =>
-        isSameSample(current) ? { ...sample, heard } : current
-      );
+      if (sample.origin === 'recording') {
+        const sentence = CUSTOM_VOICE_SENTENCES[sampleLanguage];
+        const accepted = await checkReading(
+          sample.samples,
+          whisperLanguage,
+          sentence
+        );
+        settle(sample, accepted);
+        return;
+      }
+      const heard = await transcribeFile(sample.samples, whisperLanguage);
+      if (heard !== null && mounted.current) setFileTranscript(heard);
+      settle(sample, heard !== null);
     },
-    [transcribeClip]
+    [checkReading, settle, transcribeFile]
   );
 
   const handleRecordedClip = useCallback(
@@ -164,7 +175,7 @@ export default function ReadAloudCustomVoiceScreen() {
         samples,
         origin: 'recording',
         label: 'Recording',
-        heard: null,
+        checked: false,
       };
       setClip(sample);
       listenTo(sample, language);
@@ -198,7 +209,11 @@ export default function ReadAloudCustomVoiceScreen() {
       setLanguage(next);
       setFileTranscript('');
       if (clip?.origin === 'recording') setClip(null);
-      if (clip?.origin === 'file') listenTo(clip, next);
+      if (clip?.origin === 'file') {
+        const unchecked = { ...clip, checked: false };
+        setClip(unchecked);
+        listenTo(unchecked, next);
+      }
     },
     [abortRecording, clip, language, listenTo]
   );
@@ -216,7 +231,7 @@ export default function ReadAloudCustomVoiceScreen() {
         samples: await decodePickedVoiceFile(asset.uri),
         origin: 'file',
         label: asset.name,
-        heard: null,
+        checked: false,
       };
       setClip(sample);
       listenTo(sample, language);
@@ -239,13 +254,13 @@ export default function ReadAloudCustomVoiceScreen() {
 
   const transcript =
     clip?.origin === 'recording'
-      ? recordingTranscript(CUSTOM_VOICE_SENTENCES[language], clip.heard)
+      ? CUSTOM_VOICE_SENTENCES[language]
       : fileTranscript.trim();
   const transcriptIssue =
     clip === null ? null : customVoiceTranscriptIssue(transcript);
   const trimmedName = name.trim();
   const canCreate =
-    !busy && !!clip && !transcriptIssue && !!trimmedName && consent;
+    !busy && !!clip?.checked && !transcriptIssue && !!trimmedName && consent;
 
   const handleCreate = useCallback(async () => {
     if (!clip) return;

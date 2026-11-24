@@ -5,14 +5,35 @@ import {
   VOICE_FILE_TOO_LARGE_MESSAGE,
 } from '../utils/decodeVoiceFile';
 import { existingFiles, fileSizes } from '../__mocks__/expo-file-system';
+import { clipSeconds } from '../utils/voiceClip';
 import { VOICE_FILE_MAX_BYTES } from '../constants/read-aloud';
+
+const PAUSE_SECONDS = 0.5;
+const PADDING_SECONDS = 0.15;
+const PHRASE_SECONDS = 4;
+
+const readingOf = (seconds: number, rate: number, level: number) => {
+  const pause = Math.round(PAUSE_SECONDS * rate);
+  const samples = new Float32Array(Math.round(seconds * rate) + 2 * pause);
+  for (let start = pause; start < samples.length - pause;) {
+    const end = Math.min(
+      start + Math.round(PHRASE_SECONDS * rate),
+      samples.length - pause
+    );
+    samples.fill(level, start, end);
+    start = end + pause;
+  }
+  return samples;
+};
 
 const buffer = (channels: number, seconds: number, rate: number) => ({
   numberOfChannels: channels,
   sampleRate: rate,
   getChannelData: (index: number) =>
-    new Float32Array(Math.round(seconds * rate)).fill(index === 0 ? 0.2 : 0.6),
+    readingOf(seconds, rate, index === 0 ? 0.2 : 0.6),
 });
+
+const keptSeconds = (seconds: number) => seconds + 2 * PADDING_SECONDS;
 
 describe('decodeVoiceFile', () => {
   it('asks the decoder for 24 kHz and downmixes the channels', async () => {
@@ -23,21 +44,22 @@ describe('decodeVoiceFile', () => {
       'file:///cache/voice.m4a',
       24_000
     );
-    expect(clip).toHaveLength(96_000);
-    expect(clip[10]).toBeCloseTo(0.4, 5);
+    expect(clipSeconds(clip)).toBeCloseTo(keptSeconds(4), 5);
+    expect(clip[Math.round(PADDING_SECONDS * 24_000) + 10]).toBeCloseTo(0.4, 5);
   });
 
   it('resamples when the decoder ignored the requested rate', async () => {
     (decodeAudioData as jest.Mock).mockResolvedValue(buffer(1, 4, 44_100));
-    expect(await decodeVoiceFile('file:///cache/voice.mp3')).toHaveLength(
-      96_000
-    );
+    const clip = await decodeVoiceFile('file:///cache/voice.mp3');
+    expect(clipSeconds(clip)).toBeCloseTo(keptSeconds(4), 2);
   });
 
-  it('trims a long file to twenty seconds', async () => {
+  it('cuts a long file at the last pause within twenty seconds', async () => {
     (decodeAudioData as jest.Mock).mockResolvedValue(buffer(1, 90, 24_000));
-    expect(await decodeVoiceFile('file:///cache/long.wav')).toHaveLength(
-      480_000
+    const clip = await decodeVoiceFile('file:///cache/long.wav');
+    expect(clipSeconds(clip)).toBeCloseTo(
+      keptSeconds(4 * PHRASE_SECONDS + 3 * PAUSE_SECONDS),
+      5
     );
   });
 
@@ -60,9 +82,8 @@ describe('decodeVoiceFile', () => {
   it('accepts a file exactly at the size cap', async () => {
     fileSizes.set('file:///cache/edge.wav', VOICE_FILE_MAX_BYTES);
     (decodeAudioData as jest.Mock).mockResolvedValue(buffer(1, 2, 24_000));
-    expect(await decodeVoiceFile('file:///cache/edge.wav')).toHaveLength(
-      48_000
-    );
+    const clip = await decodeVoiceFile('file:///cache/edge.wav');
+    expect(clipSeconds(clip)).toBeCloseTo(keptSeconds(2), 5);
   });
 
   describe('decodePickedVoiceFile', () => {

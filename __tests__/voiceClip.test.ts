@@ -1,19 +1,25 @@
 import {
   clipSeconds,
   downmixToMono,
-  prepareVoiceClip,
+  prepareFileClip,
+  prepareRecordedClip,
   resampleLinear,
-  trimSilence,
+  splitAtPause,
   VOICE_CLIP_EMPTY_MESSAGE,
   VOICE_CLIP_SILENT_MESSAGE,
   VOICE_CLIP_TOO_SHORT_MESSAGE,
+  VOICE_FILE_NO_PAUSE_MESSAGE,
+  VOICE_RECORDING_CUT_MESSAGE,
 } from '../utils/voiceClip';
-
-const tone = (seconds: number, rate: number, value = 0.5) =>
-  new Float32Array(Math.round(seconds * rate)).fill(value);
 
 const RATE = 24_000;
 const PADDING_SECONDS = 0.15;
+const SPEECH = 0.3;
+
+const tone = (seconds: number, rate: number, value = 0.5) =>
+  new Float32Array(Math.round(seconds * rate)).fill(value);
+const silence = (seconds: number, rate = RATE) => tone(seconds, rate, 0);
+const speech = (seconds: number, rate = RATE) => tone(seconds, rate, SPEECH);
 
 const joined = (...parts: Float32Array[]) => {
   const all = new Float32Array(parts.reduce((sum, p) => sum + p.length, 0));
@@ -25,39 +31,214 @@ const joined = (...parts: Float32Array[]) => {
   return all;
 };
 
-describe('trimSilence', () => {
+const audio = (...parts: Float32Array[]) => ({
+  channels: [joined(...parts)],
+  sampleRate: RATE,
+});
+
+const spoken = (seconds: number, rate = RATE) =>
+  joined(silence(0.5, rate), tone(seconds, rate, SPEECH), silence(0.5, rate));
+
+const phrases = (count: number, seconds: number, pause: number) =>
+  Array.from({ length: count }, () => [speech(seconds), silence(pause)]).flat();
+
+const endsInSilence = (clip: Float32Array) =>
+  clip[0] === 0 && clip[clip.length - 1] === 0;
+
+const bothPreparations = [
+  ['a recording', prepareRecordedClip],
+  ['a file', prepareFileClip],
+] as const;
+
+describe.each(bothPreparations)('trimming %s', (_, prepare) => {
   it('cuts silence at both ends and keeps a little padding around the speech', () => {
-    const clip = joined(tone(2, RATE, 0), tone(3, RATE, 0.3), tone(1, RATE, 0));
-    expect(clipSeconds(trimSilence(clip))).toBeCloseTo(
-      3 + 2 * PADDING_SECONDS,
-      2
-    );
+    const clip = prepare(audio(silence(2), speech(3), silence(1)));
+    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
+    expect(endsInSilence(clip)).toBe(true);
   });
 
   it('treats a background hum far below the voice as silence', () => {
-    const clip = joined(
-      tone(1, RATE, 0.01),
-      tone(3, RATE, 0.3),
-      tone(1, RATE, 0.01)
+    const clip = prepare(
+      audio(tone(1, RATE, 0.01), speech(3), tone(1, RATE, 0.01))
     );
-    expect(clipSeconds(trimSilence(clip))).toBeCloseTo(
-      3 + 2 * PADDING_SECONDS,
-      2
-    );
+    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
   });
 
   it('does not start the clip at a click before the speech', () => {
-    const clip = joined(
-      tone(0.02, RATE, 0.9),
-      tone(1, RATE, 0),
-      tone(3, RATE, 0.3)
+    const clip = prepare(
+      audio(tone(0.02, RATE, 0.9), silence(1), speech(3), silence(1))
     );
-    expect(clipSeconds(trimSilence(clip))).toBeCloseTo(3 + PADDING_SECONDS, 2);
+    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
   });
 
-  it('leaves a clip with no clear speech as it is', () => {
-    const clip = tone(3, RATE, 0.001);
-    expect(trimSilence(clip)).toBe(clip);
+  it('keeps a short dip inside a word as part of the speech', () => {
+    const clip = prepare(
+      audio(silence(1), speech(2), silence(0.1), speech(2), silence(1))
+    );
+    expect(clipSeconds(clip)).toBeCloseTo(4.1 + 2 * PADDING_SECONDS, 2);
+  });
+
+  it('rejects speech that runs past twenty seconds without a pause', () => {
+    expect(() => prepare(audio(silence(1), speech(25), silence(1)))).toThrow();
+  });
+
+  it('measures the length after trimming the silence', () => {
+    expect(() => prepare(audio(silence(3), speech(0.5), silence(1)))).toThrow(
+      VOICE_CLIP_TOO_SHORT_MESSAGE
+    );
+  });
+
+  it('turns stereo 48 kHz audio into mono 24 kHz', () => {
+    const clip = prepare({
+      channels: [
+        joined(
+          silence(0.5, 48_000),
+          tone(3, 48_000, 0.2),
+          silence(0.5, 48_000)
+        ),
+        joined(
+          silence(0.5, 48_000),
+          tone(3, 48_000, 0.4),
+          silence(0.5, 48_000)
+        ),
+      ],
+      sampleRate: 48_000,
+    });
+    expect(clip).toHaveLength(Math.round((3 + 2 * PADDING_SECONDS) * RATE));
+    expect(clip[Math.round(PADDING_SECONDS * RATE) + 100]).toBeCloseTo(0.3, 5);
+  });
+
+  it('accepts exactly one second', () => {
+    const clip = prepare({ channels: [spoken(0.7)], sampleRate: RATE });
+    expect(clipSeconds(clip)).toBe(1);
+  });
+
+  it('rejects audio shorter than one second', () => {
+    expect(() =>
+      prepare({ channels: [spoken(0.6)], sampleRate: RATE })
+    ).toThrow(VOICE_CLIP_TOO_SHORT_MESSAGE);
+  });
+
+  it('measures the length after resampling, not before', () => {
+    expect(() =>
+      prepare({ channels: [spoken(0.6, 48_000)], sampleRate: 48_000 })
+    ).toThrow(VOICE_CLIP_TOO_SHORT_MESSAGE);
+  });
+
+  it('rejects audio with no samples', () => {
+    expect(() => prepare({ channels: [], sampleRate: RATE })).toThrow(
+      VOICE_CLIP_EMPTY_MESSAGE
+    );
+  });
+
+  it('rejects a silent clip', () => {
+    expect(() => prepare(audio(silence(3)))).toThrow(VOICE_CLIP_SILENT_MESSAGE);
+  });
+
+  it('rejects a clip that is only faint noise', () => {
+    expect(() => prepare(audio(tone(3, RATE, 0.001)))).toThrow(
+      VOICE_CLIP_SILENT_MESSAGE
+    );
+  });
+
+  it('accepts quiet but real speech levels', () => {
+    const clip = prepare(audio(silence(1), tone(3, RATE, 0.02), silence(1)));
+    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
+  });
+});
+
+describe('prepareRecordedClip', () => {
+  it('rejects a recording stopped in the middle of a word', () => {
+    expect(() => prepareRecordedClip(audio(silence(1), speech(3)))).toThrow(
+      VOICE_RECORDING_CUT_MESSAGE
+    );
+  });
+
+  it('rejects a recording stopped before a pause long enough to cut at', () => {
+    expect(() =>
+      prepareRecordedClip(audio(silence(1), speech(3), silence(0.1)))
+    ).toThrow(VOICE_RECORDING_CUT_MESSAGE);
+  });
+
+  it('rejects a recording that starts in the middle of a word', () => {
+    expect(() => prepareRecordedClip(audio(speech(3), silence(1)))).toThrow(
+      VOICE_RECORDING_CUT_MESSAGE
+    );
+  });
+
+  it('rejects a recording whose reading does not fit in twenty seconds', () => {
+    expect(() =>
+      prepareRecordedClip(audio(silence(1), ...phrases(6, 4, 0.5)))
+    ).toThrow(VOICE_RECORDING_CUT_MESSAGE);
+  });
+
+  it('keeps a reading followed by a long silence', () => {
+    const clip = prepareRecordedClip(
+      audio(silence(1), speech(10), silence(15))
+    );
+    expect(clipSeconds(clip)).toBeCloseTo(10 + 2 * PADDING_SECONDS, 2);
+  });
+});
+
+describe('prepareFileClip', () => {
+  it('cuts a file that runs past twenty seconds at the last pause before the limit', () => {
+    const clip = prepareFileClip(audio(silence(1), ...phrases(7, 4, 0.5)));
+    expect(clipSeconds(clip)).toBeCloseTo(
+      4 * 4 + 3 * 0.5 + 2 * PADDING_SECONDS,
+      2
+    );
+    expect(endsInSilence(clip)).toBe(true);
+  });
+
+  it('drops a word cut in half at the end of the file', () => {
+    const clip = prepareFileClip(
+      audio(silence(1), speech(3), silence(0.5), speech(2))
+    );
+    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
+    expect(endsInSilence(clip)).toBe(true);
+  });
+
+  it('drops a word cut in half at the start of the file', () => {
+    const clip = prepareFileClip(
+      audio(speech(2), silence(0.5), speech(3), silence(1))
+    );
+    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
+    expect(endsInSilence(clip)).toBe(true);
+  });
+
+  it('rejects a file with no pause to cut at', () => {
+    expect(() =>
+      prepareFileClip(audio(silence(1), speech(2), silence(0.1), speech(2)))
+    ).toThrow(VOICE_FILE_NO_PAUSE_MESSAGE);
+    expect(() =>
+      prepareFileClip(audio(silence(1), speech(25), silence(1)))
+    ).toThrow(VOICE_FILE_NO_PAUSE_MESSAGE);
+  });
+});
+
+describe('splitAtPause', () => {
+  it('splits in the pause nearest the middle of the clip', () => {
+    const clip = joined(
+      silence(0.5),
+      speech(3),
+      silence(0.5),
+      speech(2),
+      silence(0.5),
+      speech(2),
+      silence(0.5)
+    );
+    const [first, second] = splitAtPause(clip)!;
+    expect(clipSeconds(first)).toBeCloseTo(3.75, 2);
+    expect(first.length + second.length).toBe(clip.length);
+    expect(first[first.length - 1]).toBe(0);
+    expect(second[0]).toBe(0);
+  });
+
+  it('finds nothing to split in one unbroken phrase', () => {
+    expect(splitAtPause(spoken(4))).toBeNull();
+    expect(
+      splitAtPause(joined(silence(0.5), speech(2), silence(0.1), speech(2)))
+    ).toBeNull();
   });
 });
 
@@ -93,92 +274,5 @@ describe('resampleLinear', () => {
   it('returns the same samples when the rate already matches', () => {
     const samples = Float32Array.from([1, 2, 3]);
     expect(resampleLinear(samples, 24_000, 24_000)).toBe(samples);
-  });
-});
-
-describe('prepareVoiceClip', () => {
-  it('trims the silence before keeping the first 20 seconds', () => {
-    const clip = prepareVoiceClip({
-      channels: [joined(tone(5, RATE, 0), tone(25, RATE, 0.3))],
-      sampleRate: RATE,
-    });
-    expect(clipSeconds(clip)).toBe(20);
-    expect(clip[Math.round(PADDING_SECONDS * RATE)]).toBeCloseTo(0.3, 5);
-  });
-
-  it('measures the length after trimming the silence', () => {
-    expect(() =>
-      prepareVoiceClip({
-        channels: [joined(tone(3, RATE, 0), tone(0.5, RATE, 0.3))],
-        sampleRate: RATE,
-      })
-    ).toThrow(VOICE_CLIP_TOO_SHORT_MESSAGE);
-  });
-
-  it('turns stereo 48 kHz audio into mono 24 kHz', () => {
-    const clip = prepareVoiceClip({
-      channels: [tone(3, 48_000, 0.2), tone(3, 48_000, 0.4)],
-      sampleRate: 48_000,
-    });
-    expect(clip).toHaveLength(72_000);
-    expect(clip[100]).toBeCloseTo(0.3, 5);
-  });
-
-  it('keeps only the first 20 seconds', () => {
-    const clip = prepareVoiceClip({
-      channels: [tone(35, 24_000)],
-      sampleRate: 24_000,
-    });
-    expect(clipSeconds(clip)).toBe(20);
-  });
-
-  it('accepts exactly one second', () => {
-    const clip = prepareVoiceClip({
-      channels: [tone(1, 24_000)],
-      sampleRate: 24_000,
-    });
-    expect(clipSeconds(clip)).toBe(1);
-  });
-
-  it('rejects audio shorter than one second', () => {
-    expect(() =>
-      prepareVoiceClip({ channels: [tone(0.9, 24_000)], sampleRate: 24_000 })
-    ).toThrow(VOICE_CLIP_TOO_SHORT_MESSAGE);
-  });
-
-  it('measures the length after resampling, not before', () => {
-    expect(() =>
-      prepareVoiceClip({ channels: [tone(0.9, 48_000)], sampleRate: 48_000 })
-    ).toThrow(VOICE_CLIP_TOO_SHORT_MESSAGE);
-  });
-
-  it('rejects audio with no samples', () => {
-    expect(() =>
-      prepareVoiceClip({ channels: [], sampleRate: 24_000 })
-    ).toThrow(VOICE_CLIP_EMPTY_MESSAGE);
-  });
-
-  it('rejects a silent clip', () => {
-    expect(() =>
-      prepareVoiceClip({ channels: [tone(3, 24_000, 0)], sampleRate: 24_000 })
-    ).toThrow(VOICE_CLIP_SILENT_MESSAGE);
-  });
-
-  it('rejects a clip that is only faint noise', () => {
-    expect(() =>
-      prepareVoiceClip({
-        channels: [tone(3, 24_000, 0.001)],
-        sampleRate: 24_000,
-      })
-    ).toThrow(VOICE_CLIP_SILENT_MESSAGE);
-  });
-
-  it('accepts quiet but real speech levels', () => {
-    expect(
-      prepareVoiceClip({
-        channels: [tone(3, 24_000, 0.02)],
-        sampleRate: 24_000,
-      })
-    ).toHaveLength(72_000);
   });
 });

@@ -29,16 +29,28 @@ type AudioReady = (event: {
 const lastRecorder = () =>
   (AudioRecorder as unknown as { last: Record<string, jest.Mock> }).last;
 
-const feed = (seconds: number, rate = 24_000) => {
+const SPEECH = 0.1;
+const PAUSE_SECONDS = 0.5;
+const PADDING_SECONDS = 0.15;
+
+const feed = (seconds: number, rate = 24_000, level = SPEECH) => {
   const recorder = lastRecorder();
   const handler = recorder.onAudioReady.mock.calls[0]![1] as AudioReady;
   handler({
     buffer: {
       sampleRate: rate,
       getChannelData: () =>
-        new Float32Array(Math.round(seconds * rate)).fill(0.1),
+        new Float32Array(Math.round(seconds * rate)).fill(level),
     },
   });
+};
+
+const feedPause = (rate = 24_000) => feed(PAUSE_SECONDS, rate, 0);
+
+const feedReading = (seconds: number, rate = 24_000) => {
+  feedPause(rate);
+  feed(seconds, rate);
+  feedPause(rate);
 };
 
 beforeEach(() => {
@@ -61,11 +73,13 @@ describe('createVoiceRecording', () => {
       expect.objectContaining({ sampleRate: 24_000, channelCount: 1 })
     );
 
+    feedPause();
     feed(2);
     feed(3);
+    feedPause();
     const clip = await recording.stop();
-    expect(clip).toHaveLength(120_000);
-    expect(seconds).toHaveBeenLastCalledWith(5);
+    expect(clip).toHaveLength(Math.round((5 + 2 * PADDING_SECONDS) * 24_000));
+    expect(seconds).toHaveBeenLastCalledWith(5 + 2 * PAUSE_SECONDS);
     expect(recorder.stop).toHaveBeenCalled();
   });
 
@@ -75,8 +89,10 @@ describe('createVoiceRecording', () => {
       onLimit: jest.fn(),
     });
     await recording.start();
-    feed(2, 48_000);
-    expect(await recording.stop()).toHaveLength(48_000);
+    feedReading(2, 48_000);
+    expect(await recording.stop()).toHaveLength(
+      Math.round((2 + 2 * PADDING_SECONDS) * 24_000)
+    );
   });
 
   it('refuses a recording shorter than one second', async () => {
@@ -85,7 +101,7 @@ describe('createVoiceRecording', () => {
       onLimit: jest.fn(),
     });
     await recording.start();
-    feed(0.5);
+    feedReading(0.5);
     await expect(recording.stop()).rejects.toThrow(
       VOICE_CLIP_TOO_SHORT_MESSAGE
     );
@@ -95,12 +111,15 @@ describe('createVoiceRecording', () => {
     const onLimit = jest.fn();
     const recording = createVoiceRecording({ onSeconds: jest.fn(), onLimit });
     await recording.start();
-    feed(19);
+    feedPause();
+    feed(18);
     expect(onLimit).not.toHaveBeenCalled();
-    feed(2);
-    feed(1);
+    feed(2, 24_000, 0);
+    feed(1, 24_000, 0);
     expect(onLimit).toHaveBeenCalledTimes(1);
-    expect(await recording.stop()).toHaveLength(480_000);
+    expect(await recording.stop()).toHaveLength(
+      Math.round((18 + 2 * PADDING_SECONDS) * 24_000)
+    );
   });
 
   it('does not record without microphone permission', async () => {
@@ -127,7 +146,7 @@ describe('createVoiceRecording', () => {
     expect(AudioManager.setAudioSessionOptions).toHaveBeenCalledWith(
       expect.objectContaining({ iosCategory: 'playAndRecord' })
     );
-    feed(2);
+    feedReading(2);
     await recording.stop();
     expect(AudioManager.setAudioSessionActivity).toHaveBeenLastCalledWith(
       false

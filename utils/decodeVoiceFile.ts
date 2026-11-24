@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { decodeAudioData } from 'react-native-audio-api';
-import { prepareVoiceClip, VoiceClipError } from './voiceClip';
+import { prepareFileClip, VoiceClipError } from './voiceClip';
 import {
   VOICE_FILE_MAX_BYTES,
   VOICE_SAMPLE_RATE,
@@ -18,7 +18,7 @@ export const decodeVoiceFile = async (uri: string): Promise<Float32Array> => {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) =>
     Float32Array.from(buffer.getChannelData(index))
   );
-  return prepareVoiceClip({ channels, sampleRate: buffer.sampleRate });
+  return prepareFileClip({ channels, sampleRate: buffer.sampleRate });
 };
 
 const discardPickedFile = (uri: string) => {

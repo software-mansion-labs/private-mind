@@ -3,7 +3,9 @@ import { hasRepetitionLoop } from './loopDetection';
 import { withoutNonSpeechNotes } from './whisperTranscript';
 import {
   MIN_HEARD_LETTERS_PER_SECOND,
-  SENTENCE_MATCH_MAX_WORD_ERROR_RATE,
+  SENTENCE_EDGE_WORDS,
+  TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS,
+  TRANSCRIPT_MAX_WORD_ERROR_RATE,
   VOICE_TRANSCRIPTION_LANGUAGES,
 } from '../constants/read-aloud';
 
@@ -24,36 +26,90 @@ export const comparableWords = (text: string): string[] =>
     .split(' ')
     .filter(Boolean);
 
-const editDistance = (from: string[], to: string[]): number => {
-  let previous = Array.from({ length: to.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= from.length; i += 1) {
-    const row = [i];
-    for (let j = 1; j <= to.length; j += 1) {
+interface WordErrors {
+  edits: number;
+  missingOrExtra: number;
+}
+
+const fewerErrors = (a: WordErrors, b: WordErrors): WordErrors => {
+  if (a.edits !== b.edits) return a.edits < b.edits ? a : b;
+  return a.missingOrExtra <= b.missingOrExtra ? a : b;
+};
+
+const withMissingOrExtraWord = ({
+  edits,
+  missingOrExtra,
+}: WordErrors): WordErrors => ({
+  edits: edits + 1,
+  missingOrExtra: missingOrExtra + 1,
+});
+
+const onlyMissingOrExtra = (count: number): WordErrors => ({
+  edits: count,
+  missingOrExtra: count,
+});
+
+const wordErrors = (expected: string[], actual: string[]): WordErrors => {
+  let previous = Array.from({ length: actual.length + 1 }, (_, j) =>
+    onlyMissingOrExtra(j)
+  );
+  for (let i = 1; i <= expected.length; i += 1) {
+    const row = [onlyMissingOrExtra(i)];
+    for (let j = 1; j <= actual.length; j += 1) {
+      const diagonal = previous[j - 1]!;
       const substitution =
-        previous[j - 1]! + (from[i - 1] === to[j - 1] ? 0 : 1);
-      row.push(Math.min(previous[j]! + 1, row[j - 1]! + 1, substitution));
+        expected[i - 1] === actual[j - 1]
+          ? diagonal
+          : { ...diagonal, edits: diagonal.edits + 1 };
+      const skip = fewerErrors(
+        withMissingOrExtraWord(previous[j]!),
+        withMissingOrExtraWord(row[j - 1]!)
+      );
+      row.push(fewerErrors(substitution, skip));
     }
     previous = row;
   }
-  return previous[to.length]!;
+  return previous[actual.length]!;
 };
 
-export const wordErrorRate = (reference: string, heard: string): number => {
-  const expected = comparableWords(reference);
+const withinTolerance = (expected: string[], actual: string[]): boolean => {
+  if (expected.length === 0) return actual.length === 0;
+  const { edits, missingOrExtra } = wordErrors(expected, actual);
+  return (
+    edits / expected.length <= TRANSCRIPT_MAX_WORD_ERROR_RATE &&
+    missingOrExtra <= TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS
+  );
+};
+
+const sameWords = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((word, i) => word === b[i]);
+
+const keepsSentenceEdges = (expected: string[], actual: string[]): boolean =>
+  sameWords(
+    actual.slice(0, SENTENCE_EDGE_WORDS),
+    expected.slice(0, SENTENCE_EDGE_WORDS)
+  ) &&
+  sameWords(
+    actual.slice(-SENTENCE_EDGE_WORDS),
+    expected.slice(-SENTENCE_EDGE_WORDS)
+  );
+
+export const readsAsWritten = (sentence: string, heard: string): boolean => {
+  const expected = comparableWords(sentence);
   const actual = comparableWords(heard);
-  if (expected.length === 0) return actual.length === 0 ? 0 : 1;
-  return editDistance(expected, actual) / expected.length;
+  return (
+    keepsSentenceEdges(expected, actual) && withinTolerance(expected, actual)
+  );
 };
 
-export const recordingTranscript = (
-  sentence: string,
-  heard: string | null
-): string => {
-  if (heard === null) return sentence;
-  const readAsWritten =
-    wordErrorRate(sentence, heard) <= SENTENCE_MATCH_MAX_WORD_ERROR_RATE;
-  return readAsWritten ? sentence : heard;
-};
+export const transcribesConsistently = (
+  whole: string,
+  parts: string[]
+): boolean =>
+  withinTolerance(
+    comparableWords(whole),
+    comparableWords(parts.map(withoutNonSpeechNotes).join(' '))
+  );
 
 const letterCount = (text: string): number => text.match(LETTER)?.length ?? 0;
 

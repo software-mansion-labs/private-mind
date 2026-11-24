@@ -151,8 +151,11 @@ export const VOICE_TRANSCRIPTION_LANGUAGES: Partial<
   pl: 'pl',
   pt: 'pt',
 };
-export const SENTENCE_MATCH_MAX_WORD_ERROR_RATE = 0.15;
+export const TRANSCRIPT_MAX_WORD_ERROR_RATE = 0.07;
+export const TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS = 0;
+export const SENTENCE_EDGE_WORDS = 2;
 export const MIN_HEARD_LETTERS_PER_SECOND = 3;
+export const VOICE_CLIP_CUT_GAP_SECONDS = 0.25;
 export const VOICE_CLIP_FRAME_SECONDS = 0.02;
 export const VOICE_CLIP_PADDING_SECONDS = 0.15;
 export const VOICE_CLIP_SPEECH_SHARE_OF_PEAK = 0.1;
