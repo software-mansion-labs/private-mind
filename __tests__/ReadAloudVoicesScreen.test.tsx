@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import ReadAloudVoicesScreen from '../app/(modals)/read-aloud-voices';
 import { useReadAloudStore } from '../store/readAloudStore';
-import { READ_ALOUD_PREVIEW_SLOT } from '../constants/read-aloud';
+import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
@@ -13,8 +13,9 @@ jest.mock('react-native-gesture-handler', () => {
   return { Pressable, ScrollView };
 });
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), push: mockPush }),
 }));
 
 jest.mock('../components/GlassScreenHeader', () => ({
@@ -50,73 +51,24 @@ jest.mock('../store/readAloudStore', () => {
   return { useReadAloudStore: store };
 });
 
-const setStore = (state: Record<string, unknown>) =>
-  useReadAloudStore.setState(state as never);
-
 const languageRow = (name: RegExp) => screen.getByRole('button', { name });
 
 beforeEach(() => {
-  setStore({ messageId: null, voice: null, phase: 'idle' });
-  (useReadAloudStore.getState().stop as jest.Mock).mockClear();
+  mockPush.mockClear();
+  useReadAloudVoicesLanguageStore.setState({ language: 'en' });
 });
 
-describe('the voices screen language picker', () => {
-  it('exposes whether the language list is expanded', () => {
-    render(<ReadAloudVoicesScreen />);
-    const headerRow = () =>
-      screen.getAllByRole('button', { name: /^English/ })[0]!;
-    expect(headerRow().props.accessibilityState).toMatchObject({
-      expanded: false,
-    });
-    fireEvent.press(headerRow());
-    expect(headerRow().props.accessibilityState).toMatchObject({
-      expanded: true,
-    });
-  });
-
-  it('marks the current language as selected and the others as not', () => {
+describe('the voices screen', () => {
+  it('shows the chosen language as one row that opens the language screen', () => {
     render(<ReadAloudVoicesScreen />);
     fireEvent.press(languageRow(/^English/));
-    const english = screen.getAllByRole('button', { name: /English/ });
-    expect(
-      english.some((row) => row.props.accessibilityState.selected === true)
-    ).toBe(true);
-    expect(languageRow(/German/).props.accessibilityState).toMatchObject({
-      selected: false,
-    });
+    expect(mockPush).toHaveBeenCalledWith('/read-aloud-language');
+    expect(screen.queryByTestId('read-aloud-language-search')).toBeNull();
   });
 
-  it('stops a running preview when another language is picked', () => {
-    setStore({
-      messageId: READ_ALOUD_PREVIEW_SLOT,
-      voice: 'en_female_narrator',
-      phase: 'speaking',
-    });
+  it('lists the voices of the language picked on the language screen', () => {
+    useReadAloudVoicesLanguageStore.setState({ language: 'de' });
     render(<ReadAloudVoicesScreen />);
-    fireEvent.press(languageRow(/^English/));
-    fireEvent.press(languageRow(/German/));
-    expect(useReadAloudStore.getState().stop).toHaveBeenCalled();
-  });
-
-  it('leaves a chat reading alone when a language is picked', () => {
-    setStore({ messageId: 7, voice: 'en_female_narrator', phase: 'speaking' });
-    render(<ReadAloudVoicesScreen />);
-    fireEvent.press(languageRow(/^English/));
-    fireEvent.press(languageRow(/German/));
-    expect(useReadAloudStore.getState().stop).not.toHaveBeenCalled();
-  });
-
-  it('shows plain text, not a pressable row, when no language matches', () => {
-    render(<ReadAloudVoicesScreen />);
-    fireEvent.press(languageRow(/^English/));
-    fireEvent.changeText(
-      screen.getByTestId('read-aloud-language-search'),
-      'zzzz'
-    );
-    const empty = screen.getByTestId('read-aloud-no-language');
-    expect(empty).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: /No language found/ })
-    ).toBeNull();
+    expect(screen.getByText('German voices')).toBeTruthy();
   });
 });

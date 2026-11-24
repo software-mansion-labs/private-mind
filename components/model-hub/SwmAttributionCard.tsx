@@ -47,7 +47,9 @@ const SwmAttributionCard = ({ role, provider, onPress, subtitle }: Props) => {
         style={{ color: theme.text.primary }}
       />
       <View style={styles.text}>
-        <Text style={styles.prefix}>{SWM_ROLE_PREFIXES[role]}</Text>
+        {role !== 'original' && (
+          <Text style={styles.prefix}>{SWM_ROLE_PREFIXES[role]}</Text>
+        )}
         <Text
           style={styles.title}
           numberOfLines={1}

@@ -78,3 +78,9 @@ export const readAloudLanguagesMatching = (query: string): ReverbLanguage[] => {
     ].some((name) => withoutDiacritics(name).includes(needle))
   );
 };
+
+export const readAloudLanguageLabel = (language: ReverbLanguage): string => {
+  const english = READ_ALOUD_LANGUAGE_NAMES[language];
+  const native = READ_ALOUD_LANGUAGE_NATIVE_NAMES[language];
+  return english === native ? english : `${english} · ${native}`;
+};

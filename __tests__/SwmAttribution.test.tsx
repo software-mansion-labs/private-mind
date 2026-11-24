@@ -130,7 +130,7 @@ describe('SwmAttributionCard', () => {
     expect(screen.getByText('Original model by Google')).toBeTruthy();
   });
 
-  it('credits a model Software Mansion AI Labs made as the original, not optimized', () => {
+  it('names a model Software Mansion AI Labs made without a role line', () => {
     render(
       <SwmAttributionCard
         role="original"
@@ -139,7 +139,8 @@ describe('SwmAttributionCard', () => {
         onPress={jest.fn()}
       />
     );
-    expect(screen.getByText('Original model by')).toBeTruthy();
+    expect(screen.queryByText('Original model by')).toBeNull();
+    expect(screen.getByText('Software Mansion AI Labs')).toBeTruthy();
     expect(screen.getByText('Reverb TTS')).toBeTruthy();
     expect(screen.queryByText('Optimized by')).toBeNull();
   });

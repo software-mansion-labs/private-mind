@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import type { ReverbLanguage } from 'react-native-executorch';
@@ -10,27 +10,25 @@ import GlassScreenHeader, {
 import { ReadAloudVoiceRow } from '../../components/settings/ReadAloudVoiceRow';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingsRow } from '../../components/settings/SettingsRow';
-import SearchField from '../../components/SearchField';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useCustomVoiceStore } from '../../store/customVoiceStore';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useReadAloudVoicesLanguageStore } from '../../store/readAloudVoicesLanguageStore';
 import type { CustomVoiceInfo } from '../../utils/customVoiceFormat';
 import {
   chosenVoiceKey,
   customVoiceKey,
   presetVoiceLabel,
   presetVoicesFor,
-  readAloudLanguagesMatching,
+  readAloudLanguageLabel,
 } from '../../utils/readAloudVoices';
 import { Theme } from '../../styles/colors';
-import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { space } from '../../constants/design-system';
 import {
   READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_LANGUAGE_NAMES,
-  READ_ALOUD_LANGUAGE_NATIVE_NAMES,
 } from '../../constants/read-aloud';
 
 interface LanguageVoicesProps {
@@ -77,77 +75,12 @@ const LanguageVoices = ({ language, onDeleteVoice }: LanguageVoicesProps) => {
   );
 };
 
-const DEFAULT_VOICES_LANGUAGE: ReverbLanguage = 'en';
-
-const languageLabel = (language: ReverbLanguage): string => {
-  const english = READ_ALOUD_LANGUAGE_NAMES[language];
-  const native = READ_ALOUD_LANGUAGE_NATIVE_NAMES[language];
-  return english === native ? english : `${english} · ${native}`;
-};
-
-interface LanguageSelectProps {
-  language: ReverbLanguage;
-  onSelect: (language: ReverbLanguage) => void;
-}
-
-const LanguageSelect = ({ language, onSelect }: LanguageSelectProps) => {
-  const { styles } = useThemedStyles(createLanguageSelectStyles);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const matches = useMemo(() => readAloudLanguagesMatching(query), [query]);
-
-  const handleToggle = () => setOpen((wasOpen) => !wasOpen);
-
-  const handleSelect = (next: ReverbLanguage) => {
-    onSelect(next);
-    setQuery('');
-    setOpen(false);
-  };
-
-  return (
-    <SettingsSection title="Language">
-      <SettingsRow
-        label={languageLabel(language)}
-        detail={open ? 'Close' : 'Change'}
-        expanded={open}
-        onPress={handleToggle}
-      />
-      {open && (
-        <SearchField
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search language"
-          autoCorrect={false}
-          autoCapitalize="none"
-          accessibilityLabel="Search language"
-          testID="read-aloud-language-search"
-        />
-      )}
-      {open &&
-        matches.map((match) => (
-          <SettingsRow
-            key={match}
-            label={languageLabel(match)}
-            detail={match === language ? 'Selected' : undefined}
-            selected={match === language}
-            onPress={() => handleSelect(match)}
-          />
-        ))}
-      {open && matches.length === 0 && (
-        <Text style={styles.empty} testID="read-aloud-no-language">
-          No language found
-        </Text>
-      )}
-    </SettingsSection>
-  );
-};
-
 export default function ReadAloudVoicesScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight();
   const { styles } = useThemedStyles(createStyles, headerHeight);
 
-  const [language, setLanguage] = useState(DEFAULT_VOICES_LANGUAGE);
+  const language = useReadAloudVoicesLanguageStore((state) => state.language);
   const { confirm, ConfirmElement } = useConfirm();
   const refreshVoices = useCustomVoiceStore((state) => state.refresh);
   const removeVoice = useCustomVoiceStore((state) => state.remove);
@@ -183,12 +116,10 @@ export default function ReadAloudVoicesScreen() {
     []
   );
 
-  const handleSelectLanguage = useCallback((next: ReverbLanguage) => {
-    if (useReadAloudStore.getState().messageId === READ_ALOUD_PREVIEW_SLOT) {
-      useReadAloudStore.getState().stop();
-    }
-    setLanguage(next);
-  }, []);
+  const handleOpenLanguage = useCallback(
+    () => router.push('/read-aloud-language'),
+    [router]
+  );
 
   const handleBack = useCallback(() => router.back(), [router]);
 
@@ -199,7 +130,13 @@ export default function ReadAloudVoicesScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <LanguageSelect language={language} onSelect={handleSelectLanguage} />
+        <SettingsSection title="Language">
+          <SettingsRow
+            label={readAloudLanguageLabel(language)}
+            detail="Change"
+            onPress={handleOpenLanguage}
+          />
+        </SettingsSection>
         <LanguageVoices
           key={language}
           language={language}
@@ -229,15 +166,5 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       paddingTop: headerHeight + space.six,
       paddingHorizontal: space.four,
       paddingBottom: theme.insets.bottom + space.four,
-    },
-  });
-
-const createLanguageSelectStyles = (theme: Theme) =>
-  StyleSheet.create({
-    empty: {
-      paddingHorizontal: space.three,
-      fontFamily: fontFamily.regular,
-      fontSize: fontSizes.sm,
-      color: theme.text.defaultTertiary,
     },
   });
