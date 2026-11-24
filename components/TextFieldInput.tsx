@@ -10,6 +10,7 @@ type TextFieldInputProps = TextInputProps & {
   onChangeText: (text: string) => void;
   icon?: React.ReactNode;
   onFocus?: () => void;
+  borderRadius?: number;
 };
 
 const TextFieldInput: React.FC<TextFieldInputProps> = ({
@@ -18,6 +19,7 @@ const TextFieldInput: React.FC<TextFieldInputProps> = ({
   icon,
   onFocus,
   placeholder,
+  borderRadius,
   ...props
 }) => {
   const { styles, theme } = useThemedStyles(
@@ -29,7 +31,7 @@ const TextFieldInput: React.FC<TextFieldInputProps> = ({
 
   return (
     <View style={styles.inputWrapper}>
-      <TextInputBorder active={active} />
+      <TextInputBorder active={active} borderRadius={borderRadius} />
       {icon}
       <TextInput
         {...TEXT_SELECTION}

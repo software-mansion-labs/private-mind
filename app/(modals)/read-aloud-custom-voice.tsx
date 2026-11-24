@@ -446,6 +446,7 @@ export default function ReadAloudCustomVoiceScreen() {
                 value={name}
                 onChangeText={setName}
                 placeholder="Name of the voice"
+                borderRadius={radius.eighteen}
                 accessibilityLabel="Name of the voice"
                 maxLength={CUSTOM_VOICE_NAME_MAX_LENGTH}
                 editable={!creating}

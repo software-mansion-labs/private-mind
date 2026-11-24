@@ -6,6 +6,8 @@ import { Theme } from '../../styles/colors';
 import { radius, space } from '../../constants/design-system';
 import { ThemedSwitch } from '../ThemedSwitch';
 
+const TOGGLE_LABEL_MAX_LINES = 2;
+
 interface Props {
   label: string;
   description?: string;
@@ -27,7 +29,7 @@ export const SettingsToggleRow = ({
     <View style={styles.card}>
       {icon}
       <View style={styles.texts}>
-        <Text numberOfLines={1} style={styles.label}>
+        <Text numberOfLines={TOGGLE_LABEL_MAX_LINES} style={styles.label}>
           {label}
         </Text>
         {description && <Text style={styles.description}>{description}</Text>}
