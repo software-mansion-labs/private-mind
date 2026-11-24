@@ -145,7 +145,7 @@ describe('ReadAloudPlaybackControl', () => {
   });
 
   it.each(['downloading', 'preparing', 'synthesizing'])(
-    'says it is preparing without a percentage and sweeps the pill while %s',
+    'says it is preparing without a percentage or animation while %s',
     (phase) => {
       setStore({
         messageId: 5,
@@ -156,7 +156,7 @@ describe('ReadAloudPlaybackControl', () => {
       renderControl();
       expect(status().props.children).toBe('Preparing…');
       expect(screen.queryByText(/%/)).toBeNull();
-      expect(screen.getByTestId('read-aloud-control-sweep')).toBeTruthy();
+      expect(screen.queryByTestId('read-aloud-control-sweep')).toBeNull();
       expect(screen.queryByTestId('read-aloud-control-fill')).toBeNull();
       expect(toggleValue()).toEqual({ text: 'Preparing' });
     }
@@ -177,7 +177,7 @@ describe('ReadAloudPlaybackControl', () => {
 
   it('shows a still tint instead of the sweep when motion is reduced', () => {
     (useReducedMotion as jest.Mock).mockReturnValue(true);
-    setStore({ messageId: 5, phase: 'preparing' });
+    setStore({ messageId: 5, phase: 'buffering', totalSeconds: 48 });
     renderControl();
     expect(screen.queryByTestId('read-aloud-control-sweep')).toBeNull();
     expect(screen.getByTestId('read-aloud-control-still-tint')).toBeTruthy();

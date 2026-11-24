@@ -188,9 +188,9 @@ const FILL_TONES: Record<ReadAloudPhase, FillTone> = {
 
 const SHOWS_SWEEP: Record<ReadAloudPhase, boolean> = {
   idle: false,
-  downloading: true,
-  preparing: true,
-  synthesizing: true,
+  downloading: false,
+  preparing: false,
+  synthesizing: false,
   speaking: false,
   buffering: true,
   paused: false,
