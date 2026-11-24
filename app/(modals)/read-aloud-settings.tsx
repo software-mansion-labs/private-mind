@@ -134,7 +134,7 @@ export default function ReadAloudSettingsScreen() {
     attributionSheetRef.current?.present({
       family: READ_ALOUD_MODEL_NAME,
       provider: READ_ALOUD_MODEL_PROVIDER,
-      role: 'optimized',
+      role: 'original',
       modelUrl: readAloudModelPageUrl(),
     });
   }, []);
@@ -149,7 +149,7 @@ export default function ReadAloudSettingsScreen() {
           showsVerticalScrollIndicator={false}
         >
           <SwmAttributionCard
-            role="optimized"
+            role="original"
             provider={READ_ALOUD_MODEL_PROVIDER}
             subtitle={READ_ALOUD_MODEL_NAME}
             onPress={handleOpenAttribution}

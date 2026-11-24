@@ -72,13 +72,17 @@ const attributionRows = ({
     title: ATTRIBUTION_ROWS.original,
     detail: `${family} by ${provider}`,
   },
-  {
-    key: 'swm',
-    icon: CubeIcon,
-    prefix: SWM_ROLE_PREFIXES[role],
-    title: SWM_AI_LABS_NAME,
-    detail: SWM_ROLE_DETAILS[role],
-  },
+  ...(role === 'original'
+    ? []
+    : [
+        {
+          key: 'swm',
+          icon: CubeIcon,
+          prefix: SWM_ROLE_PREFIXES[role],
+          title: SWM_AI_LABS_NAME,
+          detail: SWM_ROLE_DETAILS[role],
+        },
+      ]),
   { key: 'benchmarked', icon: BenchmarkIcon, ...ATTRIBUTION_ROWS.benchmarked },
   { key: 'private', icon: LockIcon, ...ATTRIBUTION_ROWS.private },
 ];

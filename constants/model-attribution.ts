@@ -5,16 +5,19 @@ export const SWM_AI_LABS_NAME = 'Software Mansion AI Labs';
 export const SWM_ROLE_PREFIXES: Record<SwmModelRole, string> = {
   optimized: 'Optimized by',
   prepared: 'Prepared for mobile by',
+  original: 'Original model by',
 };
 
 export const SWM_ROLE_TITLES: Record<SwmModelRole, string> = {
   optimized: `${SWM_ROLE_PREFIXES.optimized} ${SWM_AI_LABS_NAME}`,
   prepared: `${SWM_ROLE_PREFIXES.prepared} ${SWM_AI_LABS_NAME}`,
+  original: `${SWM_ROLE_PREFIXES.original} ${SWM_AI_LABS_NAME}`,
 };
 
 export const SWM_ROLE_DETAILS: Record<SwmModelRole, string> = {
   optimized: "Compressed and exported for your phone's hardware",
   prepared: "Exported to run on your phone's hardware",
+  original: "Built to run on your phone's hardware",
 };
 
 export const ATTRIBUTION_SHEET_TITLE = 'How this model runs on your phone';

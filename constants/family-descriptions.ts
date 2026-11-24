@@ -34,7 +34,7 @@ export const FAMILY_PROVIDERS: Record<string, string> = {
   'LFM 3': 'Liquid AI',
 };
 
-export type SwmModelRole = 'optimized' | 'prepared';
+export type SwmModelRole = 'optimized' | 'prepared' | 'original';
 
 export const FAMILY_SWM_ROLES: Record<string, SwmModelRole> = {
   'Gemma 4': 'optimized',
