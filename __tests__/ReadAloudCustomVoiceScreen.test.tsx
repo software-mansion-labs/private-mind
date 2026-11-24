@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import ReadAloudCustomVoiceScreen from '../app/(modals)/read-aloud-custom-voice';
@@ -223,6 +224,25 @@ describe('the custom voice screen', () => {
     });
   });
 
+  it('shows only the timer next to the record button while recording', () => {
+    mockRecorder.recording = true;
+    mockRecorder.seconds = 7.6;
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(
+      screen.queryByText('Tap to stop when you finish.', {
+        includeHiddenElements: true,
+      })
+    ).toBeNull();
+  });
+
+  it('names the language on the Language row instead of a section header', () => {
+    useReadAloudVoicesLanguageStore.setState({ language: 'de' });
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(within(languageRow()).getByText('Language')).toBeTruthy();
+    expect(within(languageRow()).getByText(/^German/)).toBeTruthy();
+    expect(screen.queryByText('Change')).toBeNull();
+  });
+
   it('keeps the language row enabled otherwise', () => {
     render(<ReadAloudCustomVoiceScreen />);
     expect(languageRow().props.accessibilityState).toMatchObject({
@@ -266,6 +286,9 @@ describe('the custom voice screen', () => {
   it('starts recording from the round record button', () => {
     render(<ReadAloudCustomVoiceScreen />);
     expect(recordButton().props.accessibilityLabel).toBe('Record');
+    expect(recordButton().props.accessibilityHint).toBe(
+      'Read the sentence aloud, in a quiet place.'
+    );
     fireEvent.press(recordButton());
     expect(mockRecorder.start).toHaveBeenCalledTimes(1);
   });
@@ -278,6 +301,9 @@ describe('the custom voice screen', () => {
     expect(recordButton().props.accessibilityValue).toEqual({
       text: '7 of 20 seconds',
     });
+    expect(recordButton().props.accessibilityHint).toBe(
+      'Tap to stop when you finish.'
+    );
     expect(
       screen.getByText('0:07 / 0:20', { includeHiddenElements: true })
     ).toBeTruthy();

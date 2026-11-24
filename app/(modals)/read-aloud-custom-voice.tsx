@@ -277,24 +277,14 @@ export default function ReadAloudCustomVoiceScreen() {
               />
             )}
           </Pressable>
-          <View
-            style={styles.recorderTexts}
+          <Text
+            style={styles.recorderTitle}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           >
-            <Text
-              style={styles.recorderTitle}
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-            >
-              {recorderTitle}
-            </Text>
-            <Text
-              style={styles.hint}
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-            >
-              {recorderHint}
-            </Text>
-          </View>
+            {recorderTitle}
+          </Text>
         </View>
       </View>
       <SettingsRow
@@ -358,22 +348,14 @@ export default function ReadAloudCustomVoiceScreen() {
           </Pressable>
         </View>
         {sample.origin === 'file' && (
-          <>
-            <TextAreaField
-              value={fileTranscript}
-              onChangeText={setFileTranscript}
-              placeholder="What is said in the audio"
-              accessibilityLabel="What is said in the audio"
-              errorMessage={transcriptIssue ?? undefined}
-              editable={!creating}
-            />
-            <Text
-              style={[styles.hint, styles.inset]}
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-            >
-              Type what is said in its first {MAX_VOICE_CLIP_SECONDS} seconds.
-            </Text>
-          </>
+          <TextAreaField
+            value={fileTranscript}
+            onChangeText={setFileTranscript}
+            placeholder="What is said in the audio"
+            accessibilityLabel="What is said in the audio"
+            errorMessage={transcriptIssue ?? undefined}
+            editable={!creating}
+          />
         )}
       </>
     );
@@ -402,34 +384,21 @@ export default function ReadAloudCustomVoiceScreen() {
                 editable={!creating}
               />
             </SettingsSection>
-            <SettingsSection title="Language">
-              <SettingsRow
-                label={languageLabel}
-                detail="Change"
-                accessibilityLabel={`Language: ${languageLabel}`}
-                onPress={handleOpenLanguage}
-                disabled={creating}
-              />
-            </SettingsSection>
+            <SettingsRow
+              label="Language"
+              detail={languageLabel}
+              accessibilityLabel={`Language: ${languageLabel}`}
+              onPress={handleOpenLanguage}
+              disabled={creating}
+            />
             <SettingsSection title="Sample">
               {clip ? renderSample(clip) : renderRecorder()}
             </SettingsSection>
-            <View style={styles.consent}>
-              <SettingsSection title="Consent">
-                <SettingsToggleRow
-                  label="I may use this voice"
-                  description="It is my own voice, or I have permission to use it."
-                  value={consent}
-                  onValueChange={setConsent}
-                />
-              </SettingsSection>
-              <Text
-                style={[styles.hint, styles.inset]}
-                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-              >
-                Experimental. The voice stays on this device.
-              </Text>
-            </View>
+            <SettingsToggleRow
+              label="My voice, or I have permission"
+              value={consent}
+              onValueChange={setConsent}
+            />
             {creating ? (
               <View style={styles.progress}>
                 <Text
@@ -516,11 +485,8 @@ const createStyles = (theme: Theme, headerHeight: number) =>
     recordGlyph: {
       color: theme.text.onBrand,
     },
-    recorderTexts: {
-      flex: 1,
-      gap: space.half,
-    },
     recorderTitle: {
+      flex: 1,
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.md,
       lineHeight: lineHeights.md,
@@ -557,18 +523,6 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       padding: space.one,
     },
     removeIcon: {
-      color: theme.text.defaultTertiary,
-    },
-    consent: {
-      gap: space.two,
-    },
-    inset: {
-      paddingHorizontal: space.three,
-    },
-    hint: {
-      fontFamily: fontFamily.regular,
-      fontSize: fontSizes.xs,
-      lineHeight: lineHeights.xs,
       color: theme.text.defaultTertiary,
     },
     progress: {
