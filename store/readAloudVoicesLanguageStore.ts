@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ReverbLanguage } from 'react-native-executorch';
 import { deviceLanguage } from '../utils/deviceLanguage';
 import { isReadAloudLanguage } from '../utils/readAloudPlan';
@@ -16,7 +18,24 @@ interface ReadAloudVoicesLanguageStore {
 }
 
 export const useReadAloudVoicesLanguageStore =
-  create<ReadAloudVoicesLanguageStore>((set) => ({
-    language: deviceReadAloudLanguage(),
-    setLanguage: (language) => set({ language }),
-  }));
+  create<ReadAloudVoicesLanguageStore>()(
+    persist(
+      (set) => ({
+        language: deviceReadAloudLanguage(),
+        setLanguage: (language) => set({ language }),
+      }),
+      {
+        name: 'read-aloud-voices-language',
+        version: 1,
+        storage: createJSONStorage(() => AsyncStorage),
+        partialize: (state) => ({ language: state.language }),
+        merge: (persisted, current) => {
+          const saved = (persisted ??
+            {}) as Partial<ReadAloudVoicesLanguageStore>;
+          return saved.language && isReadAloudLanguage(saved.language)
+            ? { ...current, language: saved.language }
+            : current;
+        },
+      }
+    )
+  );

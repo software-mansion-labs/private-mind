@@ -1,4 +1,5 @@
 import { getLocales } from 'expo-localization';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deviceReadAloudLanguage } from '../store/readAloudVoicesLanguageStore';
 
 const phoneBeforeTests = getLocales();
@@ -38,5 +39,30 @@ describe('deviceReadAloudLanguage', () => {
       } = require('../store/readAloudVoicesLanguageStore');
       expect(useReadAloudVoicesLanguageStore.getState().language).toBe('de');
     });
+  });
+
+  it('keeps the language chosen before a restart', async () => {
+    await AsyncStorage.setItem(
+      'read-aloud-voices-language',
+      JSON.stringify({ state: { language: 'it' }, version: 1 })
+    );
+    const {
+      useReadAloudVoicesLanguageStore,
+    } = require('../store/readAloudVoicesLanguageStore');
+    await useReadAloudVoicesLanguageStore.persist.rehydrate();
+    expect(useReadAloudVoicesLanguageStore.getState().language).toBe('it');
+  });
+
+  it('ignores a saved language Reverb no longer speaks', async () => {
+    await AsyncStorage.setItem(
+      'read-aloud-voices-language',
+      JSON.stringify({ state: { language: 'nl' }, version: 1 })
+    );
+    const {
+      useReadAloudVoicesLanguageStore,
+    } = require('../store/readAloudVoicesLanguageStore');
+    useReadAloudVoicesLanguageStore.setState({ language: 'en' });
+    await useReadAloudVoicesLanguageStore.persist.rehydrate();
+    expect(useReadAloudVoicesLanguageStore.getState().language).toBe('en');
   });
 });
