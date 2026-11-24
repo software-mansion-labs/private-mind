@@ -288,7 +288,7 @@ export default function ReadAloudCustomVoiceScreen() {
         </View>
       </View>
       <SettingsRow
-        label="Use an audio file instead"
+        label="Choose audio file"
         icon={
           <UploadIcon
             width={ROW_ICON_SIZE}

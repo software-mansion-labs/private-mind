@@ -136,7 +136,7 @@ const pickFile = async () => {
   (decodePickedVoiceFile as jest.Mock).mockResolvedValue(
     new Float32Array(48_000)
   );
-  fireEvent.press(screen.getByText('Use an audio file instead'));
+  fireEvent.press(screen.getByText('Choose audio file'));
   await screen.findByLabelText('Sample: voice.m4a · 2 s');
 };
 
@@ -311,10 +311,18 @@ describe('the custom voice screen', () => {
     expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
   });
 
+  it('offers both recording and choosing a file before a sample exists', () => {
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(screen.getByRole('button', { name: 'Record' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Choose audio file' })
+    ).toBeTruthy();
+  });
+
   it('does not let a file be picked while recording', () => {
     mockRecorder.recording = true;
     render(<ReadAloudCustomVoiceScreen />);
-    fireEvent.press(screen.getByText('Use an audio file instead'));
+    fireEvent.press(screen.getByText('Choose audio file'));
     expect(DocumentPicker.getDocumentAsync).not.toHaveBeenCalled();
   });
 
