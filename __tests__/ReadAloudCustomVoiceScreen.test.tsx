@@ -312,6 +312,20 @@ describe('the custom voice screen', () => {
     );
   });
 
+  it("shows the new voice's language on the Voice page after creating it", async () => {
+    setStore({
+      create: jest.fn(async () => ({ id: 'v3', name: 'Moja', language: 'de' })),
+    });
+    render(<ReadAloudCustomVoiceScreen />);
+    chooseLanguage('de');
+    recordSeconds(8);
+    fireEvent.changeText(screen.getByLabelText('Name of the voice'), 'Moja');
+    fireEvent.press(screen.getByTestId('consent'));
+    fireEvent.press(screen.getByText('Create voice'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(useReadAloudVoicesLanguageStore.getState().language).toBe('de');
+  });
+
   it('removes the sample and brings the recorder back', async () => {
     render(<ReadAloudCustomVoiceScreen />);
     await pickFile();

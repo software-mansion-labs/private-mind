@@ -202,6 +202,7 @@ export default function ReadAloudCustomVoiceScreen() {
     });
     if (!info) return;
     setReadAloudVoice(language, customVoiceKey(info.id));
+    useReadAloudVoicesLanguageStore.getState().setLanguage(language);
     Toast.show({ type: 'defaultToast', text1: `${info.name} is ready` });
     if (mounted.current) router.back();
   }, [
