@@ -390,6 +390,11 @@ export default function ReadAloudPlaybackControl({
       >
         <View
           pointerEvents="none"
+          style={styles.frame}
+          testID="read-aloud-control-frame"
+        />
+        <View
+          pointerEvents="none"
           style={styles.track}
           onLayout={handleTrackLayout}
           testID="read-aloud-control-track"
@@ -509,6 +514,16 @@ const createStyles = (theme: Theme) =>
       maxWidth: '100%',
       flexDirection: 'row',
       alignItems: 'center',
+    },
+    frame: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: PILL_HEIGHT / 2,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: theme.border.popover,
     },
     speaker: {
       flexShrink: 0,

@@ -515,4 +515,10 @@ describe('ReadAloudPlaybackControl', () => {
       expect(useReadAloudStore.getState().replay).not.toHaveBeenCalled();
     });
   });
+
+  it('draws its frame from the moment it appears, before the glass settles', () => {
+    setStore({ messageId: 5, phase: 'preparing' });
+    renderControl();
+    expect(screen.getByTestId('read-aloud-control-frame')).toBeTruthy();
+  });
 });
