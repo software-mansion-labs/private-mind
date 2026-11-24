@@ -395,7 +395,7 @@ export default function ReadAloudCustomVoiceScreen() {
               {clip ? renderSample(clip) : renderRecorder()}
             </SettingsSection>
             <SettingsToggleRow
-              label="My voice, or I have permission"
+              label="I have the right to use this voice"
               value={consent}
               onValueChange={setConsent}
             />
