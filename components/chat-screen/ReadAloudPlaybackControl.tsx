@@ -40,7 +40,7 @@ import {
 } from '../../utils/readAloudProgress';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { pressedOpacity } from '../../styles/pressable';
-import { Glass, LIQUID_GLASS } from '../Glass';
+import { Glass } from '../Glass';
 import CloseIcon from '../../assets/icons/close.svg';
 import PauseIcon from '../../assets/icons/player_pause.svg';
 import PlayIcon from '../../assets/icons/player_play.svg';
@@ -246,25 +246,20 @@ export default function ReadAloudPlaybackControl({
   }, [visible, phase]);
 
   const shown = useSharedValue(visible ? 1 : 0);
-  const [glassSettled, setGlassSettled] = useState(visible);
+  const leaving = useSharedValue(0);
   useEffect(() => {
     if (visible) {
       setMounted(true);
+      leaving.set(0);
       shown.set(
-        withTiming(
-          1,
-          {
-            duration: SCROLL_BUTTON_ENTER_MS,
-            easing: Easing.out(Easing.back(ENTER_OVERSHOOT)),
-          },
-          (finished) => {
-            if (finished) scheduleOnRN(setGlassSettled, true);
-          }
-        )
+        withTiming(1, {
+          duration: SCROLL_BUTTON_ENTER_MS,
+          easing: Easing.out(Easing.back(ENTER_OVERSHOOT)),
+        })
       );
       return;
     }
-    setGlassSettled(false);
+    leaving.set(1);
     shown.set(
       withTiming(
         0,
@@ -274,12 +269,13 @@ export default function ReadAloudPlaybackControl({
         }
       )
     );
-  }, [shown, visible]);
+  }, [leaving, shown, visible]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const entrance = shown.get();
+    const fadingOut = leaving.get() === 1;
     return {
-      opacity: Math.min(1, entrance * OPACITY_RAMP),
+      opacity: fadingOut ? Math.min(1, entrance * OPACITY_RAMP) : 1,
       transform: [
         {
           translateY: -interpolate(entrance, [0, 1], [HIDDEN_DRIFT_PX, 0]),
@@ -384,7 +380,6 @@ export default function ReadAloudPlaybackControl({
     >
       <Glass
         radius={PILL_HEIGHT / 2}
-        active={!LIQUID_GLASS || glassSettled}
         style={styles.pill}
         testID="read-aloud-control-pill"
       >
