@@ -16,6 +16,8 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import CheckIcon from '../../assets/icons/check.svg';
 
 const CHECK_ICON_SIZE = 20;
+const SEGMENT_HEIGHT = 48;
+const SEGMENT_MIN_FONT_SCALE = 0.8;
 
 export interface SheetOption<T extends string> {
   value: T;
@@ -29,6 +31,7 @@ interface Props<T extends string> {
   value: T;
   onSelect: (value: T) => void;
   testIDPrefix: string;
+  layout?: 'list' | 'row';
 }
 
 const OptionListSheet = <T extends string>({
@@ -38,6 +41,7 @@ const OptionListSheet = <T extends string>({
   value,
   onSelect,
   testIDPrefix,
+  layout = 'list',
 }: Props<T>) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -80,6 +84,46 @@ const OptionListSheet = <T extends string>({
       </Fragment>
     );
   };
+
+  const renderSegment = (option: SheetOption<T>) => {
+    const selected = option.value === value;
+    const handleSelect = () => {
+      onSelect(option.value);
+      bottomSheetModalRef.current?.dismiss();
+    };
+    return (
+      <Pressable
+        key={option.value}
+        onPress={handleSelect}
+        accessibilityRole="radio"
+        accessibilityLabel={option.label}
+        accessibilityState={{ selected, checked: selected }}
+        testID={`${testIDPrefix}-${option.value}`}
+        style={({ pressed }) => [
+          styles.segment,
+          selected && styles.segmentSelected,
+          pressed && pressedOpacity,
+        ]}
+      >
+        <Text
+          style={[styles.segmentLabel, selected && styles.segmentLabelSelected]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={SEGMENT_MIN_FONT_SCALE}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {option.label}
+        </Text>
+      </Pressable>
+    );
+  };
+
+  const choices =
+    layout === 'row' ? (
+      <View style={styles.segments}>{options.map(renderSegment)}</View>
+    ) : (
+      <View style={styles.group}>{options.map(renderOption)}</View>
+    );
 
   return (
     <BackDismissibleSheetModal
@@ -139,6 +183,32 @@ const createStyles = (theme: Theme) =>
       color: theme.text.primary,
     },
     check: {
+      color: theme.text.accent,
+    },
+    segments: {
+      flexDirection: 'row',
+      gap: space.two,
+    },
+    segment: {
+      flex: 1,
+      paddingHorizontal: space.one,
+      minHeight: SEGMENT_HEIGHT,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.twelve,
+      borderWidth: stroke.strong,
+      borderColor: 'transparent',
+      backgroundColor: theme.bg.softTertiary,
+    },
+    segmentSelected: {
+      borderColor: theme.text.accent,
+      backgroundColor: theme.bg.accentSoft,
+    },
+    segmentLabel: {
+      ...textStyles.bodyPrimaryMedium,
+      color: theme.text.primary,
+    },
+    segmentLabelSelected: {
       color: theme.text.accent,
     },
   });

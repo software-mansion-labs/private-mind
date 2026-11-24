@@ -8,6 +8,7 @@ import {
   type AccessibilityActionEvent,
 } from 'react-native';
 import type { ReverbLanguage } from 'react-native-executorch';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import {
   useReadAloudStore,
@@ -15,7 +16,7 @@ import {
 } from '../../store/readAloudStore';
 import { previewPlanFor } from '../../utils/readAloudVoices';
 import { Feedback } from '../../utils/Feedback';
-import { Theme } from '../../styles/colors';
+import { Theme, withAlpha } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space, stroke } from '../../constants/design-system';
@@ -37,6 +38,9 @@ const CHECK_ICON_SIZE = 14;
 const NAME_LINES = 2;
 const PERCENT = 100;
 const DELETE_ACTION = 'delete';
+const GRADIENT_ALPHA = 0.16;
+const GRADIENT_START = { x: 0, y: 0 };
+const GRADIENT_END = { x: 1, y: 1 };
 
 export const PLAY_PREVIEW_HINT = 'Selects this voice and plays a short sample';
 export const STOP_PREVIEW_HINT = 'Stops the sample';
@@ -147,6 +151,13 @@ export const ReadAloudVoiceTile = ({
       style={({ pressed }) => [styles.tile, pressed && pressedOpacity]}
     >
       <View style={[styles.square, selected && styles.squareSelected]}>
+        <LinearGradient
+          colors={[withAlpha(theme.text.accent, GRADIENT_ALPHA), 'transparent']}
+          start={GRADIENT_START}
+          end={GRADIENT_END}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
         {renderGlyph()}
         {selected && (
           <View style={styles.checkBadge} testID="read-aloud-voice-check">
@@ -217,6 +228,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.bg.softTertiary,
       alignItems: 'center',
       justifyContent: 'center',
+      overflow: 'hidden',
     },
     squareSelected: {
       borderColor: theme.text.accent,

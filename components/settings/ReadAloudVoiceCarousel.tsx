@@ -132,6 +132,7 @@ export const ReadAloudVoiceCarousel = ({
 const styles = StyleSheet.create({
   carousel: {
     marginHorizontal: -CAROUSEL_INSET,
+    marginBottom: space.three,
   },
   content: {
     gap: VOICE_TILE_GAP,

@@ -13,7 +13,6 @@ import GlassScreenHeader, {
 import { SettingsRow } from '../../components/settings/SettingsRow';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingsToggleRow } from '../../components/settings/SettingsToggleRow';
-import { SettingsChoiceRow } from '../../components/settings/SettingsChoiceRow';
 import TrashIcon from '../../assets/icons/trash.svg';
 import { ReadAloudVoiceCarousel } from '../../components/settings/ReadAloudVoiceCarousel';
 import ReadAloudLanguageSheet from '../../components/bottomSheets/ReadAloudLanguageSheet';
@@ -63,6 +62,11 @@ const ENGINE_OPTIONS: { value: ReadAloudEngine; label: string }[] = [
   { value: 'gpu', label: 'GPU' },
   { value: 'cpu', label: 'CPU' },
 ];
+
+const optionLabel = <T extends string>(
+  options: { value: T; label: string }[],
+  value: T
+): string => options.find((option) => option.value === value)?.label ?? '';
 
 const QUALITY_OPTIONS: { value: ReadAloudQualityChoice; label: string }[] = [
   { value: 'auto', label: 'Auto' },
@@ -115,6 +119,8 @@ export default function ReadAloudSettingsScreen() {
   const removeVoice = useCustomVoiceStore((state) => state.remove);
   const languageSheetRef = useRef<BottomSheetModal | null>(null);
   const speedSheetRef = useRef<BottomSheetModal | null>(null);
+  const qualitySheetRef = useRef<BottomSheetModal | null>(null);
+  const engineSheetRef = useRef<BottomSheetModal | null>(null);
   const languageLabel = readAloudLanguageLabel(language);
 
   useEffect(() => {
@@ -146,6 +152,16 @@ export default function ReadAloudSettingsScreen() {
       Toast.show({ type: 'defaultToast', text1: 'Voice deleted' });
     },
     [confirm, removeVoice]
+  );
+
+  const handleOpenQuality = useCallback(
+    () => qualitySheetRef.current?.present(),
+    []
+  );
+
+  const handleOpenEngine = useCallback(
+    () => engineSheetRef.current?.present(),
+    []
   );
 
   const handleOpenSpeed = useCallback(
@@ -252,18 +268,18 @@ export default function ReadAloudSettingsScreen() {
             )}
           </SettingsSection>
           <SettingsSection title="Advanced">
-            <SettingsChoiceRow
+            <SettingsRow
               label="Quality"
-              options={QUALITY_OPTIONS}
-              value={readAloudQuality}
-              onValueChange={setReadAloudQuality}
+              detail={optionLabel(QUALITY_OPTIONS, readAloudQuality)}
+              accessibilityLabel={`Quality: ${optionLabel(QUALITY_OPTIONS, readAloudQuality)}`}
+              onPress={handleOpenQuality}
             />
             {Platform.OS === 'android' && (
-              <SettingsChoiceRow
+              <SettingsRow
                 label="Engine"
-                options={ENGINE_OPTIONS}
-                value={readAloudEngine}
-                onValueChange={setReadAloudEngine}
+                detail={optionLabel(ENGINE_OPTIONS, readAloudEngine)}
+                accessibilityLabel={`Engine: ${optionLabel(ENGINE_OPTIONS, readAloudEngine)}`}
+                onPress={handleOpenEngine}
               />
             )}
           </SettingsSection>
@@ -290,12 +306,33 @@ export default function ReadAloudSettingsScreen() {
         <GlassScreenHeader title="Voice" onBack={handleBack} />
         <SwmAttributionSheet bottomSheetModalRef={attributionSheetRef} />
         <OptionListSheet
+          bottomSheetModalRef={qualitySheetRef}
+          title="Quality"
+          options={QUALITY_OPTIONS}
+          value={readAloudQuality}
+          onSelect={setReadAloudQuality}
+          testIDPrefix="read-aloud-quality"
+          layout="row"
+        />
+        {Platform.OS === 'android' && (
+          <OptionListSheet
+            bottomSheetModalRef={engineSheetRef}
+            title="Engine"
+            options={ENGINE_OPTIONS}
+            value={readAloudEngine}
+            onSelect={setReadAloudEngine}
+            testIDPrefix="read-aloud-engine"
+            layout="row"
+          />
+        )}
+        <OptionListSheet
           bottomSheetModalRef={speedSheetRef}
           title="Speed"
           options={SPEED_OPTIONS}
           value={String(readAloudSpeed)}
           onSelect={handleSpeedChange}
           testIDPrefix="read-aloud-speed"
+          layout="row"
         />
         <ReadAloudLanguageSheet
           bottomSheetModalRef={languageSheetRef}

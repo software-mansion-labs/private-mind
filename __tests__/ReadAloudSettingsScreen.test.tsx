@@ -228,6 +228,12 @@ describe('the Voice settings screen', () => {
     scrollTo.mockRestore();
   });
 
+  it('shows only the active quality in Settings and the choices in a sheet', () => {
+    render(<ReadAloudSettingsScreen />);
+    expect(screen.getByRole('button', { name: /^Quality: / })).toBeTruthy();
+    expect(screen.getByTestId('read-aloud-quality-balanced')).toBeTruthy();
+  });
+
   it('shows the speed as a row that opens a list of speeds', () => {
     render(<ReadAloudSettingsScreen />);
     expect(screen.getByRole('button', { name: 'Speed: 1×' })).toBeTruthy();
