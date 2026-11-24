@@ -467,9 +467,9 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       color: theme.text.primary,
     },
     recorder: {
-      flexDirection: 'row',
       alignItems: 'center',
-      gap: space.four,
+      gap: space.two,
+      paddingVertical: space.two,
     },
     recordButton: {
       width: RECORD_BUTTON_SIZE,
@@ -486,7 +486,7 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       color: theme.text.onBrand,
     },
     recorderTitle: {
-      flex: 1,
+      textAlign: 'center',
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.md,
       lineHeight: lineHeights.md,

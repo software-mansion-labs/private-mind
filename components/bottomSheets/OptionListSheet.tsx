@@ -139,7 +139,7 @@ const OptionListSheet = <T extends string>({
         >
           {title}
         </Text>
-        <View style={styles.group}>{options.map(renderOption)}</View>
+        {choices}
       </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );

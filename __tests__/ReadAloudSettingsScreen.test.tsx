@@ -238,6 +238,7 @@ describe('the Voice settings screen', () => {
     render(<ReadAloudSettingsScreen />);
     expect(screen.getByRole('button', { name: 'Speed: 1×' })).toBeTruthy();
     expect(screen.getByTestId('read-aloud-speed-1.5')).toBeTruthy();
+    expect(screen.queryByTestId('read-aloud-speed-check')).toBeNull();
   });
 
   it('selects a tapped voice for the language', () => {
