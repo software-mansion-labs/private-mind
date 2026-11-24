@@ -40,7 +40,7 @@ import {
 } from '../../utils/readAloudProgress';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { pressedOpacity } from '../../styles/pressable';
-import { Glass } from '../Glass';
+import { Glass, LIQUID_GLASS } from '../Glass';
 import CloseIcon from '../../assets/icons/close.svg';
 import PauseIcon from '../../assets/icons/player_pause.svg';
 import PlayIcon from '../../assets/icons/player_play.svg';
@@ -246,17 +246,25 @@ export default function ReadAloudPlaybackControl({
   }, [visible, phase]);
 
   const shown = useSharedValue(visible ? 1 : 0);
+  const [glassSettled, setGlassSettled] = useState(visible);
   useEffect(() => {
     if (visible) {
       setMounted(true);
       shown.set(
-        withTiming(1, {
-          duration: SCROLL_BUTTON_ENTER_MS,
-          easing: Easing.out(Easing.back(ENTER_OVERSHOOT)),
-        })
+        withTiming(
+          1,
+          {
+            duration: SCROLL_BUTTON_ENTER_MS,
+            easing: Easing.out(Easing.back(ENTER_OVERSHOOT)),
+          },
+          (finished) => {
+            if (finished) scheduleOnRN(setGlassSettled, true);
+          }
+        )
       );
       return;
     }
+    setGlassSettled(false);
     shown.set(
       withTiming(
         0,
@@ -376,6 +384,7 @@ export default function ReadAloudPlaybackControl({
     >
       <Glass
         radius={PILL_HEIGHT / 2}
+        active={!LIQUID_GLASS || glassSettled}
         style={styles.pill}
         testID="read-aloud-control-pill"
       >
