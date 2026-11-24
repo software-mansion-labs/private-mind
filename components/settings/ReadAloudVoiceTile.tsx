@@ -196,7 +196,7 @@ export const CreateVoiceTile = ({ onPress }: CreateVoiceTileProps) => {
         numberOfLines={NAME_LINES}
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
-        Create
+        Create a voice
       </Text>
     </Pressable>
   );

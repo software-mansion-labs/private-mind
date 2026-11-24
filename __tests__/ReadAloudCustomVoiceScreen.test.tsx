@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -8,8 +9,13 @@ import {
 import * as DocumentPicker from 'expo-document-picker';
 import ReadAloudCustomVoiceScreen from '../app/(modals)/read-aloud-custom-voice';
 import { useCustomVoiceStore } from '../store/customVoiceStore';
+import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 import { decodePickedVoiceFile } from '../utils/decodeVoiceFile';
-import { CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH } from '../constants/read-aloud';
+import {
+  CUSTOM_VOICE_SENTENCES,
+  CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH,
+  VOICE_SAMPLE_RATE,
+} from '../constants/read-aloud';
 import {
   CUSTOM_VOICE_TRANSCRIPT_EMPTY_MESSAGE,
   CUSTOM_VOICE_TRANSCRIPT_TOO_LONG_MESSAGE,
@@ -18,6 +24,11 @@ import {
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
 }));
+
+jest.mock('react-native-gesture-handler', () => {
+  const { Pressable, ScrollView } = require('react-native');
+  return { Pressable, ScrollView };
+});
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -31,6 +42,32 @@ jest.mock('../components/GlassScreenHeader', () => ({
   default: () => null,
   useGlassScreenHeaderHeight: () => 0,
 }));
+
+jest.mock('../components/bottomSheets/BackDismissibleSheetModal', () => {
+  const MockReact = require('react') as typeof import('react');
+  return ({
+    ref,
+    children,
+  }: {
+    ref: React.Ref<unknown>;
+    children: React.ReactNode;
+  }) => {
+    MockReact.useImperativeHandle(ref, () => ({
+      present: jest.fn(),
+      dismiss: jest.fn(),
+    }));
+    return children;
+  };
+});
+
+jest.mock('@gorhom/bottom-sheet', () => {
+  const { View } = require('react-native');
+  return {
+    BottomSheetModalProvider: ({ children }: { children: React.ReactNode }) =>
+      children,
+    BottomSheetScrollView: View,
+  };
+});
 
 jest.mock('../components/CustomKeyboardAvoidingView', () => ({
   CustomKeyboardAvoidingView: ({ children }: { children: React.ReactNode }) =>
@@ -48,15 +85,19 @@ jest.mock('../components/settings/SettingsToggleRow', () => {
   };
 });
 
-const mockAbort = jest.fn();
+const mockRecorder = {
+  recording: false,
+  seconds: 0,
+  start: jest.fn(),
+  stop: jest.fn(),
+  abort: jest.fn(),
+  onClip: (_clip: Float32Array) => {},
+};
 jest.mock('../hooks/useVoiceRecorder', () => ({
-  useVoiceRecorder: () => ({
-    recording: false,
-    seconds: 0,
-    start: jest.fn(),
-    stop: jest.fn(),
-    abort: mockAbort,
-  }),
+  useVoiceRecorder: ({ onClip }: { onClip: (clip: Float32Array) => void }) => {
+    mockRecorder.onClip = onClip;
+    return mockRecorder;
+  },
 }));
 
 jest.mock('../utils/decodeVoiceFile', () => ({
@@ -94,9 +135,18 @@ const pickFile = async () => {
   (decodePickedVoiceFile as jest.Mock).mockResolvedValue(
     new Float32Array(48_000)
   );
-  fireEvent.press(screen.getByText('Choose audio file'));
-  await screen.findByText(/Using voice.m4a/);
+  fireEvent.press(screen.getByText('Use an audio file instead'));
+  await screen.findByLabelText('Sample: voice.m4a · 2 s');
 };
+
+const recordSeconds = (seconds: number) =>
+  act(() => mockRecorder.onClip(new Float32Array(seconds * VOICE_SAMPLE_RATE)));
+
+const chooseLanguage = (language: string) =>
+  fireEvent.press(screen.getByTestId(`read-aloud-language-${language}`));
+
+const languageRow = () => screen.getByLabelText(/^Language:/);
+const recordButton = () => screen.getByTestId('custom-voice-record');
 
 const fillAndConfirm = (transcript: string) => {
   fireEvent.changeText(
@@ -109,6 +159,9 @@ const fillAndConfirm = (transcript: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRecorder.recording = false;
+  mockRecorder.seconds = 0;
+  useReadAloudVoicesLanguageStore.setState({ language: 'en' });
   setStore({ phase: 'idle', create: jest.fn(), cancel: jest.fn() });
 });
 
@@ -155,19 +208,26 @@ describe('the custom voice screen', () => {
     expect(mockSetReadAloudVoice).toHaveBeenCalledWith('en', 'custom:v1');
   });
 
-  it('disables the language chooser while a voice is being created', () => {
-    setStore({ phase: 'encoding' });
+  it('starts in the language chosen on the Voice page', () => {
+    useReadAloudVoicesLanguageStore.setState({ language: 'de' });
     render(<ReadAloudCustomVoiceScreen />);
-    expect(
-      screen.getByTestId('settings-choice-de').props.accessibilityState
-    ).toMatchObject({ disabled: true });
+    expect(languageRow().props.accessibilityLabel).toMatch(/German/);
+    expect(screen.getByText(CUSTOM_VOICE_SENTENCES.de)).toBeTruthy();
   });
 
-  it('keeps the language chooser enabled otherwise', () => {
+  it('disables the language row while a voice is being created', () => {
+    setStore({ phase: 'encoding' });
     render(<ReadAloudCustomVoiceScreen />);
-    expect(
-      screen.getByTestId('settings-choice-de').props.accessibilityState
-    ).toMatchObject({ disabled: false });
+    expect(languageRow().props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
+
+  it('keeps the language row enabled otherwise', () => {
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(languageRow().props.accessibilityState).toMatchObject({
+      disabled: false,
+    });
   });
 
   it('forgets the typed file transcript and stops recording when the language changes', async () => {
@@ -177,11 +237,112 @@ describe('the custom voice screen', () => {
       screen.getByLabelText('What is said in the audio'),
       'Hello there.'
     );
-    fireEvent.press(screen.getByTestId('settings-choice-de'));
-    expect(mockAbort).toHaveBeenCalledTimes(1);
+    chooseLanguage('de');
+    expect(mockRecorder.abort).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Sample: voice.m4a · 2 s')).toBeTruthy();
     expect(screen.getByLabelText('What is said in the audio').props.value).toBe(
       ''
     );
+  });
+
+  it('discards a recording when the language changes', () => {
+    render(<ReadAloudCustomVoiceScreen />);
+    recordSeconds(8);
+    expect(screen.getByLabelText('Sample: Recording · 8 s')).toBeTruthy();
+    chooseLanguage('de');
+    expect(screen.queryByLabelText(/^Sample:/)).toBeNull();
+    expect(recordButton()).toBeTruthy();
+    expect(screen.getByText(CUSTOM_VOICE_SENTENCES.de)).toBeTruthy();
+  });
+
+  it('keeps everything when the same language is picked again', () => {
+    render(<ReadAloudCustomVoiceScreen />);
+    recordSeconds(8);
+    chooseLanguage('en');
+    expect(mockRecorder.abort).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Sample: Recording · 8 s')).toBeTruthy();
+  });
+
+  it('starts recording from the round record button', () => {
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(recordButton().props.accessibilityLabel).toBe('Record');
+    fireEvent.press(recordButton());
+    expect(mockRecorder.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns the record button into a stop button with the elapsed time while recording', () => {
+    mockRecorder.recording = true;
+    mockRecorder.seconds = 7.6;
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(recordButton().props.accessibilityLabel).toBe('Stop recording');
+    expect(recordButton().props.accessibilityValue).toEqual({
+      text: '7 of 20 seconds',
+    });
+    expect(
+      screen.getByText('0:07 / 0:20', { includeHiddenElements: true })
+    ).toBeTruthy();
+    fireEvent.press(recordButton());
+    expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let a file be picked while recording', () => {
+    mockRecorder.recording = true;
+    render(<ReadAloudCustomVoiceScreen />);
+    fireEvent.press(screen.getByText('Use an audio file instead'));
+    expect(DocumentPicker.getDocumentAsync).not.toHaveBeenCalled();
+  });
+
+  it('creates a voice from a recording with the sentence as its transcript', async () => {
+    setStore({
+      create: jest.fn(async () => ({ id: 'v2', name: 'Mine', language: 'en' })),
+    });
+    render(<ReadAloudCustomVoiceScreen />);
+    recordSeconds(8);
+    expect(screen.queryByLabelText('What is said in the audio')).toBeNull();
+    fireEvent.changeText(screen.getByLabelText('Name of the voice'), 'Mine');
+    fireEvent.press(screen.getByTestId('consent'));
+    fireEvent.press(screen.getByText('Create voice'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(store().create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Mine',
+        language: 'en',
+        transcript: CUSTOM_VOICE_SENTENCES.en,
+      })
+    );
+  });
+
+  it('removes the sample and brings the recorder back', async () => {
+    render(<ReadAloudCustomVoiceScreen />);
+    await pickFile();
+    fireEvent.press(screen.getByLabelText('Remove sample'));
+    expect(screen.queryByLabelText(/^Sample:/)).toBeNull();
+    expect(screen.queryByLabelText('What is said in the audio')).toBeNull();
+    expect(recordButton()).toBeTruthy();
+  });
+
+  it('blocks Create until consent is given', async () => {
+    render(<ReadAloudCustomVoiceScreen />);
+    await pickFile();
+    fireEvent.changeText(
+      screen.getByLabelText('What is said in the audio'),
+      'Hello there.'
+    );
+    fireEvent.changeText(screen.getByLabelText('Name of the voice'), 'Mine');
+    fireEvent.press(screen.getByText('Create voice'));
+    expect(store().create).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('consent'));
+    fireEvent.press(screen.getByText('Create voice'));
+    expect(store().create).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the progress with Cancel in place of Create while creating', () => {
+    setStore({ phase: 'downloading', downloadProgress: 0.42 });
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(screen.queryByText('Create voice')).toBeNull();
+    expect(screen.getByText('Downloading voice files… 42%')).toBeTruthy();
+    fireEvent.press(screen.getByText('Cancel'));
+    expect(store().cancel).toHaveBeenCalledTimes(1);
   });
 
   it('labels the name input and the transcript input', async () => {

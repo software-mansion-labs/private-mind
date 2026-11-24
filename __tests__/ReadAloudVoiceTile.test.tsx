@@ -196,6 +196,6 @@ describe('CreateVoiceTile', () => {
       })
     );
     expect(onPress).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Create')).toBeTruthy();
+    expect(screen.getByText('Create a voice')).toBeTruthy();
   });
 });
