@@ -1,0 +1,238 @@
+import { runToolLoop } from '../utils/tools/runToolLoop';
+import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
+import type { LLMMessage } from '../types/llmMessage';
+
+const QUESTION: LLMMessage[] = [
+  { role: 'system', content: 'Be helpful.' },
+  { role: 'user', content: 'What is 17*23?' },
+];
+
+const CALCULATE_CALL =
+  '<tool_call>\n<function=calculate>\n<parameter=expression>\n17*23\n</parameter>\n</function>\n</tool_call>';
+const DATE_CALL =
+  '<tool_call>\n<function=get_current_datetime>\n</function>\n</tool_call>';
+
+const toolSet = (): ChatToolSet =>
+  createChatTools({
+    now: () => new Date(2026, 10, 26, 14, 5),
+    readDeviceStatus: async () => ({
+      batteryLevel: 0.81,
+      charging: false,
+      freeStorageBytes: 0,
+      totalStorageBytes: null,
+    }),
+  });
+
+const scripted = (replies: (string | null)[]) => {
+  const calls: { messages: LLMMessage[]; withTools: boolean }[] = [];
+  const generate = jest.fn(
+    async (messages: LLMMessage[], withTools: boolean) => {
+      calls.push({ messages, withTools });
+      return { response: replies[calls.length - 1] ?? 'out of replies' };
+    }
+  );
+  return { generate, calls };
+};
+
+const loop = (
+  generate: ReturnType<typeof scripted>['generate'],
+  overrides: Partial<Parameters<typeof runToolLoop>[0]> = {}
+) =>
+  runToolLoop({
+    messages: QUESTION,
+    toolSet: toolSet(),
+    maxRounds: 3,
+    generate,
+    isStopped: () => false,
+    now: () => 0,
+    ...overrides,
+  });
+
+describe('runToolLoop', () => {
+  it('returns the first answer as it is when the model calls no tool', async () => {
+    const { generate, calls } = scripted(['Hello there.']);
+    const result = await loop(generate);
+    expect(result).toMatchObject({
+      outcome: 'no-call',
+      result: { response: 'Hello there.' },
+      exchange: [],
+      uses: [],
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].withTools).toBe(true);
+  });
+
+  it('runs the called tool and gives its result back before the answer', async () => {
+    const { generate, calls } = scripted([CALCULATE_CALL, '17 × 23 = 391.']);
+    const result = await loop(generate);
+
+    expect(result.outcome).toBe('answered');
+    expect(result.result.response).toBe('17 × 23 = 391.');
+    expect(calls[1].messages.slice(QUESTION.length)).toEqual([
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [{ name: 'calculate', arguments: { expression: '17*23' } }],
+      },
+      { role: 'tool', content: '17*23 = 391', toolName: 'calculate' },
+    ]);
+    expect(calls[1].withTools).toBe(true);
+    expect(result.uses).toEqual([
+      {
+        name: 'calculate',
+        label: 'Calculated',
+        argument: '17*23',
+        status: 'ok',
+        ms: 0,
+      },
+    ]);
+  });
+
+  it('chains two tools across rounds', async () => {
+    const { generate } = scripted([DATE_CALL, CALCULATE_CALL, 'Done.']);
+    const result = await loop(generate);
+    expect(result.uses.map((use) => use.name)).toEqual([
+      'get_current_datetime',
+      'calculate',
+    ]);
+    expect(result.exchange[1].content).toContain('Thursday, 26 November 2026');
+  });
+
+  it('reports each tool as running, then finished, while it works', async () => {
+    const onToolUses = jest.fn();
+    const { generate } = scripted([CALCULATE_CALL, 'Done.']);
+    await loop(generate, { onToolUses });
+    expect(onToolUses.mock.calls.map(([uses]) => uses[0].status)).toEqual([
+      'running',
+      'ok',
+    ]);
+  });
+
+  it('answers without tools after the round cap, so a model that keeps calling still answers', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      CALCULATE_CALL,
+      'Final answer.',
+    ]);
+    const result = await loop(generate, { maxRounds: 2 });
+    expect(result.outcome).toBe('round-cap');
+    expect(result.result.response).toBe('Final answer.');
+    expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
+    expect(calls[2].messages).toHaveLength(QUESTION.length + 4);
+  });
+
+  it('strips a call the model still writes in its last answer', async () => {
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      `It is 391.\n${CALCULATE_CALL}`,
+    ]);
+    const result = await loop(generate, { maxRounds: 1 });
+    expect(result.result.response).toBe('It is 391.');
+  });
+
+  it('falls back to a plain answer without tools when the call is malformed', async () => {
+    const { generate, calls } = scripted([
+      '<tool_call>{"name": "calculate", "arguments": {</tool_call>',
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result).toMatchObject({
+      outcome: 'malformed',
+      result: { response: 'It is 391.' },
+      exchange: [],
+      uses: [],
+    });
+    expect(calls[1]).toEqual({ messages: QUESTION, withTools: false });
+  });
+
+  it('treats a call to a tool it was not given as malformed', async () => {
+    const { generate } = scripted([
+      '<tool_call>\n<function=send_email>\n</function>\n</tool_call>',
+      'I cannot send email.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('malformed');
+    expect(result.result.response).toBe('I cannot send email.');
+  });
+
+  it('keeps earlier tool results when a later call is malformed', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      '<tool_call>garbage</tool_call>',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('malformed');
+    expect(calls[2].messages).toHaveLength(QUESTION.length + 2);
+    expect(calls[2].withTools).toBe(false);
+  });
+
+  it('passes a failing tool on to the model as an error result instead of ending the turn', async () => {
+    const failing = toolSet();
+    failing.tools[1] = {
+      ...failing.tools[1],
+      execute: async () => {
+        throw new Error('boom');
+      },
+    };
+    const { generate, calls } = scripted([CALCULATE_CALL, 'Sorry.']);
+    const result = await loop(generate, { toolSet: failing });
+    expect(result.uses[0].status).toBe('error');
+    expect(calls[1].messages.at(-1)?.content).toBe(
+      'Error: calculate failed: boom'
+    );
+    expect(result.result.response).toBe('Sorry.');
+  });
+
+  it('marks a missing argument as an error the model can read', async () => {
+    const { generate, calls } = scripted([
+      '<tool_call>\n<function=calculate>\n</function>\n</tool_call>',
+      'Which numbers?',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0].status).toBe('error');
+    expect(calls[1].messages.at(-1)?.content).toMatch(/needs an "expression"/);
+  });
+
+  it('cuts a long tool result to its limit', async () => {
+    const chatty = toolSet();
+    chatty.tools[1] = {
+      ...chatty.tools[1],
+      execute: async () => 'x'.repeat(5000),
+    };
+    const { generate, calls } = scripted([CALCULATE_CALL, 'ok']);
+    await loop(generate, { toolSet: chatty });
+    expect(calls[1].messages.at(-1)?.content.length).toBe(1500);
+  });
+
+  it('stops after the tool when the user stopped the turn', async () => {
+    let stopped = false;
+    const stopping = toolSet();
+    stopping.tools[1] = {
+      ...stopping.tools[1],
+      execute: async () => {
+        stopped = true;
+        return '391';
+      },
+    };
+    const { generate, calls } = scripted([CALCULATE_CALL, 'never']);
+    const result = await loop(generate, {
+      toolSet: stopping,
+      isStopped: () => stopped,
+    });
+    expect(result.outcome).toBe('stopped');
+    expect(result.result.response).toBe('');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('hides a half-written call when the user stopped during it', async () => {
+    const { generate } = scripted([
+      'Let me check.\n<tool_call>\n<function=calc',
+    ]);
+    const result = await loop(generate, { isStopped: () => true });
+    expect(result).toMatchObject({
+      outcome: 'stopped',
+      result: { response: 'Let me check.' },
+    });
+  });
+});

@@ -1,0 +1,11 @@
+export const MAX_TOOL_ROUNDS = 3;
+export const MAX_TOOL_CALLS_PER_ROUND = 2;
+export const TOOL_RESULT_MAX_CHARS = 1500;
+export const TOOL_ARGUMENT_PREVIEW_MAX_CHARS = 60;
+export const TOOL_CALL_OPEN = '<tool_call>';
+export const TOOL_CALL_CLOSE = '</tool_call>';
+export const TOOL_USE_GUIDANCE =
+  'You can call the tools below. Call one only when the question needs ' +
+  'live information or exact arithmetic that you cannot know or work out ' +
+  'reliably yourself. Otherwise answer directly. After a tool result, ' +
+  'answer the question in its own language using that result.';
