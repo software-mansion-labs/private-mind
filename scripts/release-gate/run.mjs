@@ -1,0 +1,320 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(
+  path.dirname(new URL(import.meta.url).pathname),
+  '../..'
+);
+const POLL_MS = Number(process.env.RELEASE_GATE_POLL_MS ?? 60_000);
+const RUN_TIMEOUT_MS = 4 * 60 * 60_000;
+
+const args = Object.fromEntries(
+  process.argv.slice(2).map((arg) => {
+    const [key, ...rest] = arg.replace(/^--/, '').split('=');
+    return [key, rest.length ? rest.join('=') : 'true'];
+  })
+);
+const list = (value) => (value ? value.split(',').filter(Boolean) : []);
+
+if (!args.out) {
+  console.error(`usage: node scripts/release-gate/run.mjs --out=DIR
+  [--seeds=1016,2016,3016] [--phone-seeds=1016]
+  [--ios-sim=UDID[,UDID]] [--ios-app=PrivateMind.app]
+  [--ios-device=UDID] [--ios-device-app=PrivateMind.app]
+  [--android=SERIAL[,SERIAL]] [--apk=app-release.apk]
+  [--bundle=com.swmansion.privatemind.gate]
+  [--baseline=runs.json] [--upload-tag=TAG]
+  [--skip-install] [--skip-start]`);
+  process.exit(2);
+}
+
+const out = path.resolve(args.out);
+const bundle = args.bundle ?? 'com.swmansion.privatemind.gate';
+const seeds = list(args.seeds ?? '1016,2016,3016').map(Number);
+const phoneSeeds = args['phone-seeds']
+  ? list(args['phone-seeds']).map(Number)
+  : seeds;
+fs.mkdirSync(out, { recursive: true });
+
+const run = (cmd, cmdArgs, options = {}) =>
+  execFileSync(cmd, cmdArgs, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    ...options,
+  });
+const log = (message) =>
+  console.log(`${new Date().toISOString().slice(11, 19)} ${message}`);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const linkFor = (seed) =>
+  `private-mind:///dev-benchmark?mode=full&seed=${seed}&autostart=1`;
+
+const targets = [
+  ...list(args['ios-sim']).map((id) => ({
+    kind: 'sim',
+    id,
+    app: args['ios-app'],
+  })),
+  ...list(args['ios-device']).map((id) => ({
+    kind: 'device',
+    id,
+    app: args['ios-device-app'],
+  })),
+  ...list(args.android).map((id) => ({ kind: 'android', id, app: args.apk })),
+];
+if (!targets.length) {
+  console.error('no device given');
+  process.exit(2);
+}
+
+const install = (target) => {
+  if (!target.app)
+    throw new Error(`no app given for ${target.kind} ${target.id}`);
+  if (target.kind === 'sim')
+    run('xcrun', ['simctl', 'install', target.id, target.app]);
+  if (target.kind === 'device')
+    run('xcrun', [
+      'devicectl',
+      'device',
+      'install',
+      'app',
+      '--device',
+      target.id,
+      target.app,
+    ]);
+  if (target.kind === 'android')
+    run('adb', ['-s', target.id, 'install', '-r', target.app]);
+};
+
+const start = (target, seed) => {
+  const link = linkFor(seed);
+  if (target.kind === 'sim')
+    run('xcrun', ['simctl', 'openurl', target.id, link]);
+  if (target.kind === 'device')
+    run('xcrun', [
+      'devicectl',
+      'device',
+      'process',
+      'launch',
+      '--device',
+      target.id,
+      '--terminate-existing',
+      '--payload-url',
+      link,
+      bundle,
+    ]);
+  if (target.kind === 'android')
+    run('adb', [
+      '-s',
+      target.id,
+      'shell',
+      'am',
+      'start',
+      '-a',
+      'android.intent.action.VIEW',
+      '-d',
+      `'${link}'`,
+      '-p',
+      bundle,
+    ]);
+};
+
+const reportsOf = (target) => {
+  const dir = path.join(out, 'raw', `${target.kind}-${target.id}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    if (target.kind === 'sim') {
+      const container = run('xcrun', [
+        'simctl',
+        'get_app_container',
+        target.id,
+        bundle,
+        'data',
+      ]).trim();
+      fs.cpSync(path.join(container, 'Documents', 'dev-benchmark'), dir, {
+        recursive: true,
+      });
+    }
+    if (target.kind === 'device')
+      run('xcrun', [
+        'devicectl',
+        'device',
+        'copy',
+        'from',
+        '--device',
+        target.id,
+        '--domain-type',
+        'appDataContainer',
+        '--domain-identifier',
+        bundle,
+        '--user',
+        'mobile',
+        '--source',
+        'Documents/dev-benchmark',
+        '--destination',
+        dir,
+      ]);
+    if (target.kind === 'android')
+      run('adb', [
+        '-s',
+        target.id,
+        'pull',
+        `/sdcard/Android/data/${bundle}/files/dev-benchmark/.`,
+        dir,
+      ]);
+  } catch {
+    return [];
+  }
+  const files = [];
+  const walk = (folder) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.json')) files.push(full);
+    }
+  };
+  walk(dir);
+  return files.flatMap((file) => {
+    try {
+      return [{ file, report: JSON.parse(fs.readFileSync(file, 'utf8')) }];
+    } catch {
+      return [];
+    }
+  });
+};
+
+const waitForRun = async (target, seed, startedAfter) => {
+  const deadline = Date.now() + RUN_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    await sleep(POLL_MS);
+    const match = reportsOf(target)
+      .filter(
+        ({ report }) =>
+          report.mode === 'full' &&
+          report.seed === seed &&
+          report.startedAt >= startedAfter
+      )
+      .sort((a, b) => b.report.startedAt.localeCompare(a.report.startedAt))[0];
+    if (match?.report.finishedAt) {
+      const kept = path.join(
+        out,
+        'reports',
+        `${target.kind}-${target.id}-seed${seed}.json`
+      );
+      fs.mkdirSync(path.dirname(kept), { recursive: true });
+      fs.copyFileSync(match.file, kept);
+      log(
+        `${target.kind} ${target.id} seed ${seed}: finished (${match.report.models.length} models)`
+      );
+      return {
+        label: `${match.report.device?.name ?? target.id} · seed ${seed}`,
+        file: kept,
+        simulator: target.kind === 'sim',
+      };
+    }
+    if (match)
+      log(
+        `${target.kind} ${target.id} seed ${seed}: ${match.report.models.length} models so far`
+      );
+  }
+  throw new Error(
+    `${target.kind} ${target.id} seed ${seed} did not finish in time`
+  );
+};
+
+const runTarget = async (target, targetSeeds) => {
+  if (!args['skip-install']) {
+    log(`installing on ${target.kind} ${target.id}`);
+    install(target);
+  }
+  const results = [];
+  for (const seed of targetSeeds) {
+    const startedAfter = new Date().toISOString();
+    if (!args['skip-start']) {
+      log(`starting seed ${seed} on ${target.kind} ${target.id}`);
+      start(target, seed);
+    }
+    results.push(
+      await waitForRun(target, seed, args['skip-start'] ? '' : startedAfter)
+    );
+  }
+  return results;
+};
+
+const sims = targets.filter((t) => t.kind === 'sim');
+const others = targets.filter((t) => t.kind !== 'sim');
+const simPlans = sims.map((sim, index) => [
+  sim,
+  seeds.filter((_, i) => i % sims.length === index),
+]);
+const plans = [...simPlans, ...others.map((target) => [target, phoneSeeds])];
+
+const judged = (
+  await Promise.all(plans.map(([target, s]) => runTarget(target, s)))
+).flat();
+const runsPath = path.join(out, 'runs.json');
+fs.writeFileSync(
+  runsPath,
+  JSON.stringify(
+    judged.map(({ label, file, simulator }) => ({
+      label,
+      simulator,
+      report: JSON.parse(fs.readFileSync(file, 'utf8')),
+    }))
+  )
+);
+
+const judge = (input, output) =>
+  run('npx', ['jest', '-c', 'scripts/release-gate/jest.config.js'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      RELEASE_GATE_JUDGE_INPUT: input,
+      RELEASE_GATE_JUDGE_OUTPUT: output,
+    },
+  });
+
+const judgeOutput = path.join(out, 'judged.json');
+log('judging with the current checks');
+judge(runsPath, judgeOutput);
+
+const baselineJudged = args.baseline
+  ? path.join(out, 'baseline-judged.json')
+  : null;
+if (baselineJudged) {
+  log('judging the baseline runs with the same checks');
+  judge(path.resolve(args.baseline), baselineJudged);
+}
+
+const reportPath = path.join(out, 'release-gate.md');
+let verdict = 0;
+try {
+  run('node', [
+    path.join(ROOT, 'scripts/release-gate/report.mjs'),
+    `--current=${judgeOutput}`,
+    ...(baselineJudged ? [`--baseline=${baselineJudged}`] : []),
+    `--out=${reportPath}`,
+  ]);
+} catch (error) {
+  verdict = error.status ?? 1;
+}
+log(`report: ${reportPath} (${verdict ? 'FAIL' : 'PASS'})`);
+
+if (args['upload-tag']) {
+  run(
+    'gh',
+    [
+      'release',
+      'upload',
+      args['upload-tag'],
+      reportPath,
+      judgeOutput,
+      runsPath,
+      '--clobber',
+    ],
+    { cwd: ROOT }
+  );
+  log(`attached to release ${args['upload-tag']}`);
+}
+process.exit(verdict);

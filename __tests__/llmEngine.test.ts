@@ -180,6 +180,20 @@ describe('LLMEngine', () => {
     expect(uncapped).not.toHaveProperty('maxNewTokens');
   });
 
+  it('samples with a seed only while the config carries one', async () => {
+    const runner = makeRunner(() => {});
+    const engine = await loadEngine(runner);
+    engine.configure({ generationConfig: { temperature: 0.3, seed: 1016 } });
+    await engine.generate([{ role: 'user', content: 'hi' }]);
+    engine.configure({ generationConfig: { temperature: 0.3 } });
+    await engine.generate([{ role: 'user', content: 'hi' }]);
+    const [seeded, unseeded] = runner.generate.mock.calls.map(
+      (call: unknown[]) => call[1] as Record<string, unknown>
+    );
+    expect(seeded).toMatchObject({ seed: 1016 });
+    expect(unseeded).not.toHaveProperty('seed');
+  });
+
   it('does not report a stall when a fast pass breaks the slow run', async () => {
     const now = jest.spyOn(Date, 'now');
     [1000, 5000, 5100, 9100].forEach((t) => now.mockReturnValueOnce(t));

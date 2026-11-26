@@ -93,6 +93,7 @@ import {
   digestReplyIsComplete,
   updateConversationDigest,
 } from '../utils/conversationDigest';
+import { NO_ANSWER_FALLBACK } from '../constants/no-answer-fallback';
 import type { WebIntentKind } from '../utils/web/intentKind';
 import { useSettingsStore } from './settingsStore';
 import { openingWelcomeFor } from '../utils/openingGreeting';
@@ -226,14 +227,24 @@ type LLMGenerationConfig = ReturnType<typeof getGenerationConfigForModel>;
 
 let appliedGenerationConfig: string | null = null;
 
+let generationSeed: number | undefined;
+
+export const setGenerationSeed = (seed?: number): void => {
+  generationSeed = seed;
+};
+
 const applyGenerationConfig = (
   instance: LLMEngine,
   generationConfig: LLMGenerationConfig | undefined
 ) => {
   if (!generationConfig) return;
-  const requested = JSON.stringify(generationConfig);
+  const seeded =
+    generationSeed === undefined
+      ? generationConfig
+      : { ...generationConfig, seed: generationSeed };
+  const requested = JSON.stringify(seeded);
   if (requested === appliedGenerationConfig) return;
-  instance.configure({ generationConfig });
+  instance.configure({ generationConfig: seeded });
   appliedGenerationConfig = requested;
 };
 
@@ -872,11 +883,6 @@ const QUESTION_ECHO_RETRY_PROMPT =
   'That reply only repeated the question back instead of answering it. Answer ' +
   'the question now, directly, using the information you were given. Do not ' +
   'restate or rephrase the question.';
-
-const NO_ANSWER_FALLBACK: Record<string, string> = {
-  pl: 'Nie udało mi się odpowiedzieć na to pytanie na podstawie znalezionych źródeł.',
-  en: 'I could not answer this question from the sources I found.',
-};
 
 const noAnswerFallback = (language: QuestionLanguage | null): string =>
   NO_ANSWER_FALLBACK[language?.code ?? 'en'] ?? NO_ANSWER_FALLBACK.en!;
@@ -2180,6 +2186,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           typeof first?.content === 'string' ? first.content.length : 0)(
           effectivePrepared[0]
         ),
+        chatId,
+        promptMessages: effectivePrepared.length,
       });
 
       if (finalResponse && carriesAnswer(finalResponse)) {
@@ -2564,3 +2572,5 @@ onModelFilesReplaced((updated) => {
     useLLMStore.setState({ model: updated });
   }
 });
+
+export const isModelBusy = (): boolean => modelIsInUse(useLLMStore.getState);

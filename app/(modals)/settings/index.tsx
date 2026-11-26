@@ -41,6 +41,7 @@ import { readAloudLanguageLabel } from '../../../utils/read-aloud/readAloudVoice
 import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesLanguageStore';
 import { Theme } from '../../../styles/colors';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
+import { DEV_TOOLS } from '../../../constants/dev-tools';
 import { space } from '../../../constants/design-system';
 import {
   SETTINGS_AUDIO_GROUP_TITLE,
@@ -116,6 +117,8 @@ const SettingsScreen = () => {
       Alert.alert('Error', 'Failed to delete chats. Please try again.');
     }
   }, [confirm, deleteAllChats, vectorStore]);
+
+  const handleOpenDevBenchmark = () => navigation.push('/dev-benchmark');
 
   return (
     <View style={styles.container}>
@@ -229,6 +232,18 @@ const SettingsScreen = () => {
             showChevron
           />
         </SettingsGroup>
+        {DEV_TOOLS && (
+          <SettingsGroup title="Developer">
+            <SettingsRow
+              label="Dev benchmark"
+              icon={
+                <BenchmarkIcon width={20} height={20} style={styles.rowIcon} />
+              }
+              onPress={handleOpenDevBenchmark}
+              showChevron
+            />
+          </SettingsGroup>
+        )}
       </ScrollView>
       <GlassScreenHeader
         title="Settings"

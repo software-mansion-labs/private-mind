@@ -19,6 +19,7 @@ import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import WebScrapeSheet from '../../components/bottomSheets/WebScrapeSheet';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
 import { useTurnInFlight } from '../../hooks/useTurnInFlight';
+import { DEV_TOOLS } from '../../constants/dev-tools';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const DRAWER_BELOW_SCREEN = -1;
@@ -139,6 +140,14 @@ const DrawerLayout = () => {
             headerStyle: { backgroundColor: 'transparent' },
           }}
         />
+        {DEV_TOOLS && (
+          <Drawer.Screen
+            name="dev-benchmark"
+            options={{
+              title: 'Dev benchmark',
+            }}
+          />
+        )}
         <Drawer.Screen
           name="chat/[id]"
           options={{

@@ -24,7 +24,21 @@ config.watchFolders = [
   path.resolve(__dirname, 'node_modules/react-native-worklets/.worklets'),
 ];
 
+const shipsDevTools =
+  process.env.EXPO_PUBLIC_DEV_TOOLS === '1' ||
+  process.env.NODE_ENV !== 'production';
+const devBenchmarkScreenStub = path.resolve(
+  __dirname,
+  'components/devBenchmark/DevBenchmarkScreen.store.tsx'
+);
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (
+    !shipsDevTools &&
+    moduleName.endsWith('devBenchmark/DevBenchmarkScreen')
+  ) {
+    return { type: 'sourceFile', filePath: devBenchmarkScreenStub };
+  }
   if (moduleName.startsWith('react-native-worklets/.worklets/')) {
     return bundleModeResolveRequest(context, moduleName, platform);
   }

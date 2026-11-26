@@ -1,0 +1,104 @@
+import * as fs from 'fs';
+import {
+  runTurnChecks,
+  verdictAfterRetry,
+  verdictOf,
+} from '../../utils/devBenchmark/checks';
+import {
+  DEV_BENCHMARK_SCENARIOS,
+  retryTimeoutMs,
+} from '../../utils/devBenchmark/scenarios';
+import type { CheckFinding, Scenario } from '../../utils/devBenchmark/types';
+
+interface JudgeInput {
+  label: string;
+  file?: string;
+  report?: unknown;
+  simulator?: boolean;
+}
+
+const inputPath = process.env.RELEASE_GATE_JUDGE_INPUT;
+const outputPath = process.env.RELEASE_GATE_JUDGE_OUTPUT;
+
+const scenarioById = (id: string): Scenario | undefined =>
+  DEV_BENCHMARK_SCENARIOS.find((scenario) => scenario.id === id);
+
+const median = (values: number[]): number | null => {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[middle]!
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
+};
+
+const judgeReport = (report: any) => {
+  const models = report.models.map((model: any) => {
+    const turns: unknown[] = [];
+    const chatTokPerS: number[] = [];
+    for (const result of model.scenarios ?? []) {
+      const scenario = scenarioById(result.scenarioId);
+      if (!scenario) continue;
+      for (const saved of result.turns) {
+        const turn = scenario.turns[saved.index];
+        if (!turn) continue;
+        const findings: CheckFinding[][] = saved.attempts.map(
+          (attempt: any, index: number) =>
+            runTurnChecks({
+              traceFinal: attempt.final,
+              canned: false,
+              ...attempt,
+              turn,
+              turnTimeoutMs:
+                index === 0 ? scenario.turnTimeoutMs : retryTimeoutMs(scenario),
+            })
+        );
+        const verdicts = findings.map(verdictOf);
+        const tokPerS = saved.attempts[0]?.timings?.tokPerS;
+        if (typeof tokPerS === 'number') chatTokPerS.push(tokPerS);
+        turns.push({
+          scenario: scenario.id,
+          index: saved.index,
+          language: turn.language,
+          first: verdicts[0],
+          after: verdictAfterRetry(verdicts[0]!, verdicts[1] ?? null),
+          checks: findings[0]!
+            .filter((finding) => finding.severity === 'fail')
+            .map((finding) => finding.check),
+          ttftMs: saved.attempts[0]?.timings?.ttftMs ?? null,
+        });
+      }
+    }
+    return {
+      name: model.modelName,
+      loadError: model.loadError ?? null,
+      skipped: model.skippedReason ?? null,
+      loadMs: model.loadMs ?? null,
+      testTokPerS: model.speed?.tokPerS ?? null,
+      peakMemoryBytes: model.speed?.peakMemoryBytes ?? null,
+      chatTokPerS: median(chatTokPerS),
+      turns,
+    };
+  });
+  return {
+    appVersion: report.appVersion,
+    build: report.build,
+    device: report.device,
+    seed: report.seed ?? null,
+    status: report.status,
+    embeddingModel: report.embeddingModel ?? null,
+    models,
+  };
+};
+
+const judge = inputPath && outputPath ? it : it.skip;
+
+judge('judges dev benchmark reports with the current checks', () => {
+  const inputs: JudgeInput[] = JSON.parse(fs.readFileSync(inputPath!, 'utf8'));
+  const runs = inputs.map(({ label, file, report, simulator = false }) => ({
+    label,
+    simulator,
+    ...judgeReport(report ?? JSON.parse(fs.readFileSync(file!, 'utf8'))),
+  }));
+  fs.writeFileSync(outputPath!, JSON.stringify({ runs }, null, 1));
+});

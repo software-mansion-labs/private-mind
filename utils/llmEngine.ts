@@ -35,6 +35,7 @@ export interface LLMEngineGenerationConfig {
   repetitionPenalty?: number;
   stallPassMs?: number;
   stallPassCount?: number;
+  seed?: number;
 }
 
 type TokenizerConfigJson = Record<string, unknown>;
@@ -161,7 +162,13 @@ export const toSamplingConfig = (
   ...(config.repetitionPenalty !== undefined && {
     repetitionPenalty: config.repetitionPenalty,
   }),
+  ...(config.seed !== undefined && { seed: config.seed }),
 });
+
+const withoutSeed = ({
+  seed: _seed,
+  ...sampling
+}: LLMGenerationConfig): LLMGenerationConfig => sampling;
 
 export const toStallWatch = (config: LLMEngineGenerationConfig): StallWatch =>
   config.stallPassMs && config.stallPassMs > 0
@@ -251,7 +258,10 @@ export class LLMEngine {
     generationConfig?: LLMEngineGenerationConfig;
   }): void {
     if (!generationConfig) return;
-    this.sampling = { ...this.sampling, ...toSamplingConfig(generationConfig) };
+    this.sampling = {
+      ...withoutSeed(this.sampling),
+      ...toSamplingConfig(generationConfig),
+    };
     this.stall = toStallWatch(generationConfig);
   }
 

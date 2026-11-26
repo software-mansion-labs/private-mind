@@ -97,6 +97,12 @@ android {
     namespace 'com.swmansion.privatemind'
     defaultConfig {
         applicationId 'com.swmansion.privatemind'
+        if (project.hasProperty('releaseGate')) {
+            applicationIdSuffix '.gate'
+            resValue 'string', 'app_name', 'PM Gate'
+        } else {
+            resValue 'string', 'app_name', 'Private Mind'
+        }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 185

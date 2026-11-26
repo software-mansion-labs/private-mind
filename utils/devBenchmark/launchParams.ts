@@ -1,0 +1,36 @@
+import type { BenchmarkMode } from './types';
+
+export interface BenchmarkLaunch {
+  mode: BenchmarkMode;
+  seed?: number;
+  autostart: boolean;
+  first?: string;
+}
+
+const isMode = (value: unknown): value is BenchmarkMode =>
+  value === 'quick' || value === 'full';
+
+const asSeed = (value: unknown): number | undefined => {
+  if (typeof value !== 'string' || !/^\d{1,9}$/.test(value)) return undefined;
+  const seed = Number(value);
+  return seed > 0 ? seed : undefined;
+};
+
+const MAX_FIRST_CHARS = 40;
+
+const asModelPrefix = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() && value.length <= MAX_FIRST_CHARS
+    ? value.trim()
+    : undefined;
+
+export const benchmarkLaunch = (params: {
+  mode?: unknown;
+  seed?: unknown;
+  autostart?: unknown;
+  first?: unknown;
+}): BenchmarkLaunch => ({
+  mode: isMode(params.mode) ? params.mode : 'quick',
+  seed: asSeed(params.seed),
+  autostart: params.autostart === '1' && params.mode === 'full',
+  first: asModelPrefix(params.first),
+});

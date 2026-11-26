@@ -8,10 +8,16 @@ import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguag
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockImportChat = jest.fn();
+let mockDevTools = false;
 
 jest.mock('expo-router', () => ({
   router: { dismissTo: jest.fn() },
   useRouter: () => ({ push: mockPush, back: mockBack }),
+}));
+jest.mock('../constants/dev-tools', () => ({
+  get DEV_TOOLS() {
+    return mockDevTools;
+  },
 }));
 jest.mock('../components/GlassScreenHeader', () => {
   const { Pressable, Text } = require('react-native');
@@ -56,6 +62,7 @@ jest.mock('../context/ThemeContext', () => ({
 }));
 beforeEach(() => {
   jest.clearAllMocks();
+  mockDevTools = false;
   useSettingsStore.setState({
     conversationMemory: 'auto',
     themePreference: 'system',
@@ -231,5 +238,18 @@ describe('the settings screen', () => {
     const view = render(<SettingsScreen />);
     const groups = view.UNSAFE_getAllByType(SettingsRowGroup);
     expect(groups).toHaveLength(6);
+  });
+
+  it('shows no dev benchmark without dev tools', () => {
+    render(<SettingsScreen />);
+    expect(screen.queryByText('Dev benchmark')).toBeNull();
+  });
+
+  it('opens the dev benchmark from a developer group in a dev tools build', () => {
+    mockDevTools = true;
+    const view = render(<SettingsScreen />);
+    expect(view.UNSAFE_getAllByType(SettingsRowGroup)).toHaveLength(7);
+    fireEvent.press(screen.getByText('Dev benchmark'));
+    expect(mockPush).toHaveBeenCalledWith('/dev-benchmark');
   });
 });

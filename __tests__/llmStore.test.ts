@@ -1,10 +1,12 @@
 import {
   BACKGROUND_RELEASE_DELAY_MS,
+  isModelBusy,
   MODEL_WARMUP_TIMEOUT_MS,
   holdNextTurnUntil,
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
   modelNeedsUpdateCopy,
+  setGenerationSeed,
 } from '../store/llmStore';
 import Toast from 'react-native-toast-message';
 import { LLMEngine } from '../utils/llmEngine';
@@ -4030,6 +4032,29 @@ describe('one generation at a time on the shared native runner', () => {
     expect(mockInstance.generate.mock.calls.length).toBeGreaterThan(1);
   });
 
+  it('counts a utility call as the model being busy while no turn is generating', async () => {
+    let releaseDigest!: (answer: string) => void;
+    mockInstance.generate.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        releaseDigest = resolve;
+      })
+    );
+
+    const digest = useLLMStore
+      .getState()
+      .generateUtility([{ role: 'user', content: 'summarise' }]);
+
+    expect(useLLMStore.getState()).toMatchObject({
+      isGenerating: false,
+      isProcessingPrompt: false,
+      isLoading: false,
+    });
+    expect(isModelBusy()).toBe(true);
+    releaseDigest('');
+    await digest;
+    expect(isModelBusy()).toBe(false);
+  });
+
   it('does not delete a model that is still generating', async () => {
     let finish!: (answer: string) => void;
     mockInstance.generate.mockReturnValueOnce(
@@ -4915,5 +4940,23 @@ describe('time to first token is measured from the moment the message was sent',
       .map(([, message]) => message as Message)
       .find((message) => message.role === 'assistant');
     expect(answer?.timeToFirstToken).toBe(WAIT_BEFORE_GENERATION_MS);
+  });
+});
+
+describe('a fixed sampling seed', () => {
+  afterEach(() => setGenerationSeed());
+
+  it('reaches the model while set and leaves its config once cleared', async () => {
+    setGenerationSeed(1016);
+    await loadModel();
+    const [seeded] = mockInstance.configure.mock.calls.at(-1)!;
+    expect(seeded.generationConfig).toMatchObject({ seed: 1016 });
+
+    setGenerationSeed();
+    useLLMStore.setState({ model: baseModel });
+    mockInstance.generate.mockResolvedValue('out');
+    await useLLMStore.getState().runBenchmark();
+    const [restored] = mockInstance.configure.mock.calls.at(-1)!;
+    expect(restored.generationConfig).not.toHaveProperty('seed');
   });
 });
