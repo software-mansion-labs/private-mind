@@ -15,6 +15,9 @@ const deps = {
   }),
 };
 
+const MAX_SCHEMA_CHARS = 420;
+const MAX_TURN_SCHEMA_CHARS = 1500;
+
 describe('chat tools', () => {
   it('offers web search only when the turn may reach the web', () => {
     const offline = toolSchemasOf(createChatTools(deps)).map(
@@ -27,15 +30,32 @@ describe('chat tools', () => {
       'get_current_datetime',
       'calculate',
       'get_device_status',
+      'convert_units',
     ]);
     expect(online).toContain('web_search');
   });
 
   it('keeps every schema small, because each one costs prompt tokens on every turn', () => {
-    const schemas = toolSchemasOf(
-      createChatTools({ ...deps, searchWeb: async () => '' })
+    const sizes = toolSchemasOf(
+      createChatTools({
+        ...deps,
+        searchWeb: async () => '',
+        searchDocuments: async () => '',
+        searchConversations: async () => '',
+        actions: {
+          copyText: async () => {},
+          openUrl: async () => true,
+          openMap: async () => true,
+          clock: { setTimer: async () => true, setAlarm: async () => true },
+        },
+      })
+    )
+      .map((schema) => JSON.stringify(schema).length)
+      .sort((a, b) => b - a);
+    expect(sizes[0]).toBeLessThan(MAX_SCHEMA_CHARS);
+    expect(sizes.slice(0, 5).reduce((sum, size) => sum + size, 0)).toBeLessThan(
+      MAX_TURN_SCHEMA_CHARS
     );
-    expect(JSON.stringify(schemas).length).toBeLessThan(900);
   });
 
   it('states the date, weekday and time with the offset', () => {

@@ -133,6 +133,7 @@ import {
 } from '../utils/tools/toolCallFormat';
 import { runToolLoop, type ToolUse } from '../utils/tools/runToolLoop';
 import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
+import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
   isLoading: boolean;
@@ -1893,6 +1894,14 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
             }),
           isStopped: () => abortController.signal.aborted,
           onToolUses: showToolUses,
+          confirmAction: (request) =>
+            useToolConfirmationStore
+              .getState()
+              .ask(
+                assistantPlaceholder.localId ?? -1,
+                request,
+                abortController.signal
+              ),
           signal: abortController.signal,
         });
         if (loop.outcome === 'malformed') {

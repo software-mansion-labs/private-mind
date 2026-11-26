@@ -1,5 +1,9 @@
 import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
+import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import { calculate } from './calculator';
+import { stringArgument } from './toolArguments';
+import { createKnowledgeTools, type KnowledgeToolDeps } from './knowledgeTools';
+import { createActionTools, type ActionToolDeps } from './actionTools';
 
 export type ToolParameterSchema = {
   type: 'string';
@@ -16,10 +20,16 @@ export type ToolSchema = {
   };
 };
 
+export type ToolKind = 'info' | 'action';
+
+export type ToolConfirmation = ToolConfirmationRequest | { error: string };
+
 export interface ChatTool {
   schema: ToolSchema;
   label: string;
+  kind: ToolKind;
   maxResultChars?: number;
+  confirmation?: (args: Record<string, unknown>) => ToolConfirmation;
   execute: (
     args: Record<string, unknown>,
     signal?: AbortSignal
@@ -38,10 +48,11 @@ export interface DeviceStatus {
   totalStorageBytes: number | null;
 }
 
-export interface ChatToolDeps {
+export interface ChatToolDeps extends KnowledgeToolDeps {
   now: () => Date;
   readDeviceStatus: () => Promise<DeviceStatus>;
   searchWeb?: (query: string, signal?: AbortSignal) => Promise<string>;
+  actions?: ActionToolDeps;
 }
 
 const WEEKDAYS = [
@@ -118,16 +129,6 @@ const storageLine = (status: DeviceStatus): string => {
 export const describeDeviceStatus = (status: DeviceStatus): string =>
   `${batteryLine(status)}\n${storageLine(status)}`;
 
-const stringArgument = (
-  args: Record<string, unknown>,
-  key: string
-): string | null => {
-  const value = args[key];
-  if (typeof value === 'string' && value.trim()) return value.trim();
-  if (typeof value === 'number') return String(value);
-  return null;
-};
-
 const NO_PARAMETERS: ToolSchema['parameters'] = {
   type: 'object',
   properties: {},
@@ -135,6 +136,7 @@ const NO_PARAMETERS: ToolSchema['parameters'] = {
 
 const dateTimeTool = (deps: ChatToolDeps): ChatTool => ({
   label: 'Checked the date and time',
+  kind: 'info',
   schema: {
     name: 'get_current_datetime',
     description: 'Current local date, weekday and time.',
@@ -145,6 +147,7 @@ const dateTimeTool = (deps: ChatToolDeps): ChatTool => ({
 
 const calculatorTool: ChatTool = {
   label: 'Calculated',
+  kind: 'info',
   schema: {
     name: 'calculate',
     description:
@@ -169,6 +172,7 @@ const calculatorTool: ChatTool = {
 
 const deviceStatusTool = (deps: ChatToolDeps): ChatTool => ({
   label: 'Checked this phone',
+  kind: 'info',
   schema: {
     name: 'get_device_status',
     description: "This phone's battery level, charging state and free storage.",
@@ -181,6 +185,7 @@ const webSearchTool = (
   searchWeb: NonNullable<ChatToolDeps['searchWeb']>
 ): ChatTool => ({
   label: 'Searched the web',
+  kind: 'info',
   maxResultChars: WEB_RESULT_MAX_CHARS,
   schema: {
     name: 'web_search',
@@ -205,6 +210,8 @@ export const createChatTools = (deps: ChatToolDeps): ChatToolSet => ({
     calculatorTool,
     deviceStatusTool(deps),
     ...(deps.searchWeb ? [webSearchTool(deps.searchWeb)] : []),
+    ...createKnowledgeTools(deps),
+    ...(deps.actions ? createActionTools(deps.actions) : []),
   ],
   guidance: TOOL_USE_GUIDANCE,
 });

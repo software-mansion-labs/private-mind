@@ -15,6 +15,7 @@ import { gatherDocumentSources } from './gatherDocumentSources';
 import { gatherWebSources } from './gatherWebSources';
 import { planSourceRoom } from './planSourceRoom';
 import { chatToolsForTurn } from './chatToolsForTurn';
+import { searchChatDocuments } from './searchChatDocuments';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
 
@@ -110,7 +111,54 @@ export const createSourceBuilder = ({
       : {};
     const hasRagSources =
       enabledSources.length > 0 || attachmentSourceIds.length > 0;
-    if (vectorStore && hasRagSources) {
+    const searchWebForTool = async (
+      query: string,
+      toolSignal?: AbortSignal
+    ) => {
+      const found = await gatherWebSources({
+        webSearchEnabled: true,
+        userInput: query,
+        documentAttachedHere: false,
+        answersFromDocument: false,
+        history: [],
+        readDigest: () => undefined,
+        embeddings,
+        modelProfile: room.modelProfile,
+        context: [],
+        systemPrompt,
+        signal: toolSignal ?? signal,
+        runWithModelOffloaded,
+      });
+      return found?.context.join('\n\n') ?? '';
+    };
+    const searchDocumentsForTool =
+      vectorStore && hasRagSources
+        ? (query: string) =>
+            searchChatDocuments(query, {
+              sourceIds: [
+                ...new Set([...enabledSources, ...attachmentSourceIds]),
+              ],
+              attachmentSourceIds,
+              vectorStore,
+              sources,
+              embeddings,
+              model,
+            })
+        : undefined;
+    const toolSet = chatToolsForTurn({
+      question: userInput,
+      chatId: targetChatId,
+      model,
+      thinkingEnabled,
+      imagePath,
+      webSearchEnabled,
+      searchWeb: searchWebForTool,
+      searchDocuments: searchDocumentsForTool,
+    });
+    const offersTool = (name: string) =>
+      !!toolSet?.tools.some((tool) => tool.schema.name === name);
+
+    if (vectorStore && hasRagSources && !offersTool('search_documents')) {
       const documents = await gatherDocumentSources({
         userInput,
         attachmentSourceIds,
@@ -132,36 +180,8 @@ export const createSourceBuilder = ({
     }
 
     const answersFromDocument = sourceDocuments.length > 0;
-    const searchWebForTool = async (
-      query: string,
-      toolSignal?: AbortSignal
-    ) => {
-      const found = await gatherWebSources({
-        webSearchEnabled: true,
-        userInput: query,
-        documentAttachedHere: false,
-        answersFromDocument: false,
-        history: [],
-        readDigest: () => undefined,
-        embeddings,
-        modelProfile: room.modelProfile,
-        context: [],
-        systemPrompt,
-        signal: toolSignal ?? signal,
-        runWithModelOffloaded,
-      });
-      return found?.context.join('\n\n') ?? '';
-    };
-    const toolSet = chatToolsForTurn({
-      model,
-      thinkingEnabled,
-      imagePath,
-      answersFromDocument,
-      webSearchEnabled,
-      searchWeb: searchWebForTool,
-    });
     const web = await gatherWebSources({
-      webSearchEnabled: webSearchEnabled && !toolSet,
+      webSearchEnabled: webSearchEnabled && !offersTool('web_search'),
       userInput,
       imagePath,
       documentAttachedHere: attachmentSourceIds.length > 0,

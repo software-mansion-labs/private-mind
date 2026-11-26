@@ -4,6 +4,7 @@ import * as chatRepository from '../database/chatRepository';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSettingsStore } from '../store/settingsStore';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
+import { useToolConfirmationStore } from '../store/toolConfirmationStore';
 
 jest.mock('../modules/memory-probe', () => ({
   isPhysFootprintAvailable: () => false,
@@ -142,7 +143,12 @@ describe('sendChatMessage with tools', () => {
     const [firstRound, secondRound] = instance.generate.mock.calls;
     expect(
       firstRound[1].tools.map((tool: { name: string }) => tool.name)
-    ).toEqual(['get_current_datetime', 'calculate', 'get_device_status']);
+    ).toEqual([
+      'get_current_datetime',
+      'calculate',
+      'get_device_status',
+      'convert_units',
+    ]);
     expect(firstRound[0][0].content).toContain('You can call the tools below.');
     expect(secondRound[0].slice(-1)).toEqual([
       { role: 'tool', content: '17*23 = 391', toolName: 'calculate' },
@@ -232,5 +238,108 @@ describe('sendChatMessage with tools', () => {
     expect(instance.generate.mock.calls[0][0][0].content).toBe(
       'You are helpful.'
     );
+  });
+
+  describe('an action', () => {
+    const TIMER_CALL =
+      '<tool_call>\n<function=set_timer>\n<parameter=minutes>\n10\n</parameter>\n</function>\n</tool_call>';
+    let setTimer: jest.Mock;
+
+    const actionTools = (): ChatToolSet => {
+      setTimer = jest.fn(async () => true);
+      return createChatTools({
+        now: () => new Date(2026, 10, 26, 9, 0),
+        readDeviceStatus: async () => ({
+          batteryLevel: null,
+          charging: null,
+          freeStorageBytes: null,
+          totalStorageBytes: null,
+        }),
+        actions: {
+          copyText: async () => {},
+          openUrl: async () => true,
+          openMap: async () => true,
+          clock: { setTimer, setAlarm: async () => true },
+        },
+      });
+    };
+
+    const answerCardWith = (confirmed: boolean) =>
+      useToolConfirmationStore.subscribe((state) => {
+        if (state.pending) state.respond(confirmed);
+      });
+
+    afterEach(() => useToolConfirmationStore.setState({ pending: null }));
+
+    it('waits for the tap on the card, then runs and reports it', async () => {
+      const unsubscribe = answerCardWith(true);
+      instance.generate
+        .mockImplementationOnce(streamed(TIMER_CALL))
+        .mockImplementationOnce(streamed('Your 10-minute timer is running.'));
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage(
+          'Set a 10 minute timer',
+          1,
+          sourcesWith(actionTools()),
+          settings
+        );
+      unsubscribe();
+
+      expect(setTimer).toHaveBeenCalledWith(600, 'Timer');
+      expect(persistedAnswer()?.retrievalStats?.tools).toEqual([
+        expect.objectContaining({ name: 'set_timer', status: 'ok' }),
+      ]);
+    });
+
+    it('records a cancel and lets the model answer without running it', async () => {
+      const unsubscribe = answerCardWith(false);
+      instance.generate
+        .mockImplementationOnce(streamed(TIMER_CALL))
+        .mockImplementationOnce(streamed('OK, I did not set a timer.'));
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage(
+          'Set a 10 minute timer',
+          1,
+          sourcesWith(actionTools()),
+          settings
+        );
+      unsubscribe();
+
+      expect(setTimer).not.toHaveBeenCalled();
+      expect(instance.generate.mock.calls[1][0].at(-1).content).toMatch(
+        /^Cancelled:/
+      );
+      expect(persistedAnswer()).toMatchObject({
+        content: 'OK, I did not set a timer.',
+        retrievalStats: {
+          tools: [expect.objectContaining({ status: 'cancelled' })],
+        },
+      });
+    });
+
+    it('cancels the card when the user stops the turn', async () => {
+      const unsubscribe = useToolConfirmationStore.subscribe((state) => {
+        if (state.pending) useLLMStore.getState().interrupt();
+      });
+      instance.generate.mockImplementationOnce(streamed(TIMER_CALL));
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage(
+          'Set a 10 minute timer',
+          1,
+          sourcesWith(actionTools()),
+          settings
+        );
+      unsubscribe();
+
+      expect(setTimer).not.toHaveBeenCalled();
+      expect(useToolConfirmationStore.getState().pending).toBeNull();
+      expect(useLLMStore.getState().isGenerating).toBe(false);
+    });
   });
 });

@@ -236,3 +236,79 @@ describe('runToolLoop', () => {
     });
   });
 });
+
+describe('runToolLoop with actions', () => {
+  const TIMER_CALL =
+    '<tool_call>\n<function=set_timer>\n<parameter=minutes>\n10\n</parameter>\n</function>\n</tool_call>';
+
+  const withTimer = () => {
+    const setTimer = jest.fn(async () => true);
+    const tools = createChatTools({
+      now: () => new Date(2026, 10, 26),
+      readDeviceStatus: async () => ({
+        batteryLevel: null,
+        charging: null,
+        freeStorageBytes: null,
+        totalStorageBytes: null,
+      }),
+      actions: {
+        copyText: async () => {},
+        openUrl: async () => true,
+        openMap: async () => true,
+        clock: { setTimer, setAlarm: async () => true },
+      },
+    });
+    return { tools, setTimer };
+  };
+
+  it('runs an action only after the user confirms it', async () => {
+    const { tools, setTimer } = withTimer();
+    const confirmAction = jest.fn(async () => true);
+    const { generate, calls } = scripted([TIMER_CALL, 'Timer started.']);
+    const result = await loop(generate, { toolSet: tools, confirmAction });
+    expect(confirmAction).toHaveBeenCalledWith({
+      title: 'Start a timer?',
+      detail: '10 min',
+      confirmLabel: 'Start timer',
+    });
+    expect(setTimer).toHaveBeenCalledWith(600, 'Timer');
+    expect(result.uses[0].status).toBe('ok');
+    expect(calls[1].messages.at(-1)?.content).toMatch(/^Done: a 10 min timer/);
+  });
+
+  it('tells the model the user cancelled, and runs nothing', async () => {
+    const { tools, setTimer } = withTimer();
+    const { generate, calls } = scripted([TIMER_CALL, 'OK, no timer.']);
+    const result = await loop(generate, {
+      toolSet: tools,
+      confirmAction: async () => false,
+    });
+    expect(setTimer).not.toHaveBeenCalled();
+    expect(result.uses[0].status).toBe('cancelled');
+    expect(calls[1].messages.at(-1)?.content).toBe(
+      'Cancelled: the user tapped Cancel, so set_timer did not run.'
+    );
+    expect(result.result.response).toBe('OK, no timer.');
+  });
+
+  it('treats a turn without a way to ask as a cancel', async () => {
+    const { tools, setTimer } = withTimer();
+    const { generate } = scripted([TIMER_CALL, 'No timer.']);
+    const result = await loop(generate, { toolSet: tools });
+    expect(setTimer).not.toHaveBeenCalled();
+    expect(result.uses[0].status).toBe('cancelled');
+  });
+
+  it('does not ask the user about an action with a bad argument', async () => {
+    const { tools } = withTimer();
+    const confirmAction = jest.fn(async () => true);
+    const { generate, calls } = scripted([
+      '<tool_call>\n<function=set_timer>\n<parameter=minutes>\nsoon\n</parameter>\n</function>\n</tool_call>',
+      'How long?',
+    ]);
+    const result = await loop(generate, { toolSet: tools, confirmAction });
+    expect(confirmAction).not.toHaveBeenCalled();
+    expect(result.uses[0].status).toBe('error');
+    expect(calls[1].messages.at(-1)?.content).toMatch(/not a timer length/);
+  });
+});

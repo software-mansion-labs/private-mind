@@ -13,6 +13,7 @@ const STATUS_SUFFIX: Record<ToolUseStatus, string> = {
   running: '…',
   ok: '',
   error: ' (failed)',
+  cancelled: ' (cancelled)',
 };
 
 type ToolUseRowsProps = {

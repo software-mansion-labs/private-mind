@@ -164,7 +164,7 @@ const SettingsScreen = () => {
           />
           <SettingsToggleRow
             label="Tools (experimental)"
-            description="Let LFM 3 check the date and time, calculate, read battery and storage, and search the web when Web is on."
+            description="Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, and the web when Web is on. Timers, reminders, copying and opening links or maps always ask you first."
             value={toolCallingEnabled}
             onValueChange={setToolCallingEnabled}
           />

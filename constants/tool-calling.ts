@@ -7,5 +7,8 @@ export const TOOL_CALL_CLOSE = '</tool_call>';
 export const TOOL_USE_GUIDANCE =
   'You can call the tools below. Call one only when the question needs ' +
   'live information or exact arithmetic that you cannot know or work out ' +
-  'reliably yourself. Otherwise answer directly. After a tool result, ' +
-  'answer the question in its own language using that result.';
+  'reliably yourself. Otherwise answer directly. Call a tool that acts ' +
+  '(timer, reminder, copy, open) only when the user asks you to do it now; ' +
+  'the user confirms it first. After a tool result, answer the question in ' +
+  'its own language using that result.';
+export const MAX_TOOLS_PER_TURN = 5;

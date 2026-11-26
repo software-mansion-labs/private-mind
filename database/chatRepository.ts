@@ -101,7 +101,7 @@ export type ConversationMemoryStats = {
 
 export type WindowStats = { tokens: number; reason: string };
 
-export type ToolUseStatus = 'running' | 'ok' | 'error';
+export type ToolUseStatus = 'running' | 'ok' | 'error' | 'cancelled';
 
 export type ToolUseStat = {
   name: string;
@@ -234,7 +234,12 @@ const readWindowStats = (value: unknown): WindowStats | undefined => {
 
 const TIMING_ENTRIES_MAX = 40;
 const TOOL_USES_MAX = 8;
-const TOOL_USE_STATUSES: readonly ToolUseStatus[] = ['running', 'ok', 'error'];
+const TOOL_USE_STATUSES: readonly ToolUseStatus[] = [
+  'running',
+  'ok',
+  'error',
+  'cancelled',
+];
 
 const readToolUse = (value: unknown): ToolUseStat | undefined => {
   if (!value || typeof value !== 'object') return undefined;
@@ -489,6 +494,27 @@ export const getChatMessages = async (
     cutShortReason: parseCutShortReason(message.cutShortReason),
   }));
 };
+
+export type SearchableMessage = {
+  chatId: number;
+  chatTitle: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number | string;
+};
+
+export const getMessagesFromOtherChats = async (
+  db: SQLiteDatabase,
+  excludeChatId: number,
+  limit: number
+): Promise<SearchableMessage[]> =>
+  db.getAllAsync<SearchableMessage>(
+    `SELECT m.chatId AS chatId, COALESCE(c.title, '') AS chatTitle, m.role AS role, m.content AS content, m.timestamp AS timestamp
+     FROM messages m JOIN chats c ON c.id = m.chatId
+     WHERE m.chatId != ? AND m.role IN ('user', 'assistant') AND m.content != ''
+     ORDER BY m.id DESC LIMIT ?`,
+    [excludeChatId, limit]
+  );
 
 export const markMessageStopped = async (
   db: SQLiteDatabase,

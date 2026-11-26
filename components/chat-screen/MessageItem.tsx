@@ -29,6 +29,7 @@ import ThinkingBlock from './ThinkingBlock';
 import AnimatedChatLoading from './AnimatedChatLoading';
 import WebSearchBlock from './WebSearchBlock';
 import ToolUseRows from './ToolUseRows';
+import ToolConfirmationCard from './ToolConfirmationCard';
 import GroundingCaveatBadges from './GroundingCaveatBadges';
 import AttributedAnswer from './AttributedAnswer';
 import { attributeSourcesByBlock } from '../../utils/attributeSources';
@@ -433,6 +434,7 @@ const MessageItem = memo(
                 />
               )}
               <ToolUseRows uses={message.retrievalStats?.tools} />
+              <ToolConfirmationCard messageLocalId={message.localId} />
               {isAwaitingFirstToken ? (
                 <AnimatedChatLoading
                   label={isModelStarting ? MODEL_STARTING_LABEL : 'Generating…'}

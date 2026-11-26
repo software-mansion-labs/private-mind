@@ -4,7 +4,9 @@ import {
 } from '../../constants/tool-calling';
 import type { ToolUseStat } from '../../database/chatRepository';
 import type { LLMMessage, LLMToolCall } from '../../types/llmMessage';
+import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import type { ChatTool, ChatToolSet } from './chatTools';
+import { CANCELLED_PREFIX } from './actionTools';
 import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
 
 export type ToolUse = ToolUseStat;
@@ -23,6 +25,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   generate: (messages: LLMMessage[], withTools: boolean) => Promise<R>;
   isStopped: () => boolean;
   onToolUses?: (uses: ToolUse[]) => void;
+  confirmAction?: (request: ToolConfirmationRequest) => Promise<boolean>;
   signal?: AbortSignal;
   now?: () => number;
 }
@@ -57,23 +60,53 @@ const withoutLeftoverCall = <R extends ToolRoundResult>(result: R): R =>
     ? result
     : { ...result, response: withoutToolCallMarkup(result.response) };
 
-const runTool = async (
+type ToolRun = { content: string; status: ToolUse['status'] };
+
+const FAILURE_PREFIXES = ['Error:', 'Failed:'];
+
+const statusOf = (content: string): ToolUse['status'] => {
+  if (content.startsWith(CANCELLED_PREFIX)) return 'cancelled';
+  return FAILURE_PREFIXES.some((prefix) => content.startsWith(prefix))
+    ? 'error'
+    : 'ok';
+};
+
+const executeTool = async (
   tool: ChatTool,
   call: LLMToolCall,
   signal?: AbortSignal
-): Promise<{ content: string; ok: boolean }> => {
+): Promise<ToolRun> => {
   try {
     const content = await tool.execute(call.arguments, signal);
     return {
       content: clipped(content, tool.maxResultChars ?? TOOL_RESULT_MAX_CHARS),
-      ok: !content.startsWith('Error:'),
+      status: statusOf(content),
     };
   } catch (error) {
     return {
       content: `Error: ${call.name} failed: ${String((error as Error)?.message ?? error)}`,
-      ok: false,
+      status: 'error',
     };
   }
+};
+
+const runTool = async (
+  tool: ChatTool,
+  call: LLMToolCall,
+  confirmAction: RunToolLoopOptions<ToolRoundResult>['confirmAction'],
+  signal?: AbortSignal
+): Promise<ToolRun> => {
+  if (!tool.confirmation) return executeTool(tool, call, signal);
+  const request = tool.confirmation(call.arguments);
+  if ('error' in request) return { content: request.error, status: 'error' };
+  const confirmed = confirmAction ? await confirmAction(request) : false;
+  if (!confirmed) {
+    return {
+      content: `${CANCELLED_PREFIX} the user tapped Cancel, so ${call.name} did not run.`,
+      status: 'cancelled',
+    };
+  }
+  return executeTool(tool, call, signal);
 };
 
 export const runToolLoop = async <R extends ToolRoundResult>({
@@ -83,6 +116,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   generate,
   isStopped,
   onToolUses,
+  confirmAction,
   signal,
   now = Date.now,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
@@ -140,8 +174,13 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
       uses.push(use);
       publish();
-      const { content, ok } = await runTool(tool, call, signal);
-      use.status = ok ? 'ok' : 'error';
+      const { content, status } = await runTool(
+        tool,
+        call,
+        confirmAction,
+        signal
+      );
+      use.status = status;
       use.ms = now() - startedAt;
       publish();
       exchange.push({ role: 'tool', content, toolName: call.name });
