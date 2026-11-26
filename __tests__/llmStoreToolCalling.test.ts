@@ -1,0 +1,236 @@
+import { useLLMStore } from '../store/llmStore';
+import { LLMEngine } from '../utils/llmEngine';
+import * as chatRepository from '../database/chatRepository';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { useSettingsStore } from '../store/settingsStore';
+import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
+
+jest.mock('../modules/memory-probe', () => ({
+  isPhysFootprintAvailable: () => false,
+  isMemoryMetricAvailable: () => false,
+  memorySampleIntervalMs: () => 250,
+  getPhysFootprintBytes: () => null,
+  getMemoryFootprintBytes: () => null,
+  releaseMlxCache: jest.fn(),
+}));
+jest.mock('../database/chatRepository');
+jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
+jest.mock('../utils/Feedback', () => ({ Feedback: { firstToken: jest.fn() } }));
+jest.mock('../utils/promptUtils', () => ({
+  prepareMessagesForLLM: jest.fn(() => [
+    { role: 'system', content: 'You are helpful.' },
+    { role: 'user', content: 'What is 17*23?' },
+  ]),
+  answerLanguageAnchor: jest.fn(() => ''),
+  focusedRetrySystemPrompt: jest.fn(() => ''),
+  answerLanguageOf: jest.requireActual('../utils/promptUtils').answerLanguageOf,
+}));
+jest.mock('../utils/cpuSupport', () => ({
+  cpuLacksLseAtomics: () => Promise.resolve(false),
+}));
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: { fetch: jest.fn().mockResolvedValue({ isConnected: true }) },
+}));
+
+const CALCULATE_CALL =
+  '<tool_call>\n<function=calculate>\n<parameter=expression>\n17*23\n</parameter>\n</function>\n</tool_call>';
+
+const model = {
+  id: 1,
+  modelName: 'LFM 3 - 1.7B',
+  family: 'LFM 3',
+  source: 'remote' as const,
+  isDownloaded: true,
+  modelPath: 'https://example.com/model.pte',
+  tokenizerPath: 'https://example.com/tokenizer.json',
+  tokenizerConfigPath: 'https://example.com/tokenizer_config.json',
+  thinking: true,
+};
+
+const settings = { systemPrompt: '', thinkingEnabled: false };
+const mockLoad = LLMEngine.load as jest.Mock;
+const mockPersistMessage = chatRepository.persistMessage as jest.Mock;
+
+let onToken: (token: string) => void = () => {};
+let instance: ReturnType<typeof makeInstance>;
+
+const makeInstance = () => ({
+  generate: jest.fn(),
+  interrupt: jest.fn(),
+  delete: jest.fn(),
+  configure: jest.fn(),
+  getGeneratedTokenCount: jest.fn(() => 10),
+  getPromptTokensCount: jest.fn(() => 0),
+  lastGenerationStalled: jest.fn(() => false),
+  setChatTemplateFlags: jest.fn(),
+});
+
+const flushFrame = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+const toolSet = (): ChatToolSet =>
+  createChatTools({
+    now: () => new Date(2026, 10, 26, 9, 0),
+    readDeviceStatus: async () => ({
+      batteryLevel: 0.5,
+      charging: false,
+      freeStorageBytes: null,
+      totalStorageBytes: null,
+    }),
+  });
+
+const sourcesWith = (tools?: ChatToolSet) => async () => ({
+  context: [] as string[],
+  sourceDocuments: [],
+  preferredSourceDocuments: [],
+  toolSet: tools,
+});
+
+const streamed = (text: string) => async () => {
+  for (const token of text.match(/.{1,4}/gs) ?? []) onToken(token);
+  await flushFrame();
+  return text;
+};
+
+const persistedAnswer = () =>
+  mockPersistMessage.mock.calls
+    .map(([, message]) => message)
+    .find((message) => message.role === 'assistant');
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  instance = makeInstance();
+  mockLoad.mockImplementation(async (_sources, callback) => {
+    onToken = callback;
+    return instance as unknown as LLMEngine;
+  });
+  useSettingsStore.setState({ hasHydrated: true, customSystemPrompt: '' });
+  useLLMStore.setState({
+    isLoading: false,
+    isGenerating: false,
+    isProcessingPrompt: false,
+    isBenchmarking: false,
+    db: {} as unknown as SQLiteDatabase,
+    model: null,
+    activeChatId: 1,
+    activeChatMessages: [],
+    generationError: null,
+  });
+  await useLLMStore.getState().loadModel(model);
+  instance.generate.mockClear();
+  mockPersistMessage.mockResolvedValue(7);
+});
+
+afterEach(async () => {
+  await flushFrame();
+  jest.restoreAllMocks();
+});
+
+describe('sendChatMessage with tools', () => {
+  it('runs the tool the model called and keeps the answer written from its result', async () => {
+    instance.generate
+      .mockImplementationOnce(streamed(CALCULATE_CALL))
+      .mockImplementationOnce(streamed('17 × 23 is 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is 17*23?', 1, sourcesWith(toolSet()), settings);
+
+    const [firstRound, secondRound] = instance.generate.mock.calls;
+    expect(
+      firstRound[1].tools.map((tool: { name: string }) => tool.name)
+    ).toEqual(['get_current_datetime', 'calculate', 'get_device_status']);
+    expect(firstRound[0][0].content).toContain('You can call the tools below.');
+    expect(secondRound[0].slice(-1)).toEqual([
+      { role: 'tool', content: '17*23 = 391', toolName: 'calculate' },
+    ]);
+    expect(persistedAnswer()).toMatchObject({
+      content: '17 × 23 is 391.',
+      retrievalStats: {
+        tools: [{ name: 'calculate', argument: '17*23', status: 'ok' }],
+      },
+    });
+  });
+
+  it('never shows the streamed tool call in the chat', async () => {
+    const seen: string[] = [];
+    instance.generate
+      .mockImplementationOnce(async () => {
+        await streamed(CALCULATE_CALL)();
+        seen.push(useLLMStore.getState().activeChatMessages.at(-1)!.content);
+        return CALCULATE_CALL;
+      })
+      .mockImplementationOnce(streamed('It is 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is 17*23?', 1, sourcesWith(toolSet()), settings);
+
+    expect(seen).toEqual(['']);
+    expect(useLLMStore.getState().activeChatMessages.at(-1)).toMatchObject({
+      content: 'It is 391.',
+      retrievalStats: { tools: [{ name: 'calculate' }] },
+    });
+  });
+
+  it('answers without tools when the call is malformed, instead of leaving the turn stuck', async () => {
+    instance.generate
+      .mockImplementationOnce(
+        streamed('<tool_call>{"name": "calculate", "arguments": {</tool_call>')
+      )
+      .mockImplementationOnce(streamed('It is 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is 17*23?', 1, sourcesWith(toolSet()), settings);
+
+    expect(instance.generate.mock.calls[1][1].tools).toBeUndefined();
+    expect(persistedAnswer()?.content).toBe('It is 391.');
+    expect(useLLMStore.getState().isGenerating).toBe(false);
+  });
+
+  it('streams a direct answer once, with the tools listed but none called', async () => {
+    instance.generate.mockImplementationOnce(
+      streamed('Hello! How can I help?')
+    );
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Tell me a fun fact.',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    const roundsWithTools = instance.generate.mock.calls.filter(
+      ([, options]) => options?.tools
+    );
+    expect(roundsWithTools).toHaveLength(1);
+    expect(persistedAnswer()).toMatchObject({
+      content: 'Hello! How can I help?',
+    });
+    expect(persistedAnswer()?.retrievalStats?.tools).toBeUndefined();
+  });
+
+  it('leaves a turn without a tool set on the plain path', async () => {
+    instance.generate.mockImplementationOnce(streamed('Hello!'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Tell me a fun fact.',
+        1,
+        sourcesWith(undefined),
+        settings
+      );
+
+    expect(instance.generate.mock.calls[0][1].tools).toBeUndefined();
+    expect(instance.generate.mock.calls[0][0][0].content).toBe(
+      'You are helpful.'
+    );
+  });
+});

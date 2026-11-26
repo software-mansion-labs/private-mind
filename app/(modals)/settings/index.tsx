@@ -62,6 +62,12 @@ const SettingsScreen = () => {
   const setThemePreference = useSettingsStore(
     (state) => state.setThemePreference
   );
+  const toolCallingEnabled = useSettingsStore(
+    (state) => state.toolCallingEnabled
+  );
+  const setToolCallingEnabled = useSettingsStore(
+    (state) => state.setToolCallingEnabled
+  );
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
   const setHapticsEnabled = useSettingsStore(
     (state) => state.setHapticsEnabled
@@ -155,6 +161,12 @@ const SettingsScreen = () => {
             value={showPerformanceMetrics}
             onValueChange={setShowPerformanceMetrics}
             testID="settings-speed-stats-switch"
+          />
+          <SettingsToggleRow
+            label="Tools (experimental)"
+            description="Let LFM 3 check the date and time, calculate, read battery and storage, and search the web when Web is on."
+            value={toolCallingEnabled}
+            onValueChange={setToolCallingEnabled}
           />
         </SettingsGroup>
         {readAloudSettingsReachable && (

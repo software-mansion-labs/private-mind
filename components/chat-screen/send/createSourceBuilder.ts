@@ -14,6 +14,7 @@ import type { AttachedDocument } from '../../../utils/planTurnWindow';
 import { gatherDocumentSources } from './gatherDocumentSources';
 import { gatherWebSources } from './gatherWebSources';
 import { planSourceRoom } from './planSourceRoom';
+import { chatToolsForTurn } from './chatToolsForTurn';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
 
@@ -131,8 +132,36 @@ export const createSourceBuilder = ({
     }
 
     const answersFromDocument = sourceDocuments.length > 0;
-    const web = await gatherWebSources({
+    const searchWebForTool = async (
+      query: string,
+      toolSignal?: AbortSignal
+    ) => {
+      const found = await gatherWebSources({
+        webSearchEnabled: true,
+        userInput: query,
+        documentAttachedHere: false,
+        answersFromDocument: false,
+        history: [],
+        readDigest: () => undefined,
+        embeddings,
+        modelProfile: room.modelProfile,
+        context: [],
+        systemPrompt,
+        signal: toolSignal ?? signal,
+        runWithModelOffloaded,
+      });
+      return found?.context.join('\n\n') ?? '';
+    };
+    const toolSet = chatToolsForTurn({
+      model,
+      thinkingEnabled,
+      imagePath,
+      answersFromDocument,
       webSearchEnabled,
+      searchWeb: searchWebForTool,
+    });
+    const web = await gatherWebSources({
+      webSearchEnabled: webSearchEnabled && !toolSet,
       userInput,
       imagePath,
       documentAttachedHere: attachmentSourceIds.length > 0,
@@ -172,6 +201,7 @@ export const createSourceBuilder = ({
       answersFromDocument,
       ceilingTokens: room.turnWindow?.ceilingTokens,
       conversationMemory: memory,
+      toolSet,
     };
   };
 };
