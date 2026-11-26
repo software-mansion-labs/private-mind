@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, StyleSheet, type AlertButton } from 'react-native';
 import {
   act,
   fireEvent,
@@ -72,6 +72,14 @@ const pressAlertButton = (buttonText: string) =>
       }
     );
 
+const buttonWidthOf = (label: string) => {
+  let node = screen.getByText(label).parent;
+  while (node && StyleSheet.flatten(node.props.style)?.width === undefined) {
+    node = node.parent;
+  }
+  return node ? StyleSheet.flatten(node.props.style).width : undefined;
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
@@ -143,6 +151,15 @@ describe('the dictation language page', () => {
     expect(
       screen.getByTestId('dictation-model-english-status')
     ).toHaveTextContent(/^On this device · \d+ MB$/);
+  });
+
+  it('gives each model action one fixed width so the model names keep their room', () => {
+    render(<DictationLanguageScreen />);
+
+    const widths = ['Delete', 'Download'].map(buttonWidthOf);
+
+    expect(typeof widths[0]).toBe('number');
+    expect(widths[1]).toBe(widths[0]);
   });
 
   it('deletes a model only after the user confirms', async () => {

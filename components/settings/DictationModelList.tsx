@@ -20,6 +20,8 @@ import TextButton from '../TextButton';
 
 type DictationModelStatus = 'downloaded' | 'downloading' | 'missing';
 
+const ACTION_BUTTON_WIDTH = 104;
+
 const MODEL_NAMES: Record<SttModelKind, string> = {
   english: 'English',
   multilingual: 'Multilingual',
@@ -120,6 +122,7 @@ export const DictationModelList = () => {
         <TextButton
           text={ACTION_LABELS[status]}
           onPress={handlePress}
+          style={styles.action}
           textStyle={status === 'downloaded' ? styles.destructive : undefined}
         />
       </View>
@@ -163,6 +166,9 @@ const createStyles = (theme: Theme) =>
       fontSize: fontSizes.xs,
       lineHeight: lineHeights.xs,
       color: theme.text.defaultTertiary,
+    },
+    action: {
+      width: ACTION_BUTTON_WIDTH,
     },
     destructive: {
       color: theme.text.error,
