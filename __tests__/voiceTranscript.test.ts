@@ -49,9 +49,9 @@ describe('readsAsWritten', () => {
   });
 
   it('accepts one word Whisper heard wrong', () => {
-    expect(
-      readsAsWritten(sentence, sentence.replace('hot cup', 'hot mug'))
-    ).toBe(true);
+    expect(readsAsWritten(sentence, sentence.replace('a cup', 'a mug'))).toBe(
+      true
+    );
   });
 
   it('accepts as many slips as the strict rate allows on the longest sentence and no more', () => {
@@ -66,10 +66,7 @@ describe('readsAsWritten', () => {
 
   it('rejects a reading that skipped a clause', () => {
     expect(
-      readsAsWritten(
-        sentence,
-        sentence.replace(' and listen to the birds outside', '')
-      )
+      readsAsWritten(sentence, sentence.replace(' and listen to the birds', ''))
     ).toBe(false);
   });
 
@@ -102,14 +99,14 @@ describe('readsAsWritten', () => {
     expect(readsAsWritten(sentence, sentence.replace('Every', 'Very'))).toBe(
       false
     );
-    expect(readsAsWritten(sentence, sentence.replace('my day', 'my da'))).toBe(
-      false
-    );
+    expect(
+      readsAsWritten(sentence, sentence.replace('of coffee', 'of cof'))
+    ).toBe(false);
   });
 
   it('accepts a misspelt or inflected word anywhere, the edges included', () => {
     expect(
-      readsAsWritten(sentence, sentence.replace('my day', 'my days'))
+      readsAsWritten(sentence, sentence.replace('of coffee', 'of coffees'))
     ).toBe(true);
     expect(
       readsAsWritten(

@@ -370,16 +370,13 @@ describe('checking a reading of the sentence', () => {
 
   it('accepts a reading with one word Whisper heard wrong', async () => {
     mockWhisper.mockResolvedValue(
-      fakeTranscriber(SENTENCE.replace('hot cup', 'hot mug'))
+      fakeTranscriber(SENTENCE.replace('a cup', 'a mug'))
     );
     expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(true);
   });
 
   it.each([
-    [
-      'skipped a clause',
-      SENTENCE.replace(' and listen to the birds outside', ''),
-    ],
+    ['skipped a clause', SENTENCE.replace(' and listen to the birds', '')],
     ['said something before it', `Okay, here goes. ${SENTENCE}`],
     ['said something after it', `${SENTENCE} Done.`],
     [

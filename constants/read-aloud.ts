@@ -122,13 +122,13 @@ export const VOICE_CODEC_ENCODER_BYTES = 90_000_000;
 export const VOICE_FILE_TYPES = ['audio/*'];
 
 export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
-  de: 'Jeden Morgen öffne ich das Fenster und höre den Vögeln draußen zu. Dann koche ich mir einen heißen Kaffee und setze mich an den Küchentisch. Das ist die ruhigste Zeit meines Tages.',
-  en: 'Every morning I open the window and listen to the birds outside. Then I make a hot cup of coffee and sit at the kitchen table. It is the calmest part of my day.',
-  es: 'Cada mañana abro la ventana y escucho cantar a los pájaros. Después preparo un café con leche y me siento a la mesa de la cocina. Es el momento más tranquilo de mi día.',
-  fr: "Chaque matin, j'ouvre la fenêtre et j'écoute chanter les oiseaux. Ensuite, je prépare un café chaud et je m'assois à la table de la cuisine. C'est le moment le plus calme de ma journée.",
-  it: 'Ogni mattina apro la finestra e ascolto gli uccelli che cantano fuori. Poi preparo un caffè caldo e mi siedo al tavolo della cucina. Sono i minuti più tranquilli della mia giornata.',
-  pl: 'Każdego ranka otwieram okno i słucham, jak na drzewach śpiewają ptaki. Potem robię sobie gorącą kawę i siadam przy kuchennym stole. To najspokojniejsza pora mojego dnia.',
-  pt: 'Todas as manhãs abro a janela e ouço os pássaros lá fora. Depois preparo um café quente e me sento à mesa da cozinha. Gosto muito deste momento tranquilo do meu dia.',
+  de: 'Jeden Morgen öffne ich das Fenster und höre den Vögeln zu. Dann koche ich mir Kaffee.',
+  en: 'Every morning I open the window and listen to the birds. Then I make a cup of coffee.',
+  es: 'Cada mañana abro la ventana y escucho a los pájaros. Después preparo un café con leche.',
+  fr: "Chaque matin, j'ouvre la fenêtre et j'écoute les oiseaux. Ensuite, je prépare un café chaud.",
+  it: 'Ogni mattina apro la finestra e ascolto gli uccelli. Poi preparo un caffè caldo.',
+  pl: 'Każdego ranka otwieram okno i słucham ptaków. Potem robię sobie gorącą kawę.',
+  pt: 'Todas as manhãs abro a janela e ouço os pássaros. Depois preparo um café quente.',
 };
 
 export const VOICE_TRANSCRIPTION_LANGUAGES: Partial<
