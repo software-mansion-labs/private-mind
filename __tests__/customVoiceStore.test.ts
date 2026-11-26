@@ -8,6 +8,7 @@ import {
   useCustomVoiceStore,
   VOICE_FILE_UNRELIABLE_MESSAGE,
   VOICE_NOT_UNDERSTOOD_MESSAGE,
+  VOICE_READING_INCOMPLETE_MESSAGE,
   VOICE_READING_MISMATCH_MESSAGE,
 } from '../store/customVoiceStore';
 import { VOICE_FILE_NO_PAUSE_MESSAGE } from '../utils/voiceClip';
@@ -381,7 +382,10 @@ describe('checking a reading of the sentence', () => {
     ],
     ['said something before it', `Okay, here goes. ${SENTENCE}`],
     ['said something after it', `${SENTENCE} Done.`],
-    ['left out the last words', SENTENCE.replace(' of my day.', '.')],
+    [
+      'was a different sentence',
+      'Last summer we rented a boat and sailed along the quiet coast.',
+    ],
   ])('rejects a reading that %s', async (_, heard) => {
     const whisper = fakeTranscriber(heard);
     mockWhisper.mockResolvedValue(whisper);
@@ -392,6 +396,29 @@ describe('checking a reading of the sentence', () => {
       expect.objectContaining({ text1: VOICE_READING_MISMATCH_MESSAGE })
     );
     expect(whisper.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the recording ended too soon when the last words are missing', async () => {
+    const words = SENTENCE.split(' ');
+    mockWhisper.mockResolvedValue(
+      fakeTranscriber(words.slice(0, -3).join(' '))
+    );
+
+    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(false);
+
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: VOICE_READING_INCOMPLETE_MESSAGE })
+    );
+  });
+
+  it('accepts a whole reading however long the recording runs', async () => {
+    const slowClip = new Float32Array(10 * 24_000).fill(0.1);
+    mockWhisper.mockResolvedValue(fakeTranscriber('Good morning to you.'));
+
+    expect(
+      await store().checkReading(slowClip, 'en', 'Good morning to you.')
+    ).toBe(true);
+    expect(Toast.show).not.toHaveBeenCalled();
   });
 
   it('shows the checking phase while Whisper listens', async () => {
@@ -416,7 +443,6 @@ describe('checking a reading of the sentence', () => {
   it.each([
     ['nothing', ''],
     ['only a note about silence', '[BLANK_AUDIO]'],
-    ['too little for the length of the clip', 'So sad.'],
     ['a loop', 'Thank you. Thank you. Thank you. Thank you. Thank you.'],
   ])('says it could not understand when Whisper hears %s', async (_, text) => {
     const whisper = fakeTranscriber(text);

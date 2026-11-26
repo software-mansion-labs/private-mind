@@ -3,9 +3,9 @@ import { hasRepetitionLoop } from './loopDetection';
 import { withoutNonSpeechNotes } from './whisperTranscript';
 import {
   MIN_HEARD_LETTERS_PER_SECOND,
-  SENTENCE_EDGE_WORDS,
   TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS,
   TRANSCRIPT_MAX_WORD_ERROR_RATE,
+  TRANSCRIPT_WORD_SLIP_SHARE,
   VOICE_TRANSCRIPTION_LANGUAGES,
 } from '../constants/read-aloud';
 
@@ -25,6 +25,31 @@ export const comparableWords = (text: string): string[] =>
     .replace(NOT_LETTER_OR_DIGIT, ' ')
     .split(' ')
     .filter(Boolean);
+
+export type ReadingVerdict = 'matches' | 'stops-early' | 'differs';
+
+const letterDistance = (a: string, b: string): number => {
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      row.push(
+        Math.min(
+          previous[j]! + 1,
+          row[j - 1]! + 1,
+          previous[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)
+        )
+      );
+    }
+    previous = row;
+  }
+  return previous[b.length]!;
+};
+
+const isSameWord = (expected: string, heard: string): boolean =>
+  expected === heard ||
+  letterDistance(expected, heard) <=
+    Math.max(1, Math.floor(expected.length * TRANSCRIPT_WORD_SLIP_SHARE));
 
 interface WordErrors {
   edits: number;
@@ -57,10 +82,9 @@ const wordErrors = (expected: string[], actual: string[]): WordErrors => {
     const row = [onlyMissingOrExtra(i)];
     for (let j = 1; j <= actual.length; j += 1) {
       const diagonal = previous[j - 1]!;
-      const substitution =
-        expected[i - 1] === actual[j - 1]
-          ? diagonal
-          : { ...diagonal, edits: diagonal.edits + 1 };
+      const substitution = isSameWord(expected[i - 1]!, actual[j - 1]!)
+        ? diagonal
+        : { ...diagonal, edits: diagonal.edits + 1 };
       const skip = fewerErrors(
         withMissingOrExtraWord(previous[j]!),
         withMissingOrExtraWord(row[j - 1]!)
@@ -81,26 +105,45 @@ const withinTolerance = (expected: string[], actual: string[]): boolean => {
   );
 };
 
-const sameWords = (a: string[], b: string[]): boolean =>
-  a.length === b.length && a.every((word, i) => word === b[i]);
+const isCutShort = (expected: string, heard: string): boolean =>
+  heard !== expected && expected.length > heard.length;
 
-const keepsSentenceEdges = (expected: string[], actual: string[]): boolean =>
-  sameWords(
-    actual.slice(0, SENTENCE_EDGE_WORDS),
-    expected.slice(0, SENTENCE_EDGE_WORDS)
-  ) &&
-  sameWords(
-    actual.slice(-SENTENCE_EDGE_WORDS),
-    expected.slice(-SENTENCE_EDGE_WORDS)
-  );
-
-export const readsAsWritten = (sentence: string, heard: string): boolean => {
-  const expected = comparableWords(sentence);
-  const actual = comparableWords(heard);
+const startsAsWritten = (expected: string[], actual: string[]): boolean => {
+  const [first, heard] = [expected[0], actual[0]];
+  if (first === undefined || heard === undefined) return false;
   return (
-    keepsSentenceEdges(expected, actual) && withinTolerance(expected, actual)
+    isSameWord(first, heard) &&
+    !(isCutShort(first, heard) && first.endsWith(heard))
   );
 };
+
+const endsAsWritten = (expected: string[], actual: string[]): boolean => {
+  const [last, heard] = [expected.at(-1), actual.at(-1)];
+  if (last === undefined || heard === undefined) return false;
+  return (
+    isSameWord(last, heard) &&
+    !(isCutShort(last, heard) && last.startsWith(heard))
+  );
+};
+
+export const readingVerdict = (
+  sentence: string,
+  heard: string
+): ReadingVerdict => {
+  const expected = comparableWords(sentence);
+  const actual = comparableWords(heard);
+  if (!startsAsWritten(expected, actual)) return 'differs';
+  if (endsAsWritten(expected, actual) && withinTolerance(expected, actual)) {
+    return 'matches';
+  }
+  const readSoFar = expected.slice(0, actual.length);
+  const stoppedEarly =
+    actual.length < expected.length && withinTolerance(readSoFar, actual);
+  return stoppedEarly ? 'stops-early' : 'differs';
+};
+
+export const readsAsWritten = (sentence: string, heard: string): boolean =>
+  readingVerdict(sentence, heard) === 'matches';
 
 export const transcribesConsistently = (
   whole: string,
@@ -112,6 +155,12 @@ export const transcribesConsistently = (
   );
 
 const letterCount = (text: string): number => text.match(LETTER)?.length ?? 0;
+
+export const heardReading = (raw: string): string | null => {
+  const text = withoutNonSpeechNotes(raw);
+  if (letterCount(text) === 0 || hasRepetitionLoop(text)) return null;
+  return text;
+};
 
 export const heardSpeech = (raw: string, seconds: number): string | null => {
   const text = withoutNonSpeechNotes(raw);

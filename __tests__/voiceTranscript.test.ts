@@ -1,7 +1,9 @@
 import type { ReverbLanguage } from 'react-native-executorch';
 import {
   comparableWords,
+  heardReading,
   heardSpeech,
+  readingVerdict,
   readsAsWritten,
   transcribesConsistently,
   whisperLanguageFor,
@@ -96,13 +98,25 @@ describe('readsAsWritten', () => {
     expect(readsAsWritten(sentence, asRead(words.slice(0, -1)))).toBe(false);
   });
 
-  it('rejects a slip on the words at either end of the sentence', () => {
+  it('rejects a first or last word cut short at the edge of the clip', () => {
     expect(readsAsWritten(sentence, sentence.replace('Every', 'Very'))).toBe(
       false
     );
-    expect(readsAsWritten(sentence, sentence.replace('my day', 'my way'))).toBe(
+    expect(readsAsWritten(sentence, sentence.replace('my day', 'my da'))).toBe(
       false
     );
+  });
+
+  it('accepts a misspelt or inflected word anywhere, the edges included', () => {
+    expect(
+      readsAsWritten(sentence, sentence.replace('my day', 'my days'))
+    ).toBe(true);
+    expect(
+      readsAsWritten(
+        'Każdego ranka otwieram okno i słucham ptaków. Potem robię sobie gorącą kawę.',
+        'Każdego ręka otwieram okno i słucham ptaków, potem robię sobie gorąco kawę.'
+      )
+    ).toBe(true);
   });
 
   it('accepts every language read exactly', () => {
@@ -110,6 +124,50 @@ describe('readsAsWritten', () => {
       const written = CUSTOM_VOICE_SENTENCES[language];
       expect(readsAsWritten(written, written.toLowerCase())).toBe(true);
     }
+  });
+});
+
+describe('readingVerdict', () => {
+  const sentence =
+    'Every morning I open the window and listen to the birds. Then I make some coffee.';
+  const words = sentence.split(' ');
+
+  it('matches the whole sentence however fast or slow it was read', () => {
+    expect(readingVerdict(sentence, sentence)).toBe('matches');
+    expect(
+      readingVerdict(sentence, sentence.replace('birds. Then', 'birds, then'))
+    ).toBe('matches');
+  });
+
+  it('says the reading stopped early when the last words are missing', () => {
+    expect(readingVerdict(sentence, words.slice(0, -3).join(' '))).toBe(
+      'stops-early'
+    );
+    expect(
+      readingVerdict(sentence, words.slice(0, words.length / 2).join(' '))
+    ).toBe('stops-early');
+  });
+
+  it('says a different sentence of the same length differs', () => {
+    expect(
+      readingVerdict(
+        sentence,
+        'Last summer we rented a small boat and sailed along the coast. Nobody wanted to leave.'
+      )
+    ).toBe('differs');
+  });
+});
+
+describe('heardReading', () => {
+  it('keeps a short reading from a long, slow recording', () => {
+    expect(heardReading('Good morning to you.')).toBe('Good morning to you.');
+  });
+
+  it('rejects silence notes and loops', () => {
+    expect(heardReading('[BLANK_AUDIO]')).toBeNull();
+    expect(
+      heardReading('Thank you so much. Thank you so much. Thank you so much.')
+    ).toBeNull();
   });
 });
 

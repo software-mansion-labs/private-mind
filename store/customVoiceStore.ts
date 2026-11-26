@@ -40,8 +40,9 @@ import {
   VOICE_FILE_NO_PAUSE_MESSAGE,
 } from '../utils/voiceClip';
 import {
+  heardReading,
   heardSpeech,
-  readsAsWritten,
+  readingVerdict,
   transcribesConsistently,
 } from '../utils/voiceTranscript';
 import { localVoiceTranscriberModel } from '../utils/voiceTranscriberFiles';
@@ -61,6 +62,8 @@ export const VOICE_NOT_UNDERSTOOD_MESSAGE =
   'Could not understand the recording. Try again in a quiet place.';
 export const VOICE_READING_MISMATCH_MESSAGE =
   "That didn't match the sentence. Read it exactly as written and try again.";
+export const VOICE_READING_INCOMPLETE_MESSAGE =
+  'The recording ends before the last words. Read the whole sentence and try again.';
 export const VOICE_FILE_UNRELIABLE_MESSAGE =
   "Couldn't transcribe this file reliably. Try a clearer recording.";
 export const VOICE_FILES_LABEL = 'Voice creation';
@@ -269,9 +272,13 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       const accepted = await exclusively('transcribing', async (attempt) => {
         const [raw] = (await listen(attempt, [clip], language)) ?? [];
         if (raw === undefined || attempt.cancelled) return null;
-        const heard = heardSpeech(raw, clipSeconds(clip));
+        const heard = heardReading(raw);
         if (heard === null) return rejectWith(VOICE_NOT_UNDERSTOOD_MESSAGE);
-        if (!readsAsWritten(sentence, heard)) {
+        const verdict = readingVerdict(sentence, heard);
+        if (verdict === 'stops-early') {
+          return rejectWith(VOICE_READING_INCOMPLETE_MESSAGE);
+        }
+        if (verdict === 'differs') {
           return rejectWith(VOICE_READING_MISMATCH_MESSAGE);
         }
         return true;
