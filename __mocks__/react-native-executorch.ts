@@ -104,9 +104,9 @@ const whisperVariant = (backend: string) => ({
   },
 });
 
-const multilingualWhisperVariant = (backend: string) => ({
-  modelPath: `https://huggingface.co/mock/whisper-tiny/${backend}/whisper.pte`,
-  tokenizerPath: 'https://huggingface.co/mock/whisper-tiny/tokenizer.json',
+const multilingualWhisperVariant = (size: string, backend: string) => ({
+  modelPath: `https://huggingface.co/mock/whisper-${size}/${backend}/whisper.pte`,
+  tokenizerPath: `https://huggingface.co/mock/whisper-${size}/tokenizer.json`,
   supportedLanguages: ['en', 'pl', 'de', 'hi'],
   vadModel: {
     modelPath: 'https://huggingface.co/mock/fsmn-vad/vad.pte',
@@ -118,8 +118,11 @@ export const models = {
   speechToText: {
     WHISPER: {
       TINY: {
-        COREML_FP16: multilingualWhisperVariant('coreml'),
-        XNNPACK_FP32: multilingualWhisperVariant('xnnpack'),
+        COREML_FP16: multilingualWhisperVariant('tiny', 'coreml'),
+        XNNPACK_FP32: multilingualWhisperVariant('tiny', 'xnnpack'),
+      },
+      BASE: {
+        XNNPACK_INT8: multilingualWhisperVariant('base', 'xnnpack'),
       },
       EN: {
         TINY: {

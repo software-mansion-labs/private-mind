@@ -7,6 +7,7 @@ import {
   STT_MODEL_KINDS,
   type SttModelKind,
   whisperDownloadSizeLabel,
+  whisperModelName,
 } from '../../utils/sttModelFiles';
 import { formatDownloadPercent } from '../../utils/downloadProgress';
 import { Feedback } from '../../utils/Feedback';
@@ -27,10 +28,13 @@ const MODEL_NAMES: Record<SttModelKind, string> = {
   multilingual: 'Multilingual',
 };
 
-const MODEL_DESCRIPTIONS: Record<SttModelKind, string> = {
-  english: 'Whisper Tiny, English only',
-  multilingual: 'Whisper Tiny, 99 languages',
+const MODEL_LANGUAGES: Record<SttModelKind, string> = {
+  english: 'English only',
+  multilingual: '99 languages',
 };
+
+const modelDescription = (kind: SttModelKind) =>
+  `${whisperModelName(kind)}, ${MODEL_LANGUAGES[kind]}`;
 
 const ACTION_LABELS: Record<DictationModelStatus, string> = {
   downloaded: 'Delete',
@@ -109,7 +113,7 @@ export const DictationModelList = () => {
             style={styles.detail}
             maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           >
-            {MODEL_DESCRIPTIONS[kind]}
+            {modelDescription(kind)}
           </Text>
           <Text
             style={styles.detail}

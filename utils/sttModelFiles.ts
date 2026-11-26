@@ -18,8 +18,8 @@ const WHISPER_TINY_EN_COREML_BYTES = 76_477_024;
 const WHISPER_TINY_EN_XNNPACK_BYTES = 232_606_208;
 const WHISPER_TINY_EN_TOKENIZER_BYTES = 2_405_679;
 const WHISPER_TINY_COREML_BYTES = 76_477_794;
-const WHISPER_TINY_XNNPACK_BYTES = 232_609_280;
-const WHISPER_TINY_TOKENIZER_BYTES = 2_480_466;
+const WHISPER_BASE_XNNPACK_INT8_BYTES = 266_797_312;
+const WHISPER_MULTILINGUAL_TOKENIZER_BYTES = 2_480_466;
 const FSMN_VAD_BYTES = 1_827_808;
 const BYTES_PER_MB = 1_000_000;
 
@@ -30,8 +30,8 @@ const MODEL_BYTES: Record<SttModelKind, () => number> = {
     (isIOS() ? WHISPER_TINY_EN_COREML_BYTES : WHISPER_TINY_EN_XNNPACK_BYTES) +
     WHISPER_TINY_EN_TOKENIZER_BYTES,
   multilingual: () =>
-    (isIOS() ? WHISPER_TINY_COREML_BYTES : WHISPER_TINY_XNNPACK_BYTES) +
-    WHISPER_TINY_TOKENIZER_BYTES,
+    (isIOS() ? WHISPER_TINY_COREML_BYTES : WHISPER_BASE_XNNPACK_INT8_BYTES) +
+    WHISPER_MULTILINGUAL_TOKENIZER_BYTES,
 };
 
 export const whisperDownloadSizeBytes = (kind: SttModelKind): number =>
@@ -45,14 +45,19 @@ const WHISPER_VARIANTS: Record<SttModelKind, () => WhisperSttModel> = {
     const tiny = models.speechToText.WHISPER.EN.TINY;
     return isIOS() ? tiny.COREML_FP16 : tiny.XNNPACK_FP32;
   },
-  multilingual: () => {
-    const tiny = models.speechToText.WHISPER.TINY;
-    return isIOS() ? tiny.COREML_FP16 : tiny.XNNPACK_FP32;
-  },
+  multilingual: () =>
+    isIOS()
+      ? models.speechToText.WHISPER.TINY.COREML_FP16
+      : models.speechToText.WHISPER.BASE.XNNPACK_INT8,
 };
 
 export const whisperModel = (kind: SttModelKind): WhisperSttModel =>
   WHISPER_VARIANTS[kind]();
+
+export const whisperModelName = (kind: SttModelKind): string => {
+  if (kind === 'english') return 'Whisper Tiny';
+  return isIOS() ? 'Whisper Tiny' : 'Whisper Base';
+};
 
 export const whisperSources = (kind: SttModelKind): string[] => {
   const model = whisperModel(kind);

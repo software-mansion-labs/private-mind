@@ -9,6 +9,7 @@ import {
   whisperDownloadSizeBytes,
   whisperDownloadSizeLabel,
   whisperModel,
+  whisperModelName,
   whisperSources,
   type SttModelKind,
 } from '../utils/sttModelFiles';
@@ -47,9 +48,22 @@ describe('which Whisper each kind of dictation uses', () => {
     expect(whisperModel('english').modelPath).toContain('whisper-tiny.en/');
   });
 
-  it('uses the multilingual tiny model for every other language', () => {
-    expect(whisperModel('multilingual').modelPath).toContain('whisper-tiny/');
+  it('uses a multilingual model for every other language', () => {
     expect(whisperModel('multilingual').supportedLanguages).toContain('pl');
+  });
+
+  it('dictates other languages on Android with Whisper Base, which halves the Polish error rate of Tiny on the S20 FE', () => {
+    withPlatform('android', () => {
+      expect(whisperModel('multilingual').modelPath).toContain('whisper-base/');
+      expect(whisperModelName('multilingual')).toBe('Whisper Base');
+    });
+  });
+
+  it('keeps Whisper Tiny on iOS until Base is measured on an iPhone', () => {
+    withPlatform('ios', () => {
+      expect(whisperModel('multilingual').modelPath).toContain('whisper-tiny/');
+      expect(whisperModelName('multilingual')).toBe('Whisper Tiny');
+    });
   });
 
   it('runs Core ML on iOS and XNNPACK on Android for both kinds', () => {
@@ -85,7 +99,7 @@ describe('download sizes', () => {
       expect(whisperDownloadSizeLabel('multilingual')).toBe('81 MB');
     });
     withPlatform('android', () => {
-      expect(whisperDownloadSizeLabel('multilingual')).toBe('237 MB');
+      expect(whisperDownloadSizeLabel('multilingual')).toBe('271 MB');
     });
   });
 });
