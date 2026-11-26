@@ -77,6 +77,16 @@ describe('the language a dictation starts in', () => {
     ]);
   });
 
+  it('points to Settings for changing the language when asked from a dictation', async () => {
+    answerAlertWith('Cancel');
+
+    await chooseDictationLanguage();
+
+    expect(alertSpy.mock.calls[0][1]).toMatch(
+      /You can change the dictation language in Settings\.$/
+    );
+  });
+
   it('switches to English for good when the user would rather not download', async () => {
     answerAlertWith('Use English');
 
@@ -119,6 +129,14 @@ describe('picking a dictation language in settings', () => {
     expect(useSettingsStore.getState().dictationLanguage).toBe('de');
     expect(fetchFiles).toHaveBeenCalledWith('multilingual');
     expect(releaseModelOtherThan).toHaveBeenCalledWith('multilingual');
+  });
+
+  it('does not send the user to Settings from the Settings page itself', async () => {
+    answerAlertWith('Cancel');
+
+    await pickDictationLanguage('de');
+
+    expect(alertSpy.mock.calls[0][1]).not.toMatch(/Settings/);
   });
 
   it('keeps the previous language when the download is declined', async () => {

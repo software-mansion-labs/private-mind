@@ -26,7 +26,7 @@ export const chooseDictationLanguage =
     if (sttModelKindFor(language) === 'english') return language;
     if (await multilingualModelAvailable()) return language;
 
-    const choice = await askToDownloadMultilingualModel(language, true);
+    const choice = await askToDownloadMultilingualModel(language, 'dictation');
     if (choice === 'download') return language;
     if (choice === 'english') {
       setDictationLanguage(ENGLISH_DICTATION_LANGUAGE);
@@ -43,7 +43,7 @@ export const pickDictationLanguage = async (
   const needsDownload =
     kind === 'multilingual' && !(await multilingualModelAvailable());
   if (needsDownload) {
-    const choice = await askToDownloadMultilingualModel(language, false);
+    const choice = await askToDownloadMultilingualModel(language, 'settings');
     if (choice !== 'download') return false;
   }
   useSettingsStore.getState().setDictationLanguage(next);

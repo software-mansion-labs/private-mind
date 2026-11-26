@@ -5,12 +5,22 @@ import { whisperDownloadSizeLabel } from './sttModelFiles';
 
 export type DictationDownloadChoice = 'download' | 'english' | 'cancel';
 
-export const multilingualDownloadMessage = (language: WhisperLanguage) =>
-  `Dictating in ${dictationLanguageName(language)} needs the multilingual speech model, a one-time ${whisperDownloadSizeLabel('multilingual')} download. You can change the dictation language in Settings.`;
+export type DictationDownloadAskedFrom = 'dictation' | 'settings';
+
+const SETTINGS_HINT: Record<DictationDownloadAskedFrom, string> = {
+  dictation: ' You can change the dictation language in Settings.',
+  settings: '',
+};
+
+export const multilingualDownloadMessage = (
+  language: WhisperLanguage,
+  askedFrom: DictationDownloadAskedFrom
+) =>
+  `Dictating in ${dictationLanguageName(language)} needs the multilingual speech model, a one-time ${whisperDownloadSizeLabel('multilingual')} download.${SETTINGS_HINT[askedFrom]}`;
 
 export const askToDownloadMultilingualModel = (
   language: WhisperLanguage,
-  offerEnglish: boolean
+  askedFrom: DictationDownloadAskedFrom
 ): Promise<DictationDownloadChoice> =>
   new Promise((resolve) => {
     const englishButton = {
@@ -19,9 +29,9 @@ export const askToDownloadMultilingualModel = (
     };
     Alert.alert(
       `Dictate in ${dictationLanguageName(language)}?`,
-      multilingualDownloadMessage(language),
+      multilingualDownloadMessage(language, askedFrom),
       [
-        ...(offerEnglish ? [englishButton] : []),
+        ...(askedFrom === 'dictation' ? [englishButton] : []),
         {
           text: 'Cancel',
           style: 'cancel',
