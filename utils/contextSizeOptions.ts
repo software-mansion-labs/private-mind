@@ -1,14 +1,15 @@
 import {
   type ConversationMemory,
-  type ConversationWindowInput,
+  deviceWindowTokensFor,
   getContextWindowTokens,
   getConversationWindowTokens,
   isExtendedWindowAvailable,
-  LARGE_CONTEXT_WINDOW_TOKENS,
 } from '../constants/context-window';
 import {
   CONTEXT_SIZE_SAME_AS_MEDIUM,
+  chatContextSizeLabel,
   contextSizeModelLimitCopy,
+  contextSizeThinkLimitCopy,
   contextSizeUnavailableCopy,
   CONVERSATION_MEMORY_DESCRIPTIONS,
   CONVERSATION_MEMORY_OPTION_LABELS,
@@ -25,88 +26,35 @@ export interface ContextSizeOption {
   disabled: boolean;
 }
 
-export interface ContextSizeEnvironment {
-  model?: Model | null;
+export interface ContextSizeDevice {
   deviceRamGB: number;
   deviceName: string;
-  modelCapacityTokens?: number;
-  modelFitsDevice?: boolean;
 }
-
-const NOMINAL_MODEL_CAPACITY_TOKENS = LARGE_CONTEXT_WINDOW_TOKENS;
-
-const windowFor = (
-  model: Model,
-  env: ContextSizeEnvironment,
-  memory: ConversationMemory
-): number => {
-  const input: ConversationWindowInput = {
-    thinking: false,
-    deviceRamGB: env.deviceRamGB,
-    modelCapacityTokens:
-      env.modelCapacityTokens ?? NOMINAL_MODEL_CAPACITY_TOKENS,
-    memory,
-    modelFitsDevice: env.modelFitsDevice,
-  };
-  return getConversationWindowTokens(model, input);
-};
-
-interface SizeReport {
-  size: string | null;
-  note: string | null;
-}
-
-const NO_REPORT: SizeReport = { size: null, note: null };
-
-const mediumReport = (
-  model: Model,
-  env: ContextSizeEnvironment
-): SizeReport => {
-  const medium = windowFor(model, env, 'medium');
-  const size = formatContextSize(medium);
-  if (medium > getContextWindowTokens(model)) return { size, note: null };
-  return { size, note: contextSizeModelLimitCopy(size) };
-};
-
-const highReport = (model: Model, env: ContextSizeEnvironment): SizeReport => {
-  const high = windowFor(model, env, 'high');
-  const medium = windowFor(model, env, 'medium');
-  const size = formatContextSize(high);
-  if (high > medium) return { size, note: null };
-  if (medium <= getContextWindowTokens(model)) {
-    return { size, note: contextSizeModelLimitCopy(size) };
-  }
-  return { size, note: CONTEXT_SIZE_SAME_AS_MEDIUM };
-};
 
 const needsExtendedWindow = (level: ConversationMemory): boolean =>
   level === 'medium' || level === 'high';
 
-const reportFor = (
+const highMatchesMedium = (deviceRamGB: number): boolean =>
+  deviceWindowTokensFor('high', deviceRamGB) ===
+  deviceWindowTokensFor('medium', deviceRamGB);
+
+const noteFor = (
   level: ConversationMemory,
-  env: ContextSizeEnvironment,
-  extendedAvailable: boolean
-): SizeReport => {
-  const { model } = env;
-  if (needsExtendedWindow(level) && !extendedAvailable) {
-    return {
-      size: null,
-      note: contextSizeUnavailableCopy(level, env.deviceName),
-    };
+  device: ContextSizeDevice
+): string | null => {
+  if (!needsExtendedWindow(level)) return null;
+  if (!isExtendedWindowAvailable(device.deviceRamGB)) {
+    return contextSizeUnavailableCopy(level, device.deviceName);
   }
-  if (!model || level === 'auto') return NO_REPORT;
-  const reports: Record<
-    Exclude<ConversationMemory, 'auto'>,
-    () => SizeReport
-  > = {
-    low: () => ({
-      size: formatContextSize(windowFor(model, env, 'low')),
-      note: null,
-    }),
-    medium: () => mediumReport(model, env),
-    high: () => highReport(model, env),
-  };
-  return reports[level]();
+  if (level === 'high' && highMatchesMedium(device.deviceRamGB)) {
+    return CONTEXT_SIZE_SAME_AS_MEDIUM;
+  }
+  return null;
+};
+
+const sizeFor = (level: ConversationMemory, deviceRamGB: number) => {
+  const tokens = deviceWindowTokensFor(level, deviceRamGB);
+  return tokens === null ? null : formatContextSize(tokens);
 };
 
 const CONTEXT_SIZE_DISPLAY_ORDER: readonly ConversationMemory[] = [
@@ -117,14 +65,15 @@ const CONTEXT_SIZE_DISPLAY_ORDER: readonly ConversationMemory[] = [
 ];
 
 export const contextSizeOptionsFor = (
-  env: ContextSizeEnvironment
+  device: ContextSizeDevice
 ): ContextSizeOption[] => {
-  const extendedAvailable = isExtendedWindowAvailable(env.deviceRamGB);
+  const extendedAvailable = isExtendedWindowAvailable(device.deviceRamGB);
   return CONTEXT_SIZE_DISPLAY_ORDER.map((level) => ({
     level,
     label: CONVERSATION_MEMORY_OPTION_LABELS[level],
     description: CONVERSATION_MEMORY_DESCRIPTIONS[level],
-    ...reportFor(level, env, extendedAvailable),
+    size: sizeFor(level, device.deviceRamGB),
+    note: noteFor(level, device),
     disabled: needsExtendedWindow(level) && !extendedAvailable,
   }));
 };
@@ -136,3 +85,73 @@ export const effectiveContextSize = (
   needsExtendedWindow(chosen) && !isExtendedWindowAvailable(deviceRamGB)
     ? 'auto'
     : chosen;
+
+export interface ChatContextEnvironment {
+  chosen: ConversationMemory;
+  deviceRamGB: number;
+  model?: Model | null;
+  modelCapacityTokens?: number;
+  modelFitsDevice: boolean;
+  thinking: boolean;
+}
+
+export interface ChatContextSize {
+  label: string;
+  note: string | null;
+}
+
+const levelOnly = (level: ConversationMemory): ChatContextSize => ({
+  label: CONVERSATION_MEMORY_OPTION_LABELS[level],
+  note: null,
+});
+
+const limitedTo = (
+  level: ConversationMemory,
+  levelTokens: number | null,
+  tokens: number,
+  noteCopy: (size: string) => string
+): ChatContextSize => {
+  const size = formatContextSize(tokens);
+  const label = CONVERSATION_MEMORY_OPTION_LABELS[level];
+  return {
+    label:
+      levelTokens !== null && tokens < levelTokens
+        ? chatContextSizeLabel(label, size)
+        : label,
+    note: noteCopy(size),
+  };
+};
+
+const thinkingShrinks = (
+  level: ConversationMemory,
+  env: ChatContextEnvironment
+): boolean => level !== 'low' && env.thinking && env.model?.thinking === true;
+
+export const chatContextSizeFor = (
+  env: ChatContextEnvironment
+): ChatContextSize => {
+  const { model, deviceRamGB } = env;
+  const level = effectiveContextSize(env.chosen, deviceRamGB);
+  const levelTokens = deviceWindowTokensFor(level, deviceRamGB);
+  if (!model) return levelOnly(level);
+  if (thinkingShrinks(level, env)) {
+    return limitedTo(
+      level,
+      levelTokens,
+      getContextWindowTokens(model),
+      contextSizeThinkLimitCopy
+    );
+  }
+  if (env.modelCapacityTokens === undefined || levelTokens === null) {
+    return levelOnly(level);
+  }
+  const tokens = getConversationWindowTokens(model, {
+    thinking: false,
+    deviceRamGB,
+    modelCapacityTokens: env.modelCapacityTokens,
+    memory: env.chosen,
+    modelFitsDevice: env.modelFitsDevice,
+  });
+  if (tokens >= levelTokens) return levelOnly(level);
+  return limitedTo(level, levelTokens, tokens, contextSizeModelLimitCopy);
+};

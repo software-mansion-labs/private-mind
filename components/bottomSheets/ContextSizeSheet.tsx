@@ -4,21 +4,21 @@ import { StyleSheet, Text } from 'react-native';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { ContextSizeSelector } from '../settings/ContextSizeSelector';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import type { Model } from '../../database/modelRepository';
 import { CONVERSATION_MEMORY_LABEL } from '../../constants/conversation-memory-copy';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { space } from '../../constants/design-system';
-import { fontFamily, fontSizes } from '../../styles/fontStyles';
+import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 
 interface Props {
   bottomSheetModalRef: RefObject<BottomSheetModal | null>;
-  model?: Model | null;
+  chatNote?: string | null;
   disabled?: boolean;
 }
 
 const ContextSizeSheet = ({
   bottomSheetModalRef,
-  model,
+  chatNote = null,
   disabled = false,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
@@ -29,8 +29,16 @@ const ContextSizeSheet = ({
         <Text style={styles.title} accessibilityRole="header">
           {CONVERSATION_MEMORY_LABEL}
         </Text>
+        {chatNote && (
+          <Text
+            style={styles.chatNote}
+            testID="context-size-chat-note"
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {chatNote}
+          </Text>
+        )}
         <ContextSizeSelector
-          model={model}
           disabled={disabled}
           label={CONVERSATION_MEMORY_LABEL}
         />
@@ -54,5 +62,11 @@ const createStyles = (theme: Theme) =>
       fontSize: fontSizes.lg,
       fontFamily: fontFamily.medium,
       color: theme.text.primary,
+    },
+    chatNote: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.sm,
+      lineHeight: lineHeights.sm,
+      color: theme.text.defaultTertiary,
     },
   });

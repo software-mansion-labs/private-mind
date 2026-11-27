@@ -113,9 +113,11 @@ jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
       onThinkingToggle?: () => void;
       webSearchEnabled?: boolean;
       onWebSearchToggle?: () => void;
+      contextSize?: { value: string };
     };
   }) => (
     <View testID="attachment-overlay">
+      <Text>{`menu-context-size:${tools?.contextSize?.value}`}</Text>
       <Text>{`mode:${panel.mode}`}</Text>
       <Text>{`menu-think:${tools?.thinkingEnabled ? 'on' : 'off'}`}</Text>
       <Text>{`menu-think-available:${
@@ -290,6 +292,11 @@ import { useLLMStore } from '../store/llmStore';
 import { useEmbeddingModelStore } from '../store/embeddingModelStore';
 import { AudioManager } from 'react-native-audio-api';
 import Toast from 'react-native-toast-message';
+import { useSettingsStore } from '../store/settingsStore';
+import {
+  forgetModelContextCapacities,
+  rememberModelContextCapacity,
+} from '../utils/modelContextCapacity';
 
 const mockUseLLMStore = useLLMStore as unknown as jest.Mock;
 const mockAudioManager = AudioManager as jest.Mocked<typeof AudioManager>;
@@ -1584,6 +1591,66 @@ describe('model badge', () => {
     renderBar({ onSelectModel });
     fireEvent.press(screen.getByTestId('composer-model-badge'));
     expect(onSelectModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the context size entry for this chat', () => {
+  const smallVision = {
+    ...downloadedModel,
+    id: 23,
+    modelName: 'LFM 2.5 VL - 450M',
+  };
+  const lfm3 = {
+    ...downloadedModel,
+    id: 11,
+    modelName: 'LFM 3 - 1.7B',
+    thinking: true,
+  };
+
+  beforeEach(() => {
+    useSettingsStore.setState({ conversationMemory: 'high' });
+  });
+
+  afterEach(() => {
+    forgetModelContextCapacities();
+    useSettingsStore.setState({ conversationMemory: 'auto' });
+  });
+
+  it("the chat entry names the size this chat's model really uses", () => {
+    rememberModelContextCapacity(smallVision.id, 2048);
+    renderBar({ model: smallVision });
+    expect(screen.getByText('menu-context-size:High · 2k')).toBeTruthy();
+    expect(screen.getByTestId('context-size-chat-note')).toHaveTextContent(
+      'This model uses up to 2k.'
+    );
+  });
+
+  it('Think is named as the reason for 2k', () => {
+    rememberModelContextCapacity(lfm3.id, 8192);
+    renderBar({ model: lfm3, thinkingEnabled: true });
+    expect(screen.getByText('menu-context-size:High · 2k')).toBeTruthy();
+    expect(screen.getByTestId('context-size-chat-note')).toHaveTextContent(
+      'Think uses 2k.'
+    );
+  });
+
+  it('names the level alone when the model reaches it', () => {
+    rememberModelContextCapacity(lfm3.id, 8192);
+    renderBar({ model: lfm3 });
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
+  });
+
+  it('guesses no number before the model has ever loaded', () => {
+    renderBar({ model: smallVision });
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
+  });
+
+  it('keeps the sizes in the sheet global', () => {
+    rememberModelContextCapacity(smallVision.id, 2048);
+    renderBar({ model: smallVision });
+    expect(screen.getByTestId('context-size-high')).toHaveTextContent(/8k/);
   });
 });
 

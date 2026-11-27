@@ -33,7 +33,7 @@ import { type PasteEventPayload, TextInputWrapper } from 'expo-paste-input';
 import EmbeddingDownloadSheet from '../bottomSheets/EmbeddingDownloadSheet';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import ContextSizeSheet from '../bottomSheets/ContextSizeSheet';
-import { useContextSizeLabel } from '../settings/ContextSizeSelector';
+import { useChatContextSize } from '../settings/ContextSizeSelector';
 import {
   useAttachment,
   Attachment,
@@ -360,7 +360,8 @@ const ChatBar = ({
   const webSearchAvailable =
     isWebSearchReady(model) && hasMemoryForWebSearch(model);
   const contextSizeSheetRef = useRef<BottomSheetModal>(null);
-  const contextSizeValue = useContextSizeLabel(model);
+  const chatContextSize = useChatContextSize(model, thinkingEnabled);
+  const contextSizeValue = chatContextSize.label;
   const openContextSizeSheet = useCallback(() => {
     dismissPanelIfOpen();
     contextSizeSheetRef.current?.present();
@@ -972,7 +973,7 @@ const ChatBar = ({
           />
           <ContextSizeSheet
             bottomSheetModalRef={contextSizeSheetRef}
-            model={model}
+            chatNote={chatContextSize.note}
             disabled={isRespondingHere}
           />
           <EmbeddingDownloadSheet

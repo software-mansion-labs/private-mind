@@ -5,10 +5,12 @@ import { useSettingsStore } from '../../store/settingsStore';
 import type { Model } from '../../database/modelRepository';
 import type { ConversationMemory } from '../../constants/context-window';
 import {
+  chatContextSizeFor,
+  type ChatContextSize,
   contextSizeOptionsFor,
+  type ContextSizeDevice,
   type ContextSizeOption,
   effectiveContextSize,
-  type ContextSizeEnvironment,
 } from '../../utils/contextSizeOptions';
 import {
   isModelCompatibleWithRam,
@@ -20,6 +22,7 @@ import { Feedback } from '../../utils/Feedback';
 import {
   CONTEXT_SIZE_AUTO_HEADER,
   CONTEXT_SIZE_MANUAL_HEADER,
+  CONTEXT_SIZE_MODEL_LIMIT_HELP,
   CONVERSATION_MEMORY_LABEL,
   CONVERSATION_MEMORY_OPTION_LABELS,
 } from '../../constants/conversation-memory-copy';
@@ -36,43 +39,52 @@ import { dimmedOpacity, pressedOpacity } from '../../styles/pressable';
 const CHECK_SIZE = 20;
 const LABEL_LINE_MIN_HEIGHT = 24;
 
-const useContextSizeEnvironment = (
-  model?: Model | null
-): ContextSizeEnvironment => {
+const useContextSizeDevice = (): ContextSizeDevice =>
+  useMemo(
+    () => ({
+      deviceRamGB: deviceMemoryGBOrZero(),
+      deviceName: thisDeviceName(),
+    }),
+    []
+  );
+
+export const useContextSizeLabel = (): string => {
+  const chosen = useSettingsStore((state) => state.conversationMemory);
+  return CONVERSATION_MEMORY_OPTION_LABELS[
+    effectiveContextSize(chosen, deviceMemoryGBOrZero())
+  ];
+};
+
+export const useChatContextSize = (
+  model: Model | null | undefined,
+  thinkingEnabled: boolean
+): ChatContextSize => {
+  const chosen = useSettingsStore((state) => state.conversationMemory);
   const modelCapacityTokens = useModelContextCapacityStore((state) =>
     model ? state.lastKnown[model.id] : undefined
   );
   return useMemo(() => {
     const deviceRamGB = deviceMemoryGBOrZero();
-    return {
-      model,
+    return chatContextSizeFor({
+      chosen,
       deviceRamGB,
-      deviceName: thisDeviceName(),
+      model,
       modelCapacityTokens,
       modelFitsDevice: model
         ? isModelCompatibleWithRam(model, deviceRamGB)
         : false,
-    };
-  }, [model, modelCapacityTokens]);
-};
-
-export const useContextSizeLabel = (model?: Model | null): string => {
-  const chosen = useSettingsStore((state) => state.conversationMemory);
-  const { deviceRamGB } = useContextSizeEnvironment(model);
-  return CONVERSATION_MEMORY_OPTION_LABELS[
-    effectiveContextSize(chosen, deviceRamGB)
-  ];
+      thinking: thinkingEnabled,
+    });
+  }, [chosen, model, modelCapacityTokens, thinkingEnabled]);
 };
 
 interface Props {
-  model?: Model | null;
   disabled?: boolean;
   label?: string;
   testIDPrefix?: string;
 }
 
 export const ContextSizeSelector = ({
-  model,
   disabled = false,
   label = CONVERSATION_MEMORY_LABEL,
   testIDPrefix = 'context-size',
@@ -82,9 +94,9 @@ export const ContextSizeSelector = ({
   const setConversationMemory = useSettingsStore(
     (state) => state.setConversationMemory
   );
-  const env = useContextSizeEnvironment(model);
-  const options = useMemo(() => contextSizeOptionsFor(env), [env]);
-  const selected = effectiveContextSize(chosen, env.deviceRamGB);
+  const device = useContextSizeDevice();
+  const options = useMemo(() => contextSizeOptionsFor(device), [device]);
+  const selected = effectiveContextSize(chosen, device.deviceRamGB);
 
   const handleSelect = (level: ConversationMemory) => {
     if (level === selected) return;
@@ -180,6 +192,13 @@ export const ContextSizeSelector = ({
         >
           {manual.map(renderOption)}
         </SettingsRowGroup>
+        <Text
+          style={styles.help}
+          testID={`${testIDPrefix}-model-limit-help`}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {CONTEXT_SIZE_MODEL_LIMIT_HELP}
+        </Text>
       </View>
     </View>
   );
@@ -224,6 +243,13 @@ const createStyles = (theme: Theme) =>
       color: theme.text.accent,
     },
     description: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.xs,
+      lineHeight: lineHeights.xs,
+      color: theme.text.defaultTertiary,
+    },
+    help: {
+      paddingHorizontal: space.four,
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.xs,
       lineHeight: lineHeights.xs,
