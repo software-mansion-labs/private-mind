@@ -110,9 +110,9 @@ describe('the language a dictation starts in', () => {
 
   it('uses a picked language over the phone language', async () => {
     mockIsDownloaded.mockResolvedValue(true);
-    useSettingsStore.setState({ dictationLanguage: 'hi' });
+    useSettingsStore.setState({ dictationLanguage: 'de' });
 
-    expect(await chooseDictationLanguage()).toBe('hi');
+    expect(await chooseDictationLanguage()).toBe('de');
   });
 });
 
@@ -152,11 +152,11 @@ describe('picking a dictation language in settings', () => {
   it('switches between other languages without downloading again', async () => {
     mockIsDownloaded.mockResolvedValue(true);
 
-    expect(await pickDictationLanguage('ur')).toBe(true);
+    expect(await pickDictationLanguage('es')).toBe(true);
 
     expect(alertSpy).not.toHaveBeenCalled();
     expect(fetchFiles).not.toHaveBeenCalled();
-    expect(useSettingsStore.getState().dictationLanguage).toBe('ur');
+    expect(useSettingsStore.getState().dictationLanguage).toBe('es');
   });
 
   it('frees the multilingual model when the user goes back to English', async () => {

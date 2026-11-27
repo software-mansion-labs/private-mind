@@ -137,10 +137,10 @@ describe('the dictation language page', () => {
 
     fireEvent.changeText(
       screen.getByTestId('dictation-language-search'),
-      'urd'
+      'pol'
     );
 
-    expect(screen.getByTestId('dictation-language-ur')).toBeTruthy();
+    expect(screen.getByTestId('dictation-language-pl')).toBeTruthy();
     expect(screen.queryByTestId('dictation-language-de')).toBeNull();
   });
 

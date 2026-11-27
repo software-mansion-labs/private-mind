@@ -105,8 +105,6 @@ export const WHISPER_LANGUAGE_NAMES: Record<WhisperLanguage, string> = {
 
 export const DICTATION_LANGUAGES_BY_USER_SHARE: readonly WhisperLanguage[] = [
   'en',
-  'hi',
-  'ur',
   'de',
   'pl',
   'es',
@@ -119,6 +117,12 @@ export const DICTATION_LANGUAGES_BY_USER_SHARE: readonly WhisperLanguage[] = [
   'ru',
   'it',
 ];
+
+export const DICTATION_LANGUAGES_WITHHELD_FOR_ACCURACY: readonly WhisperLanguage[] =
+  ['hi', 'ur'];
+
+export const isOfferedDictationLanguage = (code: WhisperLanguage): boolean =>
+  !DICTATION_LANGUAGES_WITHHELD_FOR_ACCURACY.includes(code);
 
 export const ENGLISH_DICTATION_LANGUAGE: WhisperLanguage = 'en';
 
@@ -139,6 +143,7 @@ export const DICTATION_LANGUAGES: readonly DictationLanguageOption[] = [
   ...DICTATION_LANGUAGES_BY_USER_SHARE.map(optionOf),
   ...(Object.keys(WHISPER_LANGUAGE_NAMES) as WhisperLanguage[])
     .filter((code) => !DICTATION_LANGUAGES_BY_USER_SHARE.includes(code))
+    .filter(isOfferedDictationLanguage)
     .map(optionOf)
     .sort(byName),
 ];

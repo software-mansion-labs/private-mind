@@ -24,8 +24,6 @@ describe('mapping the phone locale to a Whisper language', () => {
   it.each([
     ['pl', 'pl'],
     ['de', 'de'],
-    ['hi', 'hi'],
-    ['ur', 'ur'],
     ['EN', 'en'],
     ['nb', 'no'],
     ['iw', 'he'],
@@ -79,14 +77,14 @@ describe('the dictation language preference', () => {
     expect(dictationPreferenceLabel(PHONE_LANGUAGE, polishPhone)).toBe(
       'Polish'
     );
-    expect(dictationPreferenceLabel('hi', polishPhone)).toBe('Hindi');
+    expect(dictationPreferenceLabel('de', polishPhone)).toBe('German');
   });
 
   it('drops a stored value that is no longer a language', () => {
     expect(sanitizeDictationLanguage('klingon')).toBe(PHONE_LANGUAGE);
     expect(sanitizeDictationLanguage(undefined)).toBe(PHONE_LANGUAGE);
     expect(sanitizeDictationLanguage(42)).toBe(PHONE_LANGUAGE);
-    expect(sanitizeDictationLanguage('ur')).toBe('ur');
+    expect(sanitizeDictationLanguage('de')).toBe('de');
     expect(sanitizeDictationLanguage(PHONE_LANGUAGE)).toBe(PHONE_LANGUAGE);
   });
 });
@@ -96,7 +94,7 @@ describe('which model a language needs', () => {
     expect(sttModelKindFor('en')).toBe('english');
   });
 
-  it.each(['hi', 'ur', 'de', 'pl', 'es', 'yue'] as const)(
+  it.each(['de', 'pl', 'es', 'yue'] as const)(
     'sends %s to the multilingual model',
     (language) => {
       expect(sttModelKindFor(language)).toBe('multilingual');
@@ -106,10 +104,8 @@ describe('which model a language needs', () => {
 
 describe('the list of dictation languages', () => {
   it('starts with the languages most of our users speak, in that order', () => {
-    expect(DICTATION_LANGUAGES.slice(0, 14).map(({ code }) => code)).toEqual([
+    expect(DICTATION_LANGUAGES.slice(0, 12).map(({ code }) => code)).toEqual([
       'en',
-      'hi',
-      'ur',
       'de',
       'pl',
       'es',
@@ -132,9 +128,9 @@ describe('the list of dictation languages', () => {
     expect(rest[0]).toBe('Afrikaans');
   });
 
-  it('offers every language Whisper transcribes exactly once', () => {
+  it('offers every language Whisper transcribes well enough exactly once', () => {
     const codes = DICTATION_LANGUAGES.map(({ code }) => code);
-    expect(codes).toHaveLength(100);
+    expect(codes).toHaveLength(98);
     expect(new Set(codes).size).toBe(codes.length);
   });
 
@@ -142,10 +138,25 @@ describe('the list of dictation languages', () => {
     expect(filterDictationLanguages('pol').map(({ code }) => code)).toEqual([
       'pl',
     ]);
-    expect(filterDictationLanguages('UR').map(({ code }) => code)).toContain(
-      'ur'
+    expect(filterDictationLanguages('DE').map(({ code }) => code)).toContain(
+      'de'
     );
     expect(filterDictationLanguages('  ')).toBe(DICTATION_LANGUAGES);
     expect(filterDictationLanguages('zzz')).toEqual([]);
   });
+
+  it.each(['hi', 'ur'] as const)(
+    'withholds %s until a model transcribes it in its own script',
+    (language) => {
+      expect(DICTATION_LANGUAGES.map(({ code }) => code)).not.toContain(
+        language
+      );
+      expect(filterDictationLanguages(language)).not.toContainEqual(
+        expect.objectContaining({ code: language })
+      );
+      expect(whisperLanguageOfLocales(locales(language))).toBe('en');
+      expect(whisperLanguageOfLocales(locales(language, 'pl'))).toBe('pl');
+      expect(sanitizeDictationLanguage(language)).toBe(PHONE_LANGUAGE);
+    }
+  );
 });

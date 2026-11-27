@@ -105,13 +105,13 @@ describe('the language a dictation transcribes in', () => {
     expect(sttModule.stream).toHaveBeenCalledWith({ language: 'de' });
   });
 
-  it('follows a Hindi phone into Hindi', async () => {
-    filesOnPhone('multilingual');
+  it('dictates in English on a Hindi phone while Hindi is withheld', async () => {
+    filesOnPhone('english');
     (getLocales as jest.Mock).mockReturnValue([{ languageCode: 'hi' }]);
 
     await startDictation();
 
-    expect(sttModule.stream).toHaveBeenCalledWith({ language: 'hi' });
+    expect(loadedModelPath()).toBe(whisperModel('english').modelPath);
   });
 
   it('downloads the multilingual model on first use with the other downloads held', async () => {

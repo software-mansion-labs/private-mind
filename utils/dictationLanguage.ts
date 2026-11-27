@@ -3,6 +3,7 @@ import type { WhisperLanguage } from 'react-native-executorch';
 import {
   ENGLISH_DICTATION_LANGUAGE,
   dictationLanguageName,
+  isOfferedDictationLanguage,
   isWhisperLanguage,
 } from '../constants/dictation-languages';
 
@@ -35,7 +36,9 @@ export const whisperLanguageOfLocaleCode = (
   const lower = code.toLowerCase();
   const renamed = LOCALE_CODES_WHISPER_SPELLS_DIFFERENTLY[lower];
   if (renamed) return renamed;
-  return isWhisperLanguage(lower) ? lower : null;
+  return isWhisperLanguage(lower) && isOfferedDictationLanguage(lower)
+    ? lower
+    : null;
 };
 
 export const whisperLanguageOfLocales = (
@@ -60,7 +63,9 @@ export const sanitizeDictationLanguage = (
   value: unknown
 ): DictationLanguagePreference =>
   value === PHONE_LANGUAGE ||
-  (typeof value === 'string' && isWhisperLanguage(value))
+  (typeof value === 'string' &&
+    isWhisperLanguage(value) &&
+    isOfferedDictationLanguage(value))
     ? (value as DictationLanguagePreference)
     : DEFAULT_DICTATION_LANGUAGE;
 
