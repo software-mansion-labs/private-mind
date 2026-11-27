@@ -12,6 +12,13 @@ class ClockIntentsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ClockIntents")
 
+    Function("isAvailable") {
+      val packageManager = appContext.reactContext?.packageManager ?: return@Function false
+      listOf(AlarmClock.ACTION_SET_TIMER, AlarmClock.ACTION_SET_ALARM).all { action ->
+        Intent(action).resolveActivity(packageManager) != null
+      }
+    }
+
     AsyncFunction("setTimer") { seconds: Int, label: String, promise: Promise ->
       val intent = Intent(AlarmClock.ACTION_SET_TIMER)
         .putExtra(AlarmClock.EXTRA_LENGTH, seconds)

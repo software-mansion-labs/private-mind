@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 
 interface NativeClockIntents {
+  isAvailable: () => boolean;
   setTimer: (seconds: number, label: string) => Promise<boolean>;
   setAlarm: (hour: number, minute: number, label: string) => Promise<boolean>;
 }
@@ -8,7 +9,13 @@ interface NativeClockIntents {
 const nativeModule =
   requireOptionalNativeModule<NativeClockIntents>('ClockIntents');
 
-export const hasClockApp = (): boolean => nativeModule !== null;
+export const hasClockApp = (): boolean => {
+  try {
+    return nativeModule?.isAvailable() ?? false;
+  } catch {
+    return false;
+  }
+};
 
 export const setClockTimer = async (
   seconds: number,
