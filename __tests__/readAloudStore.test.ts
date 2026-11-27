@@ -1501,20 +1501,22 @@ describe('replaying a finished reading', () => {
     expect(store().phase).toBe('idle');
   });
 
-  it('is kept when the app goes to the background during a replay', async () => {
+  it('is kept, yet shown as stopped rather than finished, when the app goes to the background during a replay', async () => {
     await readOnce();
     const { player, replaying } = await startReplay(() => store().replay());
     appStateHandler?.('background');
     player.finishPlayback();
     await replaying;
-    expect(store().phase).toBe('finished');
-    const again = await startReplay(() => store().replay());
+    expect(store().phase).toBe('idle');
+    mockCreate.mockClear();
+    const again = await startReplay(() => store().toggle(7, PLAN));
+    expect(mockCreate).not.toHaveBeenCalled();
     expect(again.player.enqueue).toHaveBeenCalledWith(AUDIO);
     again.player.finishPlayback();
     await again.replaying;
   });
 
-  it('is kept when the app goes to the background after the speech was produced', async () => {
+  it('is kept, yet shown as stopped rather than finished, when the app goes to the background after the speech was produced', async () => {
     const run = fakeRun();
     const player = fakePlayer();
     mockCreate.mockResolvedValue(run.module);
@@ -1525,7 +1527,14 @@ describe('replaying a finished reading', () => {
     await run.end();
     appStateHandler?.('background');
     await reading;
-    expect(store().phase).toBe('finished');
+    expect(store().phase).toBe('idle');
+    expect(store().messageId).toBeNull();
+    mockCreate.mockClear();
+    const again = await startReplay(() => store().toggle(7, PLAN));
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(again.player.enqueue).toHaveBeenCalledWith(AUDIO);
+    again.player.finishPlayback();
+    await again.replaying;
   });
 
   it('is not kept when stopped while it was still being made', async () => {
@@ -1857,17 +1866,17 @@ describe('audio interruptions', () => {
     return { run, player, reading };
   };
 
-  it('stops and keeps the finished recording when a call begins', async () => {
+  it('stops when a call begins, shows the reading as stopped and keeps its audio', async () => {
     const { player, reading } = await readThrough(true);
     handlerFor('interruption')({ type: 'began', shouldResume: false });
-    expect(store().phase).toBe('finished');
+    expect(store().phase).toBe('idle');
     await reading;
     expect(player.stop).toHaveBeenCalled();
     mockCreate.mockClear();
     const again = fakePlayer();
     mockPlayer.mockReset();
     mockPlayer.mockReturnValue(again);
-    const replaying = store().replay();
+    const replaying = store().toggle(7, PLAN);
     await flush();
     await flush();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -2101,16 +2110,16 @@ describe('stopping a reading whose audio is all there', () => {
     return { reading, player };
   };
 
-  it('keeps it for listening again when its speaker is tapped', async () => {
+  it('keeps it for listening again but shows it stopped when its speaker is tapped', async () => {
     const { reading } = await playToTheEnd();
     await store().toggle(7, PLAN);
     await reading;
-    expect(store().phase).toBe('finished');
+    expect(store().phase).toBe('idle');
 
     mockCreate.mockClear();
     const again = fakePlayer();
     mockPlayer.mockReturnValue(again);
-    const replaying = store().replay();
+    const replaying = store().toggle(7, PLAN);
     await flush();
     await flush();
     expect(mockCreate).not.toHaveBeenCalled();

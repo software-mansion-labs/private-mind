@@ -130,7 +130,6 @@ export interface ReadAloudStore {
 
 interface CancelOptions {
   keep?: boolean;
-  stayVisible?: boolean;
 }
 
 interface Session {
@@ -236,15 +235,14 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
   const cancel = (
     session: Session,
-    { keep = false, stayVisible = true }: CancelOptions = {}
+    { keep = false }: CancelOptions = {}
   ): Promise<void> => {
     if (session.cancelled) return windingDown;
     session.cancelled = true;
     if (isCurrent(session)) {
       current = null;
-      const kept = keep ? recordingOf(session) : null;
-      recording = kept;
-      set(kept && stayVisible ? finishedState(kept) : IDLE_STATE);
+      recording = keep ? recordingOf(session) : null;
+      set(IDLE_STATE);
     }
     session.player?.stop();
     try {
@@ -744,7 +742,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
     dismiss: async () => {
       if (current) {
-        await cancel(current, { keep: true, stayVisible: false });
+        await cancel(current, { keep: true });
       } else if (get().phase === 'finished') {
         set(IDLE_STATE);
       }
