@@ -2,10 +2,8 @@ import type { ReverbLanguage } from 'react-native-executorch';
 import {
   comparableWords,
   heardReading,
-  heardSpeech,
   readingVerdict,
   readsAsWritten,
-  transcribesConsistently,
   whisperLanguageFor,
 } from '../utils/voiceTranscript';
 import {
@@ -296,69 +294,5 @@ describe('heardReading', () => {
     expect(
       heardReading('Thank you so much. Thank you so much. Thank you so much.')
     ).toBeNull();
-  });
-});
-
-describe('transcribesConsistently', () => {
-  const whole = 'Good morning, everyone. Today we talk about the weather.';
-
-  it('accepts halves that add up to the whole transcript', () => {
-    expect(
-      transcribesConsistently(whole, [
-        'Good morning, everyone.',
-        'today we talk about the weather',
-      ])
-    ).toBe(true);
-  });
-
-  it('ignores the notes Whisper writes for silence in a half', () => {
-    expect(
-      transcribesConsistently(whole, [
-        'Good morning, everyone. [BLANK_AUDIO]',
-        'Today we talk about the weather.',
-      ])
-    ).toBe(true);
-  });
-
-  it('rejects halves that heard a word the whole did not', () => {
-    expect(
-      transcribesConsistently(whole, [
-        'Good morning, everyone.',
-        'So today we talk about the weather.',
-      ])
-    ).toBe(false);
-  });
-
-  it('rejects halves that heard different words', () => {
-    expect(
-      transcribesConsistently(whole, [
-        'Good morning, every one.',
-        'Today we walk about the feather.',
-      ])
-    ).toBe(false);
-  });
-});
-
-describe('heardSpeech', () => {
-  it('drops the notes Whisper writes for non-speech', () => {
-    expect(heardSpeech('[BLANK_AUDIO] Hello there, how are you?', 2)).toBe(
-      'Hello there, how are you?'
-    );
-  });
-
-  it('rejects text too short for the length of the clip', () => {
-    expect(heardSpeech('Thank you.', 10)).toBeNull();
-  });
-
-  it('rejects a looping transcript', () => {
-    expect(
-      heardSpeech('Thank you so much. Thank you so much. Thank you so much.', 3)
-    ).toBeNull();
-  });
-
-  it('accepts a reading of the sentence', () => {
-    expect(heardSpeech(CUSTOM_VOICE_SENTENCES.de, 12)).toBe(
-      CUSTOM_VOICE_SENTENCES.de
-    );
   });
 });

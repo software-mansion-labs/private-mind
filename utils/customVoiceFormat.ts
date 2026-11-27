@@ -1,7 +1,6 @@
 import type { ReverbLanguage, ReverbVoice } from 'react-native-executorch';
 import {
   CUSTOM_VOICE_FORMAT_VERSION,
-  CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH,
   READ_ALOUD_LANGUAGES,
   VOICE_CODE_LIMIT,
   VOICE_CODEBOOKS,
@@ -21,21 +20,6 @@ interface StoredCustomVoice extends CustomVoiceInfo {
 }
 
 const INTEGER = /^-?\d+$/;
-
-export const CUSTOM_VOICE_TRANSCRIPT_EMPTY_MESSAGE =
-  'Type what is said in the audio.';
-export const CUSTOM_VOICE_TRANSCRIPT_TOO_LONG_MESSAGE = `The text is too long. Keep it under ${CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH} characters, matching the first seconds of the audio.`;
-
-export const customVoiceTranscriptIssue = (
-  transcript: string
-): string | null => {
-  const trimmed = transcript.trim();
-  if (!trimmed) return CUSTOM_VOICE_TRANSCRIPT_EMPTY_MESSAGE;
-  if (trimmed.length > CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH) {
-    return CUSTOM_VOICE_TRANSCRIPT_TOO_LONG_MESSAGE;
-  }
-  return null;
-};
 
 const isCodeInRange = (code: string) => {
   if (!INTEGER.test(code)) return false;

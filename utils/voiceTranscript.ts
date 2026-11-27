@@ -2,7 +2,6 @@ import type { ReverbLanguage, WhisperLanguage } from 'react-native-executorch';
 import { hasRepetitionLoop } from './loopDetection';
 import { withoutNonSpeechNotes } from './whisperTranscript';
 import {
-  MIN_HEARD_LETTERS_PER_SECOND,
   TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS,
   TRANSCRIPT_MAX_WORD_ERROR_RATE,
   TRANSCRIPT_MAX_WORD_ERROR_RATE_BY_LANGUAGE,
@@ -99,19 +98,14 @@ const wordErrors = (expected: string[], actual: string[]): WordErrors => {
   return previous[actual.length]!;
 };
 
-const allowedWordErrors = (
-  expected: string[],
-  maxWordErrorRate: number
-): number => Math.floor(expected.length * maxWordErrorRate);
-
 const allowedWordErrorsFor = (
   expected: string[],
   language: WhisperLanguage
 ): number =>
-  allowedWordErrors(
-    expected,
-    TRANSCRIPT_MAX_WORD_ERROR_RATE_BY_LANGUAGE[language] ??
-      TRANSCRIPT_MAX_WORD_ERROR_RATE
+  Math.floor(
+    expected.length *
+      (TRANSCRIPT_MAX_WORD_ERROR_RATE_BY_LANGUAGE[language] ??
+        TRANSCRIPT_MAX_WORD_ERROR_RATE)
   );
 
 const withinTolerance = (
@@ -186,29 +180,10 @@ export const readsAsWritten = (
   language: WhisperLanguage
 ): boolean => readingVerdict(sentence, heard, language) === 'matches';
 
-export const transcribesConsistently = (
-  whole: string,
-  parts: string[]
-): boolean => {
-  const expected = comparableWords(whole);
-  return withinTolerance(
-    expected,
-    comparableWords(parts.map(withoutNonSpeechNotes).join(' ')),
-    allowedWordErrors(expected, TRANSCRIPT_MAX_WORD_ERROR_RATE)
-  );
-};
-
 const letterCount = (text: string): number => text.match(LETTER)?.length ?? 0;
 
 export const heardReading = (raw: string): string | null => {
   const text = withoutNonSpeechNotes(raw);
   if (letterCount(text) === 0 || hasRepetitionLoop(text)) return null;
-  return text;
-};
-
-export const heardSpeech = (raw: string, seconds: number): string | null => {
-  const text = withoutNonSpeechNotes(raw);
-  if (letterCount(text) < seconds * MIN_HEARD_LETTERS_PER_SECOND) return null;
-  if (hasRepetitionLoop(text)) return null;
   return text;
 };

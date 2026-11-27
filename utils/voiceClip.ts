@@ -20,8 +20,7 @@ export const VOICE_CLIP_EMPTY_MESSAGE = 'The audio has no sound to use.';
 
 export const VOICE_RECORDING_CUT_MESSAGE =
   'Pause briefly before and after reading, then try again.';
-export const VOICE_FILE_NO_PAUSE_MESSAGE =
-  'Choose audio with short pauses between sentences.';
+export const VOICE_FILE_TOO_LONG_MESSAGE = `Choose audio of the sentence read in under ${MAX_VOICE_CLIP_SECONDS} seconds.`;
 
 export const VOICE_CLIP_SILENT_MESSAGE =
   'The audio is silent or too quiet. Record closer to the microphone, or choose another file.';
@@ -135,17 +134,21 @@ const speechSpans = (voiced: boolean[]): SpeechSpan[] => {
 
 const spansOf = (samples: Float32Array) => speechSpans(voicedFrames(samples));
 
-const pausedAroundEdges =
-  (frames: number) =>
-  (span: SpeechSpan): boolean =>
-    span.start >= CUT_GAP_FRAMES && frames - span.end >= CUT_GAP_FRAMES;
+type SpanFilter = (span: SpeechSpan, frames: number) => boolean;
 
-const cutAtPauses = (samples: Float32Array): SpeechCut | null => {
+const pausedAroundEdges: SpanFilter = (span, frames) =>
+  span.start >= CUT_GAP_FRAMES && frames - span.end >= CUT_GAP_FRAMES;
+
+const anySpeech: SpanFilter = () => true;
+
+const cutAtPauses = (
+  samples: Float32Array,
+  usable: SpanFilter
+): SpeechCut | null => {
   const spans = spansOf(samples);
   if (spans.length === 0) throw new VoiceClipError(VOICE_CLIP_SILENT_MESSAGE);
-  const clean = spans.filter(
-    pausedAroundEdges(Math.ceil(samples.length / FRAME_SAMPLES))
-  );
+  const frames = Math.ceil(samples.length / FRAME_SAMPLES);
+  const clean = spans.filter((span) => usable(span, frames));
   const [first] = clean;
   if (!first) return null;
   const start = Math.max(0, first.start * FRAME_SAMPLES - PADDING_SAMPLES);
@@ -185,7 +188,7 @@ const checkedClip = (kept: Float32Array): Float32Array => {
 
 export const prepareRecordedClip = (raw: RawAudio): Float32Array => {
   const mono = monoVoiceSamples(raw);
-  const cut = cutAtPauses(mono);
+  const cut = cutAtPauses(mono, pausedAroundEdges);
   if (!cut || cut.droppedSpeech) {
     throw new VoiceClipError(VOICE_RECORDING_CUT_MESSAGE);
   }
@@ -194,24 +197,7 @@ export const prepareRecordedClip = (raw: RawAudio): Float32Array => {
 
 export const prepareFileClip = (raw: RawAudio): Float32Array => {
   const mono = monoVoiceSamples(raw);
-  const cut = cutAtPauses(mono);
-  if (!cut) throw new VoiceClipError(VOICE_FILE_NO_PAUSE_MESSAGE);
+  const cut = cutAtPauses(mono, anySpeech);
+  if (!cut) throw new VoiceClipError(VOICE_FILE_TOO_LONG_MESSAGE);
   return checkedClip(mono.slice(cut.start, cut.end));
-};
-
-export const splitAtPause = (
-  samples: Float32Array
-): [Float32Array, Float32Array] | null => {
-  const spans = spansOf(samples);
-  const middle = samples.length / 2;
-  const splits = spans
-    .slice(1)
-    .map((span, i) =>
-      Math.round(((spans[i]!.end + span.start) / 2) * FRAME_SAMPLES)
-    );
-  if (splits.length === 0) return null;
-  const nearestMiddle = splits.reduce((best, split) =>
-    Math.abs(split - middle) < Math.abs(best - middle) ? split : best
-  );
-  return [samples.slice(0, nearestMiddle), samples.slice(nearestMiddle)];
 };

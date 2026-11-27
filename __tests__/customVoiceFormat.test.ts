@@ -1,15 +1,9 @@
 import type { ReverbVoice } from 'react-native-executorch';
 import {
-  CUSTOM_VOICE_TRANSCRIPT_EMPTY_MESSAGE,
-  CUSTOM_VOICE_TRANSCRIPT_TOO_LONG_MESSAGE,
-  customVoiceTranscriptIssue,
   parseCustomVoice,
   serializeCustomVoice,
 } from '../utils/customVoiceFormat';
-import {
-  CUSTOM_VOICE_FORMAT_VERSION,
-  CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH,
-} from '../constants/read-aloud';
+import { CUSTOM_VOICE_FORMAT_VERSION } from '../constants/read-aloud';
 
 const INFO = { id: 'abc', name: 'My voice', language: 'en' as const };
 
@@ -132,27 +126,5 @@ describe('custom voice serialization', () => {
       codes: new Array(8).fill('1.5'),
     });
     expect(() => parseCustomVoice(damaged)).toThrow('damaged');
-  });
-});
-
-describe('customVoiceTranscriptIssue', () => {
-  it('asks for a transcript when it is empty or blank', () => {
-    expect(customVoiceTranscriptIssue('')).toBe(
-      CUSTOM_VOICE_TRANSCRIPT_EMPTY_MESSAGE
-    );
-    expect(customVoiceTranscriptIssue('   \n')).toBe(
-      CUSTOM_VOICE_TRANSCRIPT_EMPTY_MESSAGE
-    );
-  });
-
-  it('refuses a transcript past the cap but accepts one at the cap', () => {
-    expect(
-      customVoiceTranscriptIssue('a'.repeat(CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH))
-    ).toBeNull();
-    expect(
-      customVoiceTranscriptIssue(
-        'a'.repeat(CUSTOM_VOICE_TRANSCRIPT_MAX_LENGTH + 1)
-      )
-    ).toBe(CUSTOM_VOICE_TRANSCRIPT_TOO_LONG_MESSAGE);
   });
 });

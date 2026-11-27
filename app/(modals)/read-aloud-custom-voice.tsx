@@ -14,7 +14,6 @@ import GlassScreenHeader, {
 } from '../../components/GlassScreenHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import SecondaryButton from '../../components/SecondaryButton';
-import TextAreaField from '../../components/TextAreaField';
 import TextFieldInput from '../../components/TextFieldInput';
 import { CustomKeyboardAvoidingView } from '../../components/CustomKeyboardAvoidingView';
 import ReadAloudLanguageSheet from '../../components/bottomSheets/ReadAloudLanguageSheet';
@@ -31,7 +30,6 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { useReadAloudVoicesLanguageStore } from '../../store/readAloudVoicesLanguageStore';
 import { clipSeconds } from '../../utils/voiceClip';
 import { decodePickedVoiceFile } from '../../utils/decodeVoiceFile';
-import { customVoiceTranscriptIssue } from '../../utils/customVoiceFormat';
 import { whisperLanguageFor } from '../../utils/voiceTranscript';
 import {
   customVoiceKey,
@@ -105,7 +103,6 @@ export default function ReadAloudCustomVoiceScreen() {
     () => useReadAloudVoicesLanguageStore.getState().language
   );
   const [clip, setClip] = useState<Clip | null>(null);
-  const [fileTranscript, setFileTranscript] = useState('');
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -117,7 +114,6 @@ export default function ReadAloudCustomVoiceScreen() {
   );
   const createVoice = useCustomVoiceStore((state) => state.create);
   const checkReading = useCustomVoiceStore((state) => state.checkReading);
-  const transcribeFile = useCustomVoiceStore((state) => state.transcribeFile);
   const cancelCreation = useCustomVoiceStore((state) => state.cancel);
   const setReadAloudVoice = useSettingsStore(
     (state) => state.setReadAloudVoice
@@ -152,21 +148,14 @@ export default function ReadAloudCustomVoiceScreen() {
         settle(sample, true);
         return;
       }
-      if (sample.origin === 'recording') {
-        const sentence = CUSTOM_VOICE_SENTENCES[sampleLanguage];
-        const accepted = await checkReading(
-          sample.samples,
-          whisperLanguage,
-          sentence
-        );
-        settle(sample, accepted);
-        return;
-      }
-      const heard = await transcribeFile(sample.samples, whisperLanguage);
-      if (heard !== null && mounted.current) setFileTranscript(heard);
-      settle(sample, heard !== null);
+      const accepted = await checkReading(
+        sample.samples,
+        whisperLanguage,
+        CUSTOM_VOICE_SENTENCES[sampleLanguage]
+      );
+      settle(sample, accepted);
     },
-    [checkReading, settle, transcribeFile]
+    [checkReading, settle]
   );
 
   const handleRecordedClip = useCallback(
@@ -207,7 +196,6 @@ export default function ReadAloudCustomVoiceScreen() {
       if (next === language) return;
       abortRecording();
       setLanguage(next);
-      setFileTranscript('');
       if (clip?.origin === 'recording') setClip(null);
       if (clip?.origin === 'file') {
         const unchecked = { ...clip, checked: false };
@@ -247,20 +235,11 @@ export default function ReadAloudCustomVoiceScreen() {
 
   const handleRecordPress = recording ? stopRecording : startRecording;
 
-  const handleRemoveSample = useCallback(() => {
-    setClip(null);
-    setFileTranscript('');
-  }, []);
+  const handleRemoveSample = useCallback(() => setClip(null), []);
 
-  const transcript =
-    clip?.origin === 'recording'
-      ? CUSTOM_VOICE_SENTENCES[language]
-      : fileTranscript.trim();
-  const transcriptIssue =
-    clip === null ? null : customVoiceTranscriptIssue(transcript);
+  const transcript = CUSTOM_VOICE_SENTENCES[language];
   const trimmedName = name.trim();
-  const canCreate =
-    !busy && !!clip?.checked && !transcriptIssue && !!trimmedName && consent;
+  const canCreate = !busy && !!clip?.checked && !!trimmedName && consent;
 
   const handleCreate = useCallback(async () => {
     if (!clip) return;
@@ -372,59 +351,47 @@ export default function ReadAloudCustomVoiceScreen() {
   const renderSample = (sample: Clip) => {
     const summary = sampleSummary(sample);
     return (
-      <>
-        <View style={styles.sampleRow}>
-          <View
-            style={styles.sampleInfo}
-            accessible
-            accessibilityLabel={`Sample: ${summary}`}
-          >
-            <SoundwaveIcon
-              width={ROW_ICON_SIZE}
-              height={ROW_ICON_SIZE}
-              style={styles.rowIcon}
-            />
-            <Text
-              style={styles.sampleLabel}
-              numberOfLines={1}
-              ellipsizeMode="middle"
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-            >
-              {summary}
-            </Text>
-          </View>
-          <Pressable
-            onPress={handleRemoveSample}
-            disabled={busy}
-            hitSlop={REMOVE_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel="Remove sample"
-            accessibilityHint="Record again or choose another file"
-            accessibilityState={{ disabled: busy }}
-            style={({ pressed }) => [
-              styles.removeButton,
-              busy && styles.dimmed,
-              pressed && pressedOpacity,
-            ]}
-          >
-            <CloseIcon
-              width={REMOVE_ICON_SIZE}
-              height={REMOVE_ICON_SIZE}
-              style={styles.removeIcon}
-            />
-          </Pressable>
-        </View>
-        {sample.origin === 'file' && (
-          <TextAreaField
-            value={fileTranscript}
-            onChangeText={setFileTranscript}
-            placeholder="What is said in the audio"
-            accessibilityLabel="What is said in the audio"
-            errorMessage={transcriptIssue ?? undefined}
-            editable={!creating}
+      <View style={styles.sampleRow}>
+        <View
+          style={styles.sampleInfo}
+          accessible
+          accessibilityLabel={`Sample: ${summary}`}
+        >
+          <SoundwaveIcon
+            width={ROW_ICON_SIZE}
+            height={ROW_ICON_SIZE}
+            style={styles.rowIcon}
           />
-        )}
-      </>
+          <Text
+            style={styles.sampleLabel}
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {summary}
+          </Text>
+        </View>
+        <Pressable
+          onPress={handleRemoveSample}
+          disabled={busy}
+          hitSlop={REMOVE_HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel="Remove sample"
+          accessibilityHint="Record again or choose another file"
+          accessibilityState={{ disabled: busy }}
+          style={({ pressed }) => [
+            styles.removeButton,
+            busy && styles.dimmed,
+            pressed && pressedOpacity,
+          ]}
+        >
+          <CloseIcon
+            width={REMOVE_ICON_SIZE}
+            height={REMOVE_ICON_SIZE}
+            style={styles.removeIcon}
+          />
+        </Pressable>
+      </View>
     );
   };
 

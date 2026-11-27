@@ -33,18 +33,8 @@ import {
   showNotEnoughStorage,
 } from '../utils/storageSpace';
 import { setCreatingVoice } from '../utils/voiceCreationLock';
-import {
-  clipSeconds,
-  resampleLinear,
-  splitAtPause,
-  VOICE_FILE_NO_PAUSE_MESSAGE,
-} from '../utils/voiceClip';
-import {
-  heardReading,
-  heardSpeech,
-  readingVerdict,
-  transcribesConsistently,
-} from '../utils/voiceTranscript';
+import { resampleLinear } from '../utils/voiceClip';
+import { heardReading, readingVerdict } from '../utils/voiceTranscript';
 import { localVoiceTranscriberModel } from '../utils/voiceTranscriberFiles';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
@@ -64,8 +54,6 @@ export const VOICE_READING_MISMATCH_MESSAGE =
   "That didn't match the sentence. Read it exactly as written and try again.";
 export const VOICE_READING_INCOMPLETE_MESSAGE =
   'The recording ends before the last words. Read the whole sentence and try again.';
-export const VOICE_FILE_UNRELIABLE_MESSAGE =
-  "Couldn't transcribe this file reliably. Try a clearer recording.";
 export const VOICE_FILES_LABEL = 'Voice creation';
 
 export interface VoiceRequest {
@@ -85,10 +73,6 @@ export interface CustomVoiceStore {
     language: WhisperLanguage,
     sentence: string
   ) => Promise<boolean>;
-  transcribeFile: (
-    clip: Float32Array,
-    language: WhisperLanguage
-  ) => Promise<string | null>;
   create: (request: VoiceRequest) => Promise<CustomVoiceInfo | null>;
   cancel: () => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -184,9 +168,9 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
 
   const listen = async (
     attempt: Attempt,
-    clips: Float32Array[],
+    clip: Float32Array,
     language: WhisperLanguage
-  ): Promise<string[] | null> => {
+  ): Promise<string | null> => {
     const files = await fetchFiles(attempt);
     if (!files || attempt.cancelled) return null;
 
@@ -198,21 +182,17 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       module = await createWhisperSpeechToText(model);
       if (attempt.cancelled) return null;
       attempt.stopTranscribing = module.transcribeStop;
-      const heard: string[] = [];
-      for (const clip of clips) {
-        const audio = resampleLinear(
-          clip,
-          VOICE_SAMPLE_RATE,
-          WHISPER_SAMPLE_RATE_HZ
-        );
-        heard.push(await module.transcribe(audio, { language }));
-        if (attempt.cancelled) return null;
-      }
-      return heard;
+      const audio = resampleLinear(
+        clip,
+        VOICE_SAMPLE_RATE,
+        WHISPER_SAMPLE_RATE_HZ
+      );
+      const heard = await module.transcribe(audio, { language });
+      return attempt.cancelled ? null : heard;
     } catch (error) {
       if (attempt.cancelled) return null;
       console.warn('Checking the recording failed', error);
-      return clips.map(() => '');
+      return '';
     } finally {
       attempt.stopTranscribing = null;
       release(module, 'voice checker');
@@ -270,8 +250,8 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
 
     checkReading: async (clip, language, sentence) => {
       const accepted = await exclusively('transcribing', async (attempt) => {
-        const [raw] = (await listen(attempt, [clip], language)) ?? [];
-        if (raw === undefined || attempt.cancelled) return null;
+        const raw = await listen(attempt, clip, language);
+        if (raw === null || attempt.cancelled) return null;
         const heard = heardReading(raw);
         if (heard === null) return rejectWith(VOICE_NOT_UNDERSTOOD_MESSAGE);
         const verdict = readingVerdict(sentence, heard, language);
@@ -285,21 +265,6 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       });
       return accepted === true;
     },
-
-    transcribeFile: (clip, language) =>
-      exclusively('transcribing', async (attempt) => {
-        const halves = splitAtPause(clip);
-        if (!halves) return rejectWith(VOICE_FILE_NO_PAUSE_MESSAGE);
-        const heardAll = await listen(attempt, [clip, ...halves], language);
-        if (!heardAll || attempt.cancelled) return null;
-        const [whole = '', ...parts] = heardAll;
-        const heard = heardSpeech(whole, clipSeconds(clip));
-        if (heard === null) return rejectWith(VOICE_NOT_UNDERSTOOD_MESSAGE);
-        if (!transcribesConsistently(heard, parts)) {
-          return rejectWith(VOICE_FILE_UNRELIABLE_MESSAGE);
-        }
-        return heard;
-      }),
 
     create: (request) =>
       exclusively('encoding', async (attempt) => {

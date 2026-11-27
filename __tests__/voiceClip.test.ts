@@ -4,11 +4,10 @@ import {
   prepareFileClip,
   prepareRecordedClip,
   resampleLinear,
-  splitAtPause,
   VOICE_CLIP_EMPTY_MESSAGE,
   VOICE_CLIP_SILENT_MESSAGE,
   VOICE_CLIP_TOO_SHORT_MESSAGE,
-  VOICE_FILE_NO_PAUSE_MESSAGE,
+  VOICE_FILE_TOO_LONG_MESSAGE,
   VOICE_RECORDING_CUT_MESSAGE,
 } from '../utils/voiceClip';
 
@@ -190,55 +189,29 @@ describe('prepareFileClip', () => {
     expect(endsInSilence(clip)).toBe(true);
   });
 
-  it('drops a word cut in half at the end of the file', () => {
-    const clip = prepareFileClip(
-      audio(silence(1), speech(3), silence(0.5), speech(2))
-    );
-    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
-    expect(endsInSilence(clip)).toBe(true);
+  it('keeps a reading that starts and ends right at the edges of the file', () => {
+    const clip = prepareFileClip(audio(speech(4)));
+    expect(clipSeconds(clip)).toBeCloseTo(4, 2);
   });
 
-  it('drops a word cut in half at the start of the file', () => {
+  it('keeps every phrase, the ones touching the edges included, since the sentence check catches a cut word', () => {
     const clip = prepareFileClip(
-      audio(speech(2), silence(0.5), speech(3), silence(1))
+      audio(speech(2), silence(0.5), speech(3), silence(0.5), speech(2))
     );
-    expect(clipSeconds(clip)).toBeCloseTo(3 + 2 * PADDING_SECONDS, 2);
-    expect(endsInSilence(clip)).toBe(true);
+    expect(clipSeconds(clip)).toBeCloseTo(8, 2);
   });
 
-  it('rejects a file with no pause to cut at', () => {
-    expect(() =>
-      prepareFileClip(audio(silence(1), speech(2), silence(0.1), speech(2)))
-    ).toThrow(VOICE_FILE_NO_PAUSE_MESSAGE);
+  it('keeps a reading with no pause long enough to cut at', () => {
+    const clip = prepareFileClip(
+      audio(silence(1), speech(2), silence(0.1), speech(2), silence(1))
+    );
+    expect(clipSeconds(clip)).toBeCloseTo(4.1 + 2 * PADDING_SECONDS, 2);
+  });
+
+  it('says the reading is too long when its first phrase alone runs past twenty seconds', () => {
     expect(() =>
       prepareFileClip(audio(silence(1), speech(25), silence(1)))
-    ).toThrow(VOICE_FILE_NO_PAUSE_MESSAGE);
-  });
-});
-
-describe('splitAtPause', () => {
-  it('splits in the pause nearest the middle of the clip', () => {
-    const clip = joined(
-      silence(0.5),
-      speech(3),
-      silence(0.5),
-      speech(2),
-      silence(0.5),
-      speech(2),
-      silence(0.5)
-    );
-    const [first, second] = splitAtPause(clip)!;
-    expect(clipSeconds(first)).toBeCloseTo(3.75, 2);
-    expect(first.length + second.length).toBe(clip.length);
-    expect(first[first.length - 1]).toBe(0);
-    expect(second[0]).toBe(0);
-  });
-
-  it('finds nothing to split in one unbroken phrase', () => {
-    expect(splitAtPause(spoken(4))).toBeNull();
-    expect(
-      splitAtPause(joined(silence(0.5), speech(2), silence(0.1), speech(2)))
-    ).toBeNull();
+    ).toThrow(VOICE_FILE_TOO_LONG_MESSAGE);
   });
 });
 

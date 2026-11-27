@@ -6,12 +6,10 @@ import {
 import { existingFiles, writtenFiles } from '../__mocks__/expo-file-system';
 import {
   useCustomVoiceStore,
-  VOICE_FILE_UNRELIABLE_MESSAGE,
   VOICE_NOT_UNDERSTOOD_MESSAGE,
   VOICE_READING_INCOMPLETE_MESSAGE,
   VOICE_READING_MISMATCH_MESSAGE,
 } from '../store/customVoiceStore';
-import { VOICE_FILE_NO_PAUSE_MESSAGE } from '../utils/voiceClip';
 import { CUSTOM_VOICE_SENTENCES } from '../constants/read-aloud';
 import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { useLLMStore } from '../store/llmStore';
@@ -506,97 +504,5 @@ describe('checking a reading of the sentence', () => {
     useLLMStore.setState({ isGenerating: true });
     expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(false);
     expect(mockWhisper).not.toHaveBeenCalled();
-  });
-});
-
-describe('transcribing an audio file', () => {
-  const RATE = 24_000;
-  const filled = (seconds: number, level: number) =>
-    new Float32Array(seconds * RATE).fill(level);
-  const clip = Float32Array.from([
-    ...filled(0.5, 0),
-    ...filled(3, 0.2),
-    ...filled(1, 0),
-    ...filled(3, 0.2),
-    ...filled(0.5, 0),
-  ]);
-  const WHOLE = 'Good morning, everyone. Today we talk about the weather.';
-  const FIRST_HALF = 'Good morning, everyone.';
-  const SECOND_HALF = 'Today we talk about the weather.';
-
-  it('transcribes the whole clip and both halves split at a pause, and keeps the whole text', async () => {
-    const whisper = fakeTranscriber(WHOLE, FIRST_HALF, SECOND_HALF);
-    mockWhisper.mockResolvedValue(whisper);
-
-    expect(await store().transcribeFile(clip, 'en')).toBe(WHOLE);
-
-    expect(whisper.transcribe).toHaveBeenCalledTimes(3);
-    const whole = audioOf(whisper, 0);
-    const halves = audioOf(whisper, 1).length + audioOf(whisper, 2).length;
-    expect(whole).toHaveLength((clip.length * 16_000) / RATE);
-    expect(halves).toBeCloseTo(whole.length, -1);
-    expect(audioOf(whisper, 1).length).toBeCloseTo(4 * 16_000, -1);
-    expect(whisper.dispose).toHaveBeenCalledTimes(1);
-    expect(Toast.show).not.toHaveBeenCalled();
-  });
-
-  it('rejects a file whose halves do not add up to the whole transcript', async () => {
-    const whisper = fakeTranscriber(
-      WHOLE,
-      FIRST_HALF,
-      'So today we talk about the weather.'
-    );
-    mockWhisper.mockResolvedValue(whisper);
-
-    expect(await store().transcribeFile(clip, 'en')).toBeNull();
-
-    expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({ text1: VOICE_FILE_UNRELIABLE_MESSAGE })
-    );
-    expect(whisper.dispose).toHaveBeenCalledTimes(1);
-  });
-
-  it('rejects a file with no pause to split at, before loading Whisper', async () => {
-    expect(await store().transcribeFile(filled(4, 0.2), 'en')).toBeNull();
-
-    expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({ text1: VOICE_FILE_NO_PAUSE_MESSAGE })
-    );
-    expect(mockWhisper).not.toHaveBeenCalled();
-  });
-
-  it('says it could not understand when the whole clip is not speech', async () => {
-    mockWhisper.mockResolvedValue(
-      fakeTranscriber('[BLANK_AUDIO]', '[BLANK_AUDIO]', '[BLANK_AUDIO]')
-    );
-
-    expect(await store().transcribeFile(clip, 'en')).toBeNull();
-
-    expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({ text1: VOICE_NOT_UNDERSTOOD_MESSAGE })
-    );
-  });
-
-  it('stops after the transcription that was cancelled', async () => {
-    const whisper = fakeTranscriber();
-    let finish!: (text: string) => void;
-    whisper.transcribe.mockImplementation(
-      () =>
-        new Promise<string>((resolve) => {
-          finish = resolve;
-        })
-    );
-    whisper.transcribeStop.mockImplementation(() => finish('Good'));
-    mockWhisper.mockResolvedValue(whisper);
-
-    const transcribing = store().transcribeFile(clip, 'en');
-    await flush();
-    await flush();
-    await store().cancel();
-
-    expect(await transcribing).toBeNull();
-    expect(whisper.transcribe).toHaveBeenCalledTimes(1);
-    expect(whisper.dispose).toHaveBeenCalledTimes(1);
-    expect(Toast.show).not.toHaveBeenCalled();
   });
 });
