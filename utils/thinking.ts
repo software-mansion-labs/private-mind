@@ -45,6 +45,7 @@ export interface StrayThinkCloseFilter {
 interface HeldTail {
   headTerms: Set<string>;
   windowWords: number;
+  headOutrunsWindow: boolean;
 }
 
 const SENTENCE_END = /[.!?…。！？।॥۔؟]["'”’»)\]*_`]*$/u;
@@ -53,6 +54,7 @@ const TAIL_WINDOW_MIN_WORDS = 12;
 const TAIL_WINDOW_MAX_WORDS = 48;
 const RESTATED_HEAD_TERMS_MIN_PERCENT = 60;
 const TAIL_TERMS_FROM_HEAD_MIN_PERCENT = 60;
+const SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT = 33;
 
 const endsASentence = (visible: string): boolean =>
   SENTENCE_END.test(visible.trimEnd());
@@ -72,23 +74,51 @@ const termsOf = (text: string): Set<string> =>
 const isAtLeastPercent = (part: number, whole: number, percent: number) =>
   whole > 0 && part * 100 >= whole * percent;
 
-const restatesHead = (headTerms: Set<string>, tailWords: string[]): boolean => {
+const paraphrasesWholeHead = (
+  headTerms: Set<string>,
+  tailTerms: Set<string>,
+  shared: number
+): boolean =>
+  isAtLeastPercent(shared, headTerms.size, RESTATED_HEAD_TERMS_MIN_PERCENT) &&
+  isAtLeastPercent(shared, tailTerms.size, TAIL_TERMS_FROM_HEAD_MIN_PERCENT);
+
+const startsSecondAnswer = (
+  held: HeldTail,
+  tailWords: string[],
+  tailTerms: Set<string>,
+  shared: number
+): boolean =>
+  held.headOutrunsWindow &&
+  tailWords.length >= held.windowWords &&
+  isAtLeastPercent(
+    shared,
+    tailTerms.size,
+    SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT
+  );
+
+const restatesHead = (held: HeldTail, tailWords: string[]): boolean => {
   const tailTerms = termsOf(tailWords.join(' '));
-  const shared = [...tailTerms].filter((term) => headTerms.has(term)).length;
+  const shared = [...tailTerms].filter((term) =>
+    held.headTerms.has(term)
+  ).length;
   return (
     shared > 0 &&
-    isAtLeastPercent(shared, headTerms.size, RESTATED_HEAD_TERMS_MIN_PERCENT) &&
-    isAtLeastPercent(shared, tailTerms.size, TAIL_TERMS_FROM_HEAD_MIN_PERCENT)
+    (paraphrasesWholeHead(held.headTerms, tailTerms, shared) ||
+      startsSecondAnswer(held, tailWords, tailTerms, shared))
   );
 };
 
-const tailAfter = (head: string): HeldTail => ({
-  headTerms: termsOf(head),
-  windowWords: Math.min(
-    TAIL_WINDOW_MAX_WORDS,
-    Math.max(TAIL_WINDOW_MIN_WORDS, wordsOf(head).length)
-  ),
-});
+const tailAfter = (head: string): HeldTail => {
+  const headWords = wordsOf(head).length;
+  return {
+    headTerms: termsOf(head),
+    windowWords: Math.min(
+      TAIL_WINDOW_MAX_WORDS,
+      Math.max(TAIL_WINDOW_MIN_WORDS, headWords)
+    ),
+    headOutrunsWindow: headWords > TAIL_WINDOW_MAX_WORDS,
+  };
+};
 
 const unfinishedTagStart = (text: string): number => {
   const earliest = Math.max(0, text.length - THINK_CLOSE.length + 1);
@@ -124,7 +154,7 @@ export const createStrayThinkCloseFilter = (): StrayThinkCloseFilter => {
       if (held) {
         const words = wordsOf(pending);
         if (!finished && words.length <= held.windowWords) return out;
-        ended = restatesHead(held.headTerms, words.slice(0, held.windowWords));
+        ended = restatesHead(held, words.slice(0, held.windowWords));
         held = null;
         if (ended) {
           pending = '';

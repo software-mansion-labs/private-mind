@@ -8,6 +8,7 @@ import {
   createThinkingOffFilter,
   cutThinkingOffAnswer,
 } from '../utils/thinking';
+import restartedAnswers from './fixtures/lfm3AnswersRestartedAfterStrayClose.json';
 
 describe('mapOutsideThink', () => {
   const upper = (segment: string) => segment.toUpperCase();
@@ -271,6 +272,80 @@ describe('a close tag no open tag precedes, while the answer streams', () => {
 
     expect(filter.push('Use a <')).toBe('Use a ');
     expect(filter.finish()).toBe('<');
+  });
+});
+
+const THINK_CLOSE_TAG = '</think>';
+
+const splitAtStrayClose = (raw: string) => {
+  const close = raw.indexOf(THINK_CLOSE_TAG);
+  return {
+    answer: raw.slice(0, close),
+    restart: raw.slice(close + THINK_CLOSE_TAG.length),
+  };
+};
+
+const wordChunks = (text: string): string[] => text.match(/\S+\s*/g) ?? [];
+
+const longAnswer = splitAtStrayClose(restartedAnswers[0].raw).answer;
+
+describe('a long answer followed by a stray close tag, with thinking off', () => {
+  it.each(restartedAnswers.map(({ question, raw }) => [question, raw]))(
+    'ends at the tag when LFM 3 answers the %s question a second time after it',
+    (_question, raw) => {
+      expect(cutThinkingOffAnswer(raw)).toEqual({
+        text: splitAtStrayClose(raw).answer,
+        answerEnded: true,
+      });
+    }
+  );
+
+  it('streams the first answer and none of the second', () => {
+    const { answer, restart } = splitAtStrayClose(restartedAnswers[1].raw);
+    const filter = createThinkingOffFilter();
+
+    const shown = pushAll(filter, [
+      ...wordChunks(answer),
+      THINK_CLOSE_TAG,
+      ...wordChunks(restart),
+    ]).join('');
+
+    expect(shown + filter.finish()).toBe(answer);
+    expect(filter.answerEnded()).toBe(true);
+  });
+
+  it('stops the generation once the second answer is a window long, not at its end', () => {
+    const { answer, restart } = splitAtStrayClose(restartedAnswers[2].raw);
+    const filter = createThinkingOffFilter();
+    const restartWords = wordChunks(restart);
+
+    pushAll(filter, [...wordChunks(answer), THINK_CLOSE_TAG]);
+    const wordsPushedBeforeEnd = restartWords.findIndex((word) => {
+      filter.push(word);
+      return filter.answerEnded();
+    });
+
+    expect(wordsPushedBeforeEnd).toBeGreaterThan(0);
+    expect(wordsPushedBeforeEnd).toBeLessThan(restartWords.length - 1);
+  });
+
+  it('keeps a short answer that follows long reasoning', () => {
+    const reasoning =
+      'We need to answer whether 391 is a prime number. Let us check: 391 is not obviously prime, so we test divisibility by small primes. It is odd, so not 2. The digits sum to 13, so not 3. It does not end in 0 or 5. Seven times 55 is 385, remainder 6. Thirteen times 30 is 390, remainder 1. Seventeen times 23 is 391, so it is composite.';
+    const answer = 'No, 391 is not prime. It equals 17 × 23.';
+
+    expect(
+      cutThinkingOffAnswer(`${reasoning}${THINK_CLOSE_TAG}${answer}`)
+    ).toEqual({ text: `${reasoning}${answer}`, answerEnded: false });
+  });
+
+  it('keeps both parts when the text after a long answer is about something else', () => {
+    const otherSubject =
+      'Bees make honey by gathering nectar from flowers and carrying it back to the hive in a special stomach. Worker bees pass the nectar from mouth to mouth, adding enzymes that split its sugars, then spread it into wax cells and fan it with their wings until most of the water evaporates and the honey thickens.';
+
+    expect(
+      cutThinkingOffAnswer(`${longAnswer}${THINK_CLOSE_TAG}${otherSubject}`)
+    ).toEqual({ text: `${longAnswer}${otherSubject}`, answerEnded: false });
   });
 });
 
