@@ -31,6 +31,14 @@ const CURRENCY_NAMES: Record<string, string> = {
   'zlotys': 'PLN',
   'złotych': 'PLN',
   'zł': 'PLN',
+  'zlote': 'PLN',
+  'złote': 'PLN',
+  'polish zloty': 'PLN',
+  'polish złoty': 'PLN',
+  'us dollar': 'USD',
+  'us dollars': 'USD',
+  'indian rupee': 'INR',
+  'indian rupees': 'INR',
   'pound sterling': 'GBP',
   '£': 'GBP',
   'rupee': 'INR',
@@ -143,6 +151,9 @@ const convertUnitsTool = (deps: KnowledgeToolDeps): ChatTool => ({
         toCurrency,
         signal
       );
+    }
+    if (fromCurrency || toCurrency) {
+      return `Error: "${fromCurrency ? to : from}" is not a currency I know; use ISO codes such as EUR, USD or PLN.`;
     }
     const result = convertUnits(value, from, to);
     return result.ok

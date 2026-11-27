@@ -100,4 +100,21 @@ describe('knowledge tools', () => {
       'hits for dog'
     );
   });
+
+  it('names the side that is not a currency instead of calling the other unit unknown', async () => {
+    const convert = toolNamed(
+      createKnowledgeTools({ convertCurrency: async () => '' }),
+      'convert_units'
+    )!;
+    await expect(
+      convert.execute({ value: '250', from: 'EUR', to: 'ZPL' })
+    ).resolves.toBe(
+      'Error: "ZPL" is not a currency I know; use ISO codes such as EUR, USD or PLN.'
+    );
+  });
+
+  it('reads currency names written out in full', () => {
+    expect(currencyCodeOf('Polish zloty')).toBe('PLN');
+    expect(currencyCodeOf('US dollars')).toBe('USD');
+  });
 });
