@@ -5,6 +5,7 @@ import {
   MIN_HEARD_LETTERS_PER_SECOND,
   TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS,
   TRANSCRIPT_MAX_WORD_ERROR_RATE,
+  TRANSCRIPT_MAX_WORD_ERROR_RATE_BY_LANGUAGE,
   TRANSCRIPT_WORD_SLIP_SHARE,
   VOICE_TRANSCRIPTION_LANGUAGES,
 } from '../constants/read-aloud';
@@ -57,37 +58,39 @@ interface WordErrors {
 }
 
 const fewerErrors = (a: WordErrors, b: WordErrors): WordErrors => {
-  if (a.edits !== b.edits) return a.edits < b.edits ? a : b;
-  return a.missingOrExtra <= b.missingOrExtra ? a : b;
+  if (a.missingOrExtra !== b.missingOrExtra) {
+    return a.missingOrExtra < b.missingOrExtra ? a : b;
+  }
+  return a.edits <= b.edits ? a : b;
 };
 
-const withMissingOrExtraWord = ({
-  edits,
-  missingOrExtra,
-}: WordErrors): WordErrors => ({
+const isSingleLetter = (word: string): boolean => word.length === 1;
+
+const withSkipped = (
+  { edits, missingOrExtra }: WordErrors,
+  word: string
+): WordErrors => ({
   edits: edits + 1,
-  missingOrExtra: missingOrExtra + 1,
+  missingOrExtra: isSingleLetter(word) ? missingOrExtra : missingOrExtra + 1,
 });
 
-const onlyMissingOrExtra = (count: number): WordErrors => ({
-  edits: count,
-  missingOrExtra: count,
-});
+const skippingAll = (words: string[], count: number): WordErrors =>
+  words.slice(0, count).reduce(withSkipped, { edits: 0, missingOrExtra: 0 });
 
 const wordErrors = (expected: string[], actual: string[]): WordErrors => {
   let previous = Array.from({ length: actual.length + 1 }, (_, j) =>
-    onlyMissingOrExtra(j)
+    skippingAll(actual, j)
   );
   for (let i = 1; i <= expected.length; i += 1) {
-    const row = [onlyMissingOrExtra(i)];
+    const row = [skippingAll(expected, i)];
     for (let j = 1; j <= actual.length; j += 1) {
       const diagonal = previous[j - 1]!;
       const substitution = isSameWord(expected[i - 1]!, actual[j - 1]!)
         ? diagonal
         : { ...diagonal, edits: diagonal.edits + 1 };
       const skip = fewerErrors(
-        withMissingOrExtraWord(previous[j]!),
-        withMissingOrExtraWord(row[j - 1]!)
+        withSkipped(previous[j]!, expected[i - 1]!),
+        withSkipped(row[j - 1]!, actual[j - 1]!)
       );
       row.push(fewerErrors(substitution, skip));
     }
@@ -96,11 +99,30 @@ const wordErrors = (expected: string[], actual: string[]): WordErrors => {
   return previous[actual.length]!;
 };
 
-const withinTolerance = (expected: string[], actual: string[]): boolean => {
+const allowedWordErrors = (
+  expected: string[],
+  maxWordErrorRate: number
+): number => Math.floor(expected.length * maxWordErrorRate);
+
+const allowedWordErrorsFor = (
+  expected: string[],
+  language: WhisperLanguage
+): number =>
+  allowedWordErrors(
+    expected,
+    TRANSCRIPT_MAX_WORD_ERROR_RATE_BY_LANGUAGE[language] ??
+      TRANSCRIPT_MAX_WORD_ERROR_RATE
+  );
+
+const withinTolerance = (
+  expected: string[],
+  actual: string[],
+  allowedEdits: number
+): boolean => {
   if (expected.length === 0) return actual.length === 0;
   const { edits, missingOrExtra } = wordErrors(expected, actual);
   return (
-    edits / expected.length <= TRANSCRIPT_MAX_WORD_ERROR_RATE &&
+    edits <= allowedEdits &&
     missingOrExtra <= TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS
   );
 };
@@ -126,33 +148,55 @@ const endsAsWritten = (expected: string[], actual: string[]): boolean => {
   );
 };
 
+const openingParts = (words: string[]): string[][] =>
+  words.slice(1).map((_, i) => words.slice(0, i + 1));
+
+const readsAnOpeningPart = (
+  expected: string[],
+  actual: string[],
+  allowedEdits: number
+): boolean =>
+  openingParts(expected).some((part) =>
+    withinTolerance(part, actual, allowedEdits)
+  );
+
 export const readingVerdict = (
   sentence: string,
-  heard: string
+  heard: string,
+  language: WhisperLanguage
 ): ReadingVerdict => {
   const expected = comparableWords(sentence);
   const actual = comparableWords(heard);
+  const allowedEdits = allowedWordErrorsFor(expected, language);
   if (!startsAsWritten(expected, actual)) return 'differs';
-  if (endsAsWritten(expected, actual) && withinTolerance(expected, actual)) {
+  if (
+    endsAsWritten(expected, actual) &&
+    withinTolerance(expected, actual, allowedEdits)
+  ) {
     return 'matches';
   }
-  const readSoFar = expected.slice(0, actual.length);
-  const stoppedEarly =
-    actual.length < expected.length && withinTolerance(readSoFar, actual);
-  return stoppedEarly ? 'stops-early' : 'differs';
+  return readsAnOpeningPart(expected, actual, allowedEdits)
+    ? 'stops-early'
+    : 'differs';
 };
 
-export const readsAsWritten = (sentence: string, heard: string): boolean =>
-  readingVerdict(sentence, heard) === 'matches';
+export const readsAsWritten = (
+  sentence: string,
+  heard: string,
+  language: WhisperLanguage
+): boolean => readingVerdict(sentence, heard, language) === 'matches';
 
 export const transcribesConsistently = (
   whole: string,
   parts: string[]
-): boolean =>
-  withinTolerance(
-    comparableWords(whole),
-    comparableWords(parts.map(withoutNonSpeechNotes).join(' '))
+): boolean => {
+  const expected = comparableWords(whole);
+  return withinTolerance(
+    expected,
+    comparableWords(parts.map(withoutNonSpeechNotes).join(' ')),
+    allowedWordErrors(expected, TRANSCRIPT_MAX_WORD_ERROR_RATE)
   );
+};
 
 const letterCount = (text: string): number => text.match(LETTER)?.length ?? 0;
 

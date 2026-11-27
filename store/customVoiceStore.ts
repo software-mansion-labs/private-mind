@@ -274,7 +274,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
         if (raw === undefined || attempt.cancelled) return null;
         const heard = heardReading(raw);
         if (heard === null) return rejectWith(VOICE_NOT_UNDERSTOOD_MESSAGE);
-        const verdict = readingVerdict(sentence, heard);
+        const verdict = readingVerdict(sentence, heard, language);
         if (verdict === 'stops-early') {
           return rejectWith(VOICE_READING_INCOMPLETE_MESSAGE);
         }

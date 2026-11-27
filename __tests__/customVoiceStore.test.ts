@@ -375,6 +375,18 @@ describe('checking a reading of the sentence', () => {
     expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(true);
   });
 
+  it('judges a reading with the tolerance of its own language', async () => {
+    mockWhisper.mockResolvedValue(
+      fakeTranscriber(
+        'Każdego ranta otwieram w okno i słucham tato, potem robię sobie gorąco kawę.'
+      )
+    );
+    expect(
+      await store().checkReading(clip, 'pl', CUSTOM_VOICE_SENTENCES.pl)
+    ).toBe(true);
+    expect(Toast.show).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['skipped a clause', SENTENCE.replace(' and listen to the birds', '')],
     ['said something before it', `Okay, here goes. ${SENTENCE}`],

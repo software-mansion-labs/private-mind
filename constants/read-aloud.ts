@@ -142,7 +142,12 @@ export const VOICE_TRANSCRIPTION_LANGUAGES: Partial<
   pl: 'pl',
   pt: 'pt',
 };
-export const TRANSCRIPT_MAX_WORD_ERROR_RATE = 0.07;
+export const TRANSCRIPT_MAX_WORD_ERROR_RATE = 0.1;
+export const TRANSCRIPT_MAX_WORD_ERROR_RATE_BY_LANGUAGE: Partial<
+  Record<WhisperLanguage, number>
+> = {
+  pl: 0.25,
+};
 export const TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS = 0;
 export const TRANSCRIPT_WORD_SLIP_SHARE = 0.4;
 export const MIN_HEARD_LETTERS_PER_SECOND = 3;
