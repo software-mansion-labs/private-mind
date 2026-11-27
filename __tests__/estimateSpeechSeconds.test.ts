@@ -9,6 +9,7 @@ import {
   parseVoiceReference,
   voiceReferenceOf,
 } from '../utils/readAloudVoiceReference';
+import { REVERB_MAX_CHUNK_SECONDS } from '../constants/read-aloud';
 
 const VOICE: VoiceReference = {
   transcript:
@@ -27,8 +28,15 @@ const LONG = Array(12).fill(EN).join(' ');
 const OPENER = 'The quick brown fox jumps over the lazy dog.';
 const REST = EN.slice(OPENER.length + 1);
 
+const LIBRARY_DEFAULT_MAX_CHUNK_SECONDS = 20;
+
 const estimate = (text: string, speed: number, voice = VOICE) =>
-  estimateSpeechSeconds({ segments: [text], voice, speed });
+  estimateSpeechSeconds({
+    segments: [text],
+    voice,
+    speed,
+    maxChunkSeconds: LIBRARY_DEFAULT_MAX_CHUNK_SECONDS,
+  });
 
 describe('estimateSpeechSeconds against the library length model', () => {
   it.each([
@@ -56,6 +64,7 @@ describe('estimateSpeechSeconds against the library length model', () => {
       segments: [OPENER, REST],
       voice: VOICE,
       speed: 1,
+      maxChunkSeconds: LIBRARY_DEFAULT_MAX_CHUNK_SECONDS,
     });
     expect(split).toBeCloseTo(12.795, 3);
     expect(split).toBeGreaterThan(estimate(EN, 1));
@@ -71,6 +80,7 @@ describe('estimateSpeechSeconds against the library length model', () => {
       segments: ['', EN.replace(/ /g, '  \n'), '   '],
       voice: VOICE,
       speed: 1,
+      maxChunkSeconds: LIBRARY_DEFAULT_MAX_CHUNK_SECONDS,
     });
     expect(spaced).toBeCloseTo(12.66, 3);
   });
@@ -78,6 +88,30 @@ describe('estimateSpeechSeconds against the library length model', () => {
   it('gets shorter as the speed goes up', () => {
     expect(estimate(EN, 1.5)).toBeLessThan(estimate(EN, 1));
     expect(estimate(EN, 1)).toBeLessThan(estimate(EN, 0.75));
+  });
+});
+
+describe('the chunks the estimate expects', () => {
+  const LONGEST_PAUSE_SECONDS = 1;
+
+  it('are as short as the ones the synthesis is asked for', () => {
+    const [chunks = []] = estimateChunkSeconds({
+      segments: [EN],
+      voice: VOICE,
+      speed: 1,
+    });
+    const [libraryChunks = []] = estimateChunkSeconds({
+      segments: [EN],
+      voice: VOICE,
+      speed: 1,
+      maxChunkSeconds: LIBRARY_DEFAULT_MAX_CHUNK_SECONDS,
+    });
+    expect(chunks.length).toBeGreaterThan(libraryChunks.length);
+    for (const seconds of chunks) {
+      expect(seconds).toBeLessThanOrEqual(
+        REVERB_MAX_CHUNK_SECONDS + LONGEST_PAUSE_SECONDS
+      );
+    }
   });
 });
 

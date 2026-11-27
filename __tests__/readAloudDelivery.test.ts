@@ -13,6 +13,7 @@ import {
   type SpeedClass,
   synthesisFraction,
 } from '../utils/readAloudDelivery';
+import { REVERB_MAX_CHUNK_SECONDS } from '../constants/read-aloud';
 
 describe('speedVerdictFor', () => {
   it.each([
@@ -381,5 +382,23 @@ describe('remainingChunkSeconds', () => {
         6
       )
     ).toEqual([6, 6]);
+  });
+});
+
+describe('the longest chunk of speech', () => {
+  const MEASURED_S20_FE_FACTOR = 0.67;
+  const OPENER_SECONDS = 5;
+  const REST_CHUNKS = 6;
+
+  it('lets a phone reading at two thirds of real time start right after a five-second opener', () => {
+    expect(
+      canStartPlayback({
+        bufferedSeconds: OPENER_SECONDS,
+        remainingSeconds: new Array<number>(REST_CHUNKS).fill(
+          REVERB_MAX_CHUNK_SECONDS
+        ),
+        factor: MEASURED_S20_FE_FACTOR,
+      })
+    ).toBe(true);
   });
 });

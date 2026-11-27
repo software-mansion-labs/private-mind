@@ -64,6 +64,7 @@ import {
   AUDIO_ROUTE_LOST_REASON,
   STREAMING_MAX_REAL_TIME_FACTOR,
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
+  REVERB_MAX_CHUNK_SECONDS,
   READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE,
   type ReadAloudQuality,
   type ReadAloudQualityChoice,
@@ -441,6 +442,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         language,
         speed,
         sampling: { steps: READ_ALOUD_QUALITY_STEPS[segmentQuality] },
+        maxChunkDuration: REVERB_MAX_CHUNK_SECONDS,
       })) {
         if (session.cancelled) break;
         const computeSeconds =

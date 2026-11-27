@@ -13,6 +13,7 @@ import {
   READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
+  REVERB_MAX_CHUNK_SECONDS,
 } from '../constants/read-aloud';
 import { saveCustomVoice } from '../utils/customVoices';
 import { setCreatingVoice } from '../utils/voiceCreationLock';
@@ -382,6 +383,25 @@ describe('reading with the chosen speed and quality', () => {
   });
 });
 
+describe('cutting the speech into chunks', () => {
+  it('asks the synthesis for chunks no longer than the playback estimate assumes', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    expect(run.module.synthesize).toHaveBeenCalledWith(
+      PLAN.text,
+      expect.objectContaining({ maxChunkDuration: REVERB_MAX_CHUNK_SECONDS })
+    );
+
+    const stopping = store().stop();
+    await run.deliver();
+    await Promise.all([stopping, reading]);
+  });
+});
+
 describe('reading an answer aloud', () => {
   it('speaks the chunks as they arrive and releases the model when it is done', async () => {
     const run = fakeRun();
@@ -398,6 +418,7 @@ describe('reading an answer aloud', () => {
       language: PLAN.language,
       speed: 1,
       sampling: { steps: 6 },
+      maxChunkDuration: REVERB_MAX_CHUNK_SECONDS,
     });
 
     await run.deliver();

@@ -16,6 +16,7 @@ export interface SpeechEstimateInput {
   segments: string[];
   voice: VoiceReference;
   speed: number;
+  maxChunkSeconds?: number;
 }
 
 const WHITESPACE = /\s+/;
@@ -38,7 +39,11 @@ export const pauseAfterChunk = (chunk: string): number => {
 
 const estimateSegmentChunks = (
   segment: string,
-  { voice, speed }: Pick<SpeechEstimateInput, 'voice' | 'speed'>
+  {
+    voice,
+    speed,
+    maxChunkSeconds = REVERB_MAX_CHUNK_SECONDS,
+  }: Omit<SpeechEstimateInput, 'segments'>
 ): number[] => {
   const paceFrames = Math.min(voice.speechFrames ?? voice.frames, voice.frames);
   const targetFrames = (chunk: string) =>
@@ -46,7 +51,7 @@ const estimateSegmentChunks = (
   const chunks = speech.partitionReverbText(
     normalized(segment),
     (chunk) => targetFrames(chunk) / REVERB_FRAME_RATE,
-    { maxDuration: REVERB_MAX_CHUNK_SECONDS }
+    { maxDuration: maxChunkSeconds }
   );
   return chunks.map((chunk) => {
     const frames = Math.max(

@@ -177,7 +177,7 @@ export const READ_ALOUD_PLAYBACK_POLL_MS = 250;
 
 export const REVERB_ENDCUT_SECONDS = 0.2;
 export const REVERB_MIN_CHUNK_FRAMES = 10;
-export const REVERB_MAX_CHUNK_SECONDS = 20;
+export const REVERB_MAX_CHUNK_SECONDS = 6;
 export const REVERB_VOICE_CODEBOOKS = 8;
 export const REVERB_PAUSE_SECONDS: Record<string, number> = {
   '.': 0.375,
