@@ -59,10 +59,10 @@ describe('which Whisper each kind of dictation uses', () => {
     });
   });
 
-  it('keeps Whisper Tiny on iOS until Base is measured on an iPhone', () => {
+  it('dictates other languages on iOS with Whisper Base too, which matched Android Base on the iPhone 17 Pro', () => {
     withPlatform('ios', () => {
-      expect(whisperModel('multilingual').modelPath).toContain('whisper-tiny/');
-      expect(whisperModelName('multilingual')).toBe('Whisper Tiny');
+      expect(whisperModel('multilingual').modelPath).toContain('whisper-base/');
+      expect(whisperModelName('multilingual')).toBe('Whisper Base');
     });
   });
 
@@ -96,7 +96,7 @@ describe('download sizes', () => {
 
   it('states the multilingual download in megabytes before it starts', () => {
     withPlatform('ios', () => {
-      expect(whisperDownloadSizeLabel('multilingual')).toBe('81 MB');
+      expect(whisperDownloadSizeLabel('multilingual')).toBe('151 MB');
     });
     withPlatform('android', () => {
       expect(whisperDownloadSizeLabel('multilingual')).toBe('271 MB');

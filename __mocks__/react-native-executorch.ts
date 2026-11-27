@@ -122,6 +122,7 @@ export const models = {
         XNNPACK_FP32: multilingualWhisperVariant('tiny', 'xnnpack'),
       },
       BASE: {
+        COREML_FP16: multilingualWhisperVariant('base', 'coreml'),
         XNNPACK_INT8: multilingualWhisperVariant('base', 'xnnpack'),
       },
       EN: {
