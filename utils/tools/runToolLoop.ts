@@ -12,7 +12,7 @@ import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
 export type ToolUse = ToolUseStat;
 
 export type ToolLoopOutcome =
-  'no-call' | 'answered' | 'malformed' | 'round-cap' | 'stopped';
+  'no-call' | 'answered' | 'malformed' | 'round-cap' | 'stopped' | 'declined';
 
 export interface ToolRoundResult {
   response: string | null;
@@ -102,7 +102,7 @@ const runTool = async (
   const confirmed = confirmAction ? await confirmAction(request) : false;
   if (!confirmed) {
     return {
-      content: `${CANCELLED_PREFIX} the user tapped Cancel, so ${call.name} did not run.`,
+      content: `${CANCELLED_PREFIX} the user tapped Cancel. ${call.name} did not run and nothing was done. Tell the user it was not done, and do not try it again.`,
       status: 'cancelled',
     };
   }
@@ -191,6 +191,15 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         exchange,
         uses,
         outcome: 'stopped',
+      };
+    }
+    if (uses.some((use) => use.status === 'cancelled')) {
+      const answer = await generate([...messages, ...exchange], false);
+      return {
+        result: withoutLeftoverCall(answer),
+        exchange,
+        uses,
+        outcome: 'declined',
       };
     }
   }

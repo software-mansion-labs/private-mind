@@ -285,8 +285,8 @@ describe('runToolLoop with actions', () => {
     });
     expect(setTimer).not.toHaveBeenCalled();
     expect(result.uses[0].status).toBe('cancelled');
-    expect(calls[1].messages.at(-1)?.content).toBe(
-      'Cancelled: the user tapped Cancel, so set_timer did not run.'
+    expect(calls[1].messages.at(-1)?.content).toMatch(
+      /^Cancelled: the user tapped Cancel\. set_timer did not run and nothing was done\./
     );
     expect(result.result.response).toBe('OK, no timer.');
   });
@@ -310,5 +310,16 @@ describe('runToolLoop with actions', () => {
     expect(confirmAction).not.toHaveBeenCalled();
     expect(result.uses[0].status).toBe('error');
     expect(calls[1].messages.at(-1)?.content).toMatch(/not a timer length/);
+  });
+
+  it('never shows the card again after a Cancel, so the answer comes without tools', async () => {
+    const { tools, setTimer } = withTimer();
+    const confirmAction = jest.fn(async () => false);
+    const { generate, calls } = scripted([TIMER_CALL, 'OK, no timer.']);
+    const result = await loop(generate, { toolSet: tools, confirmAction });
+    expect(result.outcome).toBe('declined');
+    expect(calls.map((call) => call.withTools)).toEqual([true, false]);
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(setTimer).not.toHaveBeenCalled();
   });
 });
