@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, Pressable } from 'react-native';
+import { StyleSheet, Text, Pressable, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -18,6 +18,7 @@ import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import WebIcon from '../../assets/icons/web.svg';
 import RowChevron from './RowChevron';
+import ActivityAnimation from './activity/ActivityAnimation';
 import { type SourceDocument } from '../../database/chatRepository';
 import { Feedback } from '../../utils/Feedback';
 import {
@@ -33,6 +34,8 @@ import {
 } from './webSearchTraceConstants';
 import WebSearchTraceList from './WebSearchTraceList';
 import WebSearchTraceRow from './WebSearchTraceRow';
+
+const HEADER_RADAR_SIZE = 16;
 
 interface Props {
   isSearching: boolean;
@@ -132,7 +135,13 @@ const WebSearchBlock = memo(({ isSearching, trace, results }: Props) => {
         accessibilityState={{ expanded }}
         testID="web-search-block"
       >
-        <WebIcon width={15} height={15} style={styles.headerIcon} />
+        {isSearching ? (
+          <View style={styles.headerRadar}>
+            <ActivityAnimation kind="radar" size={HEADER_RADAR_SIZE} />
+          </View>
+        ) : (
+          <WebIcon width={15} height={15} style={styles.headerIcon} />
+        )}
         <Text style={styles.title} numberOfLines={1} testID="web-search-title">
           {title}
         </Text>
@@ -199,6 +208,9 @@ const createStyles = (theme: Theme) =>
     },
     headerIcon: {
       color: theme.text.primary,
+    },
+    headerRadar: {
+      margin: -0.5,
     },
     title: {
       flexShrink: 1,

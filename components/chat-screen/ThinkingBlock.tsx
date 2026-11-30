@@ -7,9 +7,11 @@ import MarkdownComponent from './MarkdownComponent';
 import Collapsible from './Collapsible';
 import ChevronDown from '../../assets/icons/chevron-down.svg';
 import ChevronUp from '../../assets/icons/chevron-up.svg';
-import RotateLeftIcon from '../../assets/icons/rotate_left.svg';
 import { Feedback } from '../../utils/Feedback';
 import { pressedOpacity } from '../../styles/pressable';
+import ActivityAnimation from './activity/ActivityAnimation';
+
+const HOP_SIZE = 20;
 
 interface Props {
   content: string;
@@ -35,7 +37,16 @@ const ThinkingBlock = memo(
     return (
       <View style={styles.thinkingBox}>
         <View style={styles.thinkingHeader}>
-          <Text style={styles.thinkingTitle}>Thinking...</Text>
+          <View style={styles.titleRow}>
+            {inProgress ? (
+              <ActivityAnimation
+                kind="hop"
+                size={HOP_SIZE}
+                testID="thinking-indicator"
+              />
+            ) : null}
+            <Text style={styles.thinkingTitle}>Thinking...</Text>
+          </View>
           <Pressable
             onPress={toggleExpanded}
             style={({ pressed }) => [
@@ -44,13 +55,7 @@ const ThinkingBlock = memo(
             ]}
             testID="thinking-toggle"
           >
-            {inProgress ? (
-              <RotateLeftIcon
-                width={15}
-                height={15}
-                style={styles.chevronIcon}
-              />
-            ) : expanded ? (
+            {inProgress ? null : expanded ? (
               <ChevronUp width={15} height={8} style={styles.chevronIcon} />
             ) : (
               <ChevronDown width={15} height={8} style={styles.chevronIcon} />
@@ -86,6 +91,11 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'space-between',
       alignItems: 'center',
       marginBottom: 6,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
     },
     thinkingTitle: {
       fontSize: fontSizes.sm,
