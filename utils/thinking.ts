@@ -40,18 +40,30 @@ export interface StrayThinkCloseFilter {
   push: (chunk: string) => string;
   finish: () => string;
   answerEnded: () => boolean;
+  answerStart: () => number;
 }
 
 interface HeldTail {
   headTerms: Set<string>;
-  windowWords: number;
-  headOutrunsWindow: boolean;
+  headOpeningTerms: Set<string>;
+  headClosingTerms: Set<string>;
+  openingWords: number;
+  headIsReasoning: boolean;
+  nextListMarker: string | null;
 }
 
+type TailVerdict = 'undecided' | 'new' | 'restated';
+
 const SENTENCE_END = /[.!?…。！？।॥۔؟]["'”’»)\]*_`]*$/u;
+const SENTENCE_BREAK = /[.!?…。！？।॥۔؟]["'”’»)\]*_`]*(?=\s)/gu;
+const SENTENCE_SEPARATOR = '\u0000';
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
-const TAIL_WINDOW_MIN_WORDS = 12;
-const TAIL_WINDOW_MAX_WORDS = 48;
+const REASONING_OPENER =
+  /^[\s"'“*_]*(?:(?:okay|ok|alright|so|hmm|well)\b[\s,.!]*)?(?:the user\b|we (?:need|have|should|must|want)\b|i (?:need|have|should|must|want)\b|let me\b|let[’']s\b|let us\b)/iu;
+const LIST_MARKER = /^\s*(?:(\d+)([.)])|([-*•+]))\s/u;
+const OPENING_MIN_WORDS = 12;
+const SUBJECT_LEAD_TERMS = 2;
+const SECOND_ANSWER_WINDOW_WORDS = 48;
 const RESTATED_HEAD_TERMS_MIN_PERCENT = 60;
 const TAIL_TERMS_FROM_HEAD_MIN_PERCENT = 60;
 const SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT = 33;
@@ -74,49 +86,113 @@ const termsOf = (text: string): Set<string> =>
 const isAtLeastPercent = (part: number, whole: number, percent: number) =>
   whole > 0 && part * 100 >= whole * percent;
 
-const paraphrasesWholeHead = (
-  headTerms: Set<string>,
-  tailTerms: Set<string>,
-  shared: number
-): boolean =>
-  isAtLeastPercent(shared, headTerms.size, RESTATED_HEAD_TERMS_MIN_PERCENT) &&
-  isAtLeastPercent(shared, tailTerms.size, TAIL_TERMS_FROM_HEAD_MIN_PERCENT);
+const contentSentenceTerms = (text: string): string[][] =>
+  text
+    .replace(SENTENCE_BREAK, (end) => `${end}${SENTENCE_SEPARATOR}`)
+    .split(SENTENCE_SEPARATOR)
+    .map((sentence) => [
+      ...termsOf(
+        wordsOf(sentence).slice(0, SECOND_ANSWER_WINDOW_WORDS).join(' ')
+      ),
+    ])
+    .filter((terms) => terms.length > 0);
 
-const startsSecondAnswer = (
-  held: HeldTail,
-  tailWords: string[],
-  tailTerms: Set<string>,
-  shared: number
-): boolean =>
-  held.headOutrunsWindow &&
-  tailWords.length >= held.windowWords &&
-  isAtLeastPercent(
-    shared,
-    tailTerms.size,
-    SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT
-  );
+const countIn = (terms: string[], within: Set<string>): number =>
+  terms.filter((term) => within.has(term)).length;
 
-const restatesHead = (held: HeldTail, tailWords: string[]): boolean => {
+const overlapWithHead = (held: HeldTail, tailWords: string[]) => {
   const tailTerms = termsOf(tailWords.join(' '));
   const shared = [...tailTerms].filter((term) =>
     held.headTerms.has(term)
   ).length;
+  return { shared, tailTerms: tailTerms.size };
+};
+
+const paraphrasesWholeHead = (held: HeldTail, tailWords: string[]): boolean => {
+  const { shared, tailTerms } = overlapWithHead(held, tailWords);
   return (
     shared > 0 &&
-    (paraphrasesWholeHead(held.headTerms, tailTerms, shared) ||
-      startsSecondAnswer(held, tailWords, tailTerms, shared))
+    isAtLeastPercent(
+      shared,
+      held.headTerms.size,
+      RESTATED_HEAD_TERMS_MIN_PERCENT
+    ) &&
+    isAtLeastPercent(shared, tailTerms, TAIL_TERMS_FROM_HEAD_MIN_PERCENT)
   );
 };
 
+const saysMostlyWhatHeadSaid = (
+  held: HeldTail,
+  tailWords: string[]
+): boolean => {
+  const { shared, tailTerms } = overlapWithHead(held, tailWords);
+  return (
+    shared > 0 &&
+    isAtLeastPercent(
+      shared,
+      tailTerms,
+      SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT
+    )
+  );
+};
+
+const startsOverFromHeadsOpening = (held: HeldTail, tail: string): boolean => {
+  const [opening = []] = contentSentenceTerms(tail);
+  const leadsWithHeadsSubject = opening
+    .slice(0, SUBJECT_LEAD_TERMS)
+    .some((term) => held.headOpeningTerms.has(term));
+  return (
+    leadsWithHeadsSubject &&
+    countIn(opening, held.headOpeningTerms) >=
+      countIn(opening, held.headClosingTerms)
+  );
+};
+
+const listMarkerOf = (line: string, step = 0): string | null => {
+  const match = LIST_MARKER.exec(line);
+  if (!match) return null;
+  const [, number, punctuation, bullet] = match;
+  return bullet ?? `${Number(number) + step}${punctuation}`;
+};
+
+const lastLineOf = (text: string): string =>
+  text.trimEnd().split('\n').at(-1) ?? '';
+
+const continuesHeadsList = (held: HeldTail, tail: string): boolean =>
+  held.nextListMarker !== null && listMarkerOf(tail) === held.nextListMarker;
+
+const judgeTail = (
+  held: HeldTail,
+  tail: string,
+  finished: boolean
+): TailVerdict => {
+  if (continuesHeadsList(held, tail)) return 'new';
+  const words = wordsOf(tail);
+  if (!finished && words.length <= held.openingWords) return 'undecided';
+  const opening = words.slice(0, held.openingWords);
+  if (paraphrasesWholeHead(held, opening)) return 'restated';
+  if (!saysMostlyWhatHeadSaid(held, opening)) return 'new';
+  if (!finished && words.length <= SECOND_ANSWER_WINDOW_WORDS) {
+    return 'undecided';
+  }
+  return startsOverFromHeadsOpening(held, tail) &&
+    saysMostlyWhatHeadSaid(held, words.slice(0, SECOND_ANSWER_WINDOW_WORDS))
+    ? 'restated'
+    : 'new';
+};
+
 const tailAfter = (head: string): HeldTail => {
-  const headWords = wordsOf(head).length;
+  const sentences = contentSentenceTerms(head);
   return {
     headTerms: termsOf(head),
-    windowWords: Math.min(
-      TAIL_WINDOW_MAX_WORDS,
-      Math.max(TAIL_WINDOW_MIN_WORDS, headWords)
+    headOpeningTerms: new Set(sentences.at(0)),
+    headClosingTerms: new Set(sentences.at(-1)),
+    openingWords: Math.min(
+      SECOND_ANSWER_WINDOW_WORDS,
+      Math.max(OPENING_MIN_WORDS, wordsOf(head).length)
     ),
-    headOutrunsWindow: headWords > TAIL_WINDOW_MAX_WORDS,
+    headIsReasoning: REASONING_OPENER.test(head),
+    nextListMarker: listMarkerOf(lastLineOf(head), 1),
   };
 };
 
@@ -137,6 +213,8 @@ export const createStrayThinkCloseFilter = (): StrayThinkCloseFilter => {
   let open = false;
   let held: HeldTail | null = null;
   let ended = false;
+  let emitted = 0;
+  let keptFrom = 0;
 
   const take = (length: number): string => {
     const taken = pending.slice(0, length);
@@ -152,13 +230,18 @@ export const createStrayThinkCloseFilter = (): StrayThinkCloseFilter => {
     let out = '';
     for (;;) {
       if (held) {
-        const words = wordsOf(pending);
-        if (!finished && words.length <= held.windowWords) return out;
-        ended = restatesHead(held, words.slice(0, held.windowWords));
+        const verdict = judgeTail(held, pending, finished);
+        if (verdict === 'undecided') return out;
+        const headIsReasoning = held.headIsReasoning;
         held = null;
-        if (ended) {
+        if (verdict === 'restated' && !headIsReasoning) {
+          ended = true;
           pending = '';
           return out;
+        }
+        if (verdict === 'restated') {
+          keptFrom = emitted + out.length;
+          said = '';
         }
       }
       const nextOpen = pending.indexOf(THINK_OPEN);
@@ -189,14 +272,20 @@ export const createStrayThinkCloseFilter = (): StrayThinkCloseFilter => {
     }
   };
 
+  const emit = (text: string): string => {
+    emitted += text.length;
+    return text;
+  };
+
   return {
     push: (chunk) => {
       if (ended) return '';
       pending += chunk;
-      return drain(false);
+      return emit(drain(false));
     },
-    finish: () => (ended ? '' : drain(true)),
+    finish: () => (ended ? '' : emit(drain(true))),
     answerEnded: () => ended,
+    answerStart: () => keptFrom,
   };
 };
 
@@ -258,6 +347,7 @@ export const createThinkingOffFilter = (): StrayThinkCloseFilter => {
     },
     finish: () => strayClose.push(drain(true)) + strayClose.finish(),
     answerEnded: strayClose.answerEnded,
+    answerStart: strayClose.answerStart,
   };
 };
 
@@ -266,7 +356,11 @@ const cutWith = (
   text: string
 ): StrayThinkCloseCut => {
   const shown = filter.push(text) + filter.finish();
-  return { text: shown, answerEnded: filter.answerEnded() };
+  const start = filter.answerStart();
+  return {
+    text: start === 0 ? shown : shown.slice(start).trimStart(),
+    answerEnded: filter.answerEnded(),
+  };
 };
 
 export const cutAtStrayThinkClose = (text: string): StrayThinkCloseCut =>

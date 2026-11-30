@@ -1,0 +1,17 @@
+[
+  {
+    "question": "bread rises",
+    "source": "iOS simulator, stored answer with the dropped </think> put back at the glue",
+    "raw": "Bread rises through a combination of chemical and physical changes in the dough. When flour and water mix, yeast ferments the sugars, producing carbon dioxide gas. This gas gets trapped in the dough’s pockets as gluten develops, giving it structure. When baked, the heat causes the gas to expand rapidly, pushing the dough upward and making it light and fluffy. The final crumb is full of these trapped bubbles.</think>Bread rises via yeast fermentation, which creates carbon dioxide gas. As the dough is mixed, gluten forms a network that traps these bubbles. During baking, heat expands the gas quickly, pushing the dough upward. The result is a light, airy crumb filled with trapped bubbles."
+  },
+  {
+    "question": "say hello (Low)",
+    "source": "iOS simulator, stored answer with the dropped </think> put back at the glue",
+    "raw": "Hello! (One short sentence.)</think>Hello!"
+  },
+  {
+    "question": "say hello (Auto)",
+    "source": "iOS simulator, stored answer with the dropped </think> put back at the glue",
+    "raw": "Hello! Nice to meet you.</think>Hello! I'm glad to say hello to you."
+  }
+]
