@@ -37,6 +37,9 @@ jest.mock('../utils/Feedback', () => ({
     destructive: jest.fn(),
   },
 }));
+jest.mock('../utils/readAloudSupport', () => ({
+  hasReadAloudRam: () => true,
+}));
 jest.mock('react-native-gesture-handler', () => {
   const { Pressable, ScrollView } = require('react-native');
   return { Pressable, ScrollView };
@@ -164,6 +167,6 @@ describe('the settings screen', () => {
   it('draws every setting group as one grouped surface', () => {
     const view = render(<SettingsScreen />);
     const groups = view.UNSAFE_getAllByType(SettingsRowGroup);
-    expect(groups).toHaveLength(4);
+    expect(groups).toHaveLength(5);
   });
 });

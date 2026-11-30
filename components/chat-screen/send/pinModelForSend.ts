@@ -3,6 +3,7 @@ import type { Attachment } from '../../../hooks/useAttachment';
 import { requiresUpdate } from '../../../utils/modelUpdate';
 import { useCpuSupportStore } from '../../../store/cpuSupportStore';
 import { useLLMStore } from '../../../store/llmStore';
+import { useReadAloudStore } from '../../../store/readAloudStore';
 import {
   beginLoadingPinnedModel,
   loadModelPinnedToChat,
@@ -51,6 +52,7 @@ export const pinModelForSend = async ({
   if (pinnedModel && requiresUpdate(pinnedModel)) {
     return 'model-needs-update';
   }
+  await useReadAloudStore.getState().stop();
   const llm = useLLMStore.getState();
   const busy = llm.isGenerating || llm.isProcessingPrompt;
   if (busy && llm.generatingForChatId !== chatId) {

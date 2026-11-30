@@ -36,16 +36,12 @@ import {
 } from '../../../constants/read-aloud';
 import {
   formatReadAloudSize,
-  readAloudModelPageUrl,
   removeReadAloudFiles,
 } from '../../../utils/readAloudModelFiles';
 import { Theme } from '../../../styles/colors';
 import { space } from '../../../constants/design-system';
 import { useEffectiveReadAloud } from '../../../hooks/useEffectiveReadAloud';
 import SwmAttributionCard from '../../../components/model-hub/SwmAttributionCard';
-import SwmAttributionSheet, {
-  type SwmAttributionSheetData,
-} from '../../../components/bottomSheets/SwmAttributionSheet';
 
 const ROW_ICON_SIZE = 20;
 
@@ -189,17 +185,10 @@ export default function ReadAloudSettingsScreen() {
     await refreshVoiceModelSize();
   }, [confirm, refreshVoiceModelSize]);
 
-  const attributionSheetRef =
-    useRef<BottomSheetModal<SwmAttributionSheetData> | null>(null);
-
-  const handleOpenAttribution = useCallback(() => {
-    attributionSheetRef.current?.present({
-      family: READ_ALOUD_MODEL_NAME,
-      provider: READ_ALOUD_MODEL_PROVIDER,
-      role: 'original',
-      modelUrl: readAloudModelPageUrl(),
-    });
-  }, []);
+  const handleOpenAttribution = useCallback(
+    () => router.push('/settings/read-aloud-attribution'),
+    [router]
+  );
 
   const handleBack = useCallback(() => router.back(), [router]);
 
@@ -279,7 +268,6 @@ export default function ReadAloudSettingsScreen() {
           </SettingsSection>
         </ScrollView>
         <GlassScreenHeader title="Voice" onBack={handleBack} sheet />
-        <SwmAttributionSheet bottomSheetModalRef={attributionSheetRef} />
         <OptionListSheet
           bottomSheetModalRef={qualitySheetRef}
           title="Quality"

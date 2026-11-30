@@ -190,7 +190,7 @@ describe('SwmAttributionContent', () => {
   });
 
   it('has no optimized row for a model Software Mansion AI Labs made', () => {
-    renderSheet({
+    renderContent({
       family: 'Reverb TTS',
       provider: 'Software Mansion AI Labs',
       role: 'original',

@@ -41,11 +41,6 @@ jest.mock('../components/model-hub/SwmAttributionCard', () => ({
   default: () => null,
 }));
 
-jest.mock('../components/bottomSheets/SwmAttributionSheet', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
 const mockSheetPresent = jest.fn();
 jest.mock('../components/bottomSheets/BackDismissibleSheetModal', () => {
   const MockReact = require('react') as typeof import('react');
