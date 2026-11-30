@@ -279,6 +279,12 @@ describe('a dictation stopped while its microphone is still starting', () => {
     await waitFor(() => expect(transcriptEnded()).toBe(true));
     expect(result.current.status).toBe('idle');
   });
+
+  it('turns the microphone off once it has started, so a stop that reached it first leaves no recording on', async () => {
+    const { microphone } = await stopWhileMicrophoneStarts();
+
+    expect(microphone.events).toEqual(['stopped', 'started', 'stopped']);
+  });
 });
 
 describe('the audio session dictation turns on', () => {

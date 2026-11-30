@@ -100,6 +100,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
         )
       );
       throwIfRecorderFailed(await recorder.current!.start());
+      if (!isStillListening(statusRef)) recorder.current!.stop();
 
       return followToTheEnd(transcript, () => changeStatus('idle'));
     } catch (error) {
@@ -155,6 +156,10 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
     abandon,
     status,
   };
+}
+
+function isStillListening(status: { current: Status }) {
+  return status.current === 'listening';
 }
 
 function throwIfRecorderFailed(
