@@ -56,6 +56,11 @@ import {
   wait,
 } from '../utils/cancelFetching';
 import { announceModelFilesReplaced } from '../utils/modelFilesReplaced';
+import {
+  forgetVerifiedModelFile,
+  noteModelLoadSettled,
+  verifyDownloadedModelFile,
+} from '../utils/modelFileIntegrity';
 
 export enum ModelState {
   Downloaded = 'downloaded',
@@ -214,6 +219,7 @@ interface ModelStore {
   cancelDownload: (model: Model) => Promise<void>;
   removeModel: (modelId: number) => Promise<void>;
   removeModelFiles: (modelId: number) => Promise<void>;
+  discardDamagedModel: (model: Model) => Promise<void>;
   retiredModels: RetiredModelNotice[];
   discardRetiredModels: (retired: RetiredModel[]) => Promise<void>;
   updateOutdatedModel: (model: Model) => Promise<void>;
@@ -273,6 +279,19 @@ const stopFetching = async (model: Model, attempt: DownloadAttempt) => {
     await wait(CANCEL_POLL_MS);
   }
 };
+
+class DamagedDownloadError extends Error {
+  constructor(source: string) {
+    super(`The downloaded file does not match the published one: ${source}`);
+    this.name = 'DamagedDownloadError';
+  }
+}
+
+export const damagedDownloadCopy = (modelName: string) =>
+  `${modelName} download was damaged, so it was removed. Try again.`;
+
+export const damagedModelCopy = (modelName: string) =>
+  `${modelName} was damaged on this phone, so it was removed. Download it again to use it.`;
 
 const sizeOf = async (source: string) => {
   try {
@@ -503,6 +522,11 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
         return;
       }
 
+      if ((await verifyDownloadedModelFile(model.modelPath)) === 'damaged') {
+        await deleteRemoteResources(model.modelPath);
+        throw new DamagedDownloadError(model.modelPath);
+      }
+
       const db = useModelStore.getState().db;
       if (db) {
         await updateModelDownloaded(db, model.id, 1);
@@ -539,6 +563,14 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
         showNotEnoughStorage(model.modelName, undefined, () =>
           retryDownload(model)
         );
+        return;
+      }
+      if (err instanceof DamagedDownloadError) {
+        Toast.show({
+          type: 'defaultToast',
+          text1: damagedDownloadCopy(model.modelName),
+          props: { onRetry: () => retryDownload(model) },
+        });
         return;
       }
       if (err instanceof ConnectionLostError || isConnectionLostError(err)) {
@@ -677,6 +709,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
         await deleteRemoteResources(
           ...sourcesNoOtherModelNeeds(modelId, [...sourcesOf(model)])
         );
+        await forgetVerifiedModelFile(model.modelPath);
       }
       await updateModelDownloaded(db, modelId, 0);
       // Re-sync stored URLs so an immediate re-download uses current paths.
@@ -691,6 +724,18 @@ export const useModelStore = create<ModelStore>((set, get) => ({
     } catch (err) {
       console.error('Failed to remove model files:', err);
     }
+  },
+
+  discardDamagedModel: async (model: Model) => {
+    recordDownloadEvent(model.id, model.modelName, 'failed', 'damaged on disk');
+    await deleteRemoteResources(model.modelPath);
+    await noteModelLoadSettled();
+    await get().removeModelFiles(model.id);
+    Toast.show({
+      type: 'defaultToast',
+      text1: damagedModelCopy(model.modelName),
+      props: { onRetry: () => retryDownload(model) },
+    });
   },
 
   discardRetiredModels: async (retired: RetiredModel[]) => {

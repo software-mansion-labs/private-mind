@@ -65,6 +65,7 @@
       "^react-native-executorch-expo-resource-fetcher$": "<rootDir>/__mocks__/react-native-executorch-expo-resource-fetcher.ts",
       "^react-native-executorch-expo-resource-fetcher/legacy$": "<rootDir>/__mocks__/react-native-executorch-expo-resource-fetcher.ts",
       "^@dr.pogodin/react-native-fs$": "<rootDir>/__mocks__/react-native-fs.ts",
+      "^react-native-blob-util$": "<rootDir>/__mocks__/react-native-blob-util.ts",
       "^react-native-toast-message$": "<rootDir>/__mocks__/react-native-toast-message.ts",
       "^react-native-reanimated$": "<rootDir>/__mocks__/react-native-reanimated.ts",
       "^react-native-worklets$": "<rootDir>/__mocks__/react-native-worklets.ts",

@@ -5,6 +5,7 @@ export const Paths = {
 
 export const writtenFiles = new Map<string, string>();
 export const existingFiles = new Set<string>();
+export const fileSizes = new Map<string, number>();
 
 export const File = jest
   .fn()
@@ -16,7 +17,7 @@ export const File = jest
         : uriOrDir.uri;
     return {
       uri,
-      size: 0,
+      size: fileSizes.get(uri) ?? 0,
       exists: existingFiles.has(uri),
       text: jest.fn(async () => writtenFiles.get(uri) ?? ''),
       write: jest.fn(async (contents: string) => {

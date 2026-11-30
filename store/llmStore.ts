@@ -113,6 +113,13 @@ import {
 } from '../constants/model-profiles';
 import { promptReviewAfterAnswer } from '../utils/reviewPrompt';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
+import { useModelStore } from './modelStore';
+import {
+  isDamagedAfterUnfinishedLoad,
+  isUnverifiedAndDamaged,
+  noteModelLoadSettled,
+  noteModelLoadStarting,
+} from '../utils/modelFileIntegrity';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
 
@@ -624,9 +631,20 @@ const loadModelInstance = async (
   const fromDisk = (path: string) =>
     model.isDownloaded ? preferDownloadedCopy(path) : path;
 
+  const downloadedWeights = model.isDownloaded && model.source !== 'local';
+  if (
+    downloadedWeights &&
+    (await isDamagedAfterUnfinishedLoad(model.modelPath))
+  ) {
+    set({ isLoading: false, model: null });
+    await useModelStore.getState().discardDamagedModel(model);
+    return;
+  }
+
   try {
     instanceRunsOnMlx = runsOnMlxDelegate(model);
     instanceFiles = model;
+    if (downloadedWeights) await noteModelLoadStarting(model.modelPath);
     llmInstance = await LLMEngine.load(
       {
         modelSource: fromDisk(model.modelPath),
@@ -685,6 +703,7 @@ const loadModelInstance = async (
         }
       }
     );
+    await noteModelLoadSettled();
 
     applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
     rememberContextCapacityOf(model, llmInstance);
@@ -692,9 +711,14 @@ const loadModelInstance = async (
 
     set({ isLoading: false });
   } catch (e) {
+    await noteModelLoadSettled();
     console.error('Error loading model:', e);
     unloadLLM();
     set({ isLoading: false, model: null });
+    if (downloadedWeights && (await isUnverifiedAndDamaged(model.modelPath))) {
+      await useModelStore.getState().discardDamagedModel(model);
+      return;
+    }
     Toast.show({
       type: 'defaultToast',
       text1: needsUpdate(model)
