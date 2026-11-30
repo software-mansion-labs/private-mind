@@ -224,6 +224,63 @@ describe('speech input whose recorder will not stop', () => {
   });
 });
 
+describe('a dictation stopped while its microphone is still starting', () => {
+  const recorderStartingSlowly = () => {
+    const microphone = {
+      started: () => {},
+      events: [] as ('started' | 'stopped')[],
+    };
+    jest.spyOn(audioApi, 'AudioRecorder').mockImplementation(
+      () =>
+        ({
+          onAudioReady: jest.fn(),
+          start: jest.fn(
+            () =>
+              new Promise<void>((resolve) => {
+                microphone.started = () => {
+                  microphone.events.push('started');
+                  resolve();
+                };
+              })
+          ),
+          stop: jest.fn(() => microphone.events.push('stopped')),
+        }) as never
+    );
+    return microphone;
+  };
+
+  const stopWhileMicrophoneStarts = async () => {
+    const microphone = recorderStartingSlowly();
+    const { result } = renderHook(() => useSpeechInput());
+    let started!: ReturnType<typeof result.current.start>;
+    act(() => {
+      started = result.current.start();
+    });
+    await waitFor(() => expect(result.current.status).toBe('listening'));
+
+    await act(async () => {
+      await result.current.stop();
+    });
+    let transcriptEnded = false;
+    await act(async () => {
+      microphone.started();
+      readAll((await started)!).then(() => {
+        transcriptEnded = true;
+      });
+    });
+    return { result, microphone, transcriptEnded: () => transcriptEnded };
+  };
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('finishes the transcript instead of staying on "Finishing the transcript" for good', async () => {
+    const { result, transcriptEnded } = await stopWhileMicrophoneStarts();
+
+    await waitFor(() => expect(transcriptEnded()).toBe(true));
+    expect(result.current.status).toBe('idle');
+  });
+});
+
 describe('the audio session dictation turns on', () => {
   const sessionTurnedOff = () =>
     (AudioManager.setAudioSessionActivity as jest.Mock).mock.calls.some(
@@ -327,6 +384,7 @@ describe('the audio session dictation turns on', () => {
     });
 
     expect(sessionTurnedOff()).toBe(true);
+    expect(sttModule.streamStop).toHaveBeenCalledTimes(1);
     expect(useSTTStore.getState().streamEnd).toBeNull();
     expect(result.current.status).toBe('idle');
   });
