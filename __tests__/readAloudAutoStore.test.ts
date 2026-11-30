@@ -17,6 +17,11 @@ import { currentSpeedVerdict } from '../utils/readAloudSupport';
 import { READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE } from '../constants/read-aloud';
 import type { ReadAloudPlan } from '../utils/readAloudPlan';
 
+jest.mock('../utils/cpuSupport', () => ({
+  ...jest.requireActual('../utils/cpuSupport'),
+  refuseOnUnsupportedCpu: jest.fn(async () => undefined),
+}));
+
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
   return {

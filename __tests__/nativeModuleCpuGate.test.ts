@@ -42,6 +42,8 @@ const SOURCE_DIRS = [
   'utils',
 ];
 const MODULE_CREATING_FILES = [
+  'store/customVoiceStore.ts',
+  'store/readAloudStore.ts',
   'store/sttStore.ts',
   'utils/lfmEmbeddings.ts',
   'utils/llmEngine.ts',

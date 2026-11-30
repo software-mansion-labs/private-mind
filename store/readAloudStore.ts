@@ -49,6 +49,11 @@ import {
 } from '../utils/storageSpace';
 import { useSettingsStore } from './settingsStore';
 import {
+  isUnsupportedCpuError,
+  refuseOnUnsupportedCpu,
+} from '../utils/cpuSupport';
+import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
+import {
   READ_ALOUD_PREVIEW_SLOT,
   READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_DICTATING_MESSAGE,
@@ -260,6 +265,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   const report = (session: Session, error: unknown) => {
     if (session.cancelled) return;
     console.warn('Read aloud failed', error);
+    if (isUnsupportedCpuError(error)) {
+      Toast.show({ type: 'defaultToast', text1: UNSUPPORTED_CPU_REFUSAL });
+      return;
+    }
     if (isOutOfSpaceError(error)) {
       showNotEnoughStorage(
         READ_ALOUD_MODEL_FILES_LABEL,
@@ -533,6 +542,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   };
 
   const speak = async (session: Session) => {
+    await refuseOnUnsupportedCpu();
     const files = await fetchModelFiles(session);
     if (!files || session.cancelled) return;
     const speaker = await speakerFor(session.plan.voice);

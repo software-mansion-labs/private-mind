@@ -22,6 +22,16 @@ import {
 } from '../utils/readAloudModelFiles';
 import { isCreatingVoice } from '../utils/voiceCreationLock';
 import { loadCustomVoice } from '../utils/customVoices';
+import {
+  refuseOnUnsupportedCpu,
+  UnsupportedCpuError,
+} from '../utils/cpuSupport';
+import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
+
+jest.mock('../utils/cpuSupport', () => ({
+  ...jest.requireActual('../utils/cpuSupport'),
+  refuseOnUnsupportedCpu: jest.fn(async () => undefined),
+}));
 
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -173,6 +183,24 @@ describe('creating a voice', () => {
       })
     );
     expect(store().voices).toEqual([]);
+    expect(isCreatingVoice()).toBe(false);
+  });
+
+  it('builds no encoder on a CPU the model cannot run on and says why', async () => {
+    (refuseOnUnsupportedCpu as jest.Mock).mockRejectedValueOnce(
+      new UnsupportedCpuError()
+    );
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await store().create(REQUEST)).toBeNull();
+
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(createWhisperSpeechToText).not.toHaveBeenCalled();
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: UNSUPPORTED_CPU_REFUSAL })
+    );
+    expect(store().phase).toBe('idle');
     expect(isCreatingVoice()).toBe(false);
   });
 

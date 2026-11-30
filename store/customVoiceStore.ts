@@ -13,6 +13,11 @@ import { useLLMStore } from './llmStore';
 import { pauseModelDownloadsWhile } from './modelStore';
 import { readAloudBlockedByModel, useReadAloudStore } from './readAloudStore';
 import { useSettingsStore } from './settingsStore';
+import {
+  isUnsupportedCpuError,
+  refuseOnUnsupportedCpu,
+} from '../utils/cpuSupport';
+import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import type { CustomVoiceInfo } from '../utils/customVoiceFormat';
 import {
   deleteCustomVoice,
@@ -102,6 +107,10 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
 
   const failed = (error: unknown) => {
     console.warn('Creating a voice failed', error);
+    if (isUnsupportedCpuError(error)) {
+      Toast.show({ type: 'defaultToast', text1: UNSUPPORTED_CPU_REFUSAL });
+      return;
+    }
     if (isOutOfSpaceError(error)) {
       showNotEnoughStorage(
         VOICE_FILES_LABEL,
@@ -120,6 +129,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
 
   const fetchFiles = async (attempt: Attempt) => {
     if (attempt.cancelled) return null;
+    await refuseOnUnsupportedCpu();
     const downloaded = await isReadAloudDownloaded(
       CUSTOM_VOICE_KEY_PREFIX,
       true

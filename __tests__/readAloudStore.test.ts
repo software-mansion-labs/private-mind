@@ -27,6 +27,16 @@ import {
 import type { ReadAloudPlan } from '../utils/readAloudPlan';
 import { loadVoiceReference } from '../utils/readAloudVoiceReference';
 import { tryEstimateChunkSeconds } from '../utils/estimateSpeechSeconds';
+import {
+  refuseOnUnsupportedCpu,
+  UnsupportedCpuError,
+} from '../utils/cpuSupport';
+import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
+
+jest.mock('../utils/cpuSupport', () => ({
+  ...jest.requireActual('../utils/cpuSupport'),
+  refuseOnUnsupportedCpu: jest.fn(async () => undefined),
+}));
 
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -252,6 +262,27 @@ describe('reading with a custom voice', () => {
     expect(mockCreate).not.toHaveBeenCalled();
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
+    );
+  });
+});
+
+describe('reading on a CPU the model cannot run on', () => {
+  it('builds no module, downloads nothing and says why', async () => {
+    (refuseOnUnsupportedCpu as jest.Mock).mockRejectedValueOnce(
+      new UnsupportedCpuError()
+    );
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await store().toggle(7, PLAN);
+
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(isReadAloudDownloaded).not.toHaveBeenCalled();
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: UNSUPPORTED_CPU_REFUSAL })
+    );
+    expect(Toast.show).not.toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_FAILED_MESSAGE })
     );
   });
 });
