@@ -17,6 +17,7 @@ import {
   shortfallBehind,
   showNotEnoughStorage,
 } from '../utils/storageSpace';
+import { refuseOnUnsupportedCpu } from '../utils/cpuSupport';
 
 const FILES_PROGRESS_INTERVAL_MS = 250;
 
@@ -104,9 +105,12 @@ export const useSTTStore = create<STTStore>((set, get) => {
           })
         );
 
-      const whisperOnDisk = filesFetch
-        ? filesFetch.result.then(() => isWhisperDownloaded())
-        : isWhisperDownloaded();
+      const pendingFetch = filesFetch;
+      const whisperOnDisk = refuseOnUnsupportedCpu().then(() =>
+        pendingFetch
+          ? pendingFetch.result.then(() => isWhisperDownloaded())
+          : isWhisperDownloaded()
+      );
 
       return (modelLoadPromise = whisperOnDisk
         .then((downloaded) => {

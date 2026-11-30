@@ -163,8 +163,7 @@ describe('the first dictation, when the model still has to be downloaded', () =>
     );
 
     const loading = useSTTStore.getState().ensureLoaded();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
 
     expect(pauseModelDownloadsWhile).toHaveBeenCalledTimes(1);
     expect(useSTTStore.getState().isDownloading).toBe(true);
