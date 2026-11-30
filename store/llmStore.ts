@@ -588,6 +588,11 @@ const loadModelInstance = async (
   resetStreamState();
   set({ isLoading: true, model });
 
+  if (!(await useModelStore.getState().verifyModelFile(model))) {
+    set({ isLoading: false, model: null });
+    return;
+  }
+
   const flushStream = () => {
     streamFlushScheduled = false;
     if (benchmarkTokenBudget !== null) {
@@ -1256,7 +1261,6 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         return;
       }
       await modelOffloadChain;
-      if (!(await useModelStore.getState().verifyModelFile(model))) return;
       await loadModelInstance(model, hardReload, set, get);
     });
     modelLoadChain = result.then(

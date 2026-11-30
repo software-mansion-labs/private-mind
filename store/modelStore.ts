@@ -56,6 +56,7 @@ import {
   wait,
 } from '../utils/cancelFetching';
 import { announceModelFilesReplaced } from '../utils/modelFilesReplaced';
+import { getLastUsedModelId } from '../utils/lastUsedModel';
 import {
   checkDownloadedModelFile,
   forgetVerifiedModelFile,
@@ -303,34 +304,14 @@ export const damagedModelCopy = (modelName: string) =>
 const canVerify = (model: Model) =>
   model.isDownloaded && model.source !== 'local';
 
-const showVerifyingStage = (modelId: number) =>
-  useModelStore.setState((state) => ({
-    downloadStates: {
-      ...state.downloadStates,
-      [modelId]: {
-        progress: 1,
-        status: ModelState.Downloading,
-        verifying: true,
-      },
-    },
-  }));
-
-const endVerifyingStage = (modelId: number) =>
-  useModelStore.setState((state) => {
-    if (!state.downloadStates[modelId]?.verifying) return state;
-    const { [modelId]: _, ...rest } = state.downloadStates;
-    return { downloadStates: rest };
-  });
-
-const runVerifyingStage = async (
+const verifyQuietly = async (
   model: Model,
   flagged: boolean
 ): Promise<boolean> => {
-  showVerifyingStage(model.id);
   const check: ModelFileCheck = await checkDownloadedModelFile(
     model.modelPath,
     { ignoreRecord: flagged }
-  ).finally(() => endVerifyingStage(model.id));
+  );
   if (flagged && check === 'intact') await noteModelLoadSettled();
   if (check !== 'damaged') return true;
   await useModelStore.getState().discardDamagedModel(model);
@@ -807,7 +788,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
     if (need === 'none') return true;
     const already = verifications.get(model.id);
     if (already) return already;
-    const stage = runVerifyingStage(model, need === 'flagged').finally(() =>
+    const stage = verifyQuietly(model, need === 'flagged').finally(() =>
       verifications.delete(model.id)
     );
     verifications.set(model.id, stage);
@@ -815,7 +796,11 @@ export const useModelStore = create<ModelStore>((set, get) => ({
   },
 
   verifyModelFilesInBackground: async () => {
-    for (const model of get().downloadedModels) {
+    const lastUsedId = await getLastUsedModelId().catch(() => null);
+    const ordered = [...get().downloadedModels].sort(
+      (a, b) => Number(b.id === lastUsedId) - Number(a.id === lastUsedId)
+    );
+    for (const model of ordered) {
       await get()
         .verifyModelFile(model)
         .catch((error) =>

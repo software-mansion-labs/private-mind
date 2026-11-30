@@ -21,7 +21,6 @@ import { BADGE_HEIGHT, LOADER_SCALE } from './ComposerModelBadge';
 import ChooseModelPill from './ChooseModelPill';
 import { useModelDownload } from '../../hooks/useModelDownload';
 import { ModelState } from '../../store/modelStore';
-import { VERIFYING_DOWNLOAD_LABEL } from '../model-hub/DownloadProgressDetails';
 
 export const DOWNLOAD_AGAIN_LABEL = 'Download again';
 
@@ -34,13 +33,9 @@ const canDownloadAgain = (model?: Model): model is Model =>
 const unavailableMessage = (model?: Model) =>
   `${model?.modelName ?? "This chat's model"} isn't on this device anymore`;
 
-const verifyingMessage = (model?: Model) =>
-  `${model?.modelName ?? "This chat's model"} is being checked before it can answer`;
-
 interface Props {
   model?: Model;
   pendingModel?: Model;
-  verifying?: boolean;
   onPress: () => void;
 }
 
@@ -50,15 +45,10 @@ interface DownloadAgainPillProps {
 
 const DownloadAgainPill = ({ model }: DownloadAgainPillProps) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const { status, progress, verifying, startDownload } =
-    useModelDownload(model);
+  const { status, progress, startDownload } = useModelDownload(model);
   const downloading = status === ModelState.Downloading;
 
-  const label = () => {
-    if (verifying) return VERIFYING_DOWNLOAD_LABEL;
-    if (downloading) return downloadingLabel(progress);
-    return DOWNLOAD_AGAIN_LABEL;
-  };
+  const label = downloading ? downloadingLabel(progress) : DOWNLOAD_AGAIN_LABEL;
 
   const handleDownloadAgain = () => {
     startDownload();
@@ -71,7 +61,7 @@ const DownloadAgainPill = ({ model }: DownloadAgainPillProps) => {
       disabled={downloading}
       accessibilityRole="button"
       accessibilityState={{ disabled: downloading, busy: downloading }}
-      accessibilityLabel={`${label()}: ${model.modelName}`}
+      accessibilityLabel={`${label}: ${model.modelName}`}
       testID="model-unavailable-download-again"
     >
       <Text
@@ -79,7 +69,7 @@ const DownloadAgainPill = ({ model }: DownloadAgainPillProps) => {
         numberOfLines={1}
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
-        {label()}
+        {label}
       </Text>
       {downloading && (
         <ActivityIndicator
@@ -92,16 +82,9 @@ const DownloadAgainPill = ({ model }: DownloadAgainPillProps) => {
   );
 };
 
-const ModelUnavailableCard = ({
-  model,
-  pendingModel,
-  verifying = false,
-  onPress,
-}: Props) => {
+const ModelUnavailableCard = ({ model, pendingModel, onPress }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const message = verifying
-    ? verifyingMessage(model)
-    : unavailableMessage(model);
+  const message = unavailableMessage(model);
 
   return (
     <Glass radius={COMPOSER_CARD_RADIUS} fallbackTint={theme.bg.chatBar}>

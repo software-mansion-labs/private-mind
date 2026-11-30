@@ -178,9 +178,6 @@ const ChatBar = ({
         (retired) => retired.replacement === model?.modelName
       )?.modelName
   );
-  const modelIsVerifying = useModelStore(
-    (state) => !!model && !!state.downloadStates[model.id]?.verifying
-  );
   const { styles, theme } = useThemedStyles(createStyles);
   const containerStyle = useMemo(
     () => [
@@ -787,13 +784,12 @@ const ChatBar = ({
     );
   }
 
-  if (!speechMounted && chatId && (!model?.isDownloaded || modelIsVerifying)) {
+  if (!speechMounted && chatId && !model?.isDownloaded) {
     return (
       <View style={containerStyle} onLayout={handleBarLayoutForPadding}>
         <ModelUnavailableCard
           model={model}
           pendingModel={pendingModel}
-          verifying={modelIsVerifying}
           onPress={onSelectModel}
         />
       </View>

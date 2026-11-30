@@ -444,7 +444,7 @@ describe('a model removed from the phone, for example as damaged', () => {
     expect(onSelectModel).not.toHaveBeenCalled();
   });
 
-  it('shows how far the download got, then that the file is being verified', () => {
+  it('shows how far the download got, and no verification step in the chat', () => {
     useModelStore.setState({
       downloadStates: {
         [removedModel.id]: { status: ModelState.Downloading, progress: 0.42 },
@@ -464,10 +464,11 @@ describe('a model removed from the phone, for example as damaged', () => {
         },
       });
     });
-    expect(screen.getByText('Verifying…')).toBeTruthy();
+    expect(screen.getByText('Downloading 100%')).toBeTruthy();
+    expect(screen.queryByText('Verifying…')).toBeNull();
   });
 
-  it('shows a downloaded model whose file is being verified as not ready yet, like one finishing its download', () => {
+  it('keeps the normal composer for a downloaded model whatever its download state says', () => {
     useModelStore.setState({
       downloadStates: {
         [downloadedModel.id]: {
@@ -479,17 +480,9 @@ describe('a model removed from the phone, for example as damaged', () => {
     });
     renderBar({ model: downloadedModel });
 
-    expect(screen.queryByPlaceholderText('Ask anything')).toBeNull();
-    expect(
-      screen.getByText(
-        `${downloadedModel.modelName} is being checked before it can answer`
-      )
-    ).toBeTruthy();
-    expect(screen.getByText('Verifying…')).toBeTruthy();
-    expect(
-      screen.getByTestId('model-unavailable-download-again').props
-        .accessibilityState.disabled
-    ).toBe(true);
+    expect(screen.getByPlaceholderText('Ask anything')).toBeTruthy();
+    expect(screen.queryByTestId('model-unavailable-card')).toBeNull();
+    expect(screen.queryByText('Verifying…')).toBeNull();
   });
 
   it('does not offer to download a model the user added from files on the phone', () => {

@@ -75,7 +75,13 @@ interface FileIdentity {
   modifiedAt: number;
 }
 
-type VerifiedFiles = Record<string, FileIdentity>;
+interface VerifiedRecord {
+  size: number;
+  modifiedAt: number | null;
+  sha256?: string;
+}
+
+type VerifiedFiles = Record<string, VerifiedRecord>;
 
 interface CheckOptions {
   onHashing?: () => void;
@@ -90,8 +96,8 @@ const identityOf = (file: File): FileIdentity | null => {
   return { size, modifiedAt: modificationTime };
 };
 
-const sameIdentity = (a: FileIdentity, b: FileIdentity) =>
-  a.size === b.size && a.modifiedAt === b.modifiedAt;
+const matchesRecord = (record: VerifiedRecord, identity: FileIdentity) =>
+  record.size === identity.size && record.modifiedAt === identity.modifiedAt;
 
 const readVerifiedFiles = async (): Promise<VerifiedFiles> => {
   try {
@@ -108,10 +114,10 @@ const readVerifiedFiles = async (): Promise<VerifiedFiles> => {
 
 const writeVerifiedFile = async (
   url: string,
-  identity: FileIdentity | null
+  record: VerifiedRecord | null
 ) => {
   const { [url]: _previous, ...others } = await readVerifiedFiles();
-  const next = identity ? { ...others, [url]: identity } : others;
+  const next = record ? { ...others, [url]: record } : others;
   await AsyncStorage.setItem(VERIFIED_FILES_KEY, JSON.stringify(next)).catch(
     () => undefined
   );
@@ -120,18 +126,26 @@ const writeVerifiedFile = async (
 export const forgetVerifiedModelFile = (url: string) =>
   writeVerifiedFile(url, null);
 
-const hashAgainstPublished = async (
-  file: File,
+const expectedFileOf = async (
   url: string,
+  record: VerifiedRecord | undefined
+): Promise<PublishedFile | null> => {
+  const published = await fetchPublishedFile(url);
+  if (published) return published;
+  if (!record?.sha256) return null;
+  return { size: record.size, sha256: record.sha256 };
+};
+
+const hashAgainst = async (
+  file: File,
+  expected: PublishedFile,
   { onHashing }: CheckOptions
 ): Promise<ModelFileCheck> => {
-  const published = await fetchPublishedFile(url);
-  if (!published) return 'unknown';
-  if (file.size !== published.size) return 'damaged';
+  if (file.size !== expected.size) return 'damaged';
   onHashing?.();
   try {
     const sha256 = await sha256Of(file.uri);
-    return sha256.toLowerCase() === published.sha256 ? 'intact' : 'damaged';
+    return sha256.toLowerCase() === expected.sha256 ? 'intact' : 'damaged';
   } catch {
     return 'unknown';
   }
@@ -144,12 +158,20 @@ export const checkDownloadedModelFile = async (
   const file = new File(downloadedCopyUri(url));
   if (!file.exists) return 'unknown';
   const identity = identityOf(file);
-  const verified = (await readVerifiedFiles())[url];
+  const record = (await readVerifiedFiles())[url];
   const unchangedSinceVerified =
-    !!verified && !!identity && sameIdentity(verified, identity);
+    !!record && !!identity && matchesRecord(record, identity);
   if (unchangedSinceVerified && !options.ignoreRecord) return 'intact';
-  const check = await hashAgainstPublished(file, url, options);
-  if (check === 'intact') await writeVerifiedFile(url, identity);
+  const expected = await expectedFileOf(url, record);
+  if (!expected) return 'unknown';
+  const check = await hashAgainst(file, expected, options);
+  if (check === 'intact') {
+    await writeVerifiedFile(url, {
+      size: expected.size,
+      modifiedAt: identity?.modifiedAt ?? null,
+      sha256: expected.sha256,
+    });
+  }
   if (check === 'damaged') await forgetVerifiedModelFile(url);
   return check;
 };
@@ -177,9 +199,9 @@ export const verificationNeedOf = async (
   if (!file.exists) return 'none';
   if (await lastLoadNeverFinished(url)) return 'flagged';
   const identity = identityOf(file);
-  const verified = (await readVerifiedFiles())[url];
+  const record = (await readVerifiedFiles())[url];
   const unchangedSinceVerified =
-    !!verified && !!identity && sameIdentity(verified, identity);
+    !!record && !!identity && matchesRecord(record, identity);
   return unchangedSinceVerified ? 'none' : 'due';
 };
 

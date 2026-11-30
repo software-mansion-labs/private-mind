@@ -255,20 +255,20 @@ describe('a file downloaded by an older version, at app start', () => {
     useModelStore.setState({ downloadedModels: [downloadedModel] });
   });
 
-  it('goes through the verifying download stage, and the model is not loaded until it finishes', async () => {
+  it('is verified quietly, and a load requested meanwhile waits in the normal loading state', async () => {
     const held = holdHash();
 
     const background = useModelStore.getState().verifyModelFilesInBackground();
     await waitUntil(() => held.hashing);
-    expect(useModelStore.getState().downloadStates[model.id]).toMatchObject({
-      status: ModelState.Downloading,
-      progress: 1,
-      verifying: true,
-    });
+    expect(useModelStore.getState().downloadStates[model.id]).toBeUndefined();
 
     const loading = useLLMStore.getState().loadModel(downloadedModel);
     await settle();
     expect(mockLoad).not.toHaveBeenCalled();
+    expect(useLLMStore.getState()).toMatchObject({
+      isLoading: true,
+      model: downloadedModel,
+    });
 
     held.finish(PUBLISHED_SHA256);
     await background;
@@ -323,7 +323,7 @@ describe('a file whose last load never finished, at app start', () => {
     useModelStore.setState({ downloadedModels: [downloadedModel] });
   });
 
-  it('goes through the verifying stage even when recorded and unchanged, and the model waits for it', async () => {
+  it('is hashed again quietly even when recorded and unchanged, and the model waits for it', async () => {
     await finishDownload(useModelStore.getState().downloadModel(model));
     useModelStore.setState({ downloadedModels: [downloadedModel] });
     await noteModelLoadStarting(WEIGHTS_URL);
@@ -331,7 +331,7 @@ describe('a file whose last load never finished, at app start', () => {
 
     const background = useModelStore.getState().verifyModelFilesInBackground();
     await waitUntil(() => held.hashing);
-    expect(verifyingStage()).toBe(true);
+    expect(verifyingStage()).toBe(false);
     const loading = useLLMStore.getState().loadModel(downloadedModel);
     await settle();
     expect(mockLoad).not.toHaveBeenCalled();
@@ -345,10 +345,10 @@ describe('a file whose last load never finished, at app start', () => {
 });
 
 describe('a load that ExecuTorch rejects', () => {
-  it('puts the file into the verifying stage at once', async () => {
+  it('has its file hashed again right away, without showing a verifying step', async () => {
     await finishDownload(useModelStore.getState().downloadModel(model));
     mockLoad.mockRejectedValue(new Error('Failed to load model: 35'));
-    let verifyingDuringHash = false;
+    let verifyingDuringHash = true;
     hash.mockImplementation(async () => {
       verifyingDuringHash = verifyingStage();
       return PUBLISHED_SHA256;
@@ -356,8 +356,87 @@ describe('a load that ExecuTorch rejects', () => {
 
     await useLLMStore.getState().loadModel(downloadedModel);
 
-    expect(verifyingDuringHash).toBe(true);
-    expect(verifyingStage()).toBe(false);
+    expect(hash).toHaveBeenCalledTimes(2);
+    expect(verifyingDuringHash).toBe(false);
+  });
+});
+
+describe('the background pass at app start', () => {
+  const OTHER_URL =
+    'https://huggingface.co/software-mansion/Qwen3-ExecuTorch/resolve/v0.11.0/qwen3_0_6b/xnnpack/other_8da4w.pte';
+  const lastUsedModel = { ...downloadedModel, id: 9, modelPath: OTHER_URL };
+
+  it('verifies the last-used model first, so it is usually ready before the first message', async () => {
+    const otherUri = downloadedCopyUri(OTHER_URL);
+    existingFiles.add(otherUri);
+    fileSizes.set(otherUri, PUBLISHED_SIZE);
+    fileModificationTimes.set(otherUri, DOWNLOADED_AT);
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => [
+        {
+          path: 'qwen3_0_6b/xnnpack/qwen3_0_6b_8da4w.pte',
+          lfs: { oid: PUBLISHED_SHA256, size: PUBLISHED_SIZE },
+        },
+        {
+          path: 'qwen3_0_6b/xnnpack/other_8da4w.pte',
+          lfs: { oid: PUBLISHED_SHA256, size: PUBLISHED_SIZE },
+        },
+      ],
+    })) as unknown as typeof fetch;
+    await AsyncStorage.setItem('last_used_model_id', String(lastUsedModel.id));
+    useModelStore.setState({
+      downloadedModels: [downloadedModel, lastUsedModel],
+    });
+
+    await useModelStore.getState().verifyModelFilesInBackground();
+
+    expect(hash).toHaveBeenCalledTimes(2);
+    expect(hash.mock.calls[0][0]).toContain('other_8da4w.pte');
+  });
+});
+
+describe('re-checking a recorded file offline', () => {
+  const goOffline = () => {
+    global.fetch = jest.fn(async () => {
+      throw new Error('The Internet connection appears to be offline.');
+    }) as unknown as typeof fetch;
+  };
+
+  it('uses the sha256 stored at its first verification, and removes a damaged file', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    goOffline();
+    hash.mockResolvedValue(DAMAGED_SHA256);
+    await noteModelLoadStarting(WEIGHTS_URL);
+    const discardDamagedModel = jest
+      .spyOn(useModelStore.getState(), 'discardDamagedModel')
+      .mockResolvedValue();
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(hash).toHaveBeenCalledTimes(2);
+    expect(mockLoad).not.toHaveBeenCalled();
+    expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
+  });
+
+  it('confirms an intact file offline and loads it', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    goOffline();
+    await noteModelLoadStarting(WEIGHTS_URL);
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(hash).toHaveBeenCalledTimes(2);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot check a never-verified file from an older version, and uses it', async () => {
+    goOffline();
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(hash).not.toHaveBeenCalled();
+    expect(mockLoad).toHaveBeenCalledTimes(1);
   });
 });
 
