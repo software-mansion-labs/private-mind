@@ -58,6 +58,7 @@ import {
 import { announceModelFilesReplaced } from '../utils/modelFilesReplaced';
 import {
   checkDownloadedModelFile,
+  forgetVerifiedModelFile,
   noteModelLoadSettled,
 } from '../utils/modelFileIntegrity';
 
@@ -536,8 +537,10 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
         return;
       }
 
-      publishVerifying();
-      if ((await checkDownloadedModelFile(model.modelPath)) === 'damaged') {
+      const weightsFile = await checkDownloadedModelFile(model.modelPath, {
+        onHashing: publishVerifying,
+      });
+      if (weightsFile === 'damaged') {
         await deleteRemoteResources(model.modelPath);
         throw new DamagedDownloadError(model.modelPath);
       }
@@ -724,6 +727,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
         await deleteRemoteResources(
           ...sourcesNoOtherModelNeeds(modelId, [...sourcesOf(model)])
         );
+        await forgetVerifiedModelFile(model.modelPath);
       }
       await updateModelDownloaded(db, modelId, 0);
       // Re-sync stored URLs so an immediate re-download uses current paths.

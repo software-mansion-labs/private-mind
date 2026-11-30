@@ -3,7 +3,11 @@ import ReactNativeBlobUtil from 'react-native-blob-util';
 import Toast from 'react-native-toast-message';
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { existingFiles, fileSizes } from '../__mocks__/expo-file-system';
+import {
+  existingFiles,
+  fileModificationTimes,
+  fileSizes,
+} from '../__mocks__/expo-file-system';
 import { useLLMStore } from '../store/llmStore';
 import { useModelStore } from '../store/modelStore';
 import { LLMEngine } from '../utils/llmEngine';
@@ -65,10 +69,16 @@ const publishHuggingFaceListing = () =>
     ],
   }));
 
-const putWeightsOnDisk = (size = PUBLISHED_SIZE) => {
+const DOWNLOADED_AT = 1_764_500_000_000;
+
+const putWeightsOnDisk = (
+  size = PUBLISHED_SIZE,
+  modifiedAt = DOWNLOADED_AT
+) => {
   const uri = downloadedCopyUri(WEIGHTS_URL);
   existingFiles.add(uri);
   fileSizes.set(uri, size);
+  fileModificationTimes.set(uri, modifiedAt);
 };
 
 const engine = {
@@ -89,6 +99,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   existingFiles.clear();
   fileSizes.clear();
+  fileModificationTimes.clear();
   global.fetch = fetchMock as unknown as typeof fetch;
   publishHuggingFaceListing();
   hash.mockResolvedValue(PUBLISHED_SHA256);
@@ -201,16 +212,38 @@ describe('a model load that never finished', () => {
     expect(mockLoad).toHaveBeenCalledTimes(1);
   });
 
-  it('checks the file again after every load that did not finish, even one it found intact before', async () => {
+  it('does not hash again a verified file that has not changed since, so a killed load costs nothing extra', async () => {
     putWeightsOnDisk();
     await noteModelLoadStarting(WEIGHTS_URL);
     await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(
       false
     );
 
+    await noteModelLoadStarting(WEIGHTS_URL);
+    await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(
+      false
+    );
+    expect(hash).toHaveBeenCalledTimes(1);
+  });
+
+  it('hashes again a verified file that was modified on disk since, and flags it', async () => {
+    putWeightsOnDisk();
+    await noteModelLoadStarting(WEIGHTS_URL);
+    await isDamagedAfterUnfinishedLoad(WEIGHTS_URL);
+
+    putWeightsOnDisk(PUBLISHED_SIZE, DOWNLOADED_AT + 60_000);
     hash.mockResolvedValue('0'.repeat(64));
     await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(true);
     expect(hash).toHaveBeenCalledTimes(2);
+  });
+
+  it('hashes a file with no verified record, as left by versions before this check', async () => {
+    putWeightsOnDisk();
+    await noteModelLoadStarting(WEIGHTS_URL);
+
+    await isDamagedAfterUnfinishedLoad(WEIGHTS_URL);
+
+    expect(hash).toHaveBeenCalledTimes(1);
   });
 
   it('costs nothing when the previous load finished', async () => {

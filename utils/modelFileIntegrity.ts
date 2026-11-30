@@ -20,6 +20,7 @@ const HUGGING_FACE_FILE =
   /^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/;
 const PUBLISHED_FILE_TIMEOUT_MS = 8000;
 const UNFINISHED_LOAD_KEY = 'unfinished_model_load';
+const VERIFIED_FILES_KEY = 'verified_model_file_identities';
 
 export const publishedListingOf = (
   url: string
@@ -69,20 +70,87 @@ const fetchPublishedFile = async (
 const sha256Of = (uri: string) =>
   ReactNativeBlobUtil.fs.hash(toLocalPath(uri), 'sha256');
 
-export const checkDownloadedModelFile = async (
-  url: string
+interface FileIdentity {
+  size: number;
+  modifiedAt: number;
+}
+
+type VerifiedFiles = Record<string, FileIdentity>;
+
+interface CheckOptions {
+  onHashing?: () => void;
+}
+
+const identityOf = (file: File): FileIdentity | null => {
+  const { size, modificationTime } = file;
+  if (typeof size !== 'number' || typeof modificationTime !== 'number') {
+    return null;
+  }
+  return { size, modifiedAt: modificationTime };
+};
+
+const sameIdentity = (a: FileIdentity, b: FileIdentity) =>
+  a.size === b.size && a.modifiedAt === b.modifiedAt;
+
+const readVerifiedFiles = async (): Promise<VerifiedFiles> => {
+  try {
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem(VERIFIED_FILES_KEY)) ?? '{}'
+    );
+    return stored && typeof stored === 'object' && !Array.isArray(stored)
+      ? stored
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeVerifiedFile = async (
+  url: string,
+  identity: FileIdentity | null
+) => {
+  const { [url]: _previous, ...others } = await readVerifiedFiles();
+  const next = identity ? { ...others, [url]: identity } : others;
+  await AsyncStorage.setItem(VERIFIED_FILES_KEY, JSON.stringify(next)).catch(
+    () => undefined
+  );
+};
+
+export const forgetVerifiedModelFile = (url: string) =>
+  writeVerifiedFile(url, null);
+
+const hashAgainstPublished = async (
+  file: File,
+  url: string,
+  { onHashing }: CheckOptions
 ): Promise<ModelFileCheck> => {
-  const file = new File(downloadedCopyUri(url));
-  if (!file.exists) return 'unknown';
   const published = await fetchPublishedFile(url);
   if (!published) return 'unknown';
   if (file.size !== published.size) return 'damaged';
+  onHashing?.();
   try {
     const sha256 = await sha256Of(file.uri);
     return sha256.toLowerCase() === published.sha256 ? 'intact' : 'damaged';
   } catch {
     return 'unknown';
   }
+};
+
+export const checkDownloadedModelFile = async (
+  url: string,
+  options: CheckOptions = {}
+): Promise<ModelFileCheck> => {
+  const file = new File(downloadedCopyUri(url));
+  if (!file.exists) return 'unknown';
+  const identity = identityOf(file);
+  const verified = (await readVerifiedFiles())[url];
+  if (verified && identity && sameIdentity(verified, identity)) {
+    return 'intact';
+  }
+  const check = await hashAgainstPublished(file, url, options);
+  if (check === 'intact') await writeVerifiedFile(url, identity);
+  if (check === 'damaged') await forgetVerifiedModelFile(url);
+  return check;
 };
 
 export const noteModelLoadStarting = (url: string) =>

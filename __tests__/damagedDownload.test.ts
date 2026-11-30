@@ -5,7 +5,11 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher';
 import * as modelRepository from '../database/modelRepository';
-import { existingFiles, fileSizes } from '../__mocks__/expo-file-system';
+import {
+  existingFiles,
+  fileModificationTimes,
+  fileSizes,
+} from '../__mocks__/expo-file-system';
 import {
   ModelState,
   damagedDownloadCopy,
@@ -78,9 +82,17 @@ const weightsFetches = () =>
     ([, source]) => source === WEIGHTS_URL
   ).length;
 
-const putWeightsOnDisk = () => {
+const DOWNLOADED_AT = 1_764_500_000_000;
+
+const putWeightsOnDisk = (modifiedAt = DOWNLOADED_AT) => {
   existingFiles.add(weightsUri);
   fileSizes.set(weightsUri, PUBLISHED_SIZE);
+  fileModificationTimes.set(weightsUri, modifiedAt);
+};
+
+const damageInPlace = () => {
+  fileModificationTimes.set(weightsUri, DOWNLOADED_AT + 60_000);
+  hash.mockResolvedValue(DAMAGED_SHA256);
 };
 
 beforeEach(async () => {
@@ -138,6 +150,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   existingFiles.clear();
   fileSizes.clear();
+  fileModificationTimes.clear();
 });
 
 describe('a finished model download', () => {
@@ -211,10 +224,10 @@ describe('a finished model download', () => {
   });
 });
 
-describe('a downloaded file that is damaged later', () => {
-  it('is checked again when a load of it never finished, although it was intact when downloaded (F1)', async () => {
+describe('a downloaded file after a load that never finished', () => {
+  it('is hashed again and removed when it was modified on disk after it was verified (F1)', async () => {
     await finishDownload(useModelStore.getState().downloadModel(model));
-    hash.mockResolvedValue(DAMAGED_SHA256);
+    damageInPlace();
     await noteModelLoadStarting(WEIGHTS_URL);
     const discardDamagedModel = jest
       .spyOn(useModelStore.getState(), 'discardDamagedModel')
@@ -222,8 +235,72 @@ describe('a downloaded file that is damaged later', () => {
 
     await useLLMStore.getState().loadModel(downloadedModel);
 
+    expect(hash).toHaveBeenCalledTimes(2);
     expect(mockLoad).not.toHaveBeenCalled();
     expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
+  });
+
+  it('is neither hashed nor removed when it is unchanged since it was verified, as when lmkd kills a Gemma load', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    await noteModelLoadStarting(WEIGHTS_URL);
+    const discardDamagedModel = jest.spyOn(
+      useModelStore.getState(),
+      'discardDamagedModel'
+    );
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(discardDamagedModel).not.toHaveBeenCalled();
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a downloaded file that ExecuTorch rejects', () => {
+  it('is not hashed again when it is unchanged since it was verified', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    mockLoad.mockRejectedValue(new Error('Failed to load model: 35'));
+    const discardDamagedModel = jest.spyOn(
+      useModelStore.getState(),
+      'discardDamagedModel'
+    );
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(discardDamagedModel).not.toHaveBeenCalled();
+    expect(lastToast()?.text1).toContain('could not be loaded');
+  });
+
+  it('is hashed again and removed when it was modified since', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    damageInPlace();
+    mockLoad.mockRejectedValue(new Error('Failed to load model: 35'));
+    const discardDamagedModel = jest
+      .spyOn(useModelStore.getState(), 'discardDamagedModel')
+      .mockResolvedValue();
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(hash).toHaveBeenCalledTimes(2);
+    expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
+  });
+});
+
+describe('a download that finds the verified file already in place', () => {
+  it('neither hashes it again nor shows Verifying', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    resetDownloadAttempts();
+    const states: unknown[] = [];
+    const unsubscribe = useModelStore.subscribe((state) =>
+      states.push(state.downloadStates[model.id]?.verifying)
+    );
+
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    unsubscribe();
+
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(states).not.toContain(true);
   });
 });
 
