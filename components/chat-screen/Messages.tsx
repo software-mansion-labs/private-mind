@@ -835,6 +835,9 @@ const Messages = ({
         isGenerating,
         floorStillReserved: floorHoldsList,
         atBottom: isAtBottomRef.current,
+        chatStillOpening:
+          !hasScrolledToEnd.current ||
+          Date.now() < initialScrollSettlingUntil.current,
       })
     ) {
       return;
