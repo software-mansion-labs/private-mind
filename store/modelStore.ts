@@ -60,6 +60,8 @@ import {
   checkDownloadedModelFile,
   forgetVerifiedModelFile,
   noteModelLoadSettled,
+  verificationNeedOf,
+  type ModelFileCheck,
 } from '../utils/modelFileIntegrity';
 
 export enum ModelState {
@@ -91,6 +93,7 @@ const attempts = new Map<number, DownloadAttempt>();
 const pausedForBackground = new Map<DownloadAttempt, string>();
 const pausedForPriority = new Map<DownloadAttempt, string>();
 const sourceFetches = new Map<string, Promise<unknown>>();
+const verifications = new Map<number, Promise<boolean>>();
 
 const sourcesOf = (model: Model) =>
   [model.modelPath, model.tokenizerPath, model.tokenizerConfigPath] as const;
@@ -203,6 +206,7 @@ export const pauseModelDownloadsWhile = async <T>(
 
 export const resetDownloadAttempts = () => {
   attempts.clear();
+  verifications.clear();
   sourceFetches.clear();
   pausedForPriority.clear();
 };
@@ -221,6 +225,8 @@ interface ModelStore {
   removeModel: (modelId: number) => Promise<void>;
   removeModelFiles: (modelId: number) => Promise<void>;
   discardDamagedModel: (model: Model) => Promise<void>;
+  verifyModelFile: (model: Model) => Promise<boolean>;
+  verifyModelFilesInBackground: () => Promise<void>;
   retiredModels: RetiredModelNotice[];
   discardRetiredModels: (retired: RetiredModel[]) => Promise<void>;
   updateOutdatedModel: (model: Model) => Promise<void>;
@@ -293,6 +299,43 @@ export const damagedDownloadCopy = (modelName: string) =>
 
 export const damagedModelCopy = (modelName: string) =>
   `${modelName} was damaged on this phone, so it was removed. Download it again to use it.`;
+
+const canVerify = (model: Model) =>
+  model.isDownloaded && model.source !== 'local';
+
+const showVerifyingStage = (modelId: number) =>
+  useModelStore.setState((state) => ({
+    downloadStates: {
+      ...state.downloadStates,
+      [modelId]: {
+        progress: 1,
+        status: ModelState.Downloading,
+        verifying: true,
+      },
+    },
+  }));
+
+const endVerifyingStage = (modelId: number) =>
+  useModelStore.setState((state) => {
+    if (!state.downloadStates[modelId]?.verifying) return state;
+    const { [modelId]: _, ...rest } = state.downloadStates;
+    return { downloadStates: rest };
+  });
+
+const runVerifyingStage = async (
+  model: Model,
+  flagged: boolean
+): Promise<boolean> => {
+  showVerifyingStage(model.id);
+  const check: ModelFileCheck = await checkDownloadedModelFile(
+    model.modelPath,
+    { ignoreRecord: flagged }
+  ).finally(() => endVerifyingStage(model.id));
+  if (flagged && check === 'intact') await noteModelLoadSettled();
+  if (check !== 'damaged') return true;
+  await useModelStore.getState().discardDamagedModel(model);
+  return false;
+};
 
 const sizeOf = async (source: string) => {
   try {
@@ -754,6 +797,31 @@ export const useModelStore = create<ModelStore>((set, get) => ({
       text1: damagedModelCopy(model.modelName),
       props: { onRetry: () => retryDownload(model) },
     });
+  },
+
+  verifyModelFile: async (model: Model) => {
+    if (!canVerify(model)) return true;
+    const inFlight = verifications.get(model.id);
+    if (inFlight) return inFlight;
+    const need = await verificationNeedOf(model.modelPath);
+    if (need === 'none') return true;
+    const already = verifications.get(model.id);
+    if (already) return already;
+    const stage = runVerifyingStage(model, need === 'flagged').finally(() =>
+      verifications.delete(model.id)
+    );
+    verifications.set(model.id, stage);
+    return stage;
+  },
+
+  verifyModelFilesInBackground: async () => {
+    for (const model of get().downloadedModels) {
+      await get()
+        .verifyModelFile(model)
+        .catch((error) =>
+          console.error('Model file verification failed:', error)
+        );
+    }
   },
 
   discardRetiredModels: async (retired: RetiredModel[]) => {

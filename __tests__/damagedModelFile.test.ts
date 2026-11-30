@@ -14,10 +14,9 @@ import { LLMEngine } from '../utils/llmEngine';
 import { downloadedCopyUri } from '../utils/downloadedCopy';
 import {
   checkDownloadedModelFile,
-  checkModelFileAfterRejectedLoad,
-  checkModelFileBeforeLoad,
   noteModelLoadStarting,
   publishedListingOf,
+  verificationNeedOf,
 } from '../utils/modelFileIntegrity';
 
 jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
@@ -114,8 +113,15 @@ beforeEach(async () => {
   useModelStore.setState({ db: {} as never, models: [model] });
 });
 
+const storeActions = {
+  discardDamagedModel: useModelStore.getState().discardDamagedModel,
+  removeModelFiles: useModelStore.getState().removeModelFiles,
+  downloadModel: useModelStore.getState().downloadModel,
+};
+
 afterEach(() => {
   jest.restoreAllMocks();
+  useModelStore.setState(storeActions);
 });
 
 describe('the published copy of a model file', () => {
@@ -214,51 +220,34 @@ describe('a model load that never finished', () => {
   });
 });
 
-describe('checking a model file before a load', () => {
-  it('hashes a file that has no verification record, as left by versions before this check', async () => {
-    putWeightsOnDisk();
-
-    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe('intact');
-    expect(hash).toHaveBeenCalledTimes(1);
+describe('whether a downloaded model file needs verifying', () => {
+  it('does not for a file that is not on the phone', async () => {
+    await expect(verificationNeedOf(WEIGHTS_URL)).resolves.toBe('none');
   });
 
-  it('does not hash a recorded file that has not changed, when the last load finished', async () => {
+  it('does for a file with no verification record, as left by versions before this check', async () => {
     putWeightsOnDisk();
-    await checkModelFileBeforeLoad(WEIGHTS_URL);
-
-    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe('intact');
-    expect(hash).toHaveBeenCalledTimes(1);
+    await expect(verificationNeedOf(WEIGHTS_URL)).resolves.toBe('due');
   });
 
-  it('hashes a recorded file again when its size or modification time changed', async () => {
+  it('does not for a recorded file that has not changed', async () => {
     putWeightsOnDisk();
-    await checkModelFileBeforeLoad(WEIGHTS_URL);
+    await checkDownloadedModelFile(WEIGHTS_URL);
+    await expect(verificationNeedOf(WEIGHTS_URL)).resolves.toBe('none');
+  });
 
+  it('does for a recorded file whose size or modification time changed', async () => {
+    putWeightsOnDisk();
+    await checkDownloadedModelFile(WEIGHTS_URL);
     putWeightsOnDisk(PUBLISHED_SIZE, DOWNLOADED_AT + 60_000);
-    hash.mockResolvedValue('0'.repeat(64));
-    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe(
-      'damaged'
-    );
-    expect(hash).toHaveBeenCalledTimes(2);
+    await expect(verificationNeedOf(WEIGHTS_URL)).resolves.toBe('due');
   });
 
-  it('always hashes again after a load that never finished, even a recorded file that has not changed', async () => {
+  it('flags a recorded, unchanged file whose last load never finished', async () => {
     putWeightsOnDisk();
-    await checkModelFileBeforeLoad(WEIGHTS_URL);
+    await checkDownloadedModelFile(WEIGHTS_URL);
     await noteModelLoadStarting(WEIGHTS_URL);
-
-    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe('intact');
-    expect(hash).toHaveBeenCalledTimes(2);
-  });
-
-  it('always hashes again after a load ExecuTorch rejected, even a recorded file that has not changed', async () => {
-    putWeightsOnDisk();
-    await checkModelFileBeforeLoad(WEIGHTS_URL);
-
-    await expect(checkModelFileAfterRejectedLoad(WEIGHTS_URL)).resolves.toBe(
-      'intact'
-    );
-    expect(hash).toHaveBeenCalledTimes(2);
+    await expect(verificationNeedOf(WEIGHTS_URL)).resolves.toBe('flagged');
   });
 });
 

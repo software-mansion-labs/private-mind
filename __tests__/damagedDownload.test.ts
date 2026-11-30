@@ -146,8 +146,15 @@ beforeEach(async () => {
   fetcher = installFakeResourceFetcher();
 });
 
+const storeActions = {
+  discardDamagedModel: useModelStore.getState().discardDamagedModel,
+  removeModelFiles: useModelStore.getState().removeModelFiles,
+  downloadModel: useModelStore.getState().downloadModel,
+};
+
 afterEach(() => {
   jest.restoreAllMocks();
+  useModelStore.setState(storeActions);
   existingFiles.clear();
   fileSizes.clear();
   fileModificationTimes.clear();
@@ -224,33 +231,133 @@ describe('a finished model download', () => {
   });
 });
 
-describe('rule 2: a downloaded file with no verification record', () => {
-  it('is hashed before its first load, with the model shown as verifying meanwhile, and not again after', async () => {
-    let verifyingDuringHash: number | null = null;
-    hash.mockImplementation(async () => {
-      verifyingDuringHash = useLLMStore.getState().verifyingModelId;
-      return PUBLISHED_SHA256;
-    });
+const holdHash = () => {
+  const held = { hashing: false, finish: (_sha256: string) => {} };
+  hash.mockImplementation(
+    () =>
+      new Promise<string>((resolve) => {
+        held.hashing = true;
+        held.finish = resolve;
+      })
+  );
+  return held;
+};
 
-    await useLLMStore.getState().loadModel(downloadedModel);
-    await useLLMStore.getState().loadModel(downloadedModel, true);
+const waitUntil = async (condition: () => boolean) => {
+  for (let round = 0; round < 50 && !condition(); round++) await settle();
+};
 
-    expect(verifyingDuringHash).toBe(model.id);
-    expect(useLLMStore.getState().verifyingModelId).toBeNull();
-    expect(hash).toHaveBeenCalledTimes(1);
-    expect(mockLoad).toHaveBeenCalledTimes(2);
+const verifyingStage = () =>
+  useModelStore.getState().downloadStates[model.id]?.verifying ?? false;
+
+describe('a file downloaded by an older version, at app start', () => {
+  beforeEach(() => {
+    useModelStore.setState({ downloadedModels: [downloadedModel] });
   });
 
-  it('is removed before ExecuTorch ever sees it when it is damaged, so the update costs no further crash', async () => {
+  it('goes through the verifying download stage, and the model is not loaded until it finishes', async () => {
+    const held = holdHash();
+
+    const background = useModelStore.getState().verifyModelFilesInBackground();
+    await waitUntil(() => held.hashing);
+    expect(useModelStore.getState().downloadStates[model.id]).toMatchObject({
+      status: ModelState.Downloading,
+      progress: 1,
+      verifying: true,
+    });
+
+    const loading = useLLMStore.getState().loadModel(downloadedModel);
+    await settle();
+    expect(mockLoad).not.toHaveBeenCalled();
+
+    held.finish(PUBLISHED_SHA256);
+    await background;
+    await loading;
+    expect(verifyingStage()).toBe(false);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+    expect(hash).toHaveBeenCalledTimes(1);
+  });
+
+  it('is removed in that stage when damaged, before ExecuTorch ever opens it', async () => {
     hash.mockResolvedValue(DAMAGED_SHA256);
     const discardDamagedModel = jest
       .spyOn(useModelStore.getState(), 'discardDamagedModel')
       .mockResolvedValue();
 
+    await useModelStore.getState().verifyModelFilesInBackground();
     await useLLMStore.getState().loadModel(downloadedModel);
 
-    expect(mockLoad).not.toHaveBeenCalled();
     expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
+    expect(mockLoad).not.toHaveBeenCalled();
+  });
+
+  it('is never hashed by loadModel itself, which only waits for the stage', async () => {
+    await useLLMStore.getState().loadModel(downloadedModel);
+    await useLLMStore.getState().loadModel(downloadedModel, true);
+
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(mockLoad).toHaveBeenCalledTimes(2);
+  });
+
+  it('needs no stage when it is recorded and unchanged', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    useModelStore.setState({ downloadedModels: [downloadedModel] });
+    hash.mockClear();
+    const states: boolean[] = [];
+    const unsubscribe = useModelStore.subscribe(() =>
+      states.push(verifyingStage())
+    );
+
+    await useModelStore.getState().verifyModelFilesInBackground();
+    await useLLMStore.getState().loadModel(downloadedModel);
+    unsubscribe();
+
+    expect(hash).not.toHaveBeenCalled();
+    expect(states).not.toContain(true);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a file whose last load never finished, at app start', () => {
+  beforeEach(() => {
+    useModelStore.setState({ downloadedModels: [downloadedModel] });
+  });
+
+  it('goes through the verifying stage even when recorded and unchanged, and the model waits for it', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    useModelStore.setState({ downloadedModels: [downloadedModel] });
+    await noteModelLoadStarting(WEIGHTS_URL);
+    const held = holdHash();
+
+    const background = useModelStore.getState().verifyModelFilesInBackground();
+    await waitUntil(() => held.hashing);
+    expect(verifyingStage()).toBe(true);
+    const loading = useLLMStore.getState().loadModel(downloadedModel);
+    await settle();
+    expect(mockLoad).not.toHaveBeenCalled();
+
+    held.finish(PUBLISHED_SHA256);
+    await background;
+    await loading;
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem('unfinished_model_load')).toBe(null);
+  });
+});
+
+describe('a load that ExecuTorch rejects', () => {
+  it('puts the file into the verifying stage at once', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    mockLoad.mockRejectedValue(new Error('Failed to load model: 35'));
+    let verifyingDuringHash = false;
+    hash.mockImplementation(async () => {
+      verifyingDuringHash = verifyingStage();
+      return PUBLISHED_SHA256;
+    });
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(verifyingDuringHash).toBe(true);
+    expect(verifyingStage()).toBe(false);
   });
 });
 

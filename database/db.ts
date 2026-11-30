@@ -468,6 +468,10 @@ export const initDatabase = async (db: SQLiteDatabase) => {
   });
 
   await useModelStore.getState().loadModels();
+  useModelStore
+    .getState()
+    .verifyModelFilesInBackground()
+    .catch((error) => console.error('Model file verification failed:', error));
 
   applyCatalogWhenItArrives(db, resolved);
 };

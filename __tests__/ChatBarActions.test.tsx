@@ -2,7 +2,6 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import Toast from 'react-native-toast-message';
-import { useLLMStore } from '../store/llmStore';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({
@@ -285,17 +284,6 @@ describe('model badge', () => {
     expect(screen.getByText('Gemma 4 - 2B')).toBeTruthy();
     expect(screen.queryByText('Qwen 3 - 1.7B')).toBeNull();
     expect(screen.getByTestId('composer-model-badge-loader')).toBeTruthy();
-  });
-
-  it('says it is verifying the model file while that file is hashed before loading', () => {
-    useLLMStore.setState({ verifyingModelId: qwen.id });
-    renderActions({ model: qwen });
-
-    expect(screen.getByText('Verifying…')).toBeTruthy();
-    expect(screen.getByTestId('composer-model-badge-loader')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('composer-model-badge'));
-    expect(defaultProps.onSelectModel).not.toHaveBeenCalled();
-    useLLMStore.setState({ verifyingModelId: null });
   });
 
   it('cannot be pressed while a model is loading', () => {

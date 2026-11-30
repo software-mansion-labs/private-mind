@@ -168,17 +168,25 @@ const lastLoadNeverFinished = async (url: string) => {
   }
 };
 
-export const checkModelFileBeforeLoad = async (
-  url: string,
-  options: CheckOptions = {}
-): Promise<ModelFileCheck> =>
-  checkDownloadedModelFile(url, {
-    ...options,
-    ignoreRecord: await lastLoadNeverFinished(url),
-  });
+export type VerificationNeed = 'none' | 'due' | 'flagged';
 
-export const checkModelFileAfterRejectedLoad = (
-  url: string,
-  options: CheckOptions = {}
-): Promise<ModelFileCheck> =>
-  checkDownloadedModelFile(url, { ...options, ignoreRecord: true });
+export const verificationNeedOf = async (
+  url: string
+): Promise<VerificationNeed> => {
+  const file = new File(downloadedCopyUri(url));
+  if (!file.exists) return 'none';
+  if (await lastLoadNeverFinished(url)) return 'flagged';
+  const identity = identityOf(file);
+  const verified = (await readVerifiedFiles())[url];
+  const unchangedSinceVerified =
+    !!verified && !!identity && sameIdentity(verified, identity);
+  return unchangedSinceVerified ? 'none' : 'due';
+};
+
+export const unfinishedModelLoad = async (): Promise<string | null> => {
+  try {
+    return await AsyncStorage.getItem(UNFINISHED_LOAD_KEY);
+  } catch {
+    return null;
+  }
+};

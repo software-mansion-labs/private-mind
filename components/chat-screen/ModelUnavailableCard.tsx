@@ -34,9 +34,13 @@ const canDownloadAgain = (model?: Model): model is Model =>
 const unavailableMessage = (model?: Model) =>
   `${model?.modelName ?? "This chat's model"} isn't on this device anymore`;
 
+const verifyingMessage = (model?: Model) =>
+  `${model?.modelName ?? "This chat's model"} is being checked before it can answer`;
+
 interface Props {
   model?: Model;
   pendingModel?: Model;
+  verifying?: boolean;
   onPress: () => void;
 }
 
@@ -88,9 +92,16 @@ const DownloadAgainPill = ({ model }: DownloadAgainPillProps) => {
   );
 };
 
-const ModelUnavailableCard = ({ model, pendingModel, onPress }: Props) => {
+const ModelUnavailableCard = ({
+  model,
+  pendingModel,
+  verifying = false,
+  onPress,
+}: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const message = unavailableMessage(model);
+  const message = verifying
+    ? verifyingMessage(model)
+    : unavailableMessage(model);
 
   return (
     <Glass radius={COMPOSER_CARD_RADIUS} fallbackTint={theme.bg.chatBar}>

@@ -19,7 +19,6 @@ import ComposerToolChip from './ComposerToolChip';
 import ComposerModelBadge from './ComposerModelBadge';
 import { composerControlColors } from './composerControl';
 import { Model } from '../../database/modelRepository';
-import { useLLMStore } from '../../store/llmStore';
 import { Feedback } from '../../utils/Feedback';
 import Toast from 'react-native-toast-message';
 import { COMPOSER } from './attachments/constants';
@@ -95,7 +94,6 @@ const ChatBarActions = ({
   onWebSearchToggle,
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const verifyingModelId = useLLMStore((state) => state.verifyingModelId);
   const plusStyle = useAnimatedStyle(() => ({
     opacity: interpolate(plusOut.get(), [0, 0.75], [1, 0], Extrapolation.CLAMP),
     transform: [{ translateX: plusOut.get() * COMPOSER.plusSlide }],
@@ -184,7 +182,6 @@ const ChatBarActions = ({
           <ComposerModelBadge
             model={pendingModel ?? model}
             loading={!!pendingModel}
-            verifying={verifyingModelId === (pendingModel ?? model).id}
             onPress={onSelectModel}
             locked={modelLocked}
           />

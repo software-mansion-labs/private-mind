@@ -416,10 +416,14 @@ describe('model unavailable', () => {
 
 describe('a model removed from the phone, for example as damaged', () => {
   const removedModel = { ...downloadedModel, isDownloaded: false };
+  const { downloadModel: realDownloadModel } = useModelStore.getState();
 
   afterEach(() => {
-    useModelStore.setState({ downloadStates: {} });
     jest.restoreAllMocks();
+    useModelStore.setState({
+      downloadStates: {},
+      downloadModel: realDownloadModel,
+    });
   });
 
   it('offers Download again on the card itself, so recovery never depends on a toast a sheet can cover', async () => {
@@ -461,6 +465,31 @@ describe('a model removed from the phone, for example as damaged', () => {
       });
     });
     expect(screen.getByText('Verifying…')).toBeTruthy();
+  });
+
+  it('shows a downloaded model whose file is being verified as not ready yet, like one finishing its download', () => {
+    useModelStore.setState({
+      downloadStates: {
+        [downloadedModel.id]: {
+          status: ModelState.Downloading,
+          progress: 1,
+          verifying: true,
+        },
+      },
+    });
+    renderBar({ model: downloadedModel });
+
+    expect(screen.queryByPlaceholderText('Ask anything')).toBeNull();
+    expect(
+      screen.getByText(
+        `${downloadedModel.modelName} is being checked before it can answer`
+      )
+    ).toBeTruthy();
+    expect(screen.getByText('Verifying…')).toBeTruthy();
+    expect(
+      screen.getByTestId('model-unavailable-download-again').props
+        .accessibilityState.disabled
+    ).toBe(true);
   });
 
   it('does not offer to download a model the user added from files on the phone', () => {

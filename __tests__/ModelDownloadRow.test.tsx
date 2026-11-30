@@ -369,6 +369,15 @@ describe('download action', () => {
     );
   });
 
+  it('shows the verifying stage at 100 % with no cancel, since there is no transfer left to stop', () => {
+    withDownloadStates({
+      1: { status: ModelState.Downloading, progress: 1, verifying: true },
+    });
+    renderRow();
+    expect(screen.getByText('Verifying…')).toBeTruthy();
+    expect(screen.queryByTestId('model-download-row-cancel')).toBeNull();
+  });
+
   it('calls cancelDownload when cancel button pressed while downloading', async () => {
     const cancelDownload = jest.fn().mockResolvedValue(undefined);
     withDownloadStates(

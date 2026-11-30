@@ -16,7 +16,6 @@ import { getModelFamily } from '../../utils/modelFamily';
 import ModelFamilyTile from '../model-hub/ModelFamilyTile';
 import { composerControlSurface } from './composerControl';
 import ChevronDownIcon from '../../assets/icons/chevron-down.svg';
-import { VERIFYING_DOWNLOAD_LABEL } from '../model-hub/DownloadProgressDetails';
 
 export const BADGE_HEIGHT = 32;
 const BADGE_MAX_WIDTH = 220;
@@ -31,44 +30,30 @@ interface Props {
   onPress: () => void;
   locked?: boolean;
   loading?: boolean;
-  verifying?: boolean;
 }
-
-const badgeAccessibilityLabel = (
-  modelName: string,
-  loading: boolean,
-  locked: boolean,
-  verifying: boolean
-) => {
-  if (verifying) return `Model: ${modelName}. Verifying the model file`;
-  if (loading) return `Model: ${modelName}. Loading`;
-  if (locked) return `Model: ${modelName}`;
-  return `Model: ${modelName}. Change model`;
-};
 
 const ComposerModelBadge = ({
   model,
   onPress,
   locked = false,
   loading = false,
-  verifying = false,
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const busy = loading || verifying;
 
   return (
     <Pressable
       style={({ pressed }) => [styles.badge, pressed && pressedOpacity]}
       onPress={onPress}
-      disabled={locked || busy}
+      disabled={locked || loading}
       accessibilityRole="button"
-      accessibilityState={{ disabled: locked || busy, busy }}
-      accessibilityLabel={badgeAccessibilityLabel(
-        model.modelName,
-        loading,
-        locked,
-        verifying
-      )}
+      accessibilityState={{ disabled: locked || loading, busy: loading }}
+      accessibilityLabel={
+        loading
+          ? `Model: ${model.modelName}. Loading`
+          : locked
+            ? `Model: ${model.modelName}`
+            : `Model: ${model.modelName}. Change model`
+      }
       testID="composer-model-badge"
     >
       <ModelFamilyTile
@@ -82,9 +67,9 @@ const ComposerModelBadge = ({
         numberOfLines={1}
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
-        {verifying ? VERIFYING_DOWNLOAD_LABEL : model.modelName}
+        {model.modelName}
       </Text>
-      {busy ? (
+      {loading ? (
         <View style={styles.accessory}>
           <ActivityIndicator
             size="small"
