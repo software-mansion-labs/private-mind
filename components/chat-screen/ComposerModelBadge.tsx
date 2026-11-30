@@ -16,6 +16,7 @@ import { getModelFamily } from '../../utils/modelFamily';
 import ModelFamilyTile from '../model-hub/ModelFamilyTile';
 import { composerControlSurface } from './composerControl';
 import ChevronDownIcon from '../../assets/icons/chevron-down.svg';
+import { VERIFYING_DOWNLOAD_LABEL } from '../model-hub/DownloadProgressDetails';
 
 export const BADGE_HEIGHT = 32;
 const BADGE_MAX_WIDTH = 220;
@@ -32,8 +33,6 @@ interface Props {
   loading?: boolean;
   verifying?: boolean;
 }
-
-export const VERIFYING_MODEL_LABEL = 'Verifying…';
 
 const badgeAccessibilityLabel = (
   modelName: string,
@@ -83,7 +82,7 @@ const ComposerModelBadge = ({
         numberOfLines={1}
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
-        {verifying ? VERIFYING_MODEL_LABEL : model.modelName}
+        {verifying ? VERIFYING_DOWNLOAD_LABEL : model.modelName}
       </Text>
       {busy ? (
         <View style={styles.accessory}>

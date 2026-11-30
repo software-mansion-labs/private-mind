@@ -287,6 +287,8 @@ jest.mock('../utils/modelCompatibility', () => ({
 import ChatBar from '../components/chat-screen/ChatBar';
 import { MODEL_UPDATE_TEXT } from '../constants/model-update';
 import { useLLMStore } from '../store/llmStore';
+import { ModelState, useModelStore } from '../store/modelStore';
+import NetInfo from '@react-native-community/netinfo';
 import { useEmbeddingModelStore } from '../store/embeddingModelStore';
 import { AudioManager } from 'react-native-audio-api';
 import Toast from 'react-native-toast-message';
@@ -409,6 +411,61 @@ describe('model unavailable', () => {
     expect(screen.queryByText('Choose a model')).toBeNull();
     fireEvent.press(screen.getByTestId('model-unavailable-card'));
     expect(onSelectModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('a model removed from the phone, for example as damaged', () => {
+  const removedModel = { ...downloadedModel, isDownloaded: false };
+
+  afterEach(() => {
+    useModelStore.setState({ downloadStates: {} });
+    jest.restoreAllMocks();
+  });
+
+  it('offers Download again on the card itself, so recovery never depends on a toast a sheet can cover', async () => {
+    const onSelectModel = jest.fn();
+    jest
+      .spyOn(NetInfo, 'fetch')
+      .mockResolvedValue({ isConnected: true, type: 'wifi' } as never);
+    const downloadModel = jest
+      .spyOn(useModelStore.getState(), 'downloadModel')
+      .mockResolvedValue();
+    renderBar({ model: removedModel, onSelectModel });
+
+    fireEvent.press(screen.getByTestId('model-unavailable-download-again'));
+
+    await waitFor(() =>
+      expect(downloadModel).toHaveBeenCalledWith(removedModel)
+    );
+    expect(onSelectModel).not.toHaveBeenCalled();
+  });
+
+  it('shows how far the download got, then that the file is being verified', () => {
+    useModelStore.setState({
+      downloadStates: {
+        [removedModel.id]: { status: ModelState.Downloading, progress: 0.42 },
+      },
+    });
+    renderBar({ model: removedModel });
+    expect(screen.getByText('Downloading 42%')).toBeTruthy();
+
+    act(() => {
+      useModelStore.setState({
+        downloadStates: {
+          [removedModel.id]: {
+            status: ModelState.Downloading,
+            progress: 1,
+            verifying: true,
+          },
+        },
+      });
+    });
+    expect(screen.getByText('Verifying…')).toBeTruthy();
+  });
+
+  it('does not offer to download a model the user added from files on the phone', () => {
+    renderBar({ model: { ...removedModel, source: 'local' as never } });
+    expect(screen.queryByTestId('model-unavailable-download-again')).toBeNull();
   });
 });
 

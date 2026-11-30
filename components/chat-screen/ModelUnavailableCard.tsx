@@ -19,6 +19,17 @@ import { Glass } from '../Glass';
 import { COMPOSER, COMPOSER_CARD_RADIUS } from './attachments/constants';
 import { BADGE_HEIGHT, LOADER_SCALE } from './ComposerModelBadge';
 import ChooseModelPill from './ChooseModelPill';
+import { useModelDownload } from '../../hooks/useModelDownload';
+import { ModelState } from '../../store/modelStore';
+import { VERIFYING_DOWNLOAD_LABEL } from '../model-hub/DownloadProgressDetails';
+
+export const DOWNLOAD_AGAIN_LABEL = 'Download again';
+
+const downloadingLabel = (progress: number) =>
+  `Downloading ${Math.round(progress * 100)}%`;
+
+const canDownloadAgain = (model?: Model): model is Model =>
+  !!model && model.source !== 'local';
 
 const unavailableMessage = (model?: Model) =>
   `${model?.modelName ?? "This chat's model"} isn't on this device anymore`;
@@ -28,6 +39,54 @@ interface Props {
   pendingModel?: Model;
   onPress: () => void;
 }
+
+interface DownloadAgainPillProps {
+  model: Model;
+}
+
+const DownloadAgainPill = ({ model }: DownloadAgainPillProps) => {
+  const { styles, theme } = useThemedStyles(createStyles);
+  const { status, progress, verifying, startDownload } =
+    useModelDownload(model);
+  const downloading = status === ModelState.Downloading;
+
+  const label = () => {
+    if (verifying) return VERIFYING_DOWNLOAD_LABEL;
+    if (downloading) return downloadingLabel(progress);
+    return DOWNLOAD_AGAIN_LABEL;
+  };
+
+  const handleDownloadAgain = () => {
+    startDownload();
+  };
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.downloadPill, pressed && pressedOpacity]}
+      onPress={handleDownloadAgain}
+      disabled={downloading}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: downloading, busy: downloading }}
+      accessibilityLabel={`${label()}: ${model.modelName}`}
+      testID="model-unavailable-download-again"
+    >
+      <Text
+        style={styles.pillLabel}
+        numberOfLines={1}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
+        {label()}
+      </Text>
+      {downloading && (
+        <ActivityIndicator
+          size="small"
+          color={theme.text.onChatBar}
+          style={styles.loader}
+        />
+      )}
+    </Pressable>
+  );
+};
 
 const ModelUnavailableCard = ({ model, pendingModel, onPress }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
@@ -71,7 +130,10 @@ const ModelUnavailableCard = ({ model, pendingModel, onPress }: Props) => {
             />
           </View>
         ) : (
-          <ChooseModelPill />
+          <View style={styles.actions}>
+            <ChooseModelPill />
+            {canDownloadAgain(model) && <DownloadAgainPill model={model} />}
+          </View>
         )}
       </Pressable>
     </Glass>
@@ -90,6 +152,11 @@ const createStyles = (theme: Theme) =>
       ...textStyles.bodySecondaryRegular,
       color: theme.text.onChatBarMuted,
     },
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: space.two,
+    },
     pill: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -99,6 +166,17 @@ const createStyles = (theme: Theme) =>
       gap: space.one + space.half,
       paddingLeft: space.one + space.half,
       paddingRight: space.twoHalf,
+      borderRadius: radius.full,
+      ...composerControlSurface(theme),
+    },
+    downloadPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      flexShrink: 1,
+      minHeight: BADGE_HEIGHT,
+      gap: space.one + space.half,
+      paddingHorizontal: space.twoHalf,
       borderRadius: radius.full,
       ...composerControlSurface(theme),
     },
