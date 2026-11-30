@@ -18,6 +18,7 @@ import type { LLMMessage as ExecutorchMessage } from '../types/llmMessage';
 import { scheduleOnRN } from 'react-native-worklets';
 import { decodeImageRgba } from '../modules/image-pixels';
 import { toLocalPath } from './localPath';
+import { refuseOnUnsupportedCpu } from './cpuSupport';
 
 export interface LLMEngineSources {
   modelSource: string;
@@ -213,6 +214,7 @@ export class LLMEngine {
     sources: LLMEngineSources,
     onToken: (token: string) => void
   ): Promise<LLMEngine> {
+    await refuseOnUnsupportedCpu();
     const tokenizerConfigJson = JSON.parse(
       await new File(sources.tokenizerConfigSource).text()
     ) as TokenizerConfigJson;
@@ -257,7 +259,10 @@ export class LLMEngine {
     this.templateFlags = { ...flags };
   }
 
-  async generate(messages: ExecutorchMessage[]): Promise<string> {
+  async generate(
+    messages: ExecutorchMessage[],
+    { maxNewTokens }: { maxNewTokens?: number } = {}
+  ): Promise<string> {
     this.generatedTokens = 0;
     this.promptTokens = 0;
     this.stalled = false;
@@ -278,7 +283,9 @@ export class LLMEngine {
         this.runner,
         prompt,
         {
-          config: this.sampling,
+          config: maxNewTokens
+            ? { ...this.sampling, maxNewTokens }
+            : this.sampling,
           stopTokens: this.stopTokens,
           stall: this.stall,
           onToken: countToken,

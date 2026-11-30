@@ -8,6 +8,7 @@ import {
 import { truncateToTokenBudget } from './textChunking';
 import { preferDownloadedCopy } from './downloadedCopy';
 import { toLocalPath } from './localPath';
+import { refuseOnUnsupportedCpu } from './cpuSupport';
 
 interface LFMEmbeddingsParams {
   modelSource: ResourceSource;
@@ -55,6 +56,7 @@ export class LFMEmbeddings implements Embeddings {
 
   async load(): Promise<this> {
     if (!this.embedder) {
+      await refuseOnUnsupportedCpu();
       const [modelPath, tokenizerPath] = await this.localFiles();
       this.embedder = await createTextEmbedder({
         modelPath: toLocalPath(modelPath),
@@ -62,6 +64,10 @@ export class LFMEmbeddings implements Embeddings {
       });
     }
     return this;
+  }
+
+  isLoaded(): boolean {
+    return this.embedder !== null;
   }
 
   async unload(): Promise<void> {

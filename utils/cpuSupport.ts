@@ -1,5 +1,6 @@
 import { readFile } from '@dr.pogodin/react-native-fs';
 import { Platform } from 'react-native';
+import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 
 // TEMPORARY FIX (#437 A2): react-native-executorch 0.10.4 ships a libexecutorch.so
 // with LSE atomics that crash ARMv8.0 CPUs (SIGILL). Remove this whole check once
@@ -29,4 +30,19 @@ export const cpuLacksLseAtomics = (): Promise<boolean> => {
     () => false
   );
   return lacksLseAtomics;
+};
+
+export class UnsupportedCpuError extends Error {
+  constructor() {
+    super(UNSUPPORTED_CPU_REFUSAL);
+    this.name = 'UnsupportedCpuError';
+  }
+}
+
+export const isUnsupportedCpuError = (
+  error: unknown
+): error is UnsupportedCpuError => error instanceof UnsupportedCpuError;
+
+export const refuseOnUnsupportedCpu = async (): Promise<void> => {
+  if (await cpuLacksLseAtomics()) throw new UnsupportedCpuError();
 };

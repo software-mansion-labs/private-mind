@@ -18,6 +18,11 @@ import { useWebSearchStore } from '../store/webSearchStore';
 import { OPENING_WELCOMES } from '../constants/opening-greetings';
 import { existingFiles } from '../__mocks__/expo-file-system';
 import { announceModelFilesReplaced } from '../utils/modelFilesReplaced';
+import {
+  forgetModelContextCapacities,
+  rememberModelContextCapacity,
+} from '../utils/modelContextCapacity';
+import { GROUNDED_ANSWER_TOKEN_LIMIT } from '../constants/context-window';
 
 const memoryProbe = { samples: [] as number[], available: false };
 jest.mock('../modules/memory-probe', () => ({
@@ -877,6 +882,293 @@ describe('sendChatMessage', () => {
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       'Liście zmieniają kolor jesienią.'
     );
+  });
+
+  describe('a close tag LFM 3 writes after its answer, with thinking off', () => {
+    const lfm3 = {
+      ...baseModel,
+      modelName: 'LFM 3 - 1.7B',
+      family: 'LFM 3',
+      thinking: true,
+    };
+    const answer = 'The capital of Australia is Canberra.';
+    const reasoning =
+      'Okay, the user wants the capital of Australia. I should answer briefly.';
+
+    const ask = () =>
+      useLLMStore
+        .getState()
+        .sendChatMessage('What is the capital of Australia?', 1, noSources, {
+          ...settings,
+          thinkingEnabled: false,
+        });
+
+    const shownAnswer = () =>
+      useLLMStore.getState().activeChatMessages.at(-1)?.content;
+
+    const storedAnswer = () =>
+      mockPersistMessage.mock.calls
+        .map(([, message]) => message as Message)
+        .findLast((message) => message.role === 'assistant')?.content;
+
+    beforeEach(() => {
+      useLLMStore.setState({
+        model: lfm3,
+        activeChatId: 1,
+        activeChatMessages: [],
+      });
+    });
+
+    it('stops the generation once the text after it repeats the answer, and keeps only the answer', async () => {
+      let interruptsOnceRepeated = -1;
+      let seenWhileStreaming: string | undefined;
+      mockInstance.generate.mockImplementationOnce(async () => {
+        capturedTokenCallback!(answer);
+        await flushFrame();
+        capturedTokenCallback!(
+          '</think>The capital of Australia is Canberra. Yes, the capital of Australia'
+        );
+        capturedTokenCallback!(' is');
+        expect(mockInstance.interrupt).not.toHaveBeenCalled();
+        capturedTokenCallback!(' Canberra.');
+        interruptsOnceRepeated = mockInstance.interrupt.mock.calls.length;
+        capturedTokenCallback!(' It is home to Parliament House.');
+        await flushFrame();
+        seenWhileStreaming = shownAnswer();
+        return `${answer}</think>The capital of Australia is Canberra. Yes, the capital of Australia is Canberra. It is home to Parliament House.`;
+      });
+
+      await ask();
+
+      expect(interruptsOnceRepeated).toBe(1);
+      expect(mockInstance.interrupt).toHaveBeenCalledTimes(1);
+      expect(seenWhileStreaming).toBe(answer);
+      expect(shownAnswer()).toBe(answer);
+      expect(storedAnswer()).toBe(answer);
+    });
+
+    it('keeps both parts, like any stray tag, when the text before it was reasoning', async () => {
+      let seenWhileStreaming: string | undefined;
+      mockInstance.generate.mockImplementationOnce(async () => {
+        capturedTokenCallback!(reasoning);
+        await flushFrame();
+        capturedTokenCallback!(`</think>${answer}`);
+        await flushFrame();
+        seenWhileStreaming = shownAnswer();
+        return `${reasoning}</think>${answer}`;
+      });
+
+      await ask();
+
+      expect(seenWhileStreaming).toBe(reasoning);
+      expect(mockInstance.interrupt).not.toHaveBeenCalled();
+      expect(shownAnswer()).toBe(`${reasoning}${answer}`);
+      expect(storedAnswer()).toBe(`${reasoning}${answer}`);
+    });
+
+    it('streams the next turn in full after a turn that ended at the tag', async () => {
+      let seenInNextTurn: string | undefined;
+      mockInstance.generate
+        .mockImplementationOnce(async () => {
+          capturedTokenCallback!(answer);
+          capturedTokenCallback!(`</think>${answer}`);
+          return `${answer}</think>${answer}`;
+        })
+        .mockImplementation(async () => {
+          if (!useLLMStore.getState().isGenerating) return '';
+          capturedTokenCallback!('Sydney is the largest city.');
+          await flushFrame();
+          seenInNextTurn = shownAnswer();
+          return 'Sydney is the largest city.';
+        });
+
+      await ask();
+      await ask();
+
+      expect(seenInNextTurn).toBe('Sydney is the largest city.');
+    });
+
+    it('never shows a tag split across tokens, and still ends the answer at it', async () => {
+      const seenWhileStreaming: (string | undefined)[] = [];
+      mockInstance.generate.mockImplementationOnce(async () => {
+        capturedTokenCallback!('Canberra.</th');
+        await flushFrame();
+        seenWhileStreaming.push(shownAnswer());
+        capturedTokenCallback!('ink>Canberra.');
+        await flushFrame();
+        seenWhileStreaming.push(shownAnswer());
+        return 'Canberra.</think>Canberra.';
+      });
+
+      await ask();
+
+      expect(seenWhileStreaming).toEqual(['Canberra.', 'Canberra.']);
+      expect(storedAnswer()).toBe('Canberra.');
+    });
+
+    it('does not let a frame left over from the answer stop the retry that follows it', async () => {
+      (prepareMessagesForLLM as jest.Mock).mockReturnValueOnce([
+        { role: 'system', content: 'You are helpful.' },
+        {
+          role: 'user',
+          content:
+            'Kurs bitcoina wynosi dziś 98 000 USD. Kurs ethereum wynosi dziś 3 200 USD.\n\nporównaj kurs bitcoina i ethereum',
+        },
+      ]);
+      const head = 'Bitcoin kosztuje obecnie około 98 000 USD.';
+      const pendingFrames: FrameRequestCallback[] = [];
+      const frames = jest
+        .spyOn(global, 'requestAnimationFrame')
+        .mockImplementation((frame) => pendingFrames.push(frame));
+      let interruptsDuringRetry = -1;
+      mockInstance.generate
+        .mockImplementationOnce(async () => {
+          capturedTokenCallback!(head);
+          capturedTokenCallback!(`</think>${head}`);
+          return `${head}</think>${head}`;
+        })
+        .mockImplementationOnce(async () => {
+          const before = mockInstance.interrupt.mock.calls.length;
+          pendingFrames.splice(0).forEach((frame) => frame(0));
+          interruptsDuringRetry =
+            mockInstance.interrupt.mock.calls.length - before;
+          return 'Bitcoin kosztuje około 98 000 USD, a ethereum około 3 200 USD.';
+        })
+        .mockResolvedValue('');
+      const withSubQueries = async () => ({
+        ...(await noSources()),
+        webSubQueries: ['kurs bitcoin', 'kurs ethereum'],
+      });
+
+      try {
+        await useLLMStore
+          .getState()
+          .sendChatMessage(
+            'porównaj kurs bitcoina i ethereum',
+            1,
+            withSubQueries,
+            { ...settings, thinkingEnabled: false }
+          );
+      } finally {
+        frames.mockRestore();
+      }
+
+      expect(interruptsDuringRetry).toBe(0);
+    });
+  });
+
+  describe('a think block LFM 3 writes on its own, with thinking off', () => {
+    const lfm3 = {
+      ...baseModel,
+      modelName: 'LFM 3 - 1.7B',
+      family: 'LFM 3',
+      thinking: true,
+    };
+    const plan =
+      'The user wants to learn about quantum computing. I will cover qubits, then applications.';
+    const answer =
+      'Quantum computing uses qubits, which can hold a superposition of states.';
+
+    const ask = (thinkingEnabled: boolean) =>
+      useLLMStore
+        .getState()
+        .sendChatMessage(
+          'Teach me about quantum computing and its potential applications.',
+          1,
+          noSources,
+          { ...settings, thinkingEnabled }
+        );
+
+    const shownAnswer = () =>
+      useLLMStore.getState().activeChatMessages.at(-1)?.content;
+
+    const storedAnswer = () =>
+      mockPersistMessage.mock.calls
+        .map(([, message]) => message as Message)
+        .findLast((message) => message.role === 'assistant')?.content;
+
+    const streamChunks = (chunks: string[], seen: (string | undefined)[]) =>
+      mockInstance.generate.mockImplementationOnce(async () => {
+        for (const chunk of chunks) {
+          capturedTokenCallback!(chunk);
+          await flushFrame();
+          seen.push(shownAnswer());
+        }
+        return chunks.join('');
+      });
+
+    beforeEach(() => {
+      useLLMStore.setState({
+        model: lfm3,
+        activeChatId: 1,
+        activeChatMessages: [],
+      });
+    });
+
+    it('shows and stores only the answer after the block it closed', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks(['<think>', plan, '</think>', '\n\n', answer], seen);
+
+      await ask(false);
+
+      expect(seen.filter((text) => text?.includes('think'))).toEqual([]);
+      expect(seen.filter((text) => text?.includes('qubits, then'))).toEqual([]);
+      expect(shownAnswer()).toBe(answer);
+      expect(storedAnswer()).toBe(answer);
+    });
+
+    it('holds a block it never closed while it streams, then shows it as the answer', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks(['<think>', '\n\n', answer], seen);
+
+      await ask(false);
+
+      expect(seen).toEqual(['', '', '']);
+      expect(shownAnswer()).toBe(answer);
+      expect(storedAnswer()).toBe(answer);
+    });
+
+    it('never shows a tag or the plan when the tags are split across tokens', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks(['<thi', `nk>${plan}</th`, 'ink>', answer], seen);
+
+      await ask(false);
+
+      expect(seen).toEqual(['', '', '', answer]);
+      expect(storedAnswer()).toBe(answer);
+    });
+
+    it('drops the bubble when the block it never closed only loops', async () => {
+      const looped = '<think>cząstek cząstek cząstek cząstek cząstek';
+      mockInstance.generate.mockImplementationOnce(async () => {
+        capturedTokenCallback!(looped);
+        await flushFrame();
+        return looped;
+      });
+
+      await ask(false);
+
+      expect(
+        useLLMStore.getState().activeChatMessages.map((m) => m.role)
+      ).toEqual(['user']);
+      expect(useLLMStore.getState().generationError?.message).toBe(
+        'Failed to generate a response.'
+      );
+    });
+
+    it('keeps the reasoning in its block when thinking is on', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks([plan, '</think>', answer], seen);
+
+      await ask(true);
+
+      expect(seen).toEqual([
+        `<think>${plan}`,
+        `<think>${plan}</think>`,
+        `<think>${plan}</think>${answer}`,
+      ]);
+      expect(storedAnswer()).toBe(`<think>${plan}</think>${answer}`);
+    });
   });
 
   it('runs a nudge retry of a suffix-thinking model with /no_think', async () => {
@@ -3413,6 +3705,20 @@ describe('a model picked just before sending must be the one that answers', () =
     expect(assistantWrites.at(-1)![1].modelName).toBe('Second LLM');
   });
 
+  it('builds the sources for the newly selected model, not the previous one', async () => {
+    const buildSources = jest.fn(noSources);
+    useLLMStore.getState().loadModel(otherModel);
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('ping', 1, buildSources, settings);
+
+    expect(buildSources).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ modelName: 'Second LLM' })
+    );
+  });
+
   it('leaves the store on the newly selected model after the turn', async () => {
     useLLMStore.getState().loadModel(otherModel);
 
@@ -3421,6 +3727,54 @@ describe('a model picked just before sending must be the one that answers', () =
       .sendChatMessage('ping', 1, noSources, settings);
 
     expect(useLLMStore.getState().model?.modelName).toBe('Second LLM');
+  });
+});
+
+describe('the context size a turn was planned with', () => {
+  const settings = { systemPrompt: 'be helpful' };
+  const STANDARD_WINDOW_TOKENS = 2048;
+
+  beforeEach(async () => {
+    await loadModel();
+    rememberModelContextCapacity(baseModel.id, 8192);
+    mockPersistMessage.mockResolvedValue(42);
+    useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+  });
+
+  afterEach(() => {
+    forgetModelContextCapacities();
+    useSettingsStore.setState({ conversationMemory: 'auto' });
+  });
+
+  const answerLimitOf = (call: number): number | undefined =>
+    (mockInstance.generate.mock.calls[call]?.[1] as { maxNewTokens?: number })
+      ?.maxNewTokens;
+
+  it('sizes the answer by the level the turn was planned with, not one picked mid-turn', async () => {
+    mockInstance.generate.mockResolvedValue('The answer is 42.');
+    const plannedOnAuto = async () => {
+      useSettingsStore.setState({ conversationMemory: 'low' });
+      return { ...(await noSources()), conversationMemory: 'auto' as const };
+    };
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('ping', 1, plannedOnAuto, settings);
+
+    expect(answerLimitOf(0)).toBeGreaterThan(STANDARD_WINDOW_TOKENS);
+  });
+
+  it('does not cap a continuation of an answer without sources at the grounded limit', async () => {
+    mockInstance.generate
+      .mockResolvedValueOnce('Oto co warto zabrać:')
+      .mockResolvedValueOnce('- Paszport\n- Bilet lotniczy')
+      .mockResolvedValue('');
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('co zabrać do samolotu?', 1, noSources, settings);
+
+    expect(answerLimitOf(1)).toBeGreaterThan(GROUNDED_ANSWER_TOKEN_LIMIT);
   });
 });
 

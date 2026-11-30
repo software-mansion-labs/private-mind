@@ -1,34 +1,23 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
-import SettingsScreen from '../app/(drawer)/settings';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import SettingsScreen from '../app/(modals)/settings/index';
 import { hasReadAloudRam } from '../utils/readAloudSupport';
 
-jest.mock('../context/ThemeContext', () => ({
-  useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
-}));
-
-jest.mock('react-native-gesture-handler', () => {
-  const { Pressable, ScrollView } = require('react-native');
-  return { Pressable, ScrollView };
-});
+const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn() },
-  useRouter: () => ({ push: jest.fn() }),
+  router: { dismissTo: jest.fn() },
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 
-jest.mock('expo-router/react-navigation', () => ({
-  useHeaderHeight: () => 0,
-}));
-
-jest.mock('../hooks/useDefaultHeader', () => ({
-  __esModule: true,
-  default: jest.fn(),
-}));
-
-jest.mock('../hooks/useConfirm', () => ({
-  useConfirm: () => ({ confirm: jest.fn(), ConfirmElement: null }),
-}));
+jest.mock('../components/GlassScreenHeader', () => {
+  const { Text } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ title }: { title: string }) => <Text>{title}</Text>,
+    useGlassScreenHeaderHeight: () => 0,
+  };
+});
 
 jest.mock('../hooks/useImportChat', () => ({
   useImportChat: () => jest.fn(),
@@ -38,27 +27,13 @@ jest.mock('../context/VectorStoreContext', () => ({
   useVectorStore: () => ({ vectorStore: null }),
 }));
 
-jest.mock('../components/chat-screen/GlassScrollEdge', () => ({
-  GlassScrollEdge: () => null,
-}));
+jest.mock('react-native-gesture-handler', () => {
+  const { Pressable, ScrollView } = require('react-native');
+  return { Pressable, ScrollView };
+});
 
-jest.mock('../store/chatStore', () => ({
-  useChatStore: (select: (state: unknown) => unknown) =>
-    select({ deleteAllChats: jest.fn() }),
-}));
-
-jest.mock('../store/llmStore', () => ({
-  useLLMStore: { getState: jest.fn() },
-}));
-
-jest.mock('../store/settingsStore', () => ({
-  useSettingsStore: (select: (state: unknown) => unknown) =>
-    select({
-      showPerformanceMetrics: false,
-      setShowPerformanceMetrics: jest.fn(),
-      themePreference: 'system',
-      setThemePreference: jest.fn(),
-    }),
+jest.mock('../context/ThemeContext', () => ({
+  useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
 }));
 
 jest.mock('../utils/readAloudSupport', () => ({
@@ -77,6 +52,12 @@ describe('the Voice entry in Settings', () => {
     render(<SettingsScreen />);
     expect(screen.getAllByText('Voice')).toHaveLength(1);
     expect(screen.getByText('Audio')).toBeTruthy();
+  });
+
+  it('opens the Voice page inside the settings sheet', () => {
+    render(<SettingsScreen />);
+    fireEvent.press(screen.getByText('Voice'));
+    expect(mockPush).toHaveBeenCalledWith('/settings/read-aloud-settings');
   });
 
   it('is hidden on a phone without enough memory', () => {

@@ -6,12 +6,15 @@ import type { Model } from '../database/modelRepository';
 import type { MessagesHandle } from '../components/chat-screen/Messages';
 import type { RetrievalStats } from '../database/chatRepository';
 import { buildMessageSources } from '../utils/messageSources';
+import * as turnWindowPlanner from '../utils/planTurnWindow';
 import { runWebSearch } from '../utils/web/runWebSearch';
 import Toast from 'react-native-toast-message';
 import type { OPSQLiteVectorStore } from '@react-native-rag/op-sqlite';
 import type { Attachment } from '../hooks/useAttachment';
 import { WEB_SKIP_COPY } from '../constants/web-copy';
 import { useCpuSupportStore } from '../store/cpuSupportStore';
+import { useSettingsStore } from '../store/settingsStore';
+import * as conversationRecall from '../utils/recall/recallEmbeddings';
 
 const mockStopReadAloud = jest.fn();
 jest.mock('../store/readAloudStore', () => ({
@@ -627,12 +630,12 @@ describe('what a turn paid for its sources', () => {
     ]);
   });
 
-  it('reports nothing for a turn with no documents and no search', async () => {
+  it('reports only the planned window for a turn with no documents and no search', async () => {
     await useSendWith({})('hello');
 
     const built = await capturedBuildSources()();
 
-    expect(built.retrievalStats).toEqual({});
+    expect(Object.keys(built.retrievalStats ?? {})).toEqual(['window']);
   });
 });
 
@@ -717,6 +720,90 @@ describe('web search in a chat that has a document', () => {
     );
   });
 
+  it('tells web search and the prompt that the turn answers from the document when retrieval found passages', async () => {
+    (buildMessageSources as jest.Mock).mockResolvedValueOnce({
+      context: ['report chunk'],
+      sourceDocuments: [{ name: 'report.pdf', documentId: 5 }],
+      preferredSourceDocuments: [],
+    });
+    await useDocumentChatSend()('what is the weather in Kraków');
+
+    const built = (await lastBuildSources()()) as {
+      answersFromDocument: boolean;
+    };
+
+    expect(runWebSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ answersFromDocument: true })
+    );
+    expect(built.answersFromDocument).toBe(true);
+  });
+
+  it('treats the turn as a web turn when the document had nothing for the question', async () => {
+    await useDocumentChatSend()('what is the weather in Kraków');
+
+    const built = (await lastBuildSources()()) as {
+      answersFromDocument: boolean;
+    };
+
+    expect(runWebSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ answersFromDocument: false })
+    );
+    expect(built.answersFromDocument).toBe(false);
+  });
+
+  it('hands the window planned for this turn to its sources and its prompt', async () => {
+    const planned = jest
+      .spyOn(turnWindowPlanner, 'planTurnWindow')
+      .mockResolvedValue({
+        memory: 'auto',
+        stats: { tokens: 8192, reason: 'whole-document' },
+        ceilingTokens: 8192,
+        passesWholeDocument: true,
+      });
+    await useDocumentChatSend()('summarise this', undefined, [
+      { type: 'document', sourceId: 5, name: 'report.pdf' } as Attachment,
+    ]);
+
+    const built = (await lastBuildSources()()) as {
+      ceilingTokens?: number;
+      retrievalStats: RetrievalStats;
+    };
+    planned.mockRestore();
+
+    expect(buildMessageSources).toHaveBeenLastCalledWith(
+      expect.objectContaining({ passWholeDocument: true })
+    );
+    expect(built.ceilingTokens).toBe(8192);
+    expect(built.retrievalStats.window).toEqual({
+      tokens: 8192,
+      reason: 'whole-document',
+    });
+  });
+
+  it('plans the window for the model that answers, at the size chosen when the message was sent', async () => {
+    const planned = jest.spyOn(turnWindowPlanner, 'planTurnWindow');
+    useSettingsStore.setState({ conversationMemory: 'high' });
+    await useDocumentChatSend()('summarise this', undefined, [
+      { type: 'document', sourceId: 5, name: 'report.pdf' } as Attachment,
+    ]);
+    useSettingsStore.setState({ conversationMemory: 'low' });
+    const readyModel = { id: 2, modelName: 'Second LLM' } as Model;
+
+    expect(planned).not.toHaveBeenCalled();
+    const buildSources = lastBuildSources() as (
+      signal?: AbortSignal,
+      readyModel?: Model
+    ) => Promise<{ conversationMemory?: string }>;
+    const built = await buildSources(undefined, readyModel);
+
+    expect(planned).toHaveBeenCalledWith(
+      expect.objectContaining({ model: readyModel, memory: 'high' })
+    );
+    expect(built.conversationMemory).toBe('high');
+    planned.mockRestore();
+    useSettingsStore.setState({ conversationMemory: 'auto' });
+  });
+
   it('keeps the web out of the message the document is attached to', async () => {
     await useDocumentChatSend()('summarise this', undefined, [
       { type: 'document', sourceId: 5, name: 'report.pdf' } as Attachment,
@@ -728,6 +815,66 @@ describe('web search in a chat that has a document', () => {
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({ text1: WEB_SKIP_COPY.documents })
     );
+  });
+});
+
+describe('embedding the conversation for recall', () => {
+  const turn = (id: number, content: string) => ({
+    id,
+    chatId: 1,
+    role: id % 2 === 0 ? ('assistant' as const) : ('user' as const),
+    content,
+    timestamp: id,
+  });
+  const useSendWithHistory = (messageHistory: ReturnType<typeof turn>[]) =>
+    useSendChatMessage({
+      chatId: 1,
+      model: { id: 1, modelName: 'Test LLM' } as Model,
+      messageHistory,
+      chatSettings: { systemPrompt: '', thinkingEnabled: false },
+      enabledSources: [5],
+      vectorStore: {} as OPSQLiteVectorStore,
+      embeddings: null,
+      messagesRef,
+      db: {} as SQLiteDatabase,
+      isGenerating: false,
+      isModelLoading: false,
+      isSwitching: false,
+      waitForModelSwitch: noSwitchInFlight,
+    });
+  const buildLastSources = () => {
+    const calls = mockedState().sendChatMessage.mock.calls;
+    return (calls[calls.length - 1][2] as () => Promise<unknown>)();
+  };
+
+  let embedded: jest.SpyInstance;
+  beforeEach(() => {
+    embedded = jest
+      .spyOn(conversationRecall, 'embedConversationForRecall')
+      .mockResolvedValue(null);
+  });
+  afterEach(() => embedded.mockRestore());
+
+  it('embeds nothing in a short chat that fits the window', async () => {
+    await useSendWithHistory([turn(1, 'hello'), turn(2, 'hi there')])('and?');
+    await buildLastSources();
+
+    expect(embedded).not.toHaveBeenCalled();
+  });
+
+  it('embeds only the older messages of a long chat, not the recent turns that are kept', async () => {
+    const history = Array.from({ length: 200 }, (_, index) =>
+      turn(index + 1, `message ${index + 1} ${'about the harbour '.repeat(10)}`)
+    );
+    await useSendWithHistory(history)('what did I say about the harbour?');
+    await buildLastSources();
+
+    const { messages } = embedded.mock.calls[0]![0] as {
+      messages: { id: number }[];
+    };
+    expect(messages.length).toBeGreaterThan(0);
+    expect(messages.length).toBeLessThan(history.length);
+    expect(messages.map((message) => message.id)).not.toContain(200);
   });
 });
 

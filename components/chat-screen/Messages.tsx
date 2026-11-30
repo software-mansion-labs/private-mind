@@ -81,6 +81,7 @@ import {
 import { useSendKeyboardFreeze } from './useSendKeyboardFreeze';
 import {
   blankLeftBehind,
+  distanceFromAnswerEnd,
   floorIsOffscreen,
   floorIsOutgrown,
   lastTurnRows,
@@ -213,6 +214,7 @@ const LongPressableMessage = memo(
 );
 
 const SENT_TURN_ROWS_TIMEOUT_MS = 3000;
+const AT_BOTTOM_THRESHOLD_PX = 100;
 const OPENED_CHAT_FOLLOWS_END_MS = 2500;
 const MESSAGE_WINDOW_INITIAL = 40;
 const MESSAGE_WINDOW_STEP = 40;
@@ -249,6 +251,17 @@ const Messages = ({
   const isAtBottomRef = useRef(true);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const pinLandingUntil = useRef(0);
+  const pinFloorRef = useRef(0);
+  const lastAssistantHeight = useRef(0);
+  const isNearAnswerEnd = useCallback(
+    (distanceFromContentEnd: number) =>
+      distanceFromAnswerEnd({
+        distanceFromContentEnd,
+        floor: pinFloorRef.current,
+        rowHeight: lastAssistantHeight.current,
+      }) < AT_BOTTOM_THRESHOLD_PX,
+    []
+  );
   const updateScrollButton = useCallback((atBottom: boolean) => {
     const pinLanding =
       pendingPinRef.current || Date.now() < pinLandingUntil.current;
@@ -281,23 +294,6 @@ const Messages = ({
 
   const opacity = useSharedValue(0);
   const revealTranslateY = useSharedValue(revealFromTop ? -28 : 0);
-  const [revealed, setRevealed] = useState(false);
-  const revealSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const settleReveal = useCallback((afterMs: number) => {
-    if (revealSettleTimer.current) clearTimeout(revealSettleTimer.current);
-    revealSettleTimer.current = setTimeout(() => setRevealed(true), afterMs);
-  }, []);
-  const unsettleReveal = useCallback(() => {
-    if (revealSettleTimer.current) clearTimeout(revealSettleTimer.current);
-    revealSettleTimer.current = null;
-    setRevealed(false);
-  }, []);
-  useEffect(
-    () => () => {
-      if (revealSettleTimer.current) clearTimeout(revealSettleTimer.current);
-    },
-    []
-  );
   const hasScrolledToEnd = useRef(false);
   const contentHeight = useRef(0);
   const initialScrollSettlingUntil = useRef(0);
@@ -330,7 +326,6 @@ const Messages = ({
       snapToEnd();
       opacity.set(withTiming(1, { duration }));
       revealTranslateY.set(withTiming(0, { duration }));
-      settleReveal(duration);
     };
 
     let settledHeight = -1;
@@ -349,13 +344,7 @@ const Messages = ({
     });
 
     schedule(500, () => reveal(350));
-  }, [
-    clearInitialScrollTimers,
-    opacity,
-    revealTranslateY,
-    settleReveal,
-    snapToEnd,
-  ]);
+  }, [clearInitialScrollTimers, opacity, revealTranslateY, snapToEnd]);
 
   const latestBranchMarkerByMessageId = useMemo(() => {
     const byMessageId = new Map<number, ChatBranchMarker>();
@@ -433,7 +422,6 @@ const Messages = ({
     ) {
       hasScrolledToEnd.current = false;
       opacity.set(0);
-      unsettleReveal();
       pinActive.current = false;
       pinFollowsLayout.current = false;
       pinScrollPendingRef.current = false;
@@ -449,7 +437,7 @@ const Messages = ({
     if (historyCameBackUnrevealed) {
       scheduleInitialScrollToEnd();
     }
-  }, [chatHistory.length, opacity, scheduleInitialScrollToEnd, unsettleReveal]);
+  }, [chatHistory.length, opacity, scheduleInitialScrollToEnd]);
 
   useEffect(() => {
     if (chatHistory.length === 0) return;
@@ -460,26 +448,23 @@ const Messages = ({
       }
       opacity.set(withTiming(1, { duration: 350 }));
       revealTranslateY.set(withTiming(0, { duration: 350 }));
-      settleReveal(350);
     }, REVEAL_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, [chatHistory.length, opacity, revealTranslateY, settleReveal, snapToEnd]);
+  }, [chatHistory.length, opacity, revealTranslateY, snapToEnd]);
 
   useEffect(() => {
     if (chatHistory.length > 0) return;
     const timer = setTimeout(() => {
       opacity.set(withTiming(1, { duration: 350 }));
       revealTranslateY.set(withTiming(0, { duration: 350 }));
-      settleReveal(350);
     }, REVEAL_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, [chatHistory.length, opacity, revealTranslateY, settleReveal]);
+  }, [chatHistory.length, opacity, revealTranslateY]);
 
   useLayoutEffect(() => clearInitialScrollTimers, [clearInitialScrollTimers]);
 
   const containerHeight = useRef(0);
   const lastUserHeight = useRef(0);
-  const lastAssistantHeight = useRef(0);
   const lastUserMeasurementKey = useRef<string | null>(null);
   const lastAssistantMeasurementKey = useRef<string | null>(null);
 
@@ -655,7 +640,6 @@ const Messages = ({
         }) - floorTrim
       )
     : 0;
-  const pinFloorRef = useRef(0);
   pinFloorRef.current = pinFloor;
   const [awaitedTurnAfterLength, setAwaitedTurnAfterLength] = useState<
     number | null
@@ -824,6 +808,9 @@ const Messages = ({
         isGenerating,
         floorStillReserved: floorHoldsList,
         atBottom: isAtBottomRef.current,
+        chatStillOpening:
+          !hasScrolledToEnd.current ||
+          Date.now() < initialScrollSettlingUntil.current,
       })
     ) {
       return;
@@ -878,7 +865,6 @@ const Messages = ({
           hasScrolledToEnd.current = true;
           opacity.set(1);
           revealTranslateY.set(0);
-          settleReveal(0);
         }
         if (!isAtBottomRef.current) {
           isAtBottomRef.current = true;
@@ -955,7 +941,6 @@ const Messages = ({
       releaseSendFreeze,
       revealOnDeviceNote,
       revealTranslateY,
-      settleReveal,
     ]
   );
 
@@ -1013,7 +998,7 @@ const Messages = ({
         contentSize.height +
         bottomInset -
         (contentOffset.y + layoutMeasurement.height);
-      const atBottom = distanceFromBottom < 100;
+      const atBottom = isNearAnswerEnd(distanceFromBottom);
       isAtBottomRef.current = atBottom;
       updateScrollButton(atBottom);
       if (
@@ -1032,7 +1017,7 @@ const Messages = ({
         dropPinFloor();
       }
     },
-    [dropPinFloor, releaseTarget, updateScrollButton]
+    [dropPinFloor, isNearAnswerEnd, releaseTarget, updateScrollButton]
   );
 
   const scrollToBottom = useCallback(() => {
@@ -1221,7 +1206,7 @@ const Messages = ({
       if (containerHeight.current > 0) {
         const layoutH = lastLayoutHeight.current || containerHeight.current;
         const distFromBottom = h - (lastScrollOffset.current + layoutH);
-        const atBottom = distFromBottom < 100;
+        const atBottom = isNearAnswerEnd(distFromBottom);
         if (atBottom !== isAtBottomRef.current) {
           isAtBottomRef.current = atBottom;
           updateScrollButton(atBottom);
@@ -1231,6 +1216,7 @@ const Messages = ({
     [
       applyPendingPin,
       followPin,
+      isNearAnswerEnd,
       landPredictedPin,
       listBottomPadding,
       listTopPadding,
@@ -1262,6 +1248,12 @@ const Messages = ({
     );
 
   const firstRowUnderFooter = turnFooter ? lastUserIndex : chatHistory.length;
+  const turnHasNoAnswerRow =
+    lastUserIndex >= 0 && lastAssistantIndex === -1 && !footerMeasuresTurn;
+  const stoppedQuestionIndex =
+    turnHasNoAnswerRow && chatHistory[lastUserIndex]?.stoppedByUser
+      ? lastUserIndex
+      : -1;
 
   const measurementKeyAt = (index: number): string | null => {
     const message = chatHistory[index];
@@ -1322,7 +1314,7 @@ const Messages = ({
               onFork={handleForkMessage}
               composerRise={composerRise}
             />
-            {message.stoppedByUser && (
+            {message.stoppedByUser && index !== stoppedQuestionIndex && (
               <StoppedMarker
                 onRetry={
                   canRetryGeneration &&
@@ -1392,18 +1384,14 @@ const Messages = ({
       onRetryGeneration,
       pinFloorStyle,
       questionForAssistantAt,
+      stoppedQuestionIndex,
       styles.messageRow,
     ]
   );
 
   return (
     <View style={styles.container}>
-      <Reanimated.View
-        style={[
-          styles.container,
-          revealed ? styles.revealed : animatedContainerStyle,
-        ]}
-      >
+      <Reanimated.View style={[styles.container, animatedContainerStyle]}>
         <KeyboardChatScrollView
           ref={scrollRef}
           keyboardLiftBehavior={keyboardLiftBehavior}
@@ -1486,6 +1474,22 @@ const Messages = ({
               </View>
             </View>
           )}
+          {turnHasNoAnswerRow &&
+            (pinFloorStyle || stoppedQuestionIndex >= 0) && (
+              <View style={pinFloorStyle} collapsable={false}>
+                {stoppedQuestionIndex >= 0 && (
+                  <StoppedMarker
+                    onRetry={
+                      canRetryGeneration &&
+                      stoppedQuestionIndex === chatHistory.length - 1 &&
+                      !isGenerating
+                        ? onRetryGeneration
+                        : undefined
+                    }
+                  />
+                )}
+              </View>
+            )}
           {sentTurnSpacerStyle && <View style={sentTurnSpacerStyle} />}
         </KeyboardChatScrollView>
       </Reanimated.View>
@@ -1525,9 +1529,6 @@ const createStyles = (theme: Theme) => {
     container: {
       flex: 1,
       width: '100%',
-    },
-    revealed: {
-      opacity: 1,
     },
     contentContainer: {
       paddingHorizontal: MESSAGE_LIST_SIDE_PADDING,

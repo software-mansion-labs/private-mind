@@ -9,6 +9,7 @@ import {
   pinOffsetFor,
   pinReleaseTarget,
   blankLeftBehind,
+  distanceFromAnswerEnd,
   scrollButtonShows,
   stoppedTurnLandsShort,
   turnEndFor,
@@ -230,6 +231,38 @@ describe('floorIsOffscreen', () => {
   });
 });
 
+describe('distanceFromAnswerEnd', () => {
+  it('ignores the blank floor left below a short answer', () => {
+    expect(
+      distanceFromAnswerEnd({
+        distanceFromContentEnd: 400,
+        floor: 700,
+        rowHeight: 200,
+      })
+    ).toBe(-100);
+  });
+
+  it('measures from the content end once the answer outgrows the floor', () => {
+    expect(
+      distanceFromAnswerEnd({
+        distanceFromContentEnd: 400,
+        floor: 700,
+        rowHeight: 900,
+      })
+    ).toBe(400);
+  });
+
+  it('measures from the content end without a floor', () => {
+    expect(
+      distanceFromAnswerEnd({
+        distanceFromContentEnd: 150,
+        floor: 0,
+        rowHeight: 0,
+      })
+    ).toBe(150);
+  });
+});
+
 describe('floorIsOutgrown', () => {
   it('holds once the answer row is at least as tall as its floor', () => {
     expect(floorIsOutgrown(700, 700)).toBe(true);
@@ -289,6 +322,7 @@ describe('stoppedTurnLandsShort', () => {
     isGenerating: false,
     floorStillReserved: false,
     atBottom: true,
+    chatStillOpening: false,
   };
 
   it('settles a stop taken while following the answer, where the marker lands below the fold', () => {
@@ -315,5 +349,11 @@ describe('stoppedTurnLandsShort', () => {
 
   it('does not yank the list back down under someone who scrolled away', () => {
     expect(stoppedTurnLandsShort({ ...settled, atBottom: false })).toBe(false);
+  });
+
+  it('leaves a chat that was stopped in an earlier session to its own snap to the end while it opens', () => {
+    expect(stoppedTurnLandsShort({ ...settled, chatStillOpening: true })).toBe(
+      false
+    );
   });
 });

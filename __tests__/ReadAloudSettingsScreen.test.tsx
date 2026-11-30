@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView as NativeScrollView } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import ReadAloudSettingsScreen from '../app/(modals)/read-aloud-settings';
+import ReadAloudSettingsScreen from '../app/(modals)/settings/read-aloud-settings';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 import { READ_ALOUD_PREVIEW_SLOT } from '../constants/read-aloud';
@@ -255,7 +255,7 @@ describe('the Voice settings screen', () => {
   it('opens voice creation from the Create tile', () => {
     render(<ReadAloudSettingsScreen />);
     fireEvent.press(screen.getByTestId('read-aloud-create-voice'));
-    expect(mockPush).toHaveBeenCalledWith('/read-aloud-custom-voice');
+    expect(mockPush).toHaveBeenCalledWith('/settings/read-aloud-custom-voice');
   });
 
   it('loads your voices when it opens', () => {

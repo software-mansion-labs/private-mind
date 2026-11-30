@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import ReadAloudCustomVoiceScreen from '../app/(modals)/read-aloud-custom-voice';
+import ReadAloudCustomVoiceScreen from '../app/(modals)/settings/read-aloud-custom-voice';
 import { useCustomVoiceStore } from '../store/customVoiceStore';
 import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 import { decodePickedVoiceFile } from '../utils/decodeVoiceFile';

@@ -7,13 +7,20 @@ import {
   type GroundingCaveatKind,
 } from '../database/chatRepository';
 import {
+  type ContextChunk,
   formatContextChunks,
   formatFirstChunks,
   getSourceDocumentsFromChunks,
   sourceKey,
   sourcesPresentInContext,
 } from './contextUtils';
-import { hybridRetrieve } from './hybridRetrieval';
+import {
+  type ExtraChunkAllowance,
+  hybridRetrieve,
+  loadDocumentChunks,
+} from './hybridRetrieval';
+import { estimatePromptTokens } from '../constants/context-window';
+import { WHOLE_DOCUMENT_BUDGET_SHARE } from '../constants/retrieval';
 import { normalizeLine } from './loopDetection';
 import { extractQueryTerms, foldForMatching, stemPrefix } from './queryTerms';
 import {
@@ -593,6 +600,49 @@ const pickLocalCitationsByAnswer = (
     .map((s) => s.doc);
 };
 
+const loadWholeDocuments = async (
+  documents: SourceRow[],
+  vectorStore: OPSQLiteVectorStore,
+  sourceTokenBudget: number
+): Promise<ContextChunk[] | null> => {
+  if (documents.length === 0) return null;
+  try {
+    const perDocument = await Promise.all(
+      documents.map((source) =>
+        loadDocumentChunks(vectorStore, source.id, source.name)
+      )
+    );
+    if (perDocument.some((chunks) => chunks.length === 0)) return null;
+    const chunks = perDocument.flat();
+    const tokens = estimatePromptTokens(formatContextChunks(chunks).join(' '));
+    return tokens <= sourceTokenBudget * WHOLE_DOCUMENT_BUDGET_SHARE
+      ? chunks
+      : null;
+  } catch (error) {
+    console.error('Error loading whole attachment:', error);
+    return null;
+  }
+};
+
+const writtenLanguageOf = (documents: SourceRow[]): QuestionLanguage | null =>
+  documents.every((document) => document.firstChunk)
+    ? detectQuestionLanguage(
+        documents.map((document) => document.firstChunk).join('\n')
+      )
+    : null;
+
+const wholeDocumentsWrittenInAnotherLanguage = async (
+  question: string,
+  documents: SourceRow[],
+  vectorStore: OPSQLiteVectorStore,
+  sourceTokenBudget: number
+): Promise<ContextChunk[] | null> => {
+  const asked = detectQuestionLanguage(question);
+  const written = writtenLanguageOf(documents);
+  if (!asked || !written || asked.code === written.code) return null;
+  return loadWholeDocuments(documents, vectorStore, sourceTokenBudget);
+};
+
 const retrieveChunks = async (
   userInput: string,
   allSourceIds: number[],
@@ -600,7 +650,8 @@ const retrieveChunks = async (
   attachmentSourceIds: number[],
   vectorStore: OPSQLiteVectorStore,
   embeddings?: LFMEmbeddings | null,
-  maxRelevantChunks?: number
+  maxRelevantChunks?: number,
+  extraChunks?: ExtraChunkAllowance
 ) => {
   try {
     const relevantChunks = await hybridRetrieve({
@@ -611,6 +662,7 @@ const retrieveChunks = async (
       embeddings,
       attachmentSourceIds,
       maxRelevantChunks,
+      extraChunks,
     });
     return relevantChunks;
   } catch (error) {
@@ -627,6 +679,9 @@ export interface BuildMessageSourcesParams {
   vectorStore: OPSQLiteVectorStore;
   embeddings?: LFMEmbeddings | null;
   maxRelevantChunks?: number;
+  extraChunks?: ExtraChunkAllowance;
+  sourceTokenBudget?: number;
+  passWholeDocument?: boolean;
   history?: { role: string; content: string }[];
   digest?: string;
 }
@@ -645,6 +700,9 @@ export const buildMessageSources = async ({
   vectorStore,
   embeddings,
   maxRelevantChunks,
+  extraChunks,
+  sourceTokenBudget,
+  passWholeDocument = false,
   history,
   digest,
 }: BuildMessageSourcesParams): Promise<MessageSources> => {
@@ -679,17 +737,45 @@ export const buildMessageSources = async ({
       history ?? [],
       digest
     );
-    const relevantChunks = await retrieveChunks(
-      retrievalQuery,
-      allSourceIds,
-      activeSources,
-      attachmentSourceIds,
-      vectorStore,
-      embeddings,
-      maxRelevantChunks
-    );
+    const wholeAttachments =
+      passWholeDocument && sourceTokenBudget !== undefined
+        ? await loadWholeDocuments(
+            activeAttachmentSources,
+            vectorStore,
+            sourceTokenBudget
+          )
+        : null;
+    const retrievalSourceIds = wholeAttachments
+      ? allSourceIds.filter((id) => !attachmentSourceIds.includes(id))
+      : allSourceIds;
+    const retrievedChunks =
+      retrievalSourceIds.length > 0
+        ? await retrieveChunks(
+            retrievalQuery,
+            retrievalSourceIds,
+            activeSources,
+            wholeAttachments ? [] : attachmentSourceIds,
+            vectorStore,
+            embeddings,
+            maxRelevantChunks,
+            extraChunks
+          )
+        : [];
+    const wholeDocumentsAcrossLanguages =
+      !wholeAttachments &&
+      retrievedChunks.length === 0 &&
+      sourceTokenBudget !== undefined
+        ? await wholeDocumentsWrittenInAnotherLanguage(
+            userInput,
+            activeSources,
+            vectorStore,
+            sourceTokenBudget
+          )
+        : null;
+    const wholeDocuments = wholeAttachments ?? wholeDocumentsAcrossLanguages;
+    const relevantChunks = [...(wholeDocuments ?? []), ...retrievedChunks];
     context.push(...formatContextChunks(relevantChunks));
-    context.push(...attachmentOverview());
+    if (!wholeDocuments) context.push(...attachmentOverview());
 
     const retrieved = getSourceDocumentsFromChunks(relevantChunks);
     sourceDocuments = assembleSourceDocuments(

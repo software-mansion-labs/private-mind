@@ -84,42 +84,14 @@ function RootNavigator() {
         }}
       />
       <Stack.Screen
-        name="(modals)/app-info"
-        options={{
-          headerShown: false,
-          animation: 'ios_from_right',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/custom-system-prompt"
-        options={{
-          headerShown: false,
-          animation: 'ios_from_right',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/read-aloud-settings"
-        options={{
-          headerShown: false,
-          animation: 'ios_from_right',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/read-aloud-custom-voice"
-        options={{
-          headerShown: false,
-          animation: 'ios_from_right',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/model-family/[family]"
+        name="(modals)/model-hub"
         options={{
           headerShown: false,
           presentation: 'modal',
         }}
       />
       <Stack.Screen
-        name="(modals)/downloads"
+        name="(modals)/settings"
         options={{
           headerShown: false,
           presentation: 'modal',

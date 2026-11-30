@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { Settings } from 'react-native-pulsar';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
 import type { ReverbLanguage } from 'react-native-executorch';
 import {
@@ -18,6 +19,11 @@ import {
   nearestReadAloudSpeed,
   type ReadAloudQualityChoice,
 } from '../constants/read-aloud';
+import {
+  type ConversationMemory,
+  DEFAULT_CONVERSATION_MEMORY,
+  sanitizeConversationMemory,
+} from '../constants/context-window';
 
 const RETIRED_READ_ALOUD_KEYS = [
   'readAloudEngine',
@@ -62,6 +68,10 @@ export interface SettingsStore {
   markReadAloudTooSlowNoticeShown: () => void;
   readAloudUseAnyway: boolean;
   setReadAloudUseAnyway: (enabled: boolean) => void;
+  hapticsEnabled: boolean;
+  setHapticsEnabled: (enabled: boolean) => void;
+  conversationMemory: ConversationMemory;
+  setConversationMemory: (memory: ConversationMemory) => void;
   hasHydrated: boolean;
 }
 
@@ -159,6 +169,14 @@ export const useSettingsStore = create<SettingsStore>()(
       readAloudUseAnyway: false,
       setReadAloudUseAnyway: (readAloudUseAnyway) =>
         set({ readAloudUseAnyway }),
+      hapticsEnabled: true,
+      setHapticsEnabled: (hapticsEnabled) => {
+        Settings.enableHaptics(hapticsEnabled);
+        set({ hapticsEnabled });
+      },
+      conversationMemory: DEFAULT_CONVERSATION_MEMORY,
+      setConversationMemory: (conversationMemory) =>
+        set({ conversationMemory }),
       hasHydrated: false,
     }),
     {
@@ -178,6 +196,8 @@ export const useSettingsStore = create<SettingsStore>()(
         readAloudSlowNoticeShown: state.readAloudSlowNoticeShown,
         readAloudTooSlowNoticeShown: state.readAloudTooSlowNoticeShown,
         readAloudUseAnyway: state.readAloudUseAnyway,
+        hapticsEnabled: state.hapticsEnabled,
+        conversationMemory: state.conversationMemory,
       }),
       merge: (persisted, current) => {
         const stored = withoutRetiredKeys(persisted);
@@ -187,9 +207,13 @@ export const useSettingsStore = create<SettingsStore>()(
           readAloudSpeed: nearestReadAloudSpeed(
             stored.readAloudSpeed ?? current.readAloudSpeed
           ),
+          conversationMemory: sanitizeConversationMemory(
+            stored.conversationMemory
+          ),
         };
       },
-      onRehydrateStorage: () => () => {
+      onRehydrateStorage: () => (state) => {
+        Settings.enableHaptics(state?.hapticsEnabled ?? true);
         useSettingsStore.setState({ hasHydrated: true });
       },
     }

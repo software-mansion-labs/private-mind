@@ -13,6 +13,7 @@ import { conversationSubject, namedEntitiesIn } from './conversationSubject';
 import { parseIntentKind, type WebIntentKind } from './intentKind';
 import { sharesLanguageWith } from './queryLanguage';
 import { anchorTokens } from './anchorTokens';
+import { asksForConversationRecap } from './noSearchSignal';
 import { topicAnchorer } from './topicAnchors';
 
 export interface QueryRewriteMessage {
@@ -383,7 +384,10 @@ export const extractSiteRestriction = (userInput: string): string | null => {
     : null;
 };
 
-const withSiteRestriction = (query: string, domain: string | null): string =>
+export const withSiteRestriction = (
+  query: string,
+  domain: string | null
+): string =>
   domain && !query.toLowerCase().includes(`site:${domain}`)
     ? `${query} site:${domain}`
     : query;
@@ -544,18 +548,22 @@ const looksLikeTemporalFollowUp = (query: string): boolean => {
   );
 };
 
+const looksIncomplete = (query: string): boolean =>
+  NEEDS_REFERENT.test(query) ||
+  looksLikeDroppedSubject(query) ||
+  hasAnaphoricReference(query) ||
+  looksLikeElidedSubject(query) ||
+  looksLikeTemporalFollowUp(query);
+
+export const dependsOnConversation = (query: string): boolean =>
+  looksIncomplete(query) && !hasOwnEntity(query);
+
 export const carryReferentIntoQuery = (
   query: string,
   history: { role: string; content: string }[],
   digest?: string
 ): string => {
-  const looksIncomplete =
-    NEEDS_REFERENT.test(query) ||
-    looksLikeDroppedSubject(query) ||
-    hasAnaphoricReference(query) ||
-    looksLikeElidedSubject(query) ||
-    looksLikeTemporalFollowUp(query);
-  if (!looksIncomplete || hasOwnEntity(query)) return query;
+  if (!dependsOnConversation(query)) return query;
   const subject = conversationSubject(history);
   if (subject) return `${query} ${subject}`;
   const carried = digest?.trim();
@@ -624,11 +632,8 @@ const buildConversation = (
   return [digestLine, turns].filter(Boolean).join('\n');
 };
 
-const ABOUT_THE_CONVERSATION =
-  /(?<![\p{L}])(?:podsumuj\w*|streszcz\w*|czego\s+si[eę]\s+dowiedzia\w*|co\s+ustalili[sś]my|powt[oó]rz\s+co|summari[sz]e|summar(?:y|ise)|recap|what\s+(?:have\s+)?(?:we|i)\s+(?:just\s+)?(?:learn|discussed|covered|said)\w*|to\s+sum\s+up)(?![\p{L}])/iu;
-
 export const isAboutTheConversation = (query: string): boolean =>
-  ABOUT_THE_CONVERSATION.test(query);
+  asksForConversationRecap(query);
 
 const LANGUAGE_CORRECTION =
   'Every query must be written in the same language and script as the latest user message, not translated. Output only the corrected JSON plan.';
