@@ -19,7 +19,6 @@ interface ListingEntry {
 const HUGGING_FACE_FILE =
   /^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/;
 const PUBLISHED_FILE_TIMEOUT_MS = 8000;
-const VERIFIED_FILES_KEY = 'verified_model_files';
 const UNFINISHED_LOAD_KEY = 'unfinished_model_load';
 
 export const publishedListingOf = (
@@ -86,38 +85,6 @@ export const checkDownloadedModelFile = async (
   }
 };
 
-const readVerifiedFiles = async (): Promise<string[]> => {
-  try {
-    const stored = JSON.parse(
-      (await AsyncStorage.getItem(VERIFIED_FILES_KEY)) ?? '[]'
-    );
-    return Array.isArray(stored) ? stored : [];
-  } catch {
-    return [];
-  }
-};
-
-export const isVerifiedModelFile = async (url: string) =>
-  (await readVerifiedFiles()).includes(url);
-
-export const rememberVerifiedModelFile = async (url: string) => {
-  const verified = await readVerifiedFiles();
-  if (verified.includes(url)) return;
-  await AsyncStorage.setItem(
-    VERIFIED_FILES_KEY,
-    JSON.stringify([...verified, url])
-  );
-};
-
-export const forgetVerifiedModelFile = async (url: string) => {
-  const verified = await readVerifiedFiles();
-  if (!verified.includes(url)) return;
-  await AsyncStorage.setItem(
-    VERIFIED_FILES_KEY,
-    JSON.stringify(verified.filter((candidate) => candidate !== url))
-  );
-};
-
 export const noteModelLoadStarting = (url: string) =>
   AsyncStorage.setItem(UNFINISHED_LOAD_KEY, url).catch(() => undefined);
 
@@ -132,22 +99,12 @@ const lastLoadNeverFinished = async (url: string) => {
   }
 };
 
-export const verifyDownloadedModelFile = async (
-  url: string
-): Promise<ModelFileCheck> => {
-  const check = await checkDownloadedModelFile(url);
-  if (check === 'intact') await rememberVerifiedModelFile(url);
-  return check;
-};
-
-export const isUnverifiedAndDamaged = async (url: string): Promise<boolean> => {
-  if (await isVerifiedModelFile(url)) return false;
-  return (await verifyDownloadedModelFile(url)) === 'damaged';
-};
+export const isDamagedModelFile = async (url: string): Promise<boolean> =>
+  (await checkDownloadedModelFile(url)) === 'damaged';
 
 export const isDamagedAfterUnfinishedLoad = async (
   url: string
 ): Promise<boolean> => {
   if (!(await lastLoadNeverFinished(url))) return false;
-  return isUnverifiedAndDamaged(url);
+  return isDamagedModelFile(url);
 };

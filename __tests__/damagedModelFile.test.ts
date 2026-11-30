@@ -13,7 +13,6 @@ import {
   isDamagedAfterUnfinishedLoad,
   noteModelLoadStarting,
   publishedListingOf,
-  rememberVerifiedModelFile,
 } from '../utils/modelFileIntegrity';
 
 jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
@@ -192,19 +191,26 @@ describe('a model load that never finished', () => {
     });
   });
 
-  it('loads an intact file and never hashes it again', async () => {
+  it('loads an intact file after checking it', async () => {
     putWeightsOnDisk();
     await noteModelLoadStarting(WEIGHTS_URL);
 
     await useLLMStore.getState().loadModel(model);
-    expect(mockLoad).toHaveBeenCalledTimes(1);
-    expect(hash).toHaveBeenCalledTimes(1);
 
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the file again after every load that did not finish, even one it found intact before', async () => {
+    putWeightsOnDisk();
     await noteModelLoadStarting(WEIGHTS_URL);
     await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(
       false
     );
-    expect(hash).toHaveBeenCalledTimes(1);
+
+    hash.mockResolvedValue('0'.repeat(64));
+    await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(true);
+    expect(hash).toHaveBeenCalledTimes(2);
   });
 
   it('costs nothing when the previous load finished', async () => {
@@ -215,17 +221,6 @@ describe('a model load that never finished', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(hash).not.toHaveBeenCalled();
     expect(mockLoad).toHaveBeenCalledTimes(1);
-  });
-
-  it('skips a file that was already verified', async () => {
-    putWeightsOnDisk();
-    await rememberVerifiedModelFile(WEIGHTS_URL);
-    await noteModelLoadStarting(WEIGHTS_URL);
-
-    await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(
-      false
-    );
-    expect(hash).not.toHaveBeenCalled();
   });
 });
 

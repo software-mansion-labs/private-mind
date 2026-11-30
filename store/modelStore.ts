@@ -57,9 +57,8 @@ import {
 } from '../utils/cancelFetching';
 import { announceModelFilesReplaced } from '../utils/modelFilesReplaced';
 import {
-  forgetVerifiedModelFile,
+  checkDownloadedModelFile,
   noteModelLoadSettled,
-  verifyDownloadedModelFile,
 } from '../utils/modelFileIntegrity';
 
 export enum ModelState {
@@ -72,6 +71,7 @@ export interface DownloadState {
   progress: number;
   status: ModelState;
   rate?: number;
+  verifying?: boolean;
 }
 
 interface DownloadAttempt {
@@ -446,6 +446,20 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
     }));
   };
 
+  const publishVerifying = () => {
+    if (!isCurrent()) return;
+    useModelStore.setState((state) => ({
+      downloadStates: {
+        ...state.downloadStates,
+        [model.id]: {
+          progress: 1,
+          status: ModelState.Downloading,
+          verifying: true,
+        },
+      },
+    }));
+  };
+
   try {
     if (attempt.cancelled) {
       recordDownloadEvent(
@@ -522,7 +536,8 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
         return;
       }
 
-      if ((await verifyDownloadedModelFile(model.modelPath)) === 'damaged') {
+      publishVerifying();
+      if ((await checkDownloadedModelFile(model.modelPath)) === 'damaged') {
         await deleteRemoteResources(model.modelPath);
         throw new DamagedDownloadError(model.modelPath);
       }
@@ -709,7 +724,6 @@ export const useModelStore = create<ModelStore>((set, get) => ({
         await deleteRemoteResources(
           ...sourcesNoOtherModelNeeds(modelId, [...sourcesOf(model)])
         );
-        await forgetVerifiedModelFile(model.modelPath);
       }
       await updateModelDownloaded(db, modelId, 0);
       // Re-sync stored URLs so an immediate re-download uses current paths.

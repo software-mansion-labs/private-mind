@@ -116,7 +116,7 @@ import { cpuLacksLseAtomics } from '../utils/cpuSupport';
 import { useModelStore } from './modelStore';
 import {
   isDamagedAfterUnfinishedLoad,
-  isUnverifiedAndDamaged,
+  isDamagedModelFile,
   noteModelLoadSettled,
   noteModelLoadStarting,
 } from '../utils/modelFileIntegrity';
@@ -715,7 +715,7 @@ const loadModelInstance = async (
     console.error('Error loading model:', e);
     unloadLLM();
     set({ isLoading: false, model: null });
-    if (downloadedWeights && (await isUnverifiedAndDamaged(model.modelPath))) {
+    if (downloadedWeights && (await isDamagedModelFile(model.modelPath))) {
       await useModelStore.getState().discardDamagedModel(model);
       return;
     }

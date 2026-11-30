@@ -82,7 +82,7 @@ const ModelDownloadRow = ({
     selection?.selected ?? false,
     matchFamilyCards
   );
-  const { status, progress, rate, startDownload, stopDownload } =
+  const { status, progress, rate, verifying, startDownload, stopDownload } =
     useModelDownload(model, wifiWarningSheetRef);
   const { deleteModelFiles, ConfirmElement } = useDeleteModelFiles();
   const { updateModel, ConfirmElement: UpdateConfirm } = useModelUpdate();
@@ -274,6 +274,7 @@ const ModelDownloadRow = ({
                     modelSize={model.modelSize}
                     progress={progress}
                     rate={rate}
+                    verifying={verifying}
                   />
                 </View>
               )}
