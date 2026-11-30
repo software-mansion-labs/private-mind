@@ -294,23 +294,6 @@ const Messages = ({
 
   const opacity = useSharedValue(0);
   const revealTranslateY = useSharedValue(revealFromTop ? -28 : 0);
-  const [revealed, setRevealed] = useState(false);
-  const revealSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const settleReveal = useCallback((afterMs: number) => {
-    if (revealSettleTimer.current) clearTimeout(revealSettleTimer.current);
-    revealSettleTimer.current = setTimeout(() => setRevealed(true), afterMs);
-  }, []);
-  const unsettleReveal = useCallback(() => {
-    if (revealSettleTimer.current) clearTimeout(revealSettleTimer.current);
-    revealSettleTimer.current = null;
-    setRevealed(false);
-  }, []);
-  useEffect(
-    () => () => {
-      if (revealSettleTimer.current) clearTimeout(revealSettleTimer.current);
-    },
-    []
-  );
   const hasScrolledToEnd = useRef(false);
   const contentHeight = useRef(0);
   const initialScrollSettlingUntil = useRef(0);
@@ -343,7 +326,6 @@ const Messages = ({
       snapToEnd();
       opacity.set(withTiming(1, { duration }));
       revealTranslateY.set(withTiming(0, { duration }));
-      settleReveal(duration);
     };
 
     let settledHeight = -1;
@@ -362,13 +344,7 @@ const Messages = ({
     });
 
     schedule(500, () => reveal(350));
-  }, [
-    clearInitialScrollTimers,
-    opacity,
-    revealTranslateY,
-    settleReveal,
-    snapToEnd,
-  ]);
+  }, [clearInitialScrollTimers, opacity, revealTranslateY, snapToEnd]);
 
   const latestBranchMarkerByMessageId = useMemo(() => {
     const byMessageId = new Map<number, ChatBranchMarker>();
@@ -446,7 +422,6 @@ const Messages = ({
     ) {
       hasScrolledToEnd.current = false;
       opacity.set(0);
-      unsettleReveal();
       pinActive.current = false;
       pinFollowsLayout.current = false;
       pinScrollPendingRef.current = false;
@@ -462,7 +437,7 @@ const Messages = ({
     if (historyCameBackUnrevealed) {
       scheduleInitialScrollToEnd();
     }
-  }, [chatHistory.length, opacity, scheduleInitialScrollToEnd, unsettleReveal]);
+  }, [chatHistory.length, opacity, scheduleInitialScrollToEnd]);
 
   useEffect(() => {
     if (chatHistory.length === 0) return;
@@ -473,20 +448,18 @@ const Messages = ({
       }
       opacity.set(withTiming(1, { duration: 350 }));
       revealTranslateY.set(withTiming(0, { duration: 350 }));
-      settleReveal(350);
     }, REVEAL_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, [chatHistory.length, opacity, revealTranslateY, settleReveal, snapToEnd]);
+  }, [chatHistory.length, opacity, revealTranslateY, snapToEnd]);
 
   useEffect(() => {
     if (chatHistory.length > 0) return;
     const timer = setTimeout(() => {
       opacity.set(withTiming(1, { duration: 350 }));
       revealTranslateY.set(withTiming(0, { duration: 350 }));
-      settleReveal(350);
     }, REVEAL_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, [chatHistory.length, opacity, revealTranslateY, settleReveal]);
+  }, [chatHistory.length, opacity, revealTranslateY]);
 
   useLayoutEffect(() => clearInitialScrollTimers, [clearInitialScrollTimers]);
 
@@ -889,7 +862,6 @@ const Messages = ({
           hasScrolledToEnd.current = true;
           opacity.set(1);
           revealTranslateY.set(0);
-          settleReveal(0);
         }
         if (!isAtBottomRef.current) {
           isAtBottomRef.current = true;
@@ -966,7 +938,6 @@ const Messages = ({
       releaseSendFreeze,
       revealOnDeviceNote,
       revealTranslateY,
-      settleReveal,
     ]
   );
 
@@ -1417,12 +1388,7 @@ const Messages = ({
 
   return (
     <View style={styles.container}>
-      <Reanimated.View
-        style={[
-          styles.container,
-          revealed ? styles.revealed : animatedContainerStyle,
-        ]}
-      >
+      <Reanimated.View style={[styles.container, animatedContainerStyle]}>
         <KeyboardChatScrollView
           ref={scrollRef}
           keyboardLiftBehavior={keyboardLiftBehavior}
@@ -1560,9 +1526,6 @@ const createStyles = (theme: Theme) => {
     container: {
       flex: 1,
       width: '100%',
-    },
-    revealed: {
-      opacity: 1,
     },
     contentContainer: {
       paddingHorizontal: MESSAGE_LIST_SIDE_PADDING,
