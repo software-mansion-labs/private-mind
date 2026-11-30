@@ -47,6 +47,7 @@ interface HeldTail {
   headTerms: Set<string>;
   headOpeningTerms: Set<string>;
   headClosingTerms: Set<string>;
+  headFirstSentence: string;
   openingWords: number;
   headIsReasoning: boolean;
   nextListMarker: string | null;
@@ -86,10 +87,18 @@ const termsOf = (text: string): Set<string> =>
 const isAtLeastPercent = (part: number, whole: number, percent: number) =>
   whole > 0 && part * 100 >= whole * percent;
 
-const contentSentenceTerms = (text: string): string[][] =>
+const sentencesOf = (text: string): string[] =>
   text
     .replace(SENTENCE_BREAK, (end) => `${end}${SENTENCE_SEPARATOR}`)
-    .split(SENTENCE_SEPARATOR)
+    .split(SENTENCE_SEPARATOR);
+
+const firstSentenceWords = (text: string): string =>
+  sentencesOf(text)
+    .map((sentence) => wordsOf(sentence).join(' '))
+    .find((words) => words !== '') ?? '';
+
+const contentSentenceTerms = (text: string): string[][] =>
+  sentencesOf(text)
     .map((sentence) => [
       ...termsOf(
         wordsOf(sentence).slice(0, SECOND_ANSWER_WINDOW_WORDS).join(' ')
@@ -161,6 +170,10 @@ const lastLineOf = (text: string): string =>
 const continuesHeadsList = (held: HeldTail, tail: string): boolean =>
   held.nextListMarker !== null && listMarkerOf(tail) === held.nextListMarker;
 
+const repeatsHeadsFirstSentence = (held: HeldTail, tail: string): boolean =>
+  held.headFirstSentence !== '' &&
+  firstSentenceWords(tail) === held.headFirstSentence;
+
 const judgeTail = (
   held: HeldTail,
   tail: string,
@@ -169,6 +182,7 @@ const judgeTail = (
   if (continuesHeadsList(held, tail)) return 'new';
   const words = wordsOf(tail);
   if (!finished && words.length <= held.openingWords) return 'undecided';
+  if (repeatsHeadsFirstSentence(held, tail)) return 'restated';
   const opening = words.slice(0, held.openingWords);
   if (paraphrasesWholeHead(held, opening)) return 'restated';
   if (!saysMostlyWhatHeadSaid(held, opening)) return 'new';
@@ -187,6 +201,7 @@ const tailAfter = (head: string): HeldTail => {
     headTerms: termsOf(head),
     headOpeningTerms: new Set(sentences.at(0)),
     headClosingTerms: new Set(sentences.at(-1)),
+    headFirstSentence: firstSentenceWords(head),
     openingWords: Math.min(
       SECOND_ANSWER_WINDOW_WORDS,
       Math.max(OPENING_MIN_WORDS, wordsOf(head).length)

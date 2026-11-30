@@ -13,5 +13,15 @@
     "question": "say hello (Auto)",
     "source": "iOS simulator, stored answer with the dropped </think> put back at the glue",
     "raw": "Hello! Nice to meet you.</think>Hello! I'm glad to say hello to you."
+  },
+  {
+    "question": "say hello (follow-up, assist)",
+    "source": "Galaxy S26 Ultra follow-up turn, shown answer with the dropped </think> put back at the glue",
+    "raw": "Hello! How can I assist you today?</think>Hello! I'm here to help you with any questions you have."
+  },
+  {
+    "question": "say hello (follow-up, help)",
+    "source": "Galaxy S26 Ultra follow-up turn, shown answer with the dropped </think> put back at the glue",
+    "raw": "Hello! How can I help you?</think>Hello! I'm ready to assist you with any questions."
   }
 ]
