@@ -421,7 +421,7 @@ describe('action button', () => {
     expect(defaultProps.onInterrupt).toHaveBeenCalled();
   });
 
-  it('never falls back to the microphone between the send and the turn', () => {
+  it('turns into stop as soon as the send leaves the composer', () => {
     const { rerender } = renderActions({ userInput: 'hi' });
     expect(screen.getByTestId('send-btn')).toBeTruthy();
 
@@ -430,9 +430,9 @@ describe('action button', () => {
     );
 
     expect(screen.queryByTestId('speech-btn')).toBeNull();
-    expect(screen.getByTestId('send-btn').props.accessibilityState.busy).toBe(
-      false
-    );
+    expect(screen.queryByTestId('send-btn')).toBeNull();
+    fireEvent.press(screen.getByTestId('stop-btn'));
+    expect(defaultProps.onInterrupt).toHaveBeenCalled();
 
     rerender(
       <ChatBarActions

@@ -98,7 +98,8 @@ const ChatBarActions = ({
     opacity: interpolate(plusOut.get(), [0, 0.75], [1, 0], Extrapolation.CLAMP),
     transform: [{ translateX: plusOut.get() * COMPOSER.plusSlide }],
   }));
-  const isResponding = isGenerating || isProcessingPrompt;
+  const awaitingTurnStart = sendInFlight && !sendPending;
+  const isResponding = isGenerating || isProcessingPrompt || awaitingTurnStart;
   const hasComposedInput = !!userInput || hasAttachments;
   const isSendable = hasComposedInput;
   const action = composerAction(
