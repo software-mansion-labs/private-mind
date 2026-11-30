@@ -224,7 +224,37 @@ describe('a finished model download', () => {
   });
 });
 
-describe('a downloaded file after a load that never finished', () => {
+describe('rule 2: a downloaded file with no verification record', () => {
+  it('is hashed before its first load, with the model shown as verifying meanwhile, and not again after', async () => {
+    let verifyingDuringHash: number | null = null;
+    hash.mockImplementation(async () => {
+      verifyingDuringHash = useLLMStore.getState().verifyingModelId;
+      return PUBLISHED_SHA256;
+    });
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+    await useLLMStore.getState().loadModel(downloadedModel, true);
+
+    expect(verifyingDuringHash).toBe(model.id);
+    expect(useLLMStore.getState().verifyingModelId).toBeNull();
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(mockLoad).toHaveBeenCalledTimes(2);
+  });
+
+  it('is removed before ExecuTorch ever sees it when it is damaged, so the update costs no further crash', async () => {
+    hash.mockResolvedValue(DAMAGED_SHA256);
+    const discardDamagedModel = jest
+      .spyOn(useModelStore.getState(), 'discardDamagedModel')
+      .mockResolvedValue();
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(mockLoad).not.toHaveBeenCalled();
+    expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
+  });
+});
+
+describe('rule 3: a downloaded file after a load that never finished', () => {
   it('is hashed again and removed when it was modified on disk after it was verified (F1)', async () => {
     await finishDownload(useModelStore.getState().downloadModel(model));
     damageInPlace();
@@ -240,7 +270,7 @@ describe('a downloaded file after a load that never finished', () => {
     expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
   });
 
-  it('is neither hashed nor removed when it is unchanged since it was verified, as when lmkd kills a Gemma load', async () => {
+  it('is hashed again even when unchanged since it was verified, and loads when intact', async () => {
     await finishDownload(useModelStore.getState().downloadModel(model));
     await noteModelLoadStarting(WEIGHTS_URL);
     const discardDamagedModel = jest.spyOn(
@@ -250,14 +280,28 @@ describe('a downloaded file after a load that never finished', () => {
 
     await useLLMStore.getState().loadModel(downloadedModel);
 
-    expect(hash).toHaveBeenCalledTimes(1);
+    expect(hash).toHaveBeenCalledTimes(2);
     expect(discardDamagedModel).not.toHaveBeenCalled();
     expect(mockLoad).toHaveBeenCalledTimes(1);
   });
+
+  it('is removed when damaged with its size and modification time unchanged', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    hash.mockResolvedValue(DAMAGED_SHA256);
+    await noteModelLoadStarting(WEIGHTS_URL);
+    const discardDamagedModel = jest
+      .spyOn(useModelStore.getState(), 'discardDamagedModel')
+      .mockResolvedValue();
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(mockLoad).not.toHaveBeenCalled();
+    expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
+  });
 });
 
-describe('a downloaded file that ExecuTorch rejects', () => {
-  it('is not hashed again when it is unchanged since it was verified', async () => {
+describe('rule 3: a downloaded file that ExecuTorch rejects', () => {
+  it('is hashed again even when unchanged, and keeps the usual message when intact', async () => {
     await finishDownload(useModelStore.getState().downloadModel(model));
     mockLoad.mockRejectedValue(new Error('Failed to load model: 35'));
     const discardDamagedModel = jest.spyOn(
@@ -267,14 +311,14 @@ describe('a downloaded file that ExecuTorch rejects', () => {
 
     await useLLMStore.getState().loadModel(downloadedModel);
 
-    expect(hash).toHaveBeenCalledTimes(1);
+    expect(hash).toHaveBeenCalledTimes(2);
     expect(discardDamagedModel).not.toHaveBeenCalled();
     expect(lastToast()?.text1).toContain('could not be loaded');
   });
 
-  it('is hashed again and removed when it was modified since', async () => {
+  it('is removed when damaged with its size and modification time unchanged', async () => {
     await finishDownload(useModelStore.getState().downloadModel(model));
-    damageInPlace();
+    hash.mockResolvedValue(DAMAGED_SHA256);
     mockLoad.mockRejectedValue(new Error('Failed to load model: 35'));
     const discardDamagedModel = jest
       .spyOn(useModelStore.getState(), 'discardDamagedModel')
@@ -282,7 +326,31 @@ describe('a downloaded file that ExecuTorch rejects', () => {
 
     await useLLMStore.getState().loadModel(downloadedModel);
 
+    expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
+  });
+});
+
+describe('rule 4: a healthy load of a verified file', () => {
+  it('hashes nothing', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
+    expect(hash).toHaveBeenCalledTimes(1);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('hashes again before loading when the file changed on disk since it was verified', async () => {
+    await finishDownload(useModelStore.getState().downloadModel(model));
+    damageInPlace();
+    const discardDamagedModel = jest
+      .spyOn(useModelStore.getState(), 'discardDamagedModel')
+      .mockResolvedValue();
+
+    await useLLMStore.getState().loadModel(downloadedModel);
+
     expect(hash).toHaveBeenCalledTimes(2);
+    expect(mockLoad).not.toHaveBeenCalled();
     expect(discardDamagedModel).toHaveBeenCalledWith(downloadedModel);
   });
 });

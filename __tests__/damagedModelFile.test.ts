@@ -14,7 +14,8 @@ import { LLMEngine } from '../utils/llmEngine';
 import { downloadedCopyUri } from '../utils/downloadedCopy';
 import {
   checkDownloadedModelFile,
-  isDamagedAfterUnfinishedLoad,
+  checkModelFileAfterRejectedLoad,
+  checkModelFileBeforeLoad,
   noteModelLoadStarting,
   publishedListingOf,
 } from '../utils/modelFileIntegrity';
@@ -211,49 +212,53 @@ describe('a model load that never finished', () => {
     expect(hash).toHaveBeenCalledTimes(1);
     expect(mockLoad).toHaveBeenCalledTimes(1);
   });
+});
 
-  it('does not hash again a verified file that has not changed since, so a killed load costs nothing extra', async () => {
+describe('checking a model file before a load', () => {
+  it('hashes a file that has no verification record, as left by versions before this check', async () => {
     putWeightsOnDisk();
-    await noteModelLoadStarting(WEIGHTS_URL);
-    await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(
-      false
-    );
 
-    await noteModelLoadStarting(WEIGHTS_URL);
-    await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(
-      false
-    );
+    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe('intact');
     expect(hash).toHaveBeenCalledTimes(1);
   });
 
-  it('hashes again a verified file that was modified on disk since, and flags it', async () => {
+  it('does not hash a recorded file that has not changed, when the last load finished', async () => {
     putWeightsOnDisk();
-    await noteModelLoadStarting(WEIGHTS_URL);
-    await isDamagedAfterUnfinishedLoad(WEIGHTS_URL);
+    await checkModelFileBeforeLoad(WEIGHTS_URL);
+
+    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe('intact');
+    expect(hash).toHaveBeenCalledTimes(1);
+  });
+
+  it('hashes a recorded file again when its size or modification time changed', async () => {
+    putWeightsOnDisk();
+    await checkModelFileBeforeLoad(WEIGHTS_URL);
 
     putWeightsOnDisk(PUBLISHED_SIZE, DOWNLOADED_AT + 60_000);
     hash.mockResolvedValue('0'.repeat(64));
-    await expect(isDamagedAfterUnfinishedLoad(WEIGHTS_URL)).resolves.toBe(true);
+    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe(
+      'damaged'
+    );
     expect(hash).toHaveBeenCalledTimes(2);
   });
 
-  it('hashes a file with no verified record, as left by versions before this check', async () => {
+  it('always hashes again after a load that never finished, even a recorded file that has not changed', async () => {
     putWeightsOnDisk();
+    await checkModelFileBeforeLoad(WEIGHTS_URL);
     await noteModelLoadStarting(WEIGHTS_URL);
 
-    await isDamagedAfterUnfinishedLoad(WEIGHTS_URL);
-
-    expect(hash).toHaveBeenCalledTimes(1);
+    await expect(checkModelFileBeforeLoad(WEIGHTS_URL)).resolves.toBe('intact');
+    expect(hash).toHaveBeenCalledTimes(2);
   });
 
-  it('costs nothing when the previous load finished', async () => {
+  it('always hashes again after a load ExecuTorch rejected, even a recorded file that has not changed', async () => {
     putWeightsOnDisk();
+    await checkModelFileBeforeLoad(WEIGHTS_URL);
 
-    await useLLMStore.getState().loadModel(model);
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(hash).not.toHaveBeenCalled();
-    expect(mockLoad).toHaveBeenCalledTimes(1);
+    await expect(checkModelFileAfterRejectedLoad(WEIGHTS_URL)).resolves.toBe(
+      'intact'
+    );
+    expect(hash).toHaveBeenCalledTimes(2);
   });
 });
 

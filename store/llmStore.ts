@@ -115,8 +115,8 @@ import { promptReviewAfterAnswer } from '../utils/reviewPrompt';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
 import { useModelStore } from './modelStore';
 import {
-  isDamagedAfterUnfinishedLoad,
-  isDamagedModelFile,
+  checkModelFileAfterRejectedLoad,
+  checkModelFileBeforeLoad,
   noteModelLoadSettled,
   noteModelLoadStarting,
 } from '../utils/modelFileIntegrity';
@@ -125,6 +125,7 @@ import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
 
 export interface LLMStore {
   isLoading: boolean;
+  verifyingModelId: number | null;
   isGenerating: boolean;
   isProcessingPrompt: boolean;
   isRefining: boolean;
@@ -632,10 +633,14 @@ const loadModelInstance = async (
     model.isDownloaded ? preferDownloadedCopy(path) : path;
 
   const downloadedWeights = model.isDownloaded && model.source !== 'local';
-  if (
-    downloadedWeights &&
-    (await isDamagedAfterUnfinishedLoad(model.modelPath))
-  ) {
+  const showVerifying = {
+    onHashing: () => set({ verifyingModelId: model.id }),
+  };
+  const weightsBeforeLoad = downloadedWeights
+    ? await checkModelFileBeforeLoad(model.modelPath, showVerifying)
+    : 'unknown';
+  set({ verifyingModelId: null });
+  if (weightsBeforeLoad === 'damaged') {
     set({ isLoading: false, model: null });
     await useModelStore.getState().discardDamagedModel(model);
     return;
@@ -715,7 +720,10 @@ const loadModelInstance = async (
     console.error('Error loading model:', e);
     unloadLLM();
     set({ isLoading: false, model: null });
-    if (downloadedWeights && (await isDamagedModelFile(model.modelPath))) {
+    const weightsAfterFailure = downloadedWeights
+      ? await checkModelFileAfterRejectedLoad(model.modelPath)
+      : 'unknown';
+    if (weightsAfterFailure === 'damaged') {
       await useModelStore.getState().discardDamagedModel(model);
       return;
     }
@@ -1160,6 +1168,7 @@ const generateRefinement = (
 
 export const useLLMStore = create<LLMStore>((set, get) => ({
   isLoading: false,
+  verifyingModelId: null,
   isGenerating: false,
   isProcessingPrompt: false,
   isRefining: false,

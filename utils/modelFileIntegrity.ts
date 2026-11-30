@@ -79,6 +79,7 @@ type VerifiedFiles = Record<string, FileIdentity>;
 
 interface CheckOptions {
   onHashing?: () => void;
+  ignoreRecord?: boolean;
 }
 
 const identityOf = (file: File): FileIdentity | null => {
@@ -144,9 +145,9 @@ export const checkDownloadedModelFile = async (
   if (!file.exists) return 'unknown';
   const identity = identityOf(file);
   const verified = (await readVerifiedFiles())[url];
-  if (verified && identity && sameIdentity(verified, identity)) {
-    return 'intact';
-  }
+  const unchangedSinceVerified =
+    !!verified && !!identity && sameIdentity(verified, identity);
+  if (unchangedSinceVerified && !options.ignoreRecord) return 'intact';
   const check = await hashAgainstPublished(file, url, options);
   if (check === 'intact') await writeVerifiedFile(url, identity);
   if (check === 'damaged') await forgetVerifiedModelFile(url);
@@ -167,12 +168,17 @@ const lastLoadNeverFinished = async (url: string) => {
   }
 };
 
-export const isDamagedModelFile = async (url: string): Promise<boolean> =>
-  (await checkDownloadedModelFile(url)) === 'damaged';
+export const checkModelFileBeforeLoad = async (
+  url: string,
+  options: CheckOptions = {}
+): Promise<ModelFileCheck> =>
+  checkDownloadedModelFile(url, {
+    ...options,
+    ignoreRecord: await lastLoadNeverFinished(url),
+  });
 
-export const isDamagedAfterUnfinishedLoad = async (
-  url: string
-): Promise<boolean> => {
-  if (!(await lastLoadNeverFinished(url))) return false;
-  return isDamagedModelFile(url);
-};
+export const checkModelFileAfterRejectedLoad = (
+  url: string,
+  options: CheckOptions = {}
+): Promise<ModelFileCheck> =>
+  checkDownloadedModelFile(url, { ...options, ignoreRecord: true });

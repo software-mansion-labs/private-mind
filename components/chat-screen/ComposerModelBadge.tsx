@@ -30,30 +30,46 @@ interface Props {
   onPress: () => void;
   locked?: boolean;
   loading?: boolean;
+  verifying?: boolean;
 }
+
+export const VERIFYING_MODEL_LABEL = 'Verifying…';
+
+const badgeAccessibilityLabel = (
+  modelName: string,
+  loading: boolean,
+  locked: boolean,
+  verifying: boolean
+) => {
+  if (verifying) return `Model: ${modelName}. Verifying the model file`;
+  if (loading) return `Model: ${modelName}. Loading`;
+  if (locked) return `Model: ${modelName}`;
+  return `Model: ${modelName}. Change model`;
+};
 
 const ComposerModelBadge = ({
   model,
   onPress,
   locked = false,
   loading = false,
+  verifying = false,
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
+  const busy = loading || verifying;
 
   return (
     <Pressable
       style={({ pressed }) => [styles.badge, pressed && pressedOpacity]}
       onPress={onPress}
-      disabled={locked || loading}
+      disabled={locked || busy}
       accessibilityRole="button"
-      accessibilityState={{ disabled: locked || loading, busy: loading }}
-      accessibilityLabel={
-        loading
-          ? `Model: ${model.modelName}. Loading`
-          : locked
-            ? `Model: ${model.modelName}`
-            : `Model: ${model.modelName}. Change model`
-      }
+      accessibilityState={{ disabled: locked || busy, busy }}
+      accessibilityLabel={badgeAccessibilityLabel(
+        model.modelName,
+        loading,
+        locked,
+        verifying
+      )}
       testID="composer-model-badge"
     >
       <ModelFamilyTile
@@ -67,9 +83,9 @@ const ComposerModelBadge = ({
         numberOfLines={1}
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
-        {model.modelName}
+        {verifying ? VERIFYING_MODEL_LABEL : model.modelName}
       </Text>
-      {loading ? (
+      {busy ? (
         <View style={styles.accessory}>
           <ActivityIndicator
             size="small"
