@@ -8,6 +8,7 @@ import { SettingsGroup } from '../../../components/settings/SettingsGroup';
 import { SettingsToggleRow } from '../../../components/settings/SettingsToggleRow';
 import { ThemePicker } from '../../../components/settings/ThemePicker';
 import { ContextSizeSettingRow } from '../../../components/settings/ContextSizeSettingRow';
+import { DictationLanguageSettingRow } from '../../../components/settings/DictationLanguageSettingRow';
 import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
@@ -128,6 +129,9 @@ const SettingsScreen = () => {
             onValueChange={setShowPerformanceMetrics}
             testID="settings-speed-stats-switch"
           />
+        </SettingsGroup>
+        <SettingsGroup title="Audio">
+          <DictationLanguageSettingRow />
         </SettingsGroup>
         <SettingsGroup title="Data">
           <SettingsRow
