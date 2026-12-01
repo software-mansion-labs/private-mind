@@ -48,23 +48,27 @@ const DictationLanguageSheet = ({ bottomSheetModalRef, onSelect }: Props) => {
   const phoneLanguage = useMemo(phoneDictationLanguage, []);
 
   const choices = useMemo<LanguageChoice[]>(() => {
-    const languages = filterDictationLanguages(query).map(({ code, name }) => ({
-      value: code,
-      label: name,
-    }));
-    if (query.trim()) return languages;
+    const matches = filterDictationLanguages(query);
+    const others = matches
+      .filter(({ code }) => code !== phoneLanguage)
+      .map(({ code, name }) => ({ value: code, label: name }));
+    if (!matches.some(({ code }) => code === phoneLanguage)) return others;
     const phoneChoice: LanguageChoice = {
       value: PHONE_LANGUAGE,
       label: dictationLanguageName(phoneLanguage),
       detail: 'Phone language',
     };
-    return [phoneChoice, ...languages];
+    return [phoneChoice, ...others];
   }, [query, phoneLanguage]);
+
+  const isChosen = (choice: LanguageChoice) =>
+    choice.value === chosen ||
+    (choice.value === PHONE_LANGUAGE && chosen === phoneLanguage);
 
   const handleDismiss = () => setQuery('');
 
   const renderChoice = ({ item }: { item: LanguageChoice }) => {
-    const checked = item.value === chosen;
+    const checked = isChosen(item);
     const handlePress = () => onSelect(item.value);
     return (
       <SettingsRow

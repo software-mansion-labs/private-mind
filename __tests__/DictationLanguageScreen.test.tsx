@@ -194,7 +194,21 @@ describe('the dictation page', () => {
     expect(fetchFiles).toHaveBeenCalledWith('multilingual');
   });
 
-  it('narrows the list to the matching languages and drops the phone entry while searching', () => {
+  it('lists the phone language once, as the phone entry', () => {
+    render(<DictationLanguageScreen />);
+
+    expect(screen.queryByTestId('dictation-language-pl')).toBeNull();
+    expect(screen.getAllByText('Polish')).toHaveLength(2);
+  });
+
+  it('checks the phone entry when its language was picked by name before', () => {
+    useSettingsStore.setState({ dictationLanguage: 'pl' });
+    render(<DictationLanguageScreen />);
+
+    expect(screen.getByTestId('dictation-language-phone-check')).toBeTruthy();
+  });
+
+  it('keeps the phone entry first when the search matches its language', () => {
     render(<DictationLanguageScreen />);
 
     fireEvent.changeText(
@@ -202,8 +216,19 @@ describe('the dictation page', () => {
       'pol'
     );
 
-    expect(screen.getByTestId('dictation-language-pl')).toBeTruthy();
-    expect(screen.queryByTestId('dictation-language-de')).toBeNull();
+    expect(screen.getByTestId('dictation-language-phone')).toBeTruthy();
+    expect(screen.queryByTestId('dictation-language-pl')).toBeNull();
+  });
+
+  it('narrows the list to the matching languages and hides the phone entry when it does not match', () => {
+    render(<DictationLanguageScreen />);
+
+    fireEvent.changeText(
+      screen.getByTestId('dictation-language-search'),
+      'ger'
+    );
+
+    expect(screen.getByTestId('dictation-language-de')).toBeTruthy();
     expect(screen.queryByTestId('dictation-language-phone')).toBeNull();
   });
 
