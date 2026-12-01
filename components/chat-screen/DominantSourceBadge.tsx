@@ -7,7 +7,8 @@ import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { type SourceDocument } from '../../database/chatRepository';
 import WebFavicon from './WebFavicon';
 import { pressedOpacity } from '../../styles/pressable';
-import { radius, space, stroke } from '../../constants/design-system';
+import { radius, space } from '../../constants/design-system';
+import ArrowUpRightIcon from '../../assets/icons/arrow-up-right.svg';
 
 interface Props {
   source?: SourceDocument;
@@ -39,6 +40,9 @@ const DominantSourceBadge = ({ source }: Props) => {
       <Text style={styles.text} numberOfLines={1}>
         Source: {source.name}
       </Text>
+      {source.url ? (
+        <ArrowUpRightIcon width={11} height={11} style={styles.arrow} />
+      ) : null}
     </Pressable>
   );
 };
@@ -54,23 +58,25 @@ const createStyles = (theme: Theme) =>
       gap: 6,
       marginTop: 6,
       paddingVertical: space.one,
-      paddingHorizontal: space.twoHalf,
+      paddingLeft: space.one + space.half,
+      paddingRight: space.twoHalf,
       borderRadius: radius.full,
-      backgroundColor: theme.bg.softSecondary,
-      borderWidth: stroke.soft,
-      borderColor: theme.border.soft,
+      backgroundColor: theme.bg.accentSoft,
     },
     dot: {
       width: 6,
       height: 6,
       borderRadius: 3,
-      backgroundColor: theme.text.defaultTertiary,
+      backgroundColor: theme.text.accent,
     },
     text: {
       fontSize: fontSizes.xs,
       lineHeight: lineHeights.xs,
-      fontFamily: fontFamily.regular,
-      color: theme.text.defaultSecondary,
+      fontFamily: fontFamily.medium,
+      color: theme.text.accent,
       flexShrink: 1,
+    },
+    arrow: {
+      color: theme.text.accent,
     },
   });

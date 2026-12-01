@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, Text, Pressable, View } from 'react-native';
+import { StyleSheet, Text, Pressable } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -18,6 +18,7 @@ import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import WebIcon from '../../assets/icons/web.svg';
 import RowChevron from './RowChevron';
+import StepIcon, { STEP_ICON_SIZE } from './StepIcon';
 import ActivityAnimation from './activity/ActivityAnimation';
 import { type SourceDocument } from '../../database/chatRepository';
 import { Feedback } from '../../utils/Feedback';
@@ -34,8 +35,6 @@ import {
 } from './webSearchTraceConstants';
 import WebSearchTraceList from './WebSearchTraceList';
 import WebSearchTraceRow from './WebSearchTraceRow';
-
-const HEADER_RADAR_SIZE = 16;
 
 interface Props {
   isSearching: boolean;
@@ -136,11 +135,9 @@ const WebSearchBlock = memo(({ isSearching, trace, results }: Props) => {
         testID="web-search-block"
       >
         {isSearching ? (
-          <View style={styles.headerRadar}>
-            <ActivityAnimation kind="radar" size={HEADER_RADAR_SIZE} />
-          </View>
+          <ActivityAnimation kind="radar" size={STEP_ICON_SIZE} />
         ) : (
-          <WebIcon width={15} height={15} style={styles.headerIcon} />
+          <StepIcon icon={WebIcon} iconWidth={11} iconHeight={11} />
         )}
         <Text style={styles.title} numberOfLines={1} testID="web-search-title">
           {title}
@@ -205,12 +202,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: 8,
       paddingVertical: 2,
-    },
-    headerIcon: {
-      color: theme.text.primary,
-    },
-    headerRadar: {
-      margin: -0.5,
     },
     title: {
       flexShrink: 1,
