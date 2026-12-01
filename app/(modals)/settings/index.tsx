@@ -28,6 +28,8 @@ import { useSettingsStore } from '../../../store/settingsStore';
 import { Feedback } from '../../../utils/Feedback';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { hasReadAloudRam } from '../../../utils/readAloudSupport';
+import { readAloudLanguageLabel } from '../../../utils/readAloudVoices';
+import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesLanguageStore';
 import { Theme } from '../../../styles/colors';
 import { space } from '../../../constants/design-system';
 
@@ -57,6 +59,10 @@ const SettingsScreen = () => {
   const { confirm, ConfirmElement } = useConfirm();
   const importChat = useImportChat();
   const readAloudSettingsReachable = hasReadAloudRam();
+  const voiceLanguage = useReadAloudVoicesLanguageStore(
+    (state) => state.language
+  );
+  const voiceLanguageLabel = readAloudLanguageLabel(voiceLanguage);
 
   const handleHapticsChange = useCallback(
     (enabled: boolean) => {
@@ -141,6 +147,9 @@ const SettingsScreen = () => {
               icon={
                 <VolumeIcon width={20} height={20} style={styles.rowIcon} />
               }
+              value={voiceLanguageLabel}
+              valueTestID="settings-voice-language-value"
+              accessibilityLabel={`Voice, ${voiceLanguageLabel}`}
               onPress={handleOpenReadAloud}
               showChevron
             />
