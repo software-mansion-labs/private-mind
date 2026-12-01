@@ -6,7 +6,7 @@ import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { rowChevron, space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
-import { pressedOpacity } from '../../styles/pressable';
+import { DIMMED_OPACITY, pressedOpacity } from '../../styles/pressable';
 import ChevronRightIcon from '../../assets/icons/chevron-right.svg';
 
 export const SETTINGS_ROW_HEIGHT = 48;
@@ -19,6 +19,7 @@ interface Props {
   value?: string;
   valueTestID?: string;
   showChevron?: boolean;
+  disabled?: boolean;
   accessory?: React.ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -35,6 +36,7 @@ export const SettingsRow = ({
   value,
   valueTestID,
   showChevron = false,
+  disabled = false,
   accessory,
   accessibilityLabel,
   accessibilityHint,
@@ -47,12 +49,17 @@ export const SettingsRow = ({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={accessibilityState}
+      accessibilityState={{ disabled, ...accessibilityState }}
       testID={testID}
-      style={({ pressed }) => [styles.row, pressed && pressedOpacity]}
+      style={({ pressed }) => [
+        styles.row,
+        disabled && styles.disabled,
+        pressed && pressedOpacity,
+      ]}
     >
       {icon}
       <Text
@@ -102,6 +109,9 @@ const createStyles = (theme: Theme) =>
     },
     destructive: {
       color: theme.text.error,
+    },
+    disabled: {
+      opacity: DIMMED_OPACITY,
     },
     value: {
       fontFamily: fontFamily.regular,

@@ -6,7 +6,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Theme } from '../../styles/colors';
 import { dictationPreferenceLabel } from '../../utils/dictationLanguage';
-import { DICTATION_LANGUAGE_LABEL } from '../../constants/dictation-languages';
+import { DICTATION_LABEL } from '../../constants/dictation-languages';
 import { SettingsRow } from './SettingsRow';
 
 const ICON_SIZE = 20;
@@ -21,8 +21,8 @@ export const DictationLanguageSettingRow = () => {
 
   return (
     <SettingsRow
-      label={DICTATION_LANGUAGE_LABEL}
-      accessibilityLabel={`${DICTATION_LANGUAGE_LABEL}, ${value}`}
+      label={DICTATION_LABEL}
+      accessibilityLabel={`${DICTATION_LABEL}, ${value}`}
       icon={
         <MicIcon width={ICON_SIZE} height={ICON_SIZE} style={styles.icon} />
       }

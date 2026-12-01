@@ -44,6 +44,61 @@ jest.mock('../components/GlassScreenHeader', () => {
   };
 });
 
+const mockPresent = jest.fn();
+const mockDismiss = jest.fn();
+jest.mock('../components/bottomSheets/BackDismissibleSheetModal', () => {
+  const ReactMock = require('react');
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: ReactMock.forwardRef(
+      (
+        { children }: { children: React.ReactNode },
+        ref: React.Ref<{ present: () => void; dismiss: () => void }>
+      ) => {
+        ReactMock.useImperativeHandle(ref, () => ({
+          present: mockPresent,
+          dismiss: mockDismiss,
+        }));
+        return <View>{children}</View>;
+      }
+    ),
+  };
+});
+
+jest.mock('@gorhom/bottom-sheet', () => {
+  const { TextInput, View } = require('react-native');
+  return {
+    BottomSheetModalProvider: ({ children }: { children: React.ReactNode }) =>
+      children,
+    BottomSheetTextInput: TextInput,
+    BottomSheetFlatList: ({
+      data,
+      renderItem,
+      keyExtractor,
+      ListEmptyComponent,
+    }: {
+      data: unknown[];
+      renderItem: (info: { item: unknown }) => React.ReactNode;
+      keyExtractor: (item: unknown) => string;
+      ListEmptyComponent?: React.ReactNode;
+    }) => (
+      <View>
+        {data.length === 0
+          ? ListEmptyComponent
+          : data.map((item) => (
+              <View key={keyExtractor(item)}>{renderItem({ item })}</View>
+            ))}
+      </View>
+    ),
+  };
+});
+
+jest.mock('react-native-toast-message', () => ({
+  __esModule: true,
+  default: { show: jest.fn() },
+}));
+
 jest.mock('../utils/Feedback', () => ({
   Feedback: {
     toggleOn: jest.fn(),
@@ -76,7 +131,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
   (getLocales as jest.Mock).mockReturnValue([{ languageCode: 'pl' }]);
-  useSettingsStore.setState({ dictationLanguage: 'en' });
+  useSettingsStore.setState({ dictationLanguage: 'phone' });
   useSTTStore.setState({
     module: null,
     moduleKind: null,
@@ -91,28 +146,42 @@ beforeEach(() => {
   });
 });
 
-describe('the dictation language page', () => {
-  it('offers the phone language, naming what it resolves to', () => {
+describe('the dictation page', () => {
+  it('names the phone language on the Language row by default', () => {
+    render(<DictationLanguageScreen />);
+
+    expect(screen.getByTestId('dictation-language-value')).toHaveTextContent(
+      'Polish'
+    );
+  });
+
+  it('opens the language sheet from the Language row', () => {
+    render(<DictationLanguageScreen />);
+
+    fireEvent.press(screen.getByTestId('dictation-language-row'));
+
+    expect(mockPresent).toHaveBeenCalled();
+  });
+
+  it('lists the phone language first, by its name, and checks it by default', () => {
     render(<DictationLanguageScreen />);
 
     expect(screen.getByTestId('dictation-language-phone')).toHaveTextContent(
-      'Phone languagePolish'
+      'PolishPhone language'
     );
-    expect(screen.getByTestId('dictation-language-en-check')).toBeTruthy();
-  });
-
-  it('marks only the chosen language as checked for screen readers', () => {
-    render(<DictationLanguageScreen />);
-
-    expect(
-      screen.getByTestId('dictation-language-en').props.accessibilityState
-    ).toEqual({ checked: true });
+    expect(screen.getByTestId('dictation-language-phone-check')).toBeTruthy();
     expect(
       screen.getByTestId('dictation-language-de').props.accessibilityState
-    ).toEqual({ checked: false });
+    ).toMatchObject({ checked: false });
   });
 
-  it('downloads the multilingual model once the user agrees to pick German', async () => {
+  it('has no Languages header above the list', () => {
+    render(<DictationLanguageScreen />);
+
+    expect(screen.queryByText('Languages')).toBeNull();
+  });
+
+  it('downloads the multilingual model once the user agrees to pick German, and closes the sheet', async () => {
     pressAlertButton('Download');
     render(<DictationLanguageScreen />);
 
@@ -120,11 +189,12 @@ describe('the dictation language page', () => {
       fireEvent.press(screen.getByTestId('dictation-language-de'));
     });
 
+    expect(mockDismiss).toHaveBeenCalled();
     expect(useSettingsStore.getState().dictationLanguage).toBe('de');
     expect(fetchFiles).toHaveBeenCalledWith('multilingual');
   });
 
-  it('narrows the list to the languages matching the search', () => {
+  it('narrows the list to the matching languages and drops the phone entry while searching', () => {
     render(<DictationLanguageScreen />);
 
     fireEvent.changeText(
@@ -134,54 +204,58 @@ describe('the dictation language page', () => {
 
     expect(screen.getByTestId('dictation-language-pl')).toBeTruthy();
     expect(screen.queryByTestId('dictation-language-de')).toBeNull();
+    expect(screen.queryByTestId('dictation-language-phone')).toBeNull();
   });
 
-  it('offers to remove only the speech models that are on the phone', async () => {
+  it('shows the size of the speech models on the phone in Storage', async () => {
     render(<DictationLanguageScreen />);
 
     await waitFor(() => expect(refreshOnDisk).toHaveBeenCalled());
-    expect(screen.getByTestId('dictation-remove-english')).toHaveTextContent(
-      /^Remove English speech model\d+ MB$/
-    );
-    expect(screen.queryByTestId('dictation-remove-multilingual')).toBeNull();
+    expect(
+      screen.getByTestId('dictation-remove-speech-model')
+    ).toHaveTextContent(/^Remove speech model\d+ MB$/);
   });
 
-  it('shows no storage section when no speech model is on the phone', () => {
+  it('greys out the removal when no speech model is on the phone', () => {
     useSTTStore.setState({ onDisk: { english: false, multilingual: false } });
     render(<DictationLanguageScreen />);
 
-    expect(screen.queryByText('Storage')).toBeNull();
+    const row = screen.getByTestId('dictation-remove-speech-model');
+    expect(row).toHaveTextContent('Remove speech modelNot downloaded');
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it('removes a model only after the user confirms', async () => {
+  it('removes every downloaded speech model only after the user confirms', async () => {
+    useSTTStore.setState({ onDisk: { english: true, multilingual: true } });
     pressAlertButton('Remove');
     render(<DictationLanguageScreen />);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('dictation-remove-english'));
+      fireEvent.press(screen.getByTestId('dictation-remove-speech-model'));
     });
 
     expect(deleteModelFiles).toHaveBeenCalledWith('english');
+    expect(deleteModelFiles).toHaveBeenCalledWith('multilingual');
   });
 
-  it('keeps the model when the removal is cancelled', async () => {
+  it('keeps the models when the removal is cancelled', async () => {
     pressAlertButton('Cancel');
     render(<DictationLanguageScreen />);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('dictation-remove-english'));
+      fireEvent.press(screen.getByTestId('dictation-remove-speech-model'));
     });
 
     expect(deleteModelFiles).not.toHaveBeenCalled();
   });
 
-  it('hides the removal of a model that is still downloading', () => {
-    useSTTStore.setState({
-      onDisk: { english: true, multilingual: true },
-      fetchingKind: 'multilingual',
-    });
+  it('blocks the removal while a speech model is downloading', () => {
+    useSTTStore.setState({ fetchingKind: 'multilingual' });
     render(<DictationLanguageScreen />);
 
-    expect(screen.queryByTestId('dictation-remove-multilingual')).toBeNull();
+    expect(
+      screen.getByTestId('dictation-remove-speech-model').props
+        .accessibilityState
+    ).toMatchObject({ disabled: true });
   });
 });

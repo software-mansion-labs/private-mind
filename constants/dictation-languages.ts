@@ -154,7 +154,7 @@ export const isWhisperLanguage = (code: string): code is WhisperLanguage =>
 export const dictationLanguageName = (code: WhisperLanguage): string =>
   WHISPER_LANGUAGE_NAMES[code];
 
-export const DICTATION_LANGUAGE_LABEL = 'Dictation language';
+export const DICTATION_LABEL = 'Dictation';
 
 export const filterDictationLanguages = (
   query: string
