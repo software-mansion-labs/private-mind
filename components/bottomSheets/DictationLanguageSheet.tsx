@@ -1,12 +1,11 @@
 import React, { RefObject, useMemo, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   BottomSheetFlatList,
   BottomSheetModal,
   BottomSheetTextInput,
 } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
-import { SettingsRow } from '../settings/SettingsRow';
 import { SearchFieldIcon, SearchFieldSurface } from '../SearchField';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -19,7 +18,14 @@ import {
   PHONE_LANGUAGE,
   phoneDictationLanguage,
 } from '../../utils/dictationLanguage';
-import { space, textStyles } from '../../constants/design-system';
+import {
+  radius,
+  space,
+  stroke,
+  textStyles,
+} from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import { pressedOpacity } from '../../styles/pressable';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { TEXT_SELECTION, Theme } from '../../styles/colors';
 import CheckIcon from '../../assets/icons/check.svg';
@@ -67,13 +73,19 @@ const DictationLanguageSheet = ({ bottomSheetModalRef, onSelect }: Props) => {
 
   const handleDismiss = () => setQuery('');
 
-  const renderChoice = ({ item }: { item: LanguageChoice }) => {
+  const lastIndex = choices.length - 1;
+
+  const renderChoice = ({
+    item,
+    index,
+  }: {
+    item: LanguageChoice;
+    index: number;
+  }) => {
     const checked = isChosen(item);
     const handlePress = () => onSelect(item.value);
     return (
-      <SettingsRow
-        label={item.label}
-        value={item.detail}
+      <Pressable
         onPress={handlePress}
         accessibilityRole="radio"
         accessibilityState={{ checked }}
@@ -81,21 +93,48 @@ const DictationLanguageSheet = ({ bottomSheetModalRef, onSelect }: Props) => {
           item.detail ? `${item.label}, ${item.detail}` : item.label
         }
         testID={`dictation-language-${item.value}`}
-        accessory={
-          <View style={styles.checkSlot}>
-            {checked && (
-              <CheckIcon
-                width={CHECK_SIZE}
-                height={CHECK_SIZE}
-                style={styles.check}
-                testID={`dictation-language-${item.value}-check`}
-              />
-            )}
-          </View>
-        }
-      />
+        style={({ pressed }) => [
+          styles.row,
+          index === 0 && styles.firstRow,
+          index === lastIndex && styles.lastRow,
+          pressed && pressedOpacity,
+        ]}
+      >
+        <Text
+          style={styles.rowLabel}
+          numberOfLines={1}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {item.label}
+        </Text>
+        {item.detail ? (
+          <Text
+            style={styles.rowDetail}
+            numberOfLines={1}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {item.detail}
+          </Text>
+        ) : null}
+        <View style={styles.checkSlot}>
+          {checked && (
+            <CheckIcon
+              width={CHECK_SIZE}
+              height={CHECK_SIZE}
+              style={styles.check}
+              testID={`dictation-language-${item.value}-check`}
+            />
+          )}
+        </View>
+      </Pressable>
     );
   };
+
+  const renderSeparator = () => (
+    <View style={styles.separatorTrack}>
+      <View style={styles.separator} />
+    </View>
+  );
 
   return (
     <BackDismissibleSheetModal
@@ -133,6 +172,7 @@ const DictationLanguageSheet = ({ bottomSheetModalRef, onSelect }: Props) => {
           data={choices}
           keyExtractor={choiceKey}
           renderItem={renderChoice}
+          ItemSeparatorComponent={renderSeparator}
           keyboardShouldPersistTaps="handled"
           accessibilityRole="radiogroup"
           accessibilityLabel={DICTATION_LANGUAGE_SHEET_TITLE}
@@ -156,13 +196,13 @@ const createStyles = (theme: Theme) =>
     },
     header: {
       gap: space.four,
-      paddingTop: space.two,
+      paddingTop: space.four,
       paddingHorizontal: space.four,
       paddingBottom: space.two,
     },
     title: {
-      fontSize: fontSizes.lg,
-      fontFamily: fontFamily.medium,
+      ...textStyles.titleSheet,
+      textAlign: 'center',
       color: theme.text.primary,
     },
     input: {
@@ -173,7 +213,41 @@ const createStyles = (theme: Theme) =>
       color: theme.text.primary,
     },
     list: {
+      paddingTop: space.two,
+      paddingHorizontal: space.four,
       paddingBottom: theme.insets.bottom + space.four,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.three,
+      padding: space.four,
+      backgroundColor: theme.bg.softTertiary,
+    },
+    firstRow: {
+      borderTopLeftRadius: radius.eighteen,
+      borderTopRightRadius: radius.eighteen,
+    },
+    lastRow: {
+      borderBottomLeftRadius: radius.eighteen,
+      borderBottomRightRadius: radius.eighteen,
+    },
+    rowLabel: {
+      ...textStyles.bodyPrimaryMedium,
+      flex: 1,
+      color: theme.text.primary,
+    },
+    rowDetail: {
+      ...textStyles.bodySecondaryRegular,
+      color: theme.text.defaultTertiary,
+    },
+    separatorTrack: {
+      backgroundColor: theme.bg.softTertiary,
+    },
+    separator: {
+      height: stroke.soft,
+      marginHorizontal: space.four,
+      backgroundColor: theme.border.popover,
     },
     checkSlot: {
       width: CHECK_SIZE,
