@@ -13,7 +13,8 @@ jest.mock('../context/ThemeContext', () => ({
 const mockSheet = {
   mounts: 0,
   present: jest.fn(),
-  lastContent: '',
+  lastId: 0,
+  lastLocalId: undefined as number | undefined,
   lastInProgress: false,
 };
 
@@ -22,18 +23,21 @@ jest.mock('../components/chat-screen/ThinkingSheet', () => {
   const { View } = require('react-native');
   return function ThinkingSheetMock({
     ref,
-    content,
+    id,
+    localId,
     inProgress,
   }: {
     ref: unknown;
-    content: string;
+    id: number;
+    localId?: number;
     inProgress: boolean;
   }) {
     useImperativeHandle(ref, () => ({ present: mockSheet.present }));
     useEffect(() => {
       mockSheet.mounts += 1;
     }, []);
-    mockSheet.lastContent = content;
+    mockSheet.lastId = id;
+    mockSheet.lastLocalId = localId;
     mockSheet.lastInProgress = inProgress;
     return createElement(View, { testID: 'thinking-sheet' });
   };
@@ -43,10 +47,7 @@ import ThinkingBlock from '../components/chat-screen/ThinkingBlock';
 
 const renderBlock = (
   props: Partial<React.ComponentProps<typeof ThinkingBlock>> = {}
-) =>
-  render(
-    <ThinkingBlock content="some reasoning" inProgress={false} {...props} />
-  );
+) => render(<ThinkingBlock id={3} inProgress={false} {...props} />);
 
 describe('the thinking line', () => {
   beforeEach(() => {
@@ -58,10 +59,9 @@ describe('the thinking line', () => {
     renderBlock({ inProgress: true });
 
     expect(screen.getByText('Thinking...')).toBeTruthy();
-    expect(screen.queryByText('some reasoning')).toBeNull();
   });
 
-  it('says "Thought details process" once thinking is complete', () => {
+  it('says "Thought details" once thinking is complete', () => {
     renderBlock({ inProgress: false });
 
     expect(screen.getByText('Thought details')).toBeTruthy();
@@ -74,13 +74,14 @@ describe('the thinking line', () => {
     expect(screen.getByTestId('thinking-indicator')).toBeTruthy();
   });
 
-  it('opens the sheet with the reasoning when pressed after thinking', () => {
-    renderBlock({ content: 'deep reasoning here' });
+  it('opens the sheet for its own message when pressed after thinking', () => {
+    renderBlock({ id: 12, localId: 7 });
 
     fireEvent.press(screen.getByTestId('thinking-toggle'));
 
     expect(mockSheet.present).toHaveBeenCalledTimes(1);
-    expect(mockSheet.lastContent).toBe('deep reasoning here');
+    expect(mockSheet.lastId).toBe(12);
+    expect(mockSheet.lastLocalId).toBe(7);
   });
 
   it('opens the sheet while the model is still thinking', () => {
@@ -93,14 +94,12 @@ describe('the thinking line', () => {
   });
 
   it('keeps the same sheet mounted when thinking finishes', () => {
-    const view = renderBlock({ content: 'partial', inProgress: true });
+    const view = renderBlock({ id: -1, localId: 7, inProgress: true });
 
-    view.rerender(
-      <ThinkingBlock content="full reasoning" inProgress={false} />
-    );
+    view.rerender(<ThinkingBlock id={40} localId={7} inProgress={false} />);
 
     expect(mockSheet.mounts).toBe(1);
-    expect(mockSheet.lastContent).toBe('full reasoning');
+    expect(mockSheet.lastId).toBe(40);
     expect(mockSheet.lastInProgress).toBe(false);
   });
 });

@@ -7,16 +7,16 @@ import { Feedback } from '../../utils/Feedback';
 import ActivityAnimation from './activity/ActivityAnimation';
 import ReplyDetailLine from './ReplyDetailLine';
 import ThinkingSheet from './ThinkingSheet';
+import type { MessageRef } from '../../hooks/useLiveThinkingContent';
 
 export const THINKING_TITLE = 'Thinking...';
 export const THOUGHT_TITLE = 'Thought details';
 
-interface Props {
-  content: string;
+interface Props extends MessageRef {
   inProgress: boolean;
 }
 
-const ThinkingBlock = memo(({ content, inProgress }: Props) => {
+const ThinkingBlock = memo(({ id, localId, inProgress }: Props) => {
   const sheetRef = useRef<BottomSheetModal>(null);
   const title = inProgress ? THINKING_TITLE : THOUGHT_TITLE;
 
@@ -47,8 +47,9 @@ const ThinkingBlock = memo(({ content, inProgress }: Props) => {
       />
       <ThinkingSheet
         ref={sheetRef}
+        id={id}
+        localId={localId}
         title={title}
-        content={content}
         inProgress={inProgress}
       />
     </View>

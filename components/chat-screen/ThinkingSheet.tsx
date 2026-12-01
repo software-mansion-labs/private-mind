@@ -1,4 +1,4 @@
-import React, { type Ref, useCallback, useRef } from 'react';
+import React, { type Ref } from 'react';
 import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 import {
   BottomSheetModal,
@@ -7,44 +7,68 @@ import {
 } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from '../bottomSheets/BackDismissibleSheetModal';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
+import { useFollowStreamedContent } from '../../hooks/useFollowStreamedContent';
+import {
+  useLiveThinkingContent,
+  type MessageRef,
+} from '../../hooks/useLiveThinkingContent';
 import { Theme } from '../../styles/colors';
 import { space, textStyles } from '../../constants/design-system';
 import { MAX_SHEET_HEIGHT_RATIO } from '../../constants/sources-sheet';
 import MarkdownComponent from './MarkdownComponent';
 
-interface Props {
+interface Props extends MessageRef {
   ref?: Ref<BottomSheetModal | null>;
   title: string;
-  content: string;
   inProgress: boolean;
 }
 
-const ThinkingSheet = ({ ref, title, content, inProgress }: Props) => {
+const LiveThinkingMarkdown = ({
+  id,
+  localId,
+  inProgress,
+}: MessageRef & { inProgress: boolean }) => {
+  const content = useLiveThinkingContent({ id, localId });
+  return <MarkdownComponent text={content} isThinking streaming={inProgress} />;
+};
+
+const ThinkingSheet = ({ ref, id, localId, title, inProgress }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const { height: screenHeight } = useWindowDimensions();
-  const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
-
-  const followStreamedText = useCallback(() => {
-    if (inProgress) scrollRef.current?.scrollToEnd({ animated: true });
-  }, [inProgress]);
+  const {
+    scrollRef,
+    onContentSizeChange,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+    onMomentumScrollEnd,
+    resetFollowing,
+  } = useFollowStreamedContent<BottomSheetScrollViewMethods>(inProgress);
 
   return (
     <BackDismissibleSheetModal
       ref={ref}
       enableDynamicSizing
       maxDynamicContentSize={screenHeight * MAX_SHEET_HEIGHT_RATIO}
+      onDismiss={resetFollowing}
     >
       <BottomSheetScrollView
         ref={scrollRef}
         contentContainerStyle={styles.sheet}
-        onContentSizeChange={followStreamedText}
+        onContentSizeChange={onContentSizeChange}
+        onScrollBeginDrag={onScrollBeginDrag}
+        onScrollEndDrag={onScrollEndDrag}
+        onMomentumScrollEnd={onMomentumScrollEnd}
         showsVerticalScrollIndicator={false}
         testID="thinking-sheet"
       >
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <MarkdownComponent text={content} isThinking streaming={inProgress} />
+        <LiveThinkingMarkdown
+          id={id}
+          localId={localId}
+          inProgress={inProgress}
+        />
       </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
