@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import SoundwaveIcon from '../../assets/icons/soundwave.svg';
+import MicIcon from '../../assets/icons/mic.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Theme } from '../../styles/colors';
@@ -24,11 +24,7 @@ export const DictationLanguageSettingRow = () => {
       label={DICTATION_LANGUAGE_LABEL}
       accessibilityLabel={`${DICTATION_LANGUAGE_LABEL}, ${value}`}
       icon={
-        <SoundwaveIcon
-          width={ICON_SIZE}
-          height={ICON_SIZE}
-          style={styles.icon}
-        />
+        <MicIcon width={ICON_SIZE} height={ICON_SIZE} style={styles.icon} />
       }
       value={value}
       valueTestID="settings-dictation-language-value"

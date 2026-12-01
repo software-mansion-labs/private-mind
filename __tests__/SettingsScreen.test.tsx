@@ -174,6 +174,6 @@ describe('the settings screen', () => {
   it('draws every setting group as one grouped surface', () => {
     const view = render(<SettingsScreen />);
     const groups = view.UNSAFE_getAllByType(SettingsRowGroup);
-    expect(groups).toHaveLength(4);
+    expect(groups).toHaveLength(5);
   });
 });

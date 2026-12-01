@@ -22,7 +22,8 @@ interface Props {
   accessory?: React.ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  accessibilityRole?: 'button' | 'link';
+  accessibilityRole?: 'button' | 'link' | 'radio';
+  accessibilityState?: { checked?: boolean };
   testID?: string;
 }
 
@@ -38,6 +39,7 @@ export const SettingsRow = ({
   accessibilityLabel,
   accessibilityHint,
   accessibilityRole = 'button',
+  accessibilityState,
   testID,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
@@ -48,6 +50,7 @@ export const SettingsRow = ({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
+      accessibilityState={accessibilityState}
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && pressedOpacity]}
     >

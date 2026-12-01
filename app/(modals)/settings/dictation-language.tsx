@@ -6,7 +6,7 @@ import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
 import { DictationLanguageSelector } from '../../../components/settings/DictationLanguageSelector';
-import { DictationModelList } from '../../../components/settings/DictationModelList';
+import { DictationStorageGroup } from '../../../components/settings/DictationStorageGroup';
 import { DICTATION_LANGUAGE_LABEL } from '../../../constants/dictation-languages';
 import { space } from '../../../constants/design-system';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
@@ -26,8 +26,8 @@ export default function DictationLanguageScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <DictationModelList />
         <DictationLanguageSelector />
+        <DictationStorageGroup />
       </ScrollView>
       <GlassScreenHeader
         title={DICTATION_LANGUAGE_LABEL}

@@ -119,7 +119,6 @@ const SettingsScreen = () => {
             showChevron
           />
           <ContextSizeSettingRow />
-          <DictationLanguageSettingRow />
           <SettingsToggleRow
             label="Response speed stats"
             description="Show retrieval time, time to first token and tokens per second under each answer."
@@ -130,6 +129,9 @@ const SettingsScreen = () => {
             onValueChange={setShowPerformanceMetrics}
             testID="settings-speed-stats-switch"
           />
+        </SettingsGroup>
+        <SettingsGroup title="Audio">
+          <DictationLanguageSettingRow />
         </SettingsGroup>
         <SettingsGroup title="Data">
           <SettingsRow

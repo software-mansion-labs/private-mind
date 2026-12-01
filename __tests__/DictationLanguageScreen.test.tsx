@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, StyleSheet, type AlertButton } from 'react-native';
+import { Alert, type AlertButton } from 'react-native';
 import {
   act,
   fireEvent,
@@ -72,14 +72,6 @@ const pressAlertButton = (buttonText: string) =>
       }
     );
 
-const buttonWidthOf = (label: string) => {
-  let node = screen.getByText(label).parent;
-  while (node && StyleSheet.flatten(node.props.style)?.width === undefined) {
-    node = node.parent;
-  }
-  return node ? StyleSheet.flatten(node.props.style).width : undefined;
-};
-
 beforeEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
@@ -109,15 +101,15 @@ describe('the dictation language page', () => {
     expect(screen.getByTestId('dictation-language-en-check')).toBeTruthy();
   });
 
-  it('states the multilingual download size before anything is downloaded', () => {
+  it('marks only the chosen language as checked for screen readers', () => {
     render(<DictationLanguageScreen />);
 
     expect(
-      screen.getByText(/multilingual model, a one-time \d+ MB download/)
-    ).toBeTruthy();
+      screen.getByTestId('dictation-language-en').props.accessibilityState
+    ).toEqual({ checked: true });
     expect(
-      screen.getByTestId('dictation-model-multilingual-status')
-    ).toHaveTextContent(/^Not downloaded · \d+ MB$/);
+      screen.getByTestId('dictation-language-de').props.accessibilityState
+    ).toEqual({ checked: false });
   });
 
   it('downloads the multilingual model once the user agrees to pick German', async () => {
@@ -144,56 +136,52 @@ describe('the dictation language page', () => {
     expect(screen.queryByTestId('dictation-language-de')).toBeNull();
   });
 
-  it('shows the models on the phone and checks them when it opens', async () => {
+  it('offers to remove only the speech models that are on the phone', async () => {
     render(<DictationLanguageScreen />);
 
     await waitFor(() => expect(refreshOnDisk).toHaveBeenCalled());
-    expect(
-      screen.getByTestId('dictation-model-english-status')
-    ).toHaveTextContent(/^On this device · \d+ MB$/);
+    expect(screen.getByTestId('dictation-remove-english')).toHaveTextContent(
+      /^Remove English speech model\d+ MB$/
+    );
+    expect(screen.queryByTestId('dictation-remove-multilingual')).toBeNull();
   });
 
-  it('gives each model action one fixed width so the model names keep their room', () => {
+  it('shows no storage section when no speech model is on the phone', () => {
+    useSTTStore.setState({ onDisk: { english: false, multilingual: false } });
     render(<DictationLanguageScreen />);
 
-    const widths = ['Delete', 'Download'].map(buttonWidthOf);
-
-    expect(typeof widths[0]).toBe('number');
-    expect(widths[1]).toBe(widths[0]);
+    expect(screen.queryByText('Storage')).toBeNull();
   });
 
-  it('deletes a model only after the user confirms', async () => {
-    pressAlertButton('Delete');
+  it('removes a model only after the user confirms', async () => {
+    pressAlertButton('Remove');
     render(<DictationLanguageScreen />);
 
     await act(async () => {
-      fireEvent.press(screen.getByText('Delete'));
+      fireEvent.press(screen.getByTestId('dictation-remove-english'));
     });
 
     expect(deleteModelFiles).toHaveBeenCalledWith('english');
   });
 
-  it('keeps the model when the delete is cancelled', async () => {
+  it('keeps the model when the removal is cancelled', async () => {
     pressAlertButton('Cancel');
     render(<DictationLanguageScreen />);
 
     await act(async () => {
-      fireEvent.press(screen.getByText('Delete'));
+      fireEvent.press(screen.getByTestId('dictation-remove-english'));
     });
 
     expect(deleteModelFiles).not.toHaveBeenCalled();
   });
 
-  it('shows a running download with a way to stop it', async () => {
-    useSTTStore.setState({ fetchingKind: 'multilingual', filesProgress: 0.42 });
+  it('hides the removal of a model that is still downloading', () => {
+    useSTTStore.setState({
+      onDisk: { english: true, multilingual: true },
+      fetchingKind: 'multilingual',
+    });
     render(<DictationLanguageScreen />);
 
-    expect(
-      screen.getByTestId('dictation-model-multilingual-status')
-    ).toHaveTextContent('Downloading 42%');
-    await act(async () => {
-      fireEvent.press(screen.getByText('Cancel'));
-    });
-    expect(cancelFetchFiles).toHaveBeenCalled();
+    expect(screen.queryByTestId('dictation-remove-multilingual')).toBeNull();
   });
 });
