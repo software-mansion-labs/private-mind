@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import {
   Keyboard,
+  Platform,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -75,6 +76,12 @@ import { retryWithPinnedModel } from './loadModelPinnedToChat';
 import { useMemoryStallCard } from './useMemoryStallCard';
 import { startPhantomChat } from '../../utils/startPhantomChat';
 import { CHAT_ENTRY_ACTION } from '../../constants/chat-route-params';
+
+const ANDROID_HEADER_SLACK_BELOW_BUTTONS = 10;
+const READ_ALOUD_GAP_BELOW_HEADER =
+  Platform.OS === 'android'
+    ? space.four - ANDROID_HEADER_SLACK_BELOW_BUTTONS
+    : space.four;
 
 interface Props {
   chatId: number;
@@ -551,7 +558,7 @@ export default function ChatScreen({
 
       <ReadAloudPlaybackControl
         messageIds={messageIds}
-        offset={messagesTopInset + space.four}
+        offset={messagesTopInset + READ_ALOUD_GAP_BELOW_HEADER}
       />
 
       {userActionMenuPosition && (

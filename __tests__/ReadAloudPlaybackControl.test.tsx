@@ -183,14 +183,14 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.getByTestId('read-aloud-control-still-tint')).toBeTruthy();
   });
 
-  it('shows the elapsed time in bold while speaking and fills the pill up to the playback position', () => {
+  it('shows the elapsed time in the status type while speaking and fills the pill up to the playback position', () => {
     playAt(0.25);
     setStore({ messageId: 5, phase: 'speaking', totalSeconds: 48 });
     renderControl();
     expect(status().props.children).toBe('0:12');
     expect(StyleSheet.flatten(status().props.style)).toMatchObject({
-      fontFamily: fontFamily.bold,
-      fontSize: fontSizes.lg,
+      fontFamily: fontFamily.medium,
+      fontSize: fontSizes.sm,
       fontVariant: ['tabular-nums'],
     });
     expect(fill()).toMatchObject({
