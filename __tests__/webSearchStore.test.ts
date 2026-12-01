@@ -82,7 +82,6 @@ describe('useWebSearchStore', () => {
 
     expect(useWebSearchStore.getState().challengeActive).toBe(false);
   });
-
 });
 
 describe('pushWebSearchEvent', () => {
