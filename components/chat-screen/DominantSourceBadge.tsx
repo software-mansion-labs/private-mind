@@ -67,16 +67,16 @@ const createStyles = (theme: Theme) =>
       width: 6,
       height: 6,
       borderRadius: 3,
-      backgroundColor: theme.text.accent,
+      backgroundColor: theme.text.defaultSecondary,
     },
     text: {
       fontSize: fontSizes.xs,
       lineHeight: lineHeights.xs,
       fontFamily: fontFamily.medium,
-      color: theme.text.accent,
+      color: theme.text.primary,
       flexShrink: 1,
     },
     arrow: {
-      color: theme.text.accent,
+      color: theme.text.defaultSecondary,
     },
   });
