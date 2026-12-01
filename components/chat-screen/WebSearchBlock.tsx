@@ -1,23 +1,11 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { StyleSheet, Text, Pressable } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import React, { memo, useCallback, useMemo, useRef } from 'react';
+import { Keyboard, StyleSheet } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
+import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { openExternalUrl } from '../../utils/web/openExternalUrl';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import WebIcon from '../../assets/icons/web.svg';
-import RowChevron from './RowChevron';
 import StepIcon, { STEP_ICON_SIZE } from './StepIcon';
 import ActivityAnimation from './activity/ActivityAnimation';
 import { type SourceDocument } from '../../database/chatRepository';
@@ -27,14 +15,9 @@ import {
   type WebSearchTraceEntry,
 } from '../../store/webSearchStore';
 import { buildRows, deriveTitle } from './webSearchTrace';
-import {
-  ROW_HEIGHT,
-  ROW_INDENT,
-  STAGGER_MS,
-  WEB_TRACE_TRANSITION_MS,
-} from './webSearchTraceConstants';
-import WebSearchTraceList from './WebSearchTraceList';
-import WebSearchTraceRow from './WebSearchTraceRow';
+import { WEB_TRACE_TRANSITION_MS } from './webSearchTraceConstants';
+import WebSearchSheet from './WebSearchSheet';
+import ReplyDetailLine from './ReplyDetailLine';
 
 interface Props {
   isSearching: boolean;
@@ -43,19 +26,8 @@ interface Props {
 }
 
 const WebSearchBlock = memo(({ isSearching, trace, results }: Props) => {
-  const { styles, theme } = useThemedStyles(createStyles);
-
-  const isLiveBlock = isSearching || trace.length > 0;
-  const traceExpanded = useWebSearchStore(
-    (state) => isLiveBlock && state.traceExpanded
-  );
-  const setTraceExpanded = useWebSearchStore((state) => state.setTraceExpanded);
-  const [localExpanded, setLocalExpanded] = useState(false);
-  const expanded = isLiveBlock ? traceExpanded : localExpanded;
-
-  useEffect(() => {
-    if (isLiveBlock) setLocalExpanded(traceExpanded);
-  }, [isLiveBlock, traceExpanded]);
+  const { styles } = useThemedStyles(createStyles);
+  const sheetRef = useRef<BottomSheetModal>(null);
 
   const challengeActive = useWebSearchStore(
     (state) => isSearching && state.challengeActive
@@ -67,55 +39,25 @@ const WebSearchBlock = memo(({ isSearching, trace, results }: Props) => {
     [isSearching, trace, results, challengeActive]
   );
 
-  const seenKeys = useRef<Set<string>>(new Set());
-  const enterDelay = useMemo(() => {
-    const delays = new Map<string, number>();
-    let fresh = 0;
-    for (const row of rows) {
-      if (seenKeys.current.has(row.key)) {
-        delays.set(row.key, 0);
-      } else {
-        delays.set(row.key, fresh * STAGGER_MS);
-        fresh += 1;
-      }
-    }
-    return delays;
-  }, [rows]);
-
-  useEffect(() => {
-    if (!expanded) {
-      seenKeys.current.clear();
-      return;
-    }
-    for (const row of rows) seenKeys.current.add(row.key);
-  }, [expanded, rows]);
-
-  const [listMounted, setListMounted] = useState(false);
-  useEffect(() => {
-    if (expanded) setListMounted(true);
-  }, [expanded]);
-  const isSearchingRef = useRef(isSearching);
-  isSearchingRef.current = isSearching;
-  const handleCollapsed = useCallback(() => {
-    if (isSearchingRef.current) setListMounted(false);
-  }, []);
-
   const openPage = useCallback((url?: string) => {
     if (!url) return;
     openExternalUrl(url);
   }, []);
 
+  const openChallengeFromSheet = useCallback(() => {
+    sheetRef.current?.dismiss();
+    openChallenge();
+  }, [openChallenge]);
+
   if (rows.length === 0 && !isSearching) return null;
 
   const title = deriveTitle(isSearching, trace);
-  const currentRow = isSearching ? rows[rows.length - 1] : undefined;
-  const listRows = isSearching ? rows.slice(0, -1) : rows;
-  const listVisible = listMounted && listRows.length > 0;
+  const hasDetails = rows.length > 0;
 
-  const toggleExpanded = () => {
+  const openSheet = () => {
     Feedback.sheetOpen();
-    if (isLiveBlock) setTraceExpanded(!expanded);
-    else setLocalExpanded((prev) => !prev);
+    Keyboard.dismiss();
+    sheetRef.current?.present();
   };
 
   return (
@@ -127,62 +69,28 @@ const WebSearchBlock = memo(({ isSearching, trace, results }: Props) => {
           : undefined
       }
     >
-      <Pressable
-        style={styles.header}
-        onPress={toggleExpanded}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
+      <ReplyDetailLine
+        icon={
+          isSearching ? (
+            <ActivityAnimation kind="radar" size={STEP_ICON_SIZE} />
+          ) : (
+            <StepIcon icon={WebIcon} iconWidth={11} iconHeight={11} />
+          )
+        }
+        title={title}
+        onPress={hasDetails ? openSheet : undefined}
+        accessibilityHint="Shows search details"
         testID="web-search-block"
-      >
-        {isSearching ? (
-          <ActivityAnimation kind="radar" size={STEP_ICON_SIZE} />
-        ) : (
-          <StepIcon icon={WebIcon} iconWidth={11} iconHeight={11} />
-        )}
-        <Text style={styles.title} numberOfLines={1} testID="web-search-title">
-          {title}
-        </Text>
-        {rows.length > 0 ? (
-          <RowChevron expanded={expanded} color={theme.text.defaultSecondary} />
-        ) : null}
-      </Pressable>
-
-      {listVisible ? (
-        <WebSearchTraceList
-          expanded={expanded}
-          rows={listRows}
-          enterDelay={enterDelay}
-          animateRows={isSearching}
-          continuesBelow={isSearching}
-          onOpen={openPage}
-          onOpenChallenge={openChallenge}
-          onCollapsed={handleCollapsed}
-        />
-      ) : null}
-      {currentRow ? (
-        <Animated.View
-          style={[
-            styles.currentSlot,
-            listVisible && styles.currentSlotAttached,
-          ]}
-          exiting={FadeOut.duration(160)}
-        >
-          <Animated.View
-            key={currentRow.key}
-            style={styles.currentRow}
-            entering={FadeIn.duration(WEB_TRACE_TRANSITION_MS)}
-            exiting={FadeOut.duration(200)}
-          >
-            <WebSearchTraceRow
-              row={currentRow}
-              isFirst={!listVisible}
-              isLast
-              onOpen={openPage}
-              onOpenChallenge={openChallenge}
-            />
-          </Animated.View>
-        </Animated.View>
-      ) : null}
+        titleTestID="web-search-title"
+      />
+      <WebSearchSheet
+        ref={sheetRef}
+        title={title}
+        rows={rows}
+        isSearching={isSearching}
+        onOpen={openPage}
+        onOpenChallenge={openChallengeFromSheet}
+      />
     </Animated.View>
   );
 });
@@ -191,37 +99,10 @@ WebSearchBlock.displayName = 'WebSearchBlock';
 
 export default WebSearchBlock;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (_theme: Theme) =>
   StyleSheet.create({
     container: {
       marginTop: 6,
       marginBottom: 6,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingVertical: 2,
-    },
-    title: {
-      flexShrink: 1,
-      fontSize: fontSizes.sm,
-      fontFamily: fontFamily.medium,
-      color: theme.text.primary,
-    },
-    currentSlot: {
-      marginTop: 6,
-      height: ROW_HEIGHT,
-    },
-    currentSlotAttached: {
-      marginTop: 0,
-    },
-    currentRow: {
-      position: 'absolute',
-      left: ROW_INDENT,
-      right: 0,
-      top: 0,
-      bottom: 0,
-      justifyContent: 'center',
     },
   });

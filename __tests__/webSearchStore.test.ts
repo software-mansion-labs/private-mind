@@ -60,24 +60,6 @@ describe('useWebSearchStore', () => {
     expect(isEnabled(42)).toBe(false);
   });
 
-  it('keeps the trace expanded across the searching→settled transition', () => {
-    useWebSearchStore.setState({ isSearchingWeb: false, traceExpanded: false });
-    useWebSearchStore.getState().setSearchingWeb(true);
-    useWebSearchStore.getState().setTraceExpanded(true);
-
-    useWebSearchStore.getState().setSearchingWeb(false);
-
-    expect(useWebSearchStore.getState().traceExpanded).toBe(true);
-  });
-
-  it('collapses the trace again when a fresh search starts', () => {
-    useWebSearchStore.setState({ isSearchingWeb: false, traceExpanded: true });
-
-    useWebSearchStore.getState().setSearchingWeb(true);
-
-    expect(useWebSearchStore.getState().traceExpanded).toBe(false);
-  });
-
   it('clearEnabled removes a chat entry entirely', () => {
     const { setEnabled, clearEnabled, isEnabled } =
       useWebSearchStore.getState();
@@ -101,11 +83,6 @@ describe('useWebSearchStore', () => {
     expect(useWebSearchStore.getState().challengeActive).toBe(false);
   });
 
-  it('collapses the trace on reset', () => {
-    useWebSearchStore.setState({ traceExpanded: true });
-    useWebSearchStore.getState().resetTrace();
-    expect(useWebSearchStore.getState().traceExpanded).toBe(false);
-  });
 });
 
 describe('pushWebSearchEvent', () => {

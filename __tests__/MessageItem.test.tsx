@@ -24,7 +24,6 @@ type MockWebSearchSelector<T = MockWebSearchState> = (
 
 type ThinkingBlockMockProps = {
   content: string;
-  isComplete: boolean;
   inProgress: boolean;
 };
 
@@ -70,10 +69,10 @@ jest.mock('../components/chat-screen/MarkdownComponent', () => {
 
 jest.mock('../components/chat-screen/ThinkingBlock', () => {
   const { Text } = require('react-native');
-  return ({ content, isComplete, inProgress }: ThinkingBlockMockProps) => (
+  return ({ content, inProgress }: ThinkingBlockMockProps) => (
     <Text
       testID="thinking-block"
-      accessibilityLabel={`complete:${isComplete} inProgress:${inProgress}`}
+      accessibilityLabel={`inProgress:${inProgress}`}
     >
       {content}
     </Text>
@@ -592,18 +591,15 @@ describe('thinking block parsing', () => {
     expect(screen.queryByTestId('thinking-block')).toBeNull();
   });
 
-  it('renders ThinkingBlock with complete=true for closed <think> tag', () => {
+  it('renders ThinkingBlock with the reasoning of a closed <think> tag', () => {
     renderItem({ content: '<think>some reasoning</think>Final answer' });
-    const block = screen.getByTestId('thinking-block');
-    expect(block).toBeTruthy();
-    expect(block.props.accessibilityLabel).toContain('complete:true');
+    expect(screen.getByTestId('thinking-block')).toBeTruthy();
     expect(screen.getByText('some reasoning')).toBeTruthy();
   });
 
-  it('renders ThinkingBlock with complete=false for unclosed <think> tag (streaming)', () => {
+  it('renders ThinkingBlock for an unclosed <think> tag (streaming)', () => {
     renderItem({ content: '<think>still thinking...', isLastMessage: true });
-    const block = screen.getByTestId('thinking-block');
-    expect(block.props.accessibilityLabel).toContain('complete:false');
+    expect(screen.getByText('still thinking...')).toBeTruthy();
   });
 
   it('renders normal content after </think> via MarkdownComponent', () => {

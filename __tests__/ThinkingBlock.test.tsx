@@ -10,9 +10,33 @@ jest.mock('../context/ThemeContext', () => ({
   }),
 }));
 
-jest.mock('../components/chat-screen/MarkdownComponent', () => {
-  const { Text } = require('react-native');
-  return ({ text }: any) => <Text testID="thinking-content">{text}</Text>;
+const mockSheet = {
+  mounts: 0,
+  present: jest.fn(),
+  lastContent: '',
+  lastInProgress: false,
+};
+
+jest.mock('../components/chat-screen/ThinkingSheet', () => {
+  const { createElement, useEffect, useImperativeHandle } = require('react');
+  const { View } = require('react-native');
+  return function ThinkingSheetMock({
+    ref,
+    content,
+    inProgress,
+  }: {
+    ref: unknown;
+    content: string;
+    inProgress: boolean;
+  }) {
+    useImperativeHandle(ref, () => ({ present: mockSheet.present }));
+    useEffect(() => {
+      mockSheet.mounts += 1;
+    }, []);
+    mockSheet.lastContent = content;
+    mockSheet.lastInProgress = inProgress;
+    return createElement(View, { testID: 'thinking-sheet' });
+  };
 });
 
 import ThinkingBlock from '../components/chat-screen/ThinkingBlock';
@@ -24,88 +48,59 @@ const renderBlock = (
     <ThinkingBlock content="some reasoning" inProgress={false} {...props} />
   );
 
-// ─── rendering ────────────────────────────────────────────────────────────────
+describe('the thinking line', () => {
+  beforeEach(() => {
+    mockSheet.mounts = 0;
+    mockSheet.present.mockClear();
+  });
 
-describe('rendering', () => {
-  it('always shows "Thinking..." title', () => {
-    renderBlock();
+  it('shows only the "Thinking..." title in the chat while thinking', () => {
+    renderBlock({ inProgress: true });
+
     expect(screen.getByText('Thinking...')).toBeTruthy();
+    expect(screen.queryByText('some reasoning')).toBeNull();
   });
 
-  it('starts collapsed when block is complete (isComplete=true)', () => {
-    renderBlock({ isComplete: true, inProgress: false });
-    expect(screen.queryByTestId('thinking-content')).toBeNull();
+  it('says "Thought details process" once thinking is complete', () => {
+    renderBlock({ inProgress: false });
+
+    expect(screen.getByText('Thought details')).toBeTruthy();
+    expect(screen.queryByText('Thinking...')).toBeNull();
   });
 
-  it('starts expanded when block is incomplete (still streaming)', () => {
-    renderBlock({ isComplete: false, inProgress: false });
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
+  it('shows the hop animation while the model is thinking', () => {
+    renderBlock({ inProgress: true });
+
+    expect(screen.getByTestId('thinking-indicator')).toBeTruthy();
   });
 
-  it('starts expanded when inProgress', () => {
-    renderBlock({ isComplete: false, inProgress: true });
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
-  });
-});
+  it('opens the sheet with the reasoning when pressed after thinking', () => {
+    renderBlock({ content: 'deep reasoning here' });
 
-// ─── expand/collapse toggle ───────────────────────────────────────────────────
-
-describe('expand/collapse', () => {
-  it('expands a collapsed complete block when toggle is pressed', () => {
-    renderBlock({ isComplete: true, inProgress: false });
-    expect(screen.queryByTestId('thinking-content')).toBeNull();
-
-    const toggleBtn = screen.getByTestId('thinking-toggle');
-    fireEvent.press(toggleBtn);
-
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
-  });
-
-  it('collapses an expanded incomplete block when toggle is pressed', () => {
-    renderBlock({ isComplete: false, inProgress: false });
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
-
-    const toggleBtn = screen.getByTestId('thinking-toggle');
-    fireEvent.press(toggleBtn);
-
-    expect(screen.queryByTestId('thinking-content')).toBeNull();
-  });
-
-  it('collapses by itself when the think phase completes', () => {
-    const view = renderBlock({ isComplete: false, inProgress: true });
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
-
-    view.rerender(
-      <ThinkingBlock content="some reasoning" isComplete inProgress={false} />
-    );
-
-    expect(screen.queryByTestId('thinking-content')).toBeNull();
-  });
-
-  it('stays open when the reader expands a completed block', () => {
-    renderBlock({ isComplete: true, inProgress: false });
     fireEvent.press(screen.getByTestId('thinking-toggle'));
 
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
+    expect(mockSheet.present).toHaveBeenCalledTimes(1);
+    expect(mockSheet.lastContent).toBe('deep reasoning here');
   });
 
-  it('does not collapse when inProgress — toggle is a no-op', () => {
-    renderBlock({ isComplete: false, inProgress: true });
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
+  it('opens the sheet while the model is still thinking', () => {
+    renderBlock({ inProgress: true });
 
-    const toggleBtn = screen.getByTestId('thinking-toggle');
-    fireEvent.press(toggleBtn);
+    fireEvent.press(screen.getByTestId('thinking-toggle'));
 
-    // Still visible — inProgress blocks the toggle
-    expect(screen.getByTestId('thinking-content')).toBeTruthy();
+    expect(mockSheet.present).toHaveBeenCalledTimes(1);
+    expect(mockSheet.lastInProgress).toBe(true);
   });
-});
 
-// ─── content ─────────────────────────────────────────────────────────────────
+  it('keeps the same sheet mounted when thinking finishes', () => {
+    const view = renderBlock({ content: 'partial', inProgress: true });
 
-describe('content', () => {
-  it('passes content string to MarkdownComponent when expanded', () => {
-    renderBlock({ isComplete: false, content: 'deep reasoning here' });
-    expect(screen.getByText('deep reasoning here')).toBeTruthy();
+    view.rerender(
+      <ThinkingBlock content="full reasoning" inProgress={false} />
+    );
+
+    expect(mockSheet.mounts).toBe(1);
+    expect(mockSheet.lastContent).toBe('full reasoning');
+    expect(mockSheet.lastInProgress).toBe(false);
   });
 });

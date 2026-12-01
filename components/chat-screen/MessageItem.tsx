@@ -446,7 +446,6 @@ const MessageItem = memo(
                   contentParts.thinkingContent?.trim() && (
                     <ThinkingBlock
                       content={contentParts.thinkingContent || ''}
-                      isComplete={contentParts.isThinkingComplete}
                       inProgress={
                         isLastMessage &&
                         isGenerating &&
