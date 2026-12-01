@@ -169,11 +169,9 @@ describe('the Context size page', () => {
     }
   });
 
-  it('says once that a model with a smaller limit uses its own maximum', () => {
+  it('carries no footer about models with a smaller limit', () => {
     render(<ContextSizeScreen />);
-    expect(
-      screen.getByTestId('context-size-model-limit-help')
-    ).toHaveTextContent('Models with a smaller limit use their own maximum.');
+    expect(screen.queryByTestId('context-size-model-limit-help')).toBeNull();
   });
 
   it('still says which sizes the phone itself cannot offer', () => {

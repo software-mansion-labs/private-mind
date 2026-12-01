@@ -22,7 +22,6 @@ import { Feedback } from '../../utils/Feedback';
 import {
   CONTEXT_SIZE_AUTO_HEADER,
   CONTEXT_SIZE_MANUAL_HEADER,
-  CONTEXT_SIZE_MODEL_LIMIT_HELP,
   CONVERSATION_MEMORY_LABEL,
   CONVERSATION_MEMORY_OPTION_LABELS,
 } from '../../constants/conversation-memory-copy';
@@ -192,13 +191,6 @@ export const ContextSizeSelector = ({
         >
           {manual.map(renderOption)}
         </SettingsRowGroup>
-        <Text
-          style={styles.help}
-          testID={`${testIDPrefix}-model-limit-help`}
-          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-        >
-          {CONTEXT_SIZE_MODEL_LIMIT_HELP}
-        </Text>
       </View>
     </View>
   );
@@ -243,13 +235,6 @@ const createStyles = (theme: Theme) =>
       color: theme.text.accent,
     },
     description: {
-      fontFamily: fontFamily.regular,
-      fontSize: fontSizes.xs,
-      lineHeight: lineHeights.xs,
-      color: theme.text.defaultTertiary,
-    },
-    help: {
-      paddingHorizontal: space.four,
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.xs,
       lineHeight: lineHeights.xs,

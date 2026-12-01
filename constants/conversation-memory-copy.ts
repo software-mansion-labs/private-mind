@@ -32,8 +32,6 @@ export const CONTEXT_SIZE_AUTO_HEADER = 'Automatic';
 export const CONTEXT_SIZE_MANUAL_HEADER = 'Manual';
 
 export const CONTEXT_SIZE_SAME_AS_MEDIUM = 'Same as Medium on this phone';
-export const CONTEXT_SIZE_MODEL_LIMIT_HELP =
-  'Models with a smaller limit use their own maximum.';
 export const contextSizeModelLimitCopy = (size: string) =>
   `This model uses up to ${size}.`;
 export const contextSizeThinkLimitCopy = (size: string) =>
