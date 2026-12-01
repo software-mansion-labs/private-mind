@@ -10,10 +10,14 @@ import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
 import DictationLanguageSheet from '../../../components/bottomSheets/DictationLanguageSheet';
+import SwmAttributionCard from '../../../components/model-hub/SwmAttributionCard';
 import { DictationStorageGroup } from '../../../components/settings/DictationStorageGroup';
 import { SettingsRow } from '../../../components/settings/SettingsRow';
 import SettingsRowGroup from '../../../components/settings/SettingsRowGroup';
-import { DICTATION_LABEL } from '../../../constants/dictation-languages';
+import {
+  DICTATION_LABEL,
+  DICTATION_MODEL_PROVIDER,
+} from '../../../constants/dictation-languages';
 import { space } from '../../../constants/design-system';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useSettingsStore } from '../../../store/settingsStore';
@@ -35,6 +39,8 @@ export default function DictationLanguageScreen() {
 
   const handleBack = () => router.back();
   const handleOpenLanguage = () => languageSheetRef.current?.present();
+  const handleOpenAttribution = () =>
+    router.push('/settings/dictation-attribution');
 
   const handleSelectLanguage = async (next: DictationLanguagePreference) => {
     languageSheetRef.current?.dismiss();
@@ -49,6 +55,11 @@ export default function DictationLanguageScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
+          <SwmAttributionCard
+            role="prepared"
+            provider={DICTATION_MODEL_PROVIDER}
+            onPress={handleOpenAttribution}
+          />
           <SettingsRowGroup separatorInset={0}>
             <SettingsRow
               label="Language"

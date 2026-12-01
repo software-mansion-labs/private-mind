@@ -155,6 +155,8 @@ export const dictationLanguageName = (code: WhisperLanguage): string =>
   WHISPER_LANGUAGE_NAMES[code];
 
 export const DICTATION_LABEL = 'Dictation';
+export const DICTATION_MODEL_NAME = 'Whisper';
+export const DICTATION_MODEL_PROVIDER = 'OpenAI';
 
 export const filterDictationLanguages = (
   query: string

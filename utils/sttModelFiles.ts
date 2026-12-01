@@ -5,6 +5,7 @@ import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
+import { huggingFaceRepoUrl } from './huggingFaceRepoUrl';
 import type { SttModelKind } from './dictationLanguage';
 
 export type { SttModelKind };
@@ -58,6 +59,9 @@ export const whisperModelName = (kind: SttModelKind): string => {
   if (kind === 'english') return 'Whisper Tiny';
   return 'Whisper Base';
 };
+
+export const dictationModelPageUrl = (): string | undefined =>
+  huggingFaceRepoUrl(whisperModel('multilingual').modelPath);
 
 export const whisperSources = (kind: SttModelKind): string[] => {
   const model = whisperModel(kind);

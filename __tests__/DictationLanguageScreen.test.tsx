@@ -13,8 +13,9 @@ import { useSettingsStore } from '../store/settingsStore';
 import { useSTTStore } from '../store/sttStore';
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, push: mockPush }),
 }));
 
 jest.mock('react-native-gesture-handler', () => {
@@ -147,6 +148,15 @@ beforeEach(() => {
 });
 
 describe('the dictation page', () => {
+  it('credits the speech model and opens its details', () => {
+    render(<DictationLanguageScreen />);
+
+    expect(screen.getByText('Original model by OpenAI')).toBeTruthy();
+    fireEvent.press(screen.getByText('Original model by OpenAI'));
+
+    expect(mockPush).toHaveBeenCalledWith('/settings/dictation-attribution');
+  });
+
   it('names the phone language on the Language row by default', () => {
     render(<DictationLanguageScreen />);
 
