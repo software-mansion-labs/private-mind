@@ -44,7 +44,13 @@ describe('ReadAloudLanguageSheet', () => {
       READ_ALOUD_LANGUAGES.length
     );
     expect(screen.UNSAFE_queryAllByType(TextInput)).toHaveLength(0);
-    expect(screen.getByText('German · Deutsch')).toBeTruthy();
+    expect(screen.getByText('Deutsch')).toBeTruthy();
+  });
+
+  it('names each language only in that language', () => {
+    renderSheet();
+    expect(screen.getByText('Polski')).toBeTruthy();
+    expect(screen.queryByText(/German|Polish|Spanish/)).toBeNull();
   });
 
   it('checks the current language only', () => {
@@ -53,7 +59,7 @@ describe('ReadAloudLanguageSheet', () => {
       selected: true,
       checked: true,
     });
-    expect(languageRow(/German/).props.accessibilityState).toMatchObject({
+    expect(languageRow(/Deutsch/).props.accessibilityState).toMatchObject({
       selected: false,
     });
     expect(screen.getAllByTestId('read-aloud-language-check')).toHaveLength(1);
@@ -61,7 +67,7 @@ describe('ReadAloudLanguageSheet', () => {
 
   it('hands back the picked language and closes', () => {
     const { onSelect, dismiss } = renderSheet();
-    fireEvent.press(languageRow(/German/));
+    fireEvent.press(languageRow(/Deutsch/));
     expect(onSelect).toHaveBeenCalledWith('de');
     expect(dismiss).toHaveBeenCalledTimes(1);
   });

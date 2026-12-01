@@ -5,7 +5,6 @@ import {
 } from 'react-native-executorch';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
-  READ_ALOUD_LANGUAGE_NAMES,
   READ_ALOUD_LANGUAGE_NATIVE_NAMES,
   READ_ALOUD_PREVIEW_SENTENCES,
   READ_ALOUD_VOICES,
@@ -75,8 +74,5 @@ export const previewPlanFor = (language: ReverbLanguage, voice: string) => ({
   voice,
 });
 
-export const readAloudLanguageLabel = (language: ReverbLanguage): string => {
-  const english = READ_ALOUD_LANGUAGE_NAMES[language];
-  const native = READ_ALOUD_LANGUAGE_NATIVE_NAMES[language];
-  return english === native ? english : `${english} · ${native}`;
-};
+export const readAloudLanguageLabel = (language: ReverbLanguage): string =>
+  READ_ALOUD_LANGUAGE_NATIVE_NAMES[language];

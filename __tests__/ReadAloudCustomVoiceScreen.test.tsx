@@ -231,7 +231,7 @@ describe('the custom voice screen', () => {
   it('starts in the language chosen on the Voice page', () => {
     useReadAloudVoicesLanguageStore.setState({ language: 'de' });
     render(<ReadAloudCustomVoiceScreen />);
-    expect(languageRow().props.accessibilityLabel).toMatch(/German/);
+    expect(languageRow().props.accessibilityLabel).toMatch(/Deutsch/);
     expect(screen.getByText(CUSTOM_VOICE_SENTENCES.de)).toBeTruthy();
   });
 
@@ -258,7 +258,7 @@ describe('the custom voice screen', () => {
     useReadAloudVoicesLanguageStore.setState({ language: 'de' });
     render(<ReadAloudCustomVoiceScreen />);
     expect(within(languageRow()).getByText('Language')).toBeTruthy();
-    expect(within(languageRow()).getByText(/^German/)).toBeTruthy();
+    expect(within(languageRow()).getByText(/^Deutsch/)).toBeTruthy();
     expect(screen.queryByText('Change')).toBeNull();
   });
 

@@ -73,16 +73,6 @@ export const READ_ALOUD_LANGUAGES: ReverbLanguage[] = [
   'pt',
 ];
 
-export const READ_ALOUD_LANGUAGE_NAMES: Record<ReverbLanguage, string> = {
-  de: 'German',
-  en: 'English',
-  es: 'Spanish',
-  fr: 'French',
-  it: 'Italian',
-  pl: 'Polish',
-  pt: 'Portuguese',
-};
-
 export const READ_ALOUD_LANGUAGE_NATIVE_NAMES: Record<ReverbLanguage, string> =
   {
     de: 'Deutsch',

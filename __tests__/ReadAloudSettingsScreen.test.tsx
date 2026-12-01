@@ -303,7 +303,7 @@ describe('the Voice settings screen', () => {
       null
     );
     expect(
-      screen.getByRole('button', { name: 'Language: German · Deutsch' })
+      screen.getByRole('button', { name: 'Language: Deutsch' })
     ).toBeTruthy();
   });
 
