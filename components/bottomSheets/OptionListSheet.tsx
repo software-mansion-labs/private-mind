@@ -168,7 +168,7 @@ const createStyles = (theme: Theme) =>
     },
     separator: {
       height: stroke.soft,
-      marginLeft: space.four,
+      marginHorizontal: space.four,
       backgroundColor: theme.border.popover,
     },
     row: {
