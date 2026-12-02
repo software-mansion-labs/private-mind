@@ -161,9 +161,21 @@ describe('the settings screen', () => {
     expect(screen.queryByText(/next message/i)).toBeNull();
   });
 
+  it('places Send feedback in Help us grow, ahead of About', () => {
+    render(<SettingsScreen />);
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel);
+    expect(screen.getByText('Help us grow')).toBeTruthy();
+    expect(labels.indexOf('Send feedback')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('Send feedback')).toBeLessThan(
+      labels.indexOf('App info')
+    );
+  });
+
   it('draws every setting group as one grouped surface', () => {
     const view = render(<SettingsScreen />);
     const groups = view.UNSAFE_getAllByType(SettingsRowGroup);
-    expect(groups).toHaveLength(4);
+    expect(groups).toHaveLength(5);
   });
 });

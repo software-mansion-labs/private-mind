@@ -16,6 +16,7 @@ import InfoCircleIcon from '../../../assets/icons/info-circle.svg';
 import BenchmarkIcon from '../../../assets/icons/benchmark.svg';
 import DownloadIcon from '../../../assets/icons/download.svg';
 import TrashIcon from '../../../assets/icons/trash.svg';
+import ChatIcon from '../../../assets/icons/chat.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
@@ -25,6 +26,7 @@ import { useChatStore } from '../../../store/chatStore';
 import { useLLMStore } from '../../../store/llmStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import { Feedback } from '../../../utils/Feedback';
+import { openFeedback } from '../../../utils/feedbackLink';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { Theme } from '../../../styles/colors';
 import { space } from '../../../constants/design-system';
@@ -148,6 +150,13 @@ const SettingsScreen = () => {
             }
             onPress={handleDeleteAllChats}
             destructive
+          />
+        </SettingsGroup>
+        <SettingsGroup title="Help us grow">
+          <SettingsRow
+            label="Send feedback"
+            icon={<ChatIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={openFeedback}
           />
         </SettingsGroup>
         <SettingsGroup title="About">
