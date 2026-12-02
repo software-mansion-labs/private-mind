@@ -28,6 +28,7 @@ import { useLLMStore } from '../../../store/llmStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import { Feedback } from '../../../utils/Feedback';
 import { rateApp } from '../../../utils/rateApp';
+import { SHARE_APP_ROW_LABEL } from '../../../constants/copy/share-app';
 import { shareApp } from '../../../utils/shareApp';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { Theme } from '../../../styles/colors';
@@ -161,7 +162,7 @@ const SettingsScreen = () => {
             onPress={rateApp}
           />
           <SettingsRow
-            label="Share the app"
+            label={SHARE_APP_ROW_LABEL}
             icon={<ShareIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={shareApp}
           />

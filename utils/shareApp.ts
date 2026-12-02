@@ -1,7 +1,8 @@
 import { Share } from 'react-native';
+import { shareAppMessage } from '../constants/copy/share-app';
 import { APP_SITE_URL } from '../constants/store-links';
 
-export const SHARE_APP_MESSAGE = `Private Mind runs AI chat on your phone: documents, images, voice and web search, with nothing sent to a server of ours. Free and open source. ${APP_SITE_URL}`;
+export const SHARE_APP_MESSAGE = shareAppMessage(APP_SITE_URL);
 
 export const shareApp = async (): Promise<boolean> => {
   try {
