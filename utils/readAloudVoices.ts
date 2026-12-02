@@ -3,6 +3,7 @@ import {
   type ReverbDefaultVoiceName,
   type ReverbLanguage,
 } from 'react-native-executorch';
+import { VOICE_STYLE_LABELS } from '../constants/copy/read-aloud-settings';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
   READ_ALOUD_LANGUAGE_NATIVE_NAMES,
@@ -39,19 +40,11 @@ export const customVoiceId = (key: string): string =>
 const capitalized = (word: string): string =>
   word.charAt(0).toUpperCase() + word.slice(1);
 
-const VOICE_STYLE_NAMES: Record<string, string> = {
-  standard: '',
-  narrator: 'Narrator',
-  whisper: 'Whisper',
-  angry: 'Intense',
-  expressive: 'Expressive',
-};
-
 export const presetVoiceLabel = (name: string): string => {
   const [gender = '', style = '', number] = name
     .slice(LANGUAGE_PREFIX_LENGTH)
     .split('_');
-  const styleName = VOICE_STYLE_NAMES[style] ?? capitalized(style);
+  const styleName = VOICE_STYLE_LABELS[style] ?? capitalized(style);
   const label = [capitalized(gender), styleName].filter(Boolean).join(' · ');
   return number ? `${label} ${number}` : label;
 };

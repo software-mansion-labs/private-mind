@@ -1,10 +1,8 @@
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import {
-  useReadAloudStore,
-  type ReadAloudPhase,
-} from '../../store/readAloudStore';
+import { useReadAloudStore } from '../../store/readAloudStore';
+import { READ_ALOUD_BUTTON_LABELS } from '../../constants/copy/read-aloud';
 import type { ReadAloudPlan } from '../../utils/readAloudPlan';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
@@ -14,17 +12,6 @@ const ICON_SIZE = 20;
 const BUTTON_SIZE = 28;
 const BUTTON_RADIUS = 8;
 const READING_OPACITY = 0.4;
-
-const BUTTON_LABELS: Record<ReadAloudPhase, string> = {
-  idle: 'Listen',
-  downloading: 'Preparing',
-  preparing: 'Preparing',
-  synthesizing: 'Preparing',
-  buffering: 'Preparing',
-  speaking: 'Playing',
-  paused: 'Paused',
-  finished: 'Listen again',
-};
 
 type ReadAloudButtonProps = {
   messageId: number;
@@ -57,7 +44,7 @@ export default function ReadAloudButton({
       disabled={isBeingRead}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={BUTTON_LABELS[phase]}
+      accessibilityLabel={READ_ALOUD_BUTTON_LABELS[phase]}
       accessibilityState={{ disabled: isBeingRead }}
       testID="read-aloud-button"
     >

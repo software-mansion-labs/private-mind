@@ -22,6 +22,14 @@ import { pressedOpacity } from '../../styles/pressable';
 import { radius, space, stroke } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { READ_ALOUD_PREVIEW_SLOT } from '../../constants/read-aloud';
+import {
+  VOICE_TILE_CREATE_ACCESSIBILITY_LABEL,
+  VOICE_TILE_CREATE_LABEL,
+  VOICE_TILE_PLAY_PREVIEW_HINT,
+  VOICE_TILE_STOP_PREVIEW_HINT,
+  voiceTileDeleteActionLabel,
+  voiceTileDownloadPercentCopy,
+} from '../../constants/copy/read-aloud-settings';
 import CheckIcon from '../../assets/icons/check.svg';
 import PlusIcon from '../../assets/icons/plus.svg';
 import SoundwaveIcon from '../../assets/icons/soundwave.svg';
@@ -41,9 +49,6 @@ const DELETE_ACTION = 'delete';
 const GRADIENT_ALPHA = 0.16;
 const GRADIENT_START = { x: 0, y: 0 };
 const GRADIENT_END = { x: 1, y: 1 };
-
-export const PLAY_PREVIEW_HINT = 'Selects this voice and plays a short sample';
-export const STOP_PREVIEW_HINT = 'Stops the sample';
 
 const ACTIVE_PREVIEW_PHASES: ReadAloudPhase[] = [
   'downloading',
@@ -101,7 +106,7 @@ export const ReadAloudVoiceTile = ({
   );
 
   const deleteActions = onDelete
-    ? [{ name: DELETE_ACTION, label: `Delete ${label}` }]
+    ? [{ name: DELETE_ACTION, label: voiceTileDeleteActionLabel(label) }]
     : undefined;
   const glyphColor = selected ? theme.text.accent : theme.text.primary;
 
@@ -112,7 +117,7 @@ export const ReadAloudVoiceTile = ({
           style={[styles.percent, { color: glyphColor }]}
           maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         >
-          {Math.round(downloadProgress * PERCENT)}%
+          {voiceTileDownloadPercentCopy(Math.round(downloadProgress * PERCENT))}
         </Text>
       );
     }
@@ -143,7 +148,11 @@ export const ReadAloudVoiceTile = ({
       onLongPress={onDelete}
       accessibilityRole="radio"
       accessibilityLabel={label}
-      accessibilityHint={previewActive ? STOP_PREVIEW_HINT : PLAY_PREVIEW_HINT}
+      accessibilityHint={
+        previewActive
+          ? VOICE_TILE_STOP_PREVIEW_HINT
+          : VOICE_TILE_PLAY_PREVIEW_HINT
+      }
       accessibilityState={{ selected, checked: selected }}
       accessibilityActions={deleteActions}
       onAccessibilityAction={handleAccessibilityAction}
@@ -191,7 +200,7 @@ export const CreateVoiceTile = ({ onPress }: CreateVoiceTileProps) => {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Create a voice from your own recording"
+      accessibilityLabel={VOICE_TILE_CREATE_ACCESSIBILITY_LABEL}
       testID="read-aloud-create-voice"
       style={({ pressed }) => [styles.tile, pressed && pressedOpacity]}
     >
@@ -207,7 +216,7 @@ export const CreateVoiceTile = ({ onPress }: CreateVoiceTileProps) => {
         numberOfLines={NAME_LINES}
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
-        Create a voice
+        {VOICE_TILE_CREATE_LABEL}
       </Text>
     </Pressable>
   );

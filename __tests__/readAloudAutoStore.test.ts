@@ -3,10 +3,7 @@ import { Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
-import {
-  READ_ALOUD_FAILED_MESSAGE,
-  useReadAloudStore,
-} from '../store/readAloudStore';
+import { useReadAloudStore } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { createPcmPlayer } from '../utils/pcmPlayer';
 import {
@@ -14,7 +11,10 @@ import {
   localReadAloudModel,
 } from '../utils/readAloudModelFiles';
 import { currentSpeedVerdict } from '../utils/readAloudSupport';
-import { READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE } from '../constants/read-aloud';
+import {
+  READ_ALOUD_FAILED_MESSAGE,
+  READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE,
+} from '../constants/copy/read-aloud';
 import type { ReadAloudPlan } from '../utils/readAloudPlan';
 
 jest.mock('../utils/cpuSupport', () => ({

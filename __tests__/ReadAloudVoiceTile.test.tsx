@@ -2,10 +2,12 @@ import React, { Profiler } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   CreateVoiceTile,
-  PLAY_PREVIEW_HINT,
   ReadAloudVoiceTile,
-  STOP_PREVIEW_HINT,
 } from '../components/settings/ReadAloudVoiceTile';
+import {
+  VOICE_TILE_PLAY_PREVIEW_HINT,
+  VOICE_TILE_STOP_PREVIEW_HINT,
+} from '../constants/copy/read-aloud-settings';
 import { useReadAloudStore } from '../store/readAloudStore';
 import {
   READ_ALOUD_PREVIEW_SENTENCES,
@@ -109,7 +111,7 @@ describe('ReadAloudVoiceTile', () => {
     (phase) => {
       renderTile({ selected: true });
       act(() => previewing('en_female_narrator', phase));
-      expect(tile().props.accessibilityHint).toBe(STOP_PREVIEW_HINT);
+      expect(tile().props.accessibilityHint).toBe(VOICE_TILE_STOP_PREVIEW_HINT);
       fireEvent.press(tile());
       expect(toggle()).toHaveBeenCalledWith(
         READ_ALOUD_PREVIEW_SLOT,
@@ -121,7 +123,7 @@ describe('ReadAloudVoiceTile', () => {
   it('offers a plain preview while another voice is previewing', () => {
     renderTile();
     act(() => previewing('en_male_narrator', 'speaking'));
-    expect(tile().props.accessibilityHint).toBe(PLAY_PREVIEW_HINT);
+    expect(tile().props.accessibilityHint).toBe(VOICE_TILE_PLAY_PREVIEW_HINT);
   });
 
   it('offers a plain preview while a chat answer is being read', () => {
@@ -129,7 +131,7 @@ describe('ReadAloudVoiceTile', () => {
     act(() =>
       setStore({ messageId: 7, voice: 'en_female_narrator', phase: 'speaking' })
     );
-    expect(tile().props.accessibilityHint).toBe(PLAY_PREVIEW_HINT);
+    expect(tile().props.accessibilityHint).toBe(VOICE_TILE_PLAY_PREVIEW_HINT);
   });
 
   it('shows the download percentage of its own preview', () => {

@@ -5,10 +5,7 @@ import {
   VOICE_FILE_MAX_BYTES,
   VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
-
-const BYTES_PER_MEGABYTE = 1024 * 1024;
-
-export const VOICE_FILE_TOO_LARGE_MESSAGE = `This file is too large. Choose one under ${VOICE_FILE_MAX_BYTES / BYTES_PER_MEGABYTE} MB.`;
+import { VOICE_FILE_TOO_LARGE_MESSAGE } from '../constants/copy/custom-voice';
 
 export const decodeVoiceFile = async (uri: string): Promise<Float32Array> => {
   if (new File(uri).size > VOICE_FILE_MAX_BYTES) {

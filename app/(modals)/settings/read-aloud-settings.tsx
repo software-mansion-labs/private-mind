@@ -42,14 +42,40 @@ import { Theme } from '../../../styles/colors';
 import { space } from '../../../constants/design-system';
 import { useEffectiveReadAloud } from '../../../hooks/useEffectiveReadAloud';
 import SwmAttributionCard from '../../../components/model-hub/SwmAttributionCard';
+import {
+  READ_ALOUD_DELETE_VOICE_CONFIRM_LABEL,
+  READ_ALOUD_DELETE_VOICE_MESSAGE,
+  READ_ALOUD_MODEL_REMOVE_FAILED_TOAST,
+  READ_ALOUD_MODEL_REMOVED_TOAST,
+  READ_ALOUD_QUALITY_OPTION_LABELS,
+  READ_ALOUD_REMOVE_MODEL_CONFIRM_LABEL,
+  READ_ALOUD_REMOVE_MODEL_MESSAGE,
+  READ_ALOUD_REMOVE_MODEL_TITLE,
+  READ_ALOUD_SETTINGS_ADVANCED_SECTION,
+  READ_ALOUD_SETTINGS_AUTOPLAY_LABEL,
+  READ_ALOUD_SETTINGS_LANGUAGE_DETAIL,
+  READ_ALOUD_SETTINGS_MODEL_NOT_DOWNLOADED,
+  READ_ALOUD_SETTINGS_PLAYBACK_SECTION,
+  READ_ALOUD_SETTINGS_QUALITY_LABEL,
+  READ_ALOUD_SETTINGS_REMOVE_MODEL_LABEL,
+  READ_ALOUD_SETTINGS_SPEED_LABEL,
+  READ_ALOUD_SETTINGS_STORAGE_SECTION,
+  READ_ALOUD_SETTINGS_TITLE,
+  READ_ALOUD_SETTINGS_USE_ANYWAY_LABEL,
+  READ_ALOUD_SETTINGS_VOICE_SECTION,
+  READ_ALOUD_VOICE_DELETED_TOAST,
+  readAloudDeleteVoiceTitle,
+  readAloudLanguageAccessibilityLabel,
+  readAloudQualityAccessibilityLabel,
+  readAloudSpeedAccessibilityLabel,
+  readAloudSpeedCopy,
+} from '../../../constants/copy/read-aloud-settings';
 
 const ROW_ICON_SIZE = 20;
 
-const speedLabel = (speed: number) => `${speed}×`;
-
 const SPEED_OPTIONS = READ_ALOUD_SPEEDS.map((speed) => ({
   value: String(speed),
-  label: speedLabel(speed),
+  label: readAloudSpeedCopy(speed),
 }));
 
 const optionLabel = <T extends string>(
@@ -57,12 +83,17 @@ const optionLabel = <T extends string>(
   value: T
 ): string => options.find((option) => option.value === value)?.label ?? '';
 
-const QUALITY_OPTIONS: { value: ReadAloudQualityChoice; label: string }[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'fast', label: 'Fast' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'best', label: 'Best' },
+const QUALITY_CHOICES: ReadAloudQualityChoice[] = [
+  'auto',
+  'fast',
+  'balanced',
+  'best',
 ];
+
+const QUALITY_OPTIONS = QUALITY_CHOICES.map((value) => ({
+  value,
+  label: READ_ALOUD_QUALITY_OPTION_LABELS[value],
+}));
 
 const stopVoicePreview = () => {
   const reading = useReadAloudStore.getState();
@@ -126,14 +157,17 @@ export default function ReadAloudSettingsScreen() {
   const handleDeleteVoice = useCallback(
     async (voice: CustomVoiceInfo) => {
       const confirmed = await confirm({
-        title: `Delete ${voice.name}?`,
-        message: 'This voice is removed from this device.',
-        confirmLabel: 'Delete',
+        title: readAloudDeleteVoiceTitle(voice.name),
+        message: READ_ALOUD_DELETE_VOICE_MESSAGE,
+        confirmLabel: READ_ALOUD_DELETE_VOICE_CONFIRM_LABEL,
       });
       if (!confirmed) return;
       await useReadAloudStore.getState().stop();
       await removeVoice(voice.id);
-      Toast.show({ type: 'defaultToast', text1: 'Voice deleted' });
+      Toast.show({
+        type: 'defaultToast',
+        text1: READ_ALOUD_VOICE_DELETED_TOAST,
+      });
     },
     [confirm, removeVoice]
   );
@@ -164,22 +198,24 @@ export default function ReadAloudSettingsScreen() {
 
   const handleRemoveVoiceModel = useCallback(async () => {
     const confirmed = await confirm({
-      title: 'Remove the voice model?',
-      message:
-        'Listening downloads it again when needed. Voices you created are kept.',
-      confirmLabel: 'Remove',
+      title: READ_ALOUD_REMOVE_MODEL_TITLE,
+      message: READ_ALOUD_REMOVE_MODEL_MESSAGE,
+      confirmLabel: READ_ALOUD_REMOVE_MODEL_CONFIRM_LABEL,
     });
     if (!confirmed) return;
 
     try {
       await useReadAloudStore.getState().stop();
       await removeReadAloudFiles();
-      Toast.show({ type: 'defaultToast', text1: 'Voice model removed' });
+      Toast.show({
+        type: 'defaultToast',
+        text1: READ_ALOUD_MODEL_REMOVED_TOAST,
+      });
     } catch (error) {
       console.error('Error removing the voice model:', error);
       Toast.show({
         type: 'defaultToast',
-        text1: 'Could not remove the voice model. Try again.',
+        text1: READ_ALOUD_MODEL_REMOVE_FAILED_TOAST,
       });
     }
     await refreshVoiceModelSize();
@@ -205,7 +241,7 @@ export default function ReadAloudSettingsScreen() {
             subtitle={READ_ALOUD_MODEL_NAME}
             onPress={handleOpenAttribution}
           />
-          <SettingsSection title="Voice">
+          <SettingsSection title={READ_ALOUD_SETTINGS_VOICE_SECTION}>
             <ReadAloudVoiceCarousel
               key={language}
               language={language}
@@ -214,42 +250,48 @@ export default function ReadAloudSettingsScreen() {
             />
             <SettingsRow
               label={languageLabel}
-              detail="Change"
-              accessibilityLabel={`Language: ${languageLabel}`}
+              detail={READ_ALOUD_SETTINGS_LANGUAGE_DETAIL}
+              accessibilityLabel={readAloudLanguageAccessibilityLabel(
+                languageLabel
+              )}
               onPress={handleOpenLanguage}
             />
           </SettingsSection>
-          <SettingsSection title="Playback">
+          <SettingsSection title={READ_ALOUD_SETTINGS_PLAYBACK_SECTION}>
             <SettingsRow
-              label="Speed"
-              detail={speedLabel(readAloudSpeed)}
-              accessibilityLabel={`Speed: ${speedLabel(readAloudSpeed)}`}
+              label={READ_ALOUD_SETTINGS_SPEED_LABEL}
+              detail={readAloudSpeedCopy(readAloudSpeed)}
+              accessibilityLabel={readAloudSpeedAccessibilityLabel(
+                readAloudSpeedCopy(readAloudSpeed)
+              )}
               onPress={handleOpenSpeed}
             />
             <SettingsToggleRow
-              label="Autoplay new answers"
+              label={READ_ALOUD_SETTINGS_AUTOPLAY_LABEL}
               value={readAloudAuto}
               onValueChange={setReadAloudAuto}
             />
             {verdict === 'too-slow' && (
               <SettingsToggleRow
-                label="Use on this phone anyway"
+                label={READ_ALOUD_SETTINGS_USE_ANYWAY_LABEL}
                 value={allowSlowPhone}
                 onValueChange={setAllowSlowPhone}
               />
             )}
           </SettingsSection>
-          <SettingsSection title="Advanced">
+          <SettingsSection title={READ_ALOUD_SETTINGS_ADVANCED_SECTION}>
             <SettingsRow
-              label="Quality"
+              label={READ_ALOUD_SETTINGS_QUALITY_LABEL}
               detail={optionLabel(QUALITY_OPTIONS, readAloudQuality)}
-              accessibilityLabel={`Quality: ${optionLabel(QUALITY_OPTIONS, readAloudQuality)}`}
+              accessibilityLabel={readAloudQualityAccessibilityLabel(
+                optionLabel(QUALITY_OPTIONS, readAloudQuality)
+              )}
               onPress={handleOpenQuality}
             />
           </SettingsSection>
-          <SettingsSection title="Storage">
+          <SettingsSection title={READ_ALOUD_SETTINGS_STORAGE_SECTION}>
             <SettingsRow
-              label="Remove voice model"
+              label={READ_ALOUD_SETTINGS_REMOVE_MODEL_LABEL}
               icon={
                 <TrashIcon
                   width={ROW_ICON_SIZE}
@@ -260,17 +302,21 @@ export default function ReadAloudSettingsScreen() {
               detail={
                 voiceModelBytes > 0
                   ? formatReadAloudSize(voiceModelBytes)
-                  : 'Not downloaded'
+                  : READ_ALOUD_SETTINGS_MODEL_NOT_DOWNLOADED
               }
               disabled={voiceModelBytes === 0 || voiceModelBusy}
               onPress={handleRemoveVoiceModel}
             />
           </SettingsSection>
         </ScrollView>
-        <GlassScreenHeader title="Voice" onBack={handleBack} sheet />
+        <GlassScreenHeader
+          title={READ_ALOUD_SETTINGS_TITLE}
+          onBack={handleBack}
+          sheet
+        />
         <OptionListSheet
           bottomSheetModalRef={qualitySheetRef}
-          title="Quality"
+          title={READ_ALOUD_SETTINGS_QUALITY_LABEL}
           options={QUALITY_OPTIONS}
           value={readAloudQuality}
           onSelect={setReadAloudQuality}
@@ -279,7 +325,7 @@ export default function ReadAloudSettingsScreen() {
         />
         <OptionListSheet
           bottomSheetModalRef={speedSheetRef}
-          title="Speed"
+          title={READ_ALOUD_SETTINGS_SPEED_LABEL}
           options={SPEED_OPTIONS}
           value={String(readAloudSpeed)}
           onSelect={handleSpeedChange}

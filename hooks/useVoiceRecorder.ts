@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStableCallback } from './useStableCallback';
+import { CUSTOM_VOICE_RECORDING_FAILED_MESSAGE } from '../constants/copy/custom-voice';
 import {
   createVoiceRecording,
   type VoiceRecording,
@@ -11,7 +12,9 @@ interface Options {
 }
 
 const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : 'Recording failed. Try again.';
+  error instanceof Error
+    ? error.message
+    : CUSTOM_VOICE_RECORDING_FAILED_MESSAGE;
 
 export const useVoiceRecorder = ({ onClip, onError }: Options) => {
   const [recording, setRecording] = useState(false);

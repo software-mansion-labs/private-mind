@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { ReverbVoice } from 'react-native-executorch';
 import { CUSTOM_VOICE_DIRECTORY } from '../constants/read-aloud';
+import { CUSTOM_VOICE_MISSING_MESSAGE } from '../constants/copy/custom-voice';
 import {
   parseCustomVoice,
   serializeCustomVoice,
@@ -39,7 +40,7 @@ export const saveCustomVoice = async (
 
 export const loadCustomVoice = async (id: string): Promise<ReverbVoice> => {
   const file = fileOf(id);
-  if (!file.exists) throw new Error('This saved voice no longer exists.');
+  if (!file.exists) throw new Error(CUSTOM_VOICE_MISSING_MESSAGE);
   return parseCustomVoice(await file.text()).voice;
 };
 

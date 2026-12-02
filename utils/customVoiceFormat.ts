@@ -5,6 +5,7 @@ import {
   VOICE_CODE_LIMIT,
   VOICE_CODEBOOKS,
 } from '../constants/read-aloud';
+import { CUSTOM_VOICE_DAMAGED_MESSAGE } from '../constants/copy/custom-voice';
 
 export interface CustomVoiceInfo {
   id: string;
@@ -76,7 +77,7 @@ export const parseCustomVoice = (
 ): { info: CustomVoiceInfo; voice: ReverbVoice } => {
   const stored: unknown = JSON.parse(json);
   if (!isStoredCustomVoice(stored)) {
-    throw new Error('The saved voice is damaged.');
+    throw new Error(CUSTOM_VOICE_DAMAGED_MESSAGE);
   }
   return {
     info: { id: stored.id, name: stored.name, language: stored.language },

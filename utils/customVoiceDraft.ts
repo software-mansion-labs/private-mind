@@ -1,5 +1,11 @@
 import type { VoiceCreationPhase } from '../store/customVoiceStore';
 import { clipSeconds } from './voiceClip';
+import {
+  CUSTOM_VOICE_CHECKING_COPY,
+  CUSTOM_VOICE_CREATING_COPY,
+  customVoiceDownloadingCopy,
+  customVoiceSampleSummary,
+} from '../constants/copy/custom-voice';
 
 export type ClipOrigin = 'recording' | 'file';
 
@@ -25,15 +31,15 @@ export const clockLabel = (seconds: number) => {
 };
 
 export const sampleSummary = (clip: Clip) =>
-  `${clip.label} · ${Math.round(clipSeconds(clip.samples))} s`;
+  customVoiceSampleSummary(clip.label, Math.round(clipSeconds(clip.samples)));
 
 export const progressTextOf = (
   phase: VoiceCreationPhase,
   downloadProgress: number
 ) => {
   if (phase === 'downloading') {
-    return `Downloading voice files… ${Math.round(downloadProgress * PERCENT)}%`;
+    return customVoiceDownloadingCopy(Math.round(downloadProgress * PERCENT));
   }
-  if (phase === 'transcribing') return 'Checking the recording…';
-  return 'Creating your voice…';
+  if (phase === 'transcribing') return CUSTOM_VOICE_CHECKING_COPY;
+  return CUSTOM_VOICE_CREATING_COPY;
 };

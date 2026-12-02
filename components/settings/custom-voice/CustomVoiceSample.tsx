@@ -7,6 +7,11 @@ import { fontFamily, fontSizes } from '../../../styles/fontStyles';
 import { DIMMED_OPACITY, pressedOpacity } from '../../../styles/pressable';
 import { radius, space } from '../../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
+import {
+  CUSTOM_VOICE_REMOVE_SAMPLE_HINT,
+  CUSTOM_VOICE_REMOVE_SAMPLE_LABEL,
+  customVoiceSampleAccessibilityLabel,
+} from '../../../constants/copy/custom-voice';
 import SoundwaveIcon from '../../../assets/icons/soundwave.svg';
 import CloseIcon from '../../../assets/icons/close.svg';
 
@@ -29,7 +34,7 @@ export const CustomVoiceSample = ({ clip, busy, onRemove }: Props) => {
       <View
         style={styles.sampleInfo}
         accessible
-        accessibilityLabel={`Sample: ${summary}`}
+        accessibilityLabel={customVoiceSampleAccessibilityLabel(summary)}
       >
         <SoundwaveIcon
           width={ROW_ICON_SIZE}
@@ -50,8 +55,8 @@ export const CustomVoiceSample = ({ clip, busy, onRemove }: Props) => {
         disabled={busy}
         hitSlop={REMOVE_HIT_SLOP}
         accessibilityRole="button"
-        accessibilityLabel="Remove sample"
-        accessibilityHint="Record again or choose another file"
+        accessibilityLabel={CUSTOM_VOICE_REMOVE_SAMPLE_LABEL}
+        accessibilityHint={CUSTOM_VOICE_REMOVE_SAMPLE_HINT}
         accessibilityState={{ disabled: busy }}
         style={({ pressed }) => [
           styles.removeButton,

@@ -14,6 +14,7 @@ import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
 import { huggingFaceRepoUrl } from './huggingFaceRepoUrl';
 import { whisperSources } from './sttModelFiles';
+import { READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE } from '../constants/copy/read-aloud';
 import {
   voiceTranscriberFiles,
   voiceTranscriberSources,
@@ -139,7 +140,7 @@ export const localReadAloudModel = async (
   const sources = readAloudSources(voice, withEncoder);
   const paths = await ResourceFetcher.fetch(onProgress, ...sources);
   if (!paths || paths.length < sources.length) {
-    throw new Error('The read-aloud model download did not finish.');
+    throw new Error(READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE);
   }
   const local = paths.map(toLocalPath);
   const [backbone, codecDecoder, tokenizerPath] = local;

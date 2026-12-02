@@ -20,11 +20,8 @@ export const MAX_SPOKEN_CHARACTERS = 3000;
 export const LANGUAGE_SAMPLE_CHARACTERS = 600;
 export const MAX_STRAY_SCRIPT_SHARE = 0.1;
 export const MIN_SPOKEN_CHARACTERS = 2;
-export const READ_ALOUD_MODEL_FILES_LABEL = 'Voice';
 export const READ_ALOUD_MODEL_NAME = 'Reverb TTS';
 export const READ_ALOUD_MODEL_PROVIDER = SWM_AI_LABS_NAME;
-export const READ_ALOUD_MODEL_DESCRIPTION =
-  'Runs on this phone. Nothing you listen to leaves the device.';
 export const READ_ALOUD_PROGRESS_INTERVAL_MS = 250;
 export const OPENER_MAX_CHARACTERS = 90;
 export const OPENER_MIN_CLAUSE_CHARACTERS = 30;
@@ -96,10 +93,6 @@ export const READ_ALOUD_PREVIEW_SENTENCES: Record<ReverbLanguage, string> = {
 
 export const CUSTOM_VOICE_KEY_PREFIX = 'custom:';
 export const READ_ALOUD_PREVIEW_SLOT = -1;
-export const READ_ALOUD_DICTATING_MESSAGE =
-  'Finish dictating before listening.';
-export const READ_ALOUD_BUSY_MESSAGE =
-  'Wait until the model has finished, then try again.';
 
 export const VOICE_SAMPLE_RATE = 24_000;
 export const MIN_VOICE_CLIP_SECONDS = 1;
@@ -153,10 +146,6 @@ export const GOOD_TO_SLOW_ABOVE_FACTOR = 0.9;
 export const SLOW_TO_GOOD_BELOW_FACTOR = 0.7;
 export const SLOW_TO_TOO_SLOW_ABOVE_FACTOR = 1.65;
 export const TOO_SLOW_TO_SLOW_BELOW_FACTOR = 1.35;
-export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
-  'Listening starts after a short wait on this phone.';
-export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =
-  'Listening is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
 
 const BYTES_PER_GB = 1024 * 1024 * 1024;
 export const READ_ALOUD_MIN_RAM_BYTES_IOS = 6 * BYTES_PER_GB;

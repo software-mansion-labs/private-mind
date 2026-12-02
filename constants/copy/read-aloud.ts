@@ -72,3 +72,30 @@ export const PILL_CLOSE_LABELS: Record<ReadAloudPhase, string> = {
   paused: PILL_STOP,
   finished: 'Close',
 };
+
+export const READ_ALOUD_BUTTON_LABELS: Record<ReadAloudPhase, string> = {
+  idle: 'Listen',
+  downloading: 'Preparing',
+  preparing: 'Preparing',
+  synthesizing: 'Preparing',
+  buffering: 'Preparing',
+  speaking: 'Playing',
+  paused: 'Paused',
+  finished: 'Listen again',
+};
+
+export const READ_ALOUD_MODEL_FILES_LABEL = 'Voice';
+export const READ_ALOUD_MODEL_DESCRIPTION =
+  'Runs on this phone. Nothing you listen to leaves the device.';
+export const READ_ALOUD_FAILED_MESSAGE =
+  'Could not play this answer. Try again.';
+export const READ_ALOUD_DICTATING_MESSAGE =
+  'Finish dictating before listening.';
+export const READ_ALOUD_BUSY_MESSAGE =
+  'Wait until the model has finished, then try again.';
+export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
+  'Listening starts after a short wait on this phone.';
+export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =
+  'Listening is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
+export const READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE =
+  'The read-aloud model download did not finish.';

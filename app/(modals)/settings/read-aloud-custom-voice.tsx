@@ -21,6 +21,16 @@ import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { Theme } from '../../../styles/colors';
 import { radius, space } from '../../../constants/design-system';
 import { CUSTOM_VOICE_NAME_MAX_LENGTH } from '../../../constants/read-aloud';
+import {
+  CUSTOM_VOICE_CONSENT_LABEL,
+  CUSTOM_VOICE_CREATE_BUTTON,
+  CUSTOM_VOICE_LANGUAGE_LABEL,
+  CUSTOM_VOICE_NAME_LABEL,
+  CUSTOM_VOICE_NAME_SECTION,
+  CUSTOM_VOICE_SAMPLE_SECTION,
+  CUSTOM_VOICE_SCREEN_TITLE,
+} from '../../../constants/copy/custom-voice';
+import { readAloudLanguageAccessibilityLabel } from '../../../constants/copy/read-aloud-settings';
 
 export default function ReadAloudCustomVoiceScreen() {
   const router = useRouter();
@@ -65,27 +75,31 @@ export default function ReadAloudCustomVoiceScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <SettingsSection title="Name">
+            <SettingsSection title={CUSTOM_VOICE_NAME_SECTION}>
               <TextFieldInput
                 value={draft.name}
                 onChangeText={draft.setName}
-                placeholder="Name of the voice"
+                placeholder={CUSTOM_VOICE_NAME_LABEL}
                 borderRadius={radius.eighteen}
-                accessibilityLabel="Name of the voice"
+                accessibilityLabel={CUSTOM_VOICE_NAME_LABEL}
                 maxLength={CUSTOM_VOICE_NAME_MAX_LENGTH}
                 editable={!draft.creating}
               />
             </SettingsSection>
             <SettingsRow
-              label="Language"
+              label={CUSTOM_VOICE_LANGUAGE_LABEL}
               detail={draft.languageLabel}
-              accessibilityLabel={`Language: ${draft.languageLabel}`}
+              accessibilityLabel={readAloudLanguageAccessibilityLabel(
+                draft.languageLabel
+              )}
               onPress={draft.openLanguageSheet}
               disabled={draft.creating}
             />
-            <SettingsSection title="Sample">{renderSample()}</SettingsSection>
+            <SettingsSection title={CUSTOM_VOICE_SAMPLE_SECTION}>
+              {renderSample()}
+            </SettingsSection>
             <SettingsToggleRow
-              label="I have the right to use this voice"
+              label={CUSTOM_VOICE_CONSENT_LABEL}
               value={draft.consent}
               onValueChange={draft.setConsent}
             />
@@ -96,14 +110,18 @@ export default function ReadAloudCustomVoiceScreen() {
               />
             ) : (
               <PrimaryButton
-                text="Create voice"
+                text={CUSTOM_VOICE_CREATE_BUTTON}
                 onPress={draft.createCustomVoice}
                 disabled={!draft.canCreate}
               />
             )}
           </ScrollView>
         </View>
-        <GlassScreenHeader title="Create a voice" onBack={handleBack} sheet />
+        <GlassScreenHeader
+          title={CUSTOM_VOICE_SCREEN_TITLE}
+          onBack={handleBack}
+          sheet
+        />
         <ReadAloudLanguageSheet
           bottomSheetModalRef={draft.languageSheetRef}
           language={draft.language}

@@ -3,13 +3,14 @@ import type { OnAudioReadyEventType } from 'react-native-audio-api/lib/typescrip
 import { useSTTStore } from '../store/sttStore';
 import { prepareRecordedClip, VoiceClipError } from './voiceClip';
 import {
+  customVoiceRecorderFailureMessage,
+  MICROPHONE_DENIED_MESSAGE,
+} from '../constants/copy/custom-voice';
+import {
   MAX_VOICE_CLIP_SECONDS,
   VOICE_RECORDING_BUFFER_SAMPLES,
   VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
-
-export const MICROPHONE_DENIED_MESSAGE =
-  'Allow microphone access to record your voice.';
 
 export interface VoiceRecording {
   start: () => Promise<void>;
@@ -26,7 +27,7 @@ const failureOf = (
   result: { status: 'success' } | { status: 'error'; message: string } | void
 ) => {
   if (result && result.status === 'error') {
-    throw new VoiceClipError(`Recording failed: ${result.message}`);
+    throw new VoiceClipError(customVoiceRecorderFailureMessage(result.message));
   }
 };
 

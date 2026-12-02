@@ -4,12 +4,12 @@ import {
   createWhisperSpeechToText,
 } from 'react-native-executorch';
 import { existingFiles, writtenFiles } from '../__mocks__/expo-file-system';
+import { useCustomVoiceStore } from '../store/customVoiceStore';
 import {
-  useCustomVoiceStore,
   VOICE_NOT_UNDERSTOOD_MESSAGE,
   VOICE_READING_INCOMPLETE_MESSAGE,
   VOICE_READING_MISMATCH_MESSAGE,
-} from '../store/customVoiceStore';
+} from '../constants/copy/custom-voice';
 import { CUSTOM_VOICE_SENTENCES } from '../constants/read-aloud';
 import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { useLLMStore } from '../store/llmStore';

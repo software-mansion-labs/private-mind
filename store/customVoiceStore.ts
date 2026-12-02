@@ -43,23 +43,21 @@ import { heardReading, readingVerdict } from '../utils/voiceTranscript';
 import { localVoiceTranscriberModel } from '../utils/voiceTranscriberFiles';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
-  READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
   VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
+import { READ_ALOUD_BUSY_MESSAGE } from '../constants/copy/read-aloud';
+import {
+  CUSTOM_VOICE_DELETE_FAILED_TOAST,
+  CUSTOM_VOICE_FILES_LABEL,
+  VOICE_CREATION_FAILED_MESSAGE,
+  VOICE_NOT_UNDERSTOOD_MESSAGE,
+  VOICE_READING_INCOMPLETE_MESSAGE,
+  VOICE_READING_MISMATCH_MESSAGE,
+} from '../constants/copy/custom-voice';
 
 export type VoiceCreationPhase =
   'idle' | 'downloading' | 'transcribing' | 'encoding';
-
-export const VOICE_CREATION_FAILED_MESSAGE =
-  'Could not create the voice. Try again.';
-export const VOICE_NOT_UNDERSTOOD_MESSAGE =
-  'Could not understand the recording. Try again in a quiet place.';
-export const VOICE_READING_MISMATCH_MESSAGE =
-  "That didn't match the sentence. Read it exactly as written and try again.";
-export const VOICE_READING_INCOMPLETE_MESSAGE =
-  'The recording ends before the last words. Read the whole sentence and try again.';
-export const VOICE_FILES_LABEL = 'Voice creation';
 
 export interface VoiceRequest {
   name: string;
@@ -113,7 +111,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
     }
     if (isOutOfSpaceError(error)) {
       showNotEnoughStorage(
-        VOICE_FILES_LABEL,
+        CUSTOM_VOICE_FILES_LABEL,
         shortfallBehind(error, readAloudDownloadBytes(true))
       );
       return;
@@ -312,7 +310,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
         console.warn('Could not delete the saved voice', error);
         Toast.show({
           type: 'defaultToast',
-          text1: 'Could not delete the voice. Try again.',
+          text1: CUSTOM_VOICE_DELETE_FAILED_TOAST,
         });
       }
       await get().refresh();

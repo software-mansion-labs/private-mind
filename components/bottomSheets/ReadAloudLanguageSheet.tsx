@@ -4,6 +4,7 @@ import type { ReverbLanguage } from 'react-native-executorch';
 import OptionListSheet from './OptionListSheet';
 import { readAloudLanguageLabel } from '../../utils/readAloudVoices';
 import { READ_ALOUD_LANGUAGES } from '../../constants/read-aloud';
+import { READ_ALOUD_LANGUAGE_SHEET_TITLE } from '../../constants/copy/read-aloud-settings';
 
 const LANGUAGE_OPTIONS = READ_ALOUD_LANGUAGES.map((language) => ({
   value: language,
@@ -23,7 +24,7 @@ const ReadAloudLanguageSheet = ({
 }: Props) => (
   <OptionListSheet
     bottomSheetModalRef={bottomSheetModalRef}
-    title="Language"
+    title={READ_ALOUD_LANGUAGE_SHEET_TITLE}
     options={LANGUAGE_OPTIONS}
     value={language}
     onSelect={onSelect}

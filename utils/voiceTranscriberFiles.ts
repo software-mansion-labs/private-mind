@@ -3,6 +3,7 @@ import { models, type WhisperSttModel } from 'react-native-executorch';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { FSMN_VAD_BYTES } from './sttModelFiles';
 import { toLocalPath } from './localPath';
+import { VOICE_TRANSCRIBER_DOWNLOAD_INCOMPLETE_MESSAGE } from '../constants/copy/custom-voice';
 
 const WHISPER_SMALL_MLX_INT8_BYTES = 289_455_744;
 const WHISPER_SMALL_XNNPACK_INT8_BYTES = 534_980_224;
@@ -44,7 +45,7 @@ export const localVoiceTranscriberModel =
     const sources = voiceTranscriberSources();
     const paths = await ResourceFetcher.fetch(ignoreProgress, ...sources);
     if (!paths || paths.length < sources.length) {
-      throw new Error('The voice check model download did not finish.');
+      throw new Error(VOICE_TRANSCRIBER_DOWNLOAD_INCOMPLETE_MESSAGE);
     }
     const [modelPath, tokenizerPath, vadPath] = paths.map(toLocalPath);
     return {

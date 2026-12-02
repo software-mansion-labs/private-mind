@@ -9,21 +9,18 @@ import {
   VOICE_CLIP_SPEECH_SHARE_OF_PEAK,
   VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
+import {
+  VOICE_CLIP_EMPTY_MESSAGE,
+  VOICE_CLIP_SILENT_MESSAGE,
+  VOICE_CLIP_TOO_SHORT_MESSAGE,
+  VOICE_FILE_TOO_LONG_MESSAGE,
+  VOICE_RECORDING_CUT_MESSAGE,
+} from '../constants/copy/custom-voice';
 
 export interface RawAudio {
   channels: Float32Array[];
   sampleRate: number;
 }
-
-export const VOICE_CLIP_TOO_SHORT_MESSAGE = `The audio must last at least ${MIN_VOICE_CLIP_SECONDS} second.`;
-export const VOICE_CLIP_EMPTY_MESSAGE = 'The audio has no sound to use.';
-
-export const VOICE_RECORDING_CUT_MESSAGE =
-  'Pause briefly before and after reading, then try again.';
-export const VOICE_FILE_TOO_LONG_MESSAGE = `Choose audio of the sentence read in under ${MAX_VOICE_CLIP_SECONDS} seconds.`;
-
-export const VOICE_CLIP_SILENT_MESSAGE =
-  'The audio is silent or too quiet. Record closer to the microphone, or choose another file.';
 
 export class VoiceClipError extends Error {
   constructor(message: string) {

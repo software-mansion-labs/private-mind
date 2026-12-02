@@ -9,6 +9,15 @@ import { DIMMED_OPACITY, pressedOpacity } from '../../../styles/pressable';
 import { radius, space, stroke } from '../../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 import { MAX_VOICE_CLIP_SECONDS } from '../../../constants/read-aloud';
+import {
+  CUSTOM_VOICE_CHOOSE_FILE_LABEL,
+  CUSTOM_VOICE_RECORD_HINT,
+  CUSTOM_VOICE_RECORD_LABEL,
+  CUSTOM_VOICE_STOP_HINT,
+  CUSTOM_VOICE_STOP_RECORDING_LABEL,
+  CUSTOM_VOICE_TAP_TO_RECORD,
+  customVoiceRecordedSecondsCopy,
+} from '../../../constants/copy/custom-voice';
 import SoundwaveIcon from '../../../assets/icons/soundwave.svg';
 import StopIcon from '../../../assets/icons/pause_icon.svg';
 import UploadIcon from '../../../assets/icons/upload.svg';
@@ -40,13 +49,16 @@ export const CustomVoiceRecorder = ({
   const recordDisabled = !recording && busy;
   const recorderTitle = recording
     ? `${clockLabel(recordedSeconds)} / ${clockLabel(MAX_VOICE_CLIP_SECONDS)}`
-    : 'Tap to record';
+    : CUSTOM_VOICE_TAP_TO_RECORD;
   const recorderHint = recording
-    ? 'Tap to stop when you finish.'
-    : 'Read the sentence aloud, in a quiet place.';
+    ? CUSTOM_VOICE_STOP_HINT
+    : CUSTOM_VOICE_RECORD_HINT;
   const recordValue = recording
     ? {
-        text: `${Math.floor(recordedSeconds)} of ${MAX_VOICE_CLIP_SECONDS} seconds`,
+        text: customVoiceRecordedSecondsCopy(
+          Math.floor(recordedSeconds),
+          MAX_VOICE_CLIP_SECONDS
+        ),
       }
     : undefined;
 
@@ -66,7 +78,11 @@ export const CustomVoiceRecorder = ({
             onPress={onRecordPress}
             disabled={recordDisabled}
             accessibilityRole="button"
-            accessibilityLabel={recording ? 'Stop recording' : 'Record'}
+            accessibilityLabel={
+              recording
+                ? CUSTOM_VOICE_STOP_RECORDING_LABEL
+                : CUSTOM_VOICE_RECORD_LABEL
+            }
             accessibilityHint={recorderHint}
             accessibilityValue={recordValue}
             accessibilityState={{ disabled: recordDisabled }}
@@ -103,7 +119,7 @@ export const CustomVoiceRecorder = ({
         </View>
       </View>
       <SettingsRow
-        label="Choose audio file"
+        label={CUSTOM_VOICE_CHOOSE_FILE_LABEL}
         icon={
           <UploadIcon
             width={ROW_ICON_SIZE}

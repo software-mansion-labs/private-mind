@@ -1,7 +1,7 @@
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
 import { useSTTStore } from '../store/sttStore';
 import { createVoiceRecording } from '../utils/voiceRecording';
-import { VOICE_CLIP_TOO_SHORT_MESSAGE } from '../utils/voiceClip';
+import { VOICE_CLIP_TOO_SHORT_MESSAGE } from '../constants/copy/custom-voice';
 
 jest.mock('../store/sttStore', () => {
   const { create } = jest.requireActual('zustand');

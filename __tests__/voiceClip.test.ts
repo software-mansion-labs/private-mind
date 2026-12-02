@@ -4,12 +4,14 @@ import {
   prepareFileClip,
   prepareRecordedClip,
   resampleLinear,
+} from '../utils/voiceClip';
+import {
   VOICE_CLIP_EMPTY_MESSAGE,
   VOICE_CLIP_SILENT_MESSAGE,
   VOICE_CLIP_TOO_SHORT_MESSAGE,
   VOICE_FILE_TOO_LONG_MESSAGE,
   VOICE_RECORDING_CUT_MESSAGE,
-} from '../utils/voiceClip';
+} from '../constants/copy/custom-voice';
 
 const RATE = 24_000;
 const PADDING_SECONDS = 0.15;

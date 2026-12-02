@@ -11,6 +11,11 @@ import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguag
 import { decodePickedVoiceFile } from '../utils/decodeVoiceFile';
 import { whisperLanguageFor } from '../utils/voiceTranscript';
 import {
+  CUSTOM_VOICE_FILE_UNREADABLE_MESSAGE,
+  CUSTOM_VOICE_RECORDING_LABEL,
+  customVoiceReadyToast,
+} from '../constants/copy/custom-voice';
+import {
   customVoiceKey,
   readAloudLanguageLabel,
 } from '../utils/readAloudVoices';
@@ -86,7 +91,7 @@ export const useCustomVoiceDraft = () => {
       const sample: Clip = {
         samples,
         origin: 'recording',
-        label: 'Recording',
+        label: CUSTOM_VOICE_RECORDING_LABEL,
         checked: false,
       };
       setClip(sample);
@@ -149,7 +154,9 @@ export const useCustomVoiceDraft = () => {
     } catch (error) {
       console.warn('Could not use the audio file', error);
       showError(
-        error instanceof Error ? error.message : 'Could not read this file.'
+        error instanceof Error
+          ? error.message
+          : CUSTOM_VOICE_FILE_UNREADABLE_MESSAGE
       );
     } finally {
       setPicking(false);
@@ -175,7 +182,10 @@ export const useCustomVoiceDraft = () => {
     if (!info) return;
     setReadAloudVoice(language, customVoiceKey(info.id));
     useReadAloudVoicesLanguageStore.getState().setLanguage(language);
-    Toast.show({ type: 'defaultToast', text1: `${info.name} is ready` });
+    Toast.show({
+      type: 'defaultToast',
+      text1: customVoiceReadyToast(info.name),
+    });
     if (mounted.current) router.back();
   }, [
     clip,

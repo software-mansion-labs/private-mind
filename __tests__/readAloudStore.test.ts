@@ -3,18 +3,18 @@ import Toast from 'react-native-toast-message';
 import { AudioManager } from 'react-native-audio-api';
 import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
-import {
-  READ_ALOUD_FAILED_MESSAGE,
-  useReadAloudStore,
-} from '../store/readAloudStore';
+import { useReadAloudStore } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
 import {
   READ_ALOUD_PREVIEW_SLOT,
-  READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
-  READ_ALOUD_SLOW_NOTICE_MESSAGE,
   REVERB_MAX_CHUNK_SECONDS,
 } from '../constants/read-aloud';
+import {
+  READ_ALOUD_BUSY_MESSAGE,
+  READ_ALOUD_FAILED_MESSAGE,
+  READ_ALOUD_SLOW_NOTICE_MESSAGE,
+} from '../constants/copy/read-aloud';
 import { saveCustomVoice } from '../utils/customVoices';
 import { setCreatingVoice } from '../utils/voiceCreationLock';
 import { useSettingsStore } from '../store/settingsStore';

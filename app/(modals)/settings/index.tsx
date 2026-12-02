@@ -39,6 +39,11 @@ import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesL
 import { Theme } from '../../../styles/colors';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
 import { space } from '../../../constants/design-system';
+import {
+  SETTINGS_AUDIO_GROUP_TITLE,
+  SETTINGS_VOICE_ROW_LABEL,
+  settingsVoiceRowAccessibilityLabel,
+} from '../../../constants/copy/read-aloud-settings';
 
 const SettingsScreen = () => {
   const navigation = useRouter();
@@ -150,15 +155,17 @@ const SettingsScreen = () => {
           />
         </SettingsGroup>
         {readAloudSettingsReachable && (
-          <SettingsGroup title="Audio">
+          <SettingsGroup title={SETTINGS_AUDIO_GROUP_TITLE}>
             <SettingsRow
-              label="Voice"
+              label={SETTINGS_VOICE_ROW_LABEL}
               icon={
                 <VolumeIcon width={20} height={20} style={styles.rowIcon} />
               }
               value={voiceLanguageLabel}
               valueTestID="settings-voice-language-value"
-              accessibilityLabel={`Voice, ${voiceLanguageLabel}`}
+              accessibilityLabel={settingsVoiceRowAccessibilityLabel(
+                voiceLanguageLabel
+              )}
               onPress={handleOpenReadAloud}
               showChevron
             />

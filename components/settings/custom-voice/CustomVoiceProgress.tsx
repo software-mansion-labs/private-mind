@@ -6,6 +6,7 @@ import { Theme } from '../../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../../styles/fontStyles';
 import { space } from '../../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
+import { CUSTOM_VOICE_CANCEL_BUTTON } from '../../../constants/copy/custom-voice';
 
 interface Props {
   text: string;
@@ -24,7 +25,7 @@ export const CustomVoiceProgress = ({ text, onCancel }: Props) => {
       >
         {text}
       </Text>
-      <SecondaryButton text="Cancel" onPress={onCancel} />
+      <SecondaryButton text={CUSTOM_VOICE_CANCEL_BUTTON} onPress={onCancel} />
     </View>
   );
 };

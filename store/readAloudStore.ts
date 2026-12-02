@@ -55,9 +55,6 @@ import {
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import {
   READ_ALOUD_PREVIEW_SLOT,
-  READ_ALOUD_BUSY_MESSAGE,
-  READ_ALOUD_DICTATING_MESSAGE,
-  READ_ALOUD_MODEL_FILES_LABEL,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
   READ_ALOUD_QUALITY_STEPS,
   READ_ALOUD_CACHE_MAX_SECONDS,
@@ -68,12 +65,18 @@ import {
   AUDIO_INTERRUPTION_BEGAN,
   AUDIO_ROUTE_LOST_REASON,
   STREAMING_MAX_REAL_TIME_FACTOR,
-  READ_ALOUD_SLOW_NOTICE_MESSAGE,
   REVERB_MAX_CHUNK_SECONDS,
-  READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE,
   type ReadAloudQuality,
   type ReadAloudQualityChoice,
 } from '../constants/read-aloud';
+import {
+  READ_ALOUD_BUSY_MESSAGE,
+  READ_ALOUD_DICTATING_MESSAGE,
+  READ_ALOUD_FAILED_MESSAGE,
+  READ_ALOUD_MODEL_FILES_LABEL,
+  READ_ALOUD_SLOW_NOTICE_MESSAGE,
+  READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE,
+} from '../constants/copy/read-aloud';
 
 export type ReadAloudPhase =
   | 'idle'
@@ -96,9 +99,6 @@ export interface ReadAloudRecording {
   chunks: Float32Array<ArrayBuffer>[];
   seconds: number;
 }
-
-export const READ_ALOUD_FAILED_MESSAGE =
-  'Could not play this answer. Try again.';
 
 export const readAloudBlockedByModel = (
   llm: ReturnType<typeof useLLMStore.getState>
