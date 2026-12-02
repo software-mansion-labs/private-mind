@@ -67,8 +67,6 @@ export const DARK_GLOW_OPACITY = 0.55;
 export const DARK_BACKGROUND_DEPTH = 0.82;
 
 export const SHARE_CARD_FILE_NAME = 'my-private-mind.png';
-export const SHARE_CARD_DIALOG_TITLE = 'Share my Private Mind';
-export const SHARE_TEXT_COPIED = 'Text copied — paste it into your message';
 export const MAX_DEVICE_NAME_LENGTH = 24;
 export const MODEL_CODE = /^(SM-|[A-Z]{2,}-?\d)/;
 
@@ -76,13 +74,8 @@ export const MAX_MODEL_NAME_LENGTH = 20;
 export const ELLIPSIS = '…';
 export const NO_VALUE = '–';
 
-export const MY_PRIVATE_MIND_TITLE = 'My Private Mind';
 export const MAX_CARD_WIDTH = 400;
 export const SHARE_ICON_SIZE = 20;
 export const NETWORK_ICON_SIZE = 22;
-export const PRIVACY_NOTE =
-  'These numbers are counted on this phone and never leave it. Sharing sends only this picture and a link to the app.';
-export const EMPTY_NOTE =
-  'Nothing written yet. Chat a little and your phone will start filling pages.';
 
 export const SHARE_IMAGE_MIME_TYPE = 'image/png';

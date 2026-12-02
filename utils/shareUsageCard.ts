@@ -10,20 +10,20 @@ import {
   MAX_MODEL_NAME_LENGTH,
   MODEL_CODE,
   NO_VALUE,
-  SHARE_CARD_DIALOG_TITLE,
   SHARE_CARD_FILE_NAME,
   SHARE_IMAGE_MIME_TYPE,
-  SHARE_TEXT_COPIED,
 } from '../constants/share-card';
-import { APP_STORE_URL, GOOGLE_PLAY_URL } from '../constants/store-links';
 import {
-  type UsageSummary,
-  approximately,
-  formatCount,
-  formatPages,
-  pagesLabel,
+  SHARE_DIALOG_TITLE,
+  SHARE_TEXT_COPIED,
+  cardOwnerLine,
   pagesUnit,
-} from './usageStats';
+  pagesWritten,
+  tokensPerSecond,
+  usageShareMessage,
+} from '../constants/copy/share';
+import { APP_STORE_URL, GOOGLE_PLAY_URL } from '../constants/store-links';
+import { type UsageSummary, formatCount, formatPages } from './usageStats';
 
 export const shareableDeviceName = (model: string | null): string | null => {
   const name = model?.trim();
@@ -35,19 +35,16 @@ export const shareableDeviceName = (model: string | null): string | null => {
 export const thisPhoneName = (): string | null =>
   shareableDeviceName(DeviceInfo.getModel());
 
-export const ownerPhrase = (deviceName: string | null): string =>
-  deviceName ? `My ${deviceName}` : 'My phone';
-
 export const buildUsageShareMessage = (
   summary: UsageSummary,
   deviceName: string | null
 ): string =>
-  [
-    `${ownerPhrase(deviceName)} has written ${approximately(pagesLabel(summary.pages), summary.approximate)} with Private Mind, and 0 bytes went to an AI cloud. The AI runs entirely on the phone.`,
-    '',
-    `App Store: ${APP_STORE_URL}`,
-    `Google Play: ${GOOGLE_PLAY_URL}`,
-  ].join('\n');
+  usageShareMessage(
+    deviceName,
+    pagesWritten(summary.pages, summary.approximate),
+    APP_STORE_URL,
+    GOOGLE_PLAY_URL
+  );
 
 export const writeShareCardImage = (pngBase64: string): string => {
   const file = new File(Paths.cache, SHARE_CARD_FILE_NAME);
@@ -67,7 +64,7 @@ export const shareUsageCard = async (
       url: imageUri,
       message,
       type: SHARE_IMAGE_MIME_TYPE,
-      title: SHARE_CARD_DIALOG_TITLE,
+      title: SHARE_DIALOG_TITLE,
       failOnCancel: false,
     });
     return;
@@ -95,7 +92,7 @@ export const shareCardContent = (
   summary: UsageSummary,
   deviceName: string | null
 ): ShareCardContent => ({
-  owner: `${ownerPhrase(deviceName)} has written${summary.approximate ? ' about' : ''}`,
+  owner: cardOwnerLine(deviceName, summary.approximate),
   pages: formatPages(summary.pages),
   pagesUnit: pagesUnit(summary.pages),
   tokens: formatCount(summary.tokens),
@@ -106,6 +103,6 @@ export const shareCardContent = (
     : NO_VALUE,
   bestSpeed:
     summary.bestTokensPerSecond > 0
-      ? `${Math.round(summary.bestTokensPerSecond)} tok/s`
+      ? tokensPerSecond(summary.bestTokensPerSecond)
       : NO_VALUE,
 });
