@@ -484,18 +484,41 @@ describe('transcribing a voice sample', () => {
     expect(whisper.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('says it could not understand when Whisper fails, and still releases it', async () => {
+  it('tells the owner why when Whisper fails, instead of blaming the recording, and still releases it', async () => {
     const whisper = fakeTranscriber();
-    whisper.transcribe.mockRejectedValue(new Error('boom'));
+    whisper.transcribe.mockRejectedValue(new Error('Execution failed'));
     mockWhisper.mockResolvedValue(whisper);
     jest.spyOn(console, 'warn').mockImplementation(() => {});
 
     expect(await store().transcribeSample(clip, 'en')).toBeNull();
 
     expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text1: expect.stringContaining('Execution failed'),
+      })
+    );
+    expect(Toast.show).not.toHaveBeenCalledWith(
       expect.objectContaining({ text1: VOICE_NOT_UNDERSTOOD_MESSAGE })
     );
     expect(whisper.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a Whisper that cannot load for lack of space as a storage problem', async () => {
+    mockWhisper.mockRejectedValue(new Error('No space left on device'));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await store().transcribeSample(clip, 'en')).toBeNull();
+
+    await waitFor(() =>
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text1: expect.stringContaining(CUSTOM_VOICE_FILES_LABEL),
+        })
+      )
+    );
+    expect(Toast.show).not.toHaveBeenCalledWith(
+      expect.objectContaining({ text1: VOICE_NOT_UNDERSTOOD_MESSAGE })
+    );
   });
 
   it('stops Whisper when cancelled and stays quiet about it', async () => {
