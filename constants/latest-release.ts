@@ -6,14 +6,14 @@ export interface Release {
 }
 
 export const LATEST_RELEASE: Release = {
-  version: '1.4.1',
-  title: 'Choose how much a chat remembers',
+  version: '1.4.2',
+  title: 'Listen to answers',
   highlights: [
-    'Set the context size to Low, Medium, High or Auto in Settings or from the chat',
-    'Quick web questions get answered faster',
-    'Long chats bring back earlier messages that matter to your question',
-    'Turn haptic feedback off in Settings',
-    'Fixes for answers shown twice and a blank screen on some Android phones',
+    'Tap the speaker under an answer to hear it read aloud, on your phone',
+    'Make your own voice from a few seconds of your speech',
+    'Share your Private Mind card, rate the app or send feedback from Settings',
+    'A damaged model file is caught before it loads, so you can download it again',
+    'Smoother chat with new working animations and fixes for missing messages',
   ],
   opensOnLaunch: true,
 };
