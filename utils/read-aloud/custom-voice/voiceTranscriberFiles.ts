@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
 import { models, type WhisperSttModel } from 'react-native-executorch';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
-import { FSMN_VAD_BYTES } from './sttModelFiles';
-import { toLocalPath } from './localPath';
-import { VOICE_TRANSCRIBER_DOWNLOAD_INCOMPLETE_MESSAGE } from '../constants/copy/custom-voice';
+import { FSMN_VAD_BYTES } from '../../sttModelFiles';
+import { toLocalPath } from '../../localPath';
+import { VOICE_TRANSCRIBER_DOWNLOAD_INCOMPLETE_MESSAGE } from '../../../constants/copy/custom-voice';
 
 const FALLBACK_WHISPER_SMALL_MLX_INT8_BYTES = 289_455_744;
 const FALLBACK_WHISPER_SMALL_XNNPACK_INT8_BYTES = 534_980_224;

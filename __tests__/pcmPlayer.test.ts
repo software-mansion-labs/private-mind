@@ -1,5 +1,5 @@
 import { AudioContext } from 'react-native-audio-api';
-import { createPcmPlayer } from '../utils/pcmPlayer';
+import { createPcmPlayer } from '../utils/read-aloud/pcmPlayer';
 
 const lastQueue = () =>
   (AudioContext as unknown as { lastQueue: any }).lastQueue;

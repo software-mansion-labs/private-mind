@@ -8,14 +8,14 @@ import {
   VOICE_CLIP_PADDING_SECONDS,
   VOICE_CLIP_SPEECH_SHARE_OF_PEAK,
   VOICE_SAMPLE_RATE,
-} from '../constants/read-aloud';
+} from '../../../constants/read-aloud';
 import {
   VOICE_CLIP_EMPTY_MESSAGE,
   VOICE_CLIP_SILENT_MESSAGE,
   VOICE_CLIP_TOO_SHORT_MESSAGE,
   VOICE_FILE_TOO_LONG_MESSAGE,
   VOICE_RECORDING_CUT_MESSAGE,
-} from '../constants/copy/custom-voice';
+} from '../../../constants/copy/custom-voice';
 
 export interface RawAudio {
   channels: Float32Array[];

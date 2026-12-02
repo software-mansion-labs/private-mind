@@ -3,8 +3,8 @@ import DeviceInfo from 'react-native-device-info';
 import {
   READ_ALOUD_MIN_RAM_BYTES_ANDROID,
   READ_ALOUD_MIN_RAM_BYTES_IOS,
-} from '../constants/read-aloud';
-import { useSettingsStore } from '../store/settingsStore';
+} from '../../constants/read-aloud';
+import { useSettingsStore } from '../../store/settingsStore';
 import type { SpeedVerdict } from './readAloudDelivery';
 import { currentEffectiveReadAloud } from './readAloudEffective';
 

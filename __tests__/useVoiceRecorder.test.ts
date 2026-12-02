@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
-import { createVoiceRecording } from '../utils/voiceRecording';
+import { useVoiceRecorder } from '../hooks/read-aloud/useVoiceRecorder';
+import { createVoiceRecording } from '../utils/read-aloud/custom-voice/voiceRecording';
 
-jest.mock('../utils/voiceRecording', () => ({
+jest.mock('../utils/read-aloud/custom-voice/voiceRecording', () => ({
   createVoiceRecording: jest.fn(),
 }));
 

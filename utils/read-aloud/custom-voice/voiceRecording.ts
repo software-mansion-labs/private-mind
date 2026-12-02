@@ -1,16 +1,16 @@
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
 import type { OnAudioReadyEventType } from 'react-native-audio-api/lib/typescript/events/types';
-import { useSTTStore } from '../store/sttStore';
+import { useSTTStore } from '../../../store/sttStore';
 import { prepareRecordedClip, VoiceClipError } from './voiceClip';
 import {
   customVoiceRecorderFailureMessage,
   MICROPHONE_DENIED_MESSAGE,
-} from '../constants/copy/custom-voice';
+} from '../../../constants/copy/custom-voice';
 import {
   MAX_VOICE_CLIP_SECONDS,
   VOICE_RECORDING_BUFFER_SAMPLES,
   VOICE_SAMPLE_RATE,
-} from '../constants/read-aloud';
+} from '../../../constants/read-aloud';
 
 export interface VoiceRecording {
   start: () => Promise<void>;

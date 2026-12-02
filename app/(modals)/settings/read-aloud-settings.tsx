@@ -20,14 +20,14 @@ import { ReadAloudVoiceCarousel } from '../../../components/settings/ReadAloudVo
 import ReadAloudLanguageSheet from '../../../components/bottomSheets/ReadAloudLanguageSheet';
 import OptionListSheet from '../../../components/bottomSheets/OptionListSheet';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
-import { useReadAloudDiskUsage } from '../../../hooks/useReadAloudDiskUsage';
+import { useReadAloudDiskUsage } from '../../../hooks/read-aloud/useReadAloudDiskUsage';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useCustomVoiceStore } from '../../../store/customVoiceStore';
 import { useReadAloudStore } from '../../../store/readAloudStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesLanguageStore';
-import type { CustomVoiceInfo } from '../../../utils/customVoiceFormat';
-import { readAloudLanguageLabel } from '../../../utils/readAloudVoices';
+import type { CustomVoiceInfo } from '../../../utils/read-aloud/custom-voice/customVoiceFormat';
+import { readAloudLanguageLabel } from '../../../utils/read-aloud/readAloudVoices';
 import type { ReverbLanguage } from 'react-native-executorch';
 import {
   READ_ALOUD_MODEL_NAME,
@@ -39,10 +39,10 @@ import {
 import {
   formatReadAloudSize,
   removeReadAloudFiles,
-} from '../../../utils/readAloudModelFiles';
+} from '../../../utils/read-aloud/readAloudModelFiles';
 import { Theme } from '../../../styles/colors';
 import { space } from '../../../constants/design-system';
-import { useEffectiveReadAloud } from '../../../hooks/useEffectiveReadAloud';
+import { useEffectiveReadAloud } from '../../../hooks/read-aloud/useEffectiveReadAloud';
 import SwmAttributionCard from '../../../components/model-hub/SwmAttributionCard';
 import {
   READ_ALOUD_DELETE_VOICE_CONFIRM_LABEL,

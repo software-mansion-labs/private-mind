@@ -3,7 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { READ_ALOUD_BUTTON_LABELS } from '../../constants/copy/read-aloud';
-import type { ReadAloudPlan } from '../../utils/readAloudPlan';
+import type { ReadAloudPlan } from '../../utils/read-aloud/readAloudPlan';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import VolumeIcon from '../../assets/icons/volume.svg';

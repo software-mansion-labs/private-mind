@@ -1,11 +1,11 @@
-import type { VoiceCreationPhase } from '../store/customVoiceStore';
+import type { VoiceCreationPhase } from '../../../store/customVoiceStore';
 import { clipSeconds } from './voiceClip';
 import {
   CUSTOM_VOICE_CHECKING_COPY,
   CUSTOM_VOICE_CREATING_COPY,
   customVoiceDownloadingCopy,
   customVoiceSampleSummary,
-} from '../constants/copy/custom-voice';
+} from '../../../constants/copy/custom-voice';
 
 export type ClipOrigin = 'recording' | 'file';
 

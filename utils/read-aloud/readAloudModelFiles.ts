@@ -6,20 +6,20 @@ import {
 } from 'react-native-executorch';
 import { Platform } from 'react-native';
 import { isPresetVoice } from './readAloudVoices';
-import { FALLBACK_VOICE_CODEC_ENCODER_BYTES } from '../constants/read-aloud';
+import { FALLBACK_VOICE_CODEC_ENCODER_BYTES } from '../../constants/read-aloud';
 import { File } from 'expo-file-system';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
-import { cancelFetchingSources } from './cancelFetching';
-import { ensureStorageFor } from './storageSpace';
-import { toLocalPath } from './localPath';
-import { huggingFaceRepoUrl } from './huggingFaceRepoUrl';
-import { whisperSources } from './sttModelFiles';
-import { READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE } from '../constants/copy/read-aloud';
-import { gigabytesCopy, megabytesCopy } from '../constants/copy/units';
+import { cancelFetchingSources } from '../cancelFetching';
+import { ensureStorageFor } from '../storageSpace';
+import { toLocalPath } from '../localPath';
+import { huggingFaceRepoUrl } from '../huggingFaceRepoUrl';
+import { whisperSources } from '../sttModelFiles';
+import { READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE } from '../../constants/copy/read-aloud';
+import { gigabytesCopy, megabytesCopy } from '../../constants/copy/units';
 import {
   voiceTranscriberFiles,
   voiceTranscriberSources,
-} from './voiceTranscriberFiles';
+} from './custom-voice/voiceTranscriberFiles';
 
 const MEGABYTE = 1_000_000;
 const GIGABYTE = 1_000 * MEGABYTE;

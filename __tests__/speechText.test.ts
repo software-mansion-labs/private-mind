@@ -1,5 +1,5 @@
 import { PRE_CLEAN_MAX_CHARACTERS } from '../constants/read-aloud';
-import { cleanForSpeech, cutAtSentence } from '../utils/speechText';
+import { cleanForSpeech, cutAtSentence } from '../utils/read-aloud/speechText';
 
 describe('cleanForSpeech', () => {
   it('returns nothing for empty input', () => {

@@ -15,17 +15,17 @@ import {
   READ_ALOUD_FAILED_MESSAGE,
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
 } from '../constants/copy/read-aloud';
-import { saveCustomVoice } from '../utils/customVoices';
+import { saveCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
 import { useSettingsStore } from '../store/settingsStore';
-import { createPcmPlayer } from '../utils/pcmPlayer';
+import { createPcmPlayer } from '../utils/read-aloud/pcmPlayer';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
   localReadAloudModel,
-} from '../utils/readAloudModelFiles';
-import type { ReadAloudPlan } from '../utils/readAloudPlan';
-import { loadVoiceReference } from '../utils/readAloudVoiceReference';
-import { tryEstimateChunkSeconds } from '../utils/estimateSpeechSeconds';
+} from '../utils/read-aloud/readAloudModelFiles';
+import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
+import { loadVoiceReference } from '../utils/read-aloud/readAloudVoiceReference';
+import { tryEstimateChunkSeconds } from '../utils/read-aloud/estimateSpeechSeconds';
 import {
   refuseOnUnsupportedCpu,
   UnsupportedCpuError,
@@ -71,18 +71,22 @@ jest.mock('../store/modelStore', () => ({
   ),
 }));
 
-jest.mock('../utils/readAloudVoiceReference', () => ({
+jest.mock('../utils/read-aloud/readAloudVoiceReference', () => ({
   loadVoiceReference: jest.fn(async () => null),
 }));
 
-jest.mock('../utils/estimateSpeechSeconds', () => {
-  const actual = jest.requireActual('../utils/estimateSpeechSeconds');
+jest.mock('../utils/read-aloud/estimateSpeechSeconds', () => {
+  const actual = jest.requireActual(
+    '../utils/read-aloud/estimateSpeechSeconds'
+  );
   return { ...actual, tryEstimateChunkSeconds: jest.fn() };
 });
 
-jest.mock('../utils/pcmPlayer', () => ({ createPcmPlayer: jest.fn() }));
+jest.mock('../utils/read-aloud/pcmPlayer', () => ({
+  createPcmPlayer: jest.fn(),
+}));
 
-jest.mock('../utils/readAloudModelFiles', () => ({
+jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   cancelReadAloudFetch: jest.fn(async () => 'landed'),
   isReadAloudDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(async () => ({ name: 'reverb' })),
@@ -206,7 +210,8 @@ beforeEach(() => {
   });
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
   (tryEstimateChunkSeconds as jest.Mock).mockImplementation(
-    jest.requireActual('../utils/estimateSpeechSeconds').tryEstimateChunkSeconds
+    jest.requireActual('../utils/read-aloud/estimateSpeechSeconds')
+      .tryEstimateChunkSeconds
   );
 });
 

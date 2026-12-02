@@ -18,28 +18,31 @@ import {
   refuseOnUnsupportedCpu,
 } from '../utils/cpuSupport';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
-import type { CustomVoiceInfo } from '../utils/customVoiceFormat';
+import type { CustomVoiceInfo } from '../utils/read-aloud/custom-voice/customVoiceFormat';
 import {
   deleteCustomVoice,
   listCustomVoices,
   newCustomVoiceId,
   saveCustomVoice,
-} from '../utils/customVoices';
+} from '../utils/read-aloud/custom-voice/customVoices';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
   localReadAloudModel,
   remoteReadAloudBytes,
-} from '../utils/readAloudModelFiles';
-import { customVoiceKey } from '../utils/readAloudVoices';
+} from '../utils/read-aloud/readAloudModelFiles';
+import { customVoiceKey } from '../utils/read-aloud/readAloudVoices';
 import {
   isOutOfSpaceError,
   shortfallBehind,
   showNotEnoughStorage,
 } from '../utils/storageSpace';
-import { resampleLinear } from '../utils/voiceClip';
-import { comparableWords, heardReading } from '../utils/voiceTranscript';
-import { localVoiceTranscriberModel } from '../utils/voiceTranscriberFiles';
+import { resampleLinear } from '../utils/read-aloud/custom-voice/voiceClip';
+import {
+  comparableWords,
+  heardReading,
+} from '../utils/read-aloud/custom-voice/voiceTranscript';
+import { localVoiceTranscriberModel } from '../utils/read-aloud/custom-voice/voiceTranscriberFiles';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
   CUSTOM_VOICE_MIN_TRANSCRIPT_WORDS,

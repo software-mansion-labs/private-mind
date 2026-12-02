@@ -75,15 +75,15 @@ jest.mock('../hooks/useConfirm', () => ({
 }));
 
 const mockEffective = { verdict: 'unknown', engine: 'cpu', quality: 'fast' };
-jest.mock('../hooks/useEffectiveReadAloud', () => ({
+jest.mock('../hooks/read-aloud/useEffectiveReadAloud', () => ({
   useEffectiveReadAloud: () => mockEffective,
 }));
 
-jest.mock('../hooks/useReadAloudDiskUsage', () => ({
+jest.mock('../hooks/read-aloud/useReadAloudDiskUsage', () => ({
   useReadAloudDiskUsage: () => ({ bytes: 1000, refresh: jest.fn() }),
 }));
 
-jest.mock('../utils/readAloudModelFiles', () => ({
+jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   formatReadAloudSize: () => '1 KB',
   readAloudModelPageUrl: () => 'https://example.com',
   removeReadAloudFiles: jest.fn(),

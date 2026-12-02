@@ -1,4 +1,4 @@
-import { effectiveReadAloudQuality } from '../utils/readAloudDelivery';
+import { effectiveReadAloudQuality } from '../utils/read-aloud/readAloudDelivery';
 
 describe('effectiveReadAloudQuality', () => {
   it('starts at balanced when nothing is measured', () => {

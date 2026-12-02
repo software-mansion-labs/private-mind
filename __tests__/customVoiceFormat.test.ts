@@ -2,7 +2,7 @@ import type { ReverbVoice } from 'react-native-executorch';
 import {
   parseCustomVoice,
   serializeCustomVoice,
-} from '../utils/customVoiceFormat';
+} from '../utils/read-aloud/custom-voice/customVoiceFormat';
 import { CUSTOM_VOICE_FORMAT_VERSION } from '../constants/read-aloud';
 
 const INFO = { id: 'abc', name: 'My voice', language: 'en' as const };

@@ -4,10 +4,10 @@ import {
   MAX_STRAY_SCRIPT_SHARE,
   MIN_SPOKEN_CHARACTERS,
   READ_ALOUD_VOICES,
-} from '../constants/read-aloud';
-import type { Message } from '../database/chatRepository';
+} from '../../constants/read-aloud';
+import type { Message } from '../../database/chatRepository';
 import { chosenVoiceKey, type VoiceChoices } from './readAloudVoices';
-import { detectQuestionLanguage } from './questionLanguage';
+import { detectQuestionLanguage } from '../questionLanguage';
 import { cleanForSpeech } from './speechText';
 
 export interface ReadAloudPlan {

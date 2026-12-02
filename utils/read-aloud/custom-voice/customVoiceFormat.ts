@@ -4,8 +4,8 @@ import {
   READ_ALOUD_LANGUAGES,
   VOICE_CODE_LIMIT,
   VOICE_CODEBOOKS,
-} from '../constants/read-aloud';
-import { CUSTOM_VOICE_DAMAGED_MESSAGE } from '../constants/copy/custom-voice';
+} from '../../../constants/read-aloud';
+import { CUSTOM_VOICE_DAMAGED_MESSAGE } from '../../../constants/copy/custom-voice';
 
 export interface CustomVoiceInfo {
   id: string;

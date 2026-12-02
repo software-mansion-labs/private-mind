@@ -11,13 +11,13 @@ import { create } from 'zustand';
 import { useLLMStore } from './llmStore';
 import { pauseModelDownloadsWhile } from './modelStore';
 import { useSTTStore } from './sttStore';
-import { createPcmPlayer, type PcmPlayer } from '../utils/pcmPlayer';
-import { loadCustomVoice } from '../utils/customVoices';
+import { createPcmPlayer, type PcmPlayer } from '../utils/read-aloud/pcmPlayer';
+import { loadCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
 import {
   chosenVoiceKey,
   isCustomVoiceKey,
   customVoiceId,
-} from '../utils/readAloudVoices';
+} from '../utils/read-aloud/readAloudVoices';
 import {
   bufferSecondsNeededToStart,
   canStartPlayback,
@@ -28,19 +28,19 @@ import {
   readAloudConfigKey,
   representativeFactor,
   synthesisFraction,
-} from '../utils/readAloudDelivery';
-import { currentEffectiveReadAloud } from '../utils/readAloudEffective';
-import { splitSpeechOpener } from '../utils/speechOpener';
-import { tryEstimateChunkSeconds } from '../utils/estimateSpeechSeconds';
-import { playbackFractionOf } from '../utils/readAloudProgress';
-import { loadVoiceReference } from '../utils/readAloudVoiceReference';
+} from '../utils/read-aloud/readAloudDelivery';
+import { currentEffectiveReadAloud } from '../utils/read-aloud/readAloudEffective';
+import { splitSpeechOpener } from '../utils/read-aloud/speechOpener';
+import { tryEstimateChunkSeconds } from '../utils/read-aloud/estimateSpeechSeconds';
+import { playbackFractionOf } from '../utils/read-aloud/readAloudProgress';
+import { loadVoiceReference } from '../utils/read-aloud/readAloudVoiceReference';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
   localReadAloudModel,
   remoteReadAloudBytes,
-} from '../utils/readAloudModelFiles';
-import type { ReadAloudPlan } from '../utils/readAloudPlan';
+} from '../utils/read-aloud/readAloudModelFiles';
+import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
 import {
   isOutOfSpaceError,
   shortfallBehind,

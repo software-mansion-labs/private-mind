@@ -2,10 +2,10 @@ import { decodeAudioData } from 'react-native-audio-api';
 import {
   decodePickedVoiceFile,
   decodeVoiceFile,
-} from '../utils/decodeVoiceFile';
+} from '../utils/read-aloud/custom-voice/decodeVoiceFile';
 import { VOICE_FILE_TOO_LARGE_MESSAGE } from '../constants/copy/custom-voice';
 import { existingFiles, fileSizes } from '../__mocks__/expo-file-system';
-import { clipSeconds } from '../utils/voiceClip';
+import { clipSeconds } from '../utils/read-aloud/custom-voice/voiceClip';
 import { VOICE_FILE_MAX_BYTES } from '../constants/read-aloud';
 
 const PAUSE_SECONDS = 0.5;

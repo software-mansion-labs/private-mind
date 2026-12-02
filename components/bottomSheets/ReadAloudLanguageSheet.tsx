@@ -2,7 +2,7 @@ import React, { RefObject } from 'react';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import type { ReverbLanguage } from 'react-native-executorch';
 import OptionListSheet from './OptionListSheet';
-import { readAloudLanguageLabel } from '../../utils/readAloudVoices';
+import { readAloudLanguageLabel } from '../../utils/read-aloud/readAloudVoices';
 import { READ_ALOUD_LANGUAGES } from '../../constants/read-aloud';
 import { READ_ALOUD_LANGUAGE_SHEET_TITLE } from '../../constants/copy/read-aloud-settings';
 

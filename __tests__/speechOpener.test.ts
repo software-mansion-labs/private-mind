@@ -1,4 +1,4 @@
-import { splitSpeechOpener } from '../utils/speechOpener';
+import { splitSpeechOpener } from '../utils/read-aloud/speechOpener';
 import {
   OPENER_MAX_CHARACTERS,
   OPENER_MIN_CHARACTERS,

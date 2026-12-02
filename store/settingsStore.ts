@@ -10,7 +10,7 @@ import {
   recordedSpeedClass,
   smoothedFactor,
   type SpeedClassRecord,
-} from '../utils/readAloudDelivery';
+} from '../utils/read-aloud/readAloudDelivery';
 import {
   DEFAULT_READ_ALOUD_QUALITY,
   DEFAULT_READ_ALOUD_SPEED,

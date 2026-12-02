@@ -1,5 +1,8 @@
-import { useSettingsStore } from '../store/settingsStore';
-import { hasReadAloudRam, isReadAloudAllowed } from '../utils/readAloudSupport';
+import { useSettingsStore } from '../../store/settingsStore';
+import {
+  hasReadAloudRam,
+  isReadAloudAllowed,
+} from '../../utils/read-aloud/readAloudSupport';
 import { useEffectiveReadAloud } from './useEffectiveReadAloud';
 
 export const useReadAloudSupported = (): boolean => {

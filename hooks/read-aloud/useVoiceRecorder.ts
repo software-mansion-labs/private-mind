@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useStableCallback } from './useStableCallback';
-import { CUSTOM_VOICE_RECORDING_FAILED_MESSAGE } from '../constants/copy/custom-voice';
+import { useStableCallback } from '../useStableCallback';
+import { CUSTOM_VOICE_RECORDING_FAILED_MESSAGE } from '../../constants/copy/custom-voice';
 import {
   createVoiceRecording,
   type VoiceRecording,
-} from '../utils/voiceRecording';
+} from '../../utils/read-aloud/custom-voice/voiceRecording';
 
 interface Options {
   onClip: (clip: Float32Array) => void;

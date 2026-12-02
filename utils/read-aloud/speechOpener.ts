@@ -2,7 +2,7 @@ import {
   OPENER_MAX_CHARACTERS,
   OPENER_MIN_CHARACTERS,
   OPENER_MIN_CLAUSE_CHARACTERS,
-} from '../constants/read-aloud';
+} from '../../constants/read-aloud';
 import { normalized, sentenceEnds, wordBefore } from './sentences';
 
 const HAS_DIGIT = /\d/;

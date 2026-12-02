@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { useAutoReadAloud } from '../hooks/useAutoReadAloud';
+import { useAutoReadAloud } from '../hooks/read-aloud/useAutoReadAloud';
 import { useLLMStore } from '../store/llmStore';
 import { useSettingsStore } from '../store/settingsStore';
 import type { Message } from '../database/chatRepository';

@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import ReadAloudButton from '../components/chat-screen/ReadAloudButton';
 import { useReadAloudStore } from '../store/readAloudStore';
-import type { ReadAloudPlan } from '../utils/readAloudPlan';
+import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({

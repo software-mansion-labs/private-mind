@@ -1,4 +1,4 @@
-import type { Message } from '../database/chatRepository';
+import type { Message } from '../../database/chatRepository';
 
 export interface TurnSnapshot {
   isGenerating: boolean;

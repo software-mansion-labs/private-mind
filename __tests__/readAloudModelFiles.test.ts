@@ -16,7 +16,7 @@ import {
   readAloudModelPageUrl,
   readAloudSources,
   remoteReadAloudBytes,
-} from '../utils/readAloudModelFiles';
+} from '../utils/read-aloud/readAloudModelFiles';
 
 jest.mock('../utils/storageSpace', () => ({
   ensureStorageFor: jest.fn(),

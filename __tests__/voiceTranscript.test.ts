@@ -3,7 +3,7 @@ import {
   comparableWords,
   heardReading,
   whisperLanguageFor,
-} from '../utils/voiceTranscript';
+} from '../utils/read-aloud/custom-voice/voiceTranscript';
 import { READ_ALOUD_LANGUAGES } from '../constants/read-aloud';
 
 describe('whisperLanguageFor', () => {

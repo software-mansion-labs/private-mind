@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import SettingsScreen from '../app/(modals)/settings/index';
-import { hasReadAloudRam } from '../utils/readAloudSupport';
+import { hasReadAloudRam } from '../utils/read-aloud/readAloudSupport';
 
 const mockPush = jest.fn();
 
@@ -36,7 +36,7 @@ jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
 }));
 
-jest.mock('../utils/readAloudSupport', () => ({
+jest.mock('../utils/read-aloud/readAloudSupport', () => ({
   hasReadAloudRam: jest.fn(() => true),
   isReadAloudAllowed: jest.fn(() => false),
   currentSpeedVerdict: jest.fn(() => 'too-slow'),

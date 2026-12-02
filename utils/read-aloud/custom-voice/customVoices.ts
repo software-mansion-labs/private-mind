@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { ReverbVoice } from 'react-native-executorch';
-import { CUSTOM_VOICE_DIRECTORY } from '../constants/read-aloud';
-import { CUSTOM_VOICE_MISSING_MESSAGE } from '../constants/copy/custom-voice';
+import { CUSTOM_VOICE_DIRECTORY } from '../../../constants/read-aloud';
+import { CUSTOM_VOICE_MISSING_MESSAGE } from '../../../constants/copy/custom-voice';
 import {
   parseCustomVoice,
   serializeCustomVoice,

@@ -1,9 +1,12 @@
 import { useMemo } from 'react';
-import type { Message } from '../database/chatRepository';
-import { useLLMStore } from '../store/llmStore';
-import { readAloudBlockedByModel } from '../store/readAloudStore';
-import { useSettingsStore } from '../store/settingsStore';
-import { readAloudPlanFor, type ReadAloudPlan } from '../utils/readAloudPlan';
+import type { Message } from '../../database/chatRepository';
+import { useLLMStore } from '../../store/llmStore';
+import { readAloudBlockedByModel } from '../../store/readAloudStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import {
+  readAloudPlanFor,
+  type ReadAloudPlan,
+} from '../../utils/read-aloud/readAloudPlan';
 import { useReadAloudSupported } from './useReadAloudSupported';
 
 export const useMessageReadAloudPlan = (

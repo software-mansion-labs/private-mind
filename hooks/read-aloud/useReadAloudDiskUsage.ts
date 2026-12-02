@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readAloudDiskBytes } from '../utils/readAloudModelFiles';
+import { readAloudDiskBytes } from '../../utils/read-aloud/readAloudModelFiles';
 
 export const useReadAloudDiskUsage = (refreshKey: unknown) => {
   const [bytes, setBytes] = useState(0);

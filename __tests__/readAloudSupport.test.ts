@@ -2,14 +2,14 @@ import { Platform } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
 import { renderHook } from '@testing-library/react-native';
 import { useSettingsStore } from '../store/settingsStore';
-import { useReadAloudSupported } from '../hooks/useReadAloudSupported';
+import { useReadAloudSupported } from '../hooks/read-aloud/useReadAloudSupported';
 import {
   currentSpeedVerdict,
   hasReadAloudRam,
   isReadAloudAllowed,
   isReadAloudSupported,
   isReadAloudSupportedOn,
-} from '../utils/readAloudSupport';
+} from '../utils/read-aloud/readAloudSupport';
 
 const GB = 1024 * 1024 * 1024;
 const setRam = (gb: number) =>

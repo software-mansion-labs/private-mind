@@ -2,7 +2,7 @@ import {
   elapsedSecondsOf,
   formatPlaybackClock,
   playbackFractionOf,
-} from '../utils/readAloudProgress';
+} from '../utils/read-aloud/readAloudProgress';
 
 const base = {
   estimatedSeconds: 10,

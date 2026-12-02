@@ -38,7 +38,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
 import { useSettingsStore } from '../../store/settingsStore';
-import { useMessageReadAloudPlan } from '../../hooks/useMessageReadAloudPlan';
+import { useMessageReadAloudPlan } from '../../hooks/read-aloud/useMessageReadAloudPlan';
 import { Theme } from '../../styles/colors';
 import ImageLightbox from './ImageLightbox';
 import AttachmentIcon from '../../assets/icons/attachment.svg';

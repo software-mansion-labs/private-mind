@@ -3,7 +3,10 @@ import {
   READ_ALOUD_PREVIEW_SENTENCES,
   READ_ALOUD_VOICES,
 } from '../constants/read-aloud';
-import { isReadAloudLanguage, readAloudPlanFor } from '../utils/readAloudPlan';
+import {
+  isReadAloudLanguage,
+  readAloudPlanFor,
+} from '../utils/read-aloud/readAloudPlan';
 
 const answer = (content: string) => ({
   role: 'assistant' as const,

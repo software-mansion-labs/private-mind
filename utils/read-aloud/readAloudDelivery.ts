@@ -9,7 +9,7 @@ import {
   TOO_SLOW_TO_SLOW_BELOW_FACTOR,
   type ReadAloudQuality,
   type ReadAloudQualityChoice,
-} from '../constants/read-aloud';
+} from '../../constants/read-aloud';
 
 export const readAloudConfigKey = (
   os: string,

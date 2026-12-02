@@ -4,7 +4,7 @@ import {
   prepareFileClip,
   prepareRecordedClip,
   resampleLinear,
-} from '../utils/voiceClip';
+} from '../utils/read-aloud/custom-voice/voiceClip';
 import {
   VOICE_CLIP_EMPTY_MESSAGE,
   VOICE_CLIP_SILENT_MESSAGE,

@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { Platform } from 'react-native';
-import { useSettingsStore } from '../store/settingsStore';
+import { useSettingsStore } from '../../store/settingsStore';
 import {
   effectiveReadAloudFor,
   type EffectiveReadAloud,
-} from '../utils/readAloudEffective';
+} from '../../utils/read-aloud/readAloudEffective';
 
 export const useEffectiveReadAloud = (): EffectiveReadAloud => {
   const quality = useSettingsStore((state) => state.readAloudQuality);

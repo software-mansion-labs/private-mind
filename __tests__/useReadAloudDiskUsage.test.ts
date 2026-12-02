@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { useReadAloudDiskUsage } from '../hooks/useReadAloudDiskUsage';
-import { readAloudDiskBytes } from '../utils/readAloudModelFiles';
+import { useReadAloudDiskUsage } from '../hooks/read-aloud/useReadAloudDiskUsage';
+import { readAloudDiskBytes } from '../utils/read-aloud/readAloudModelFiles';
 
-jest.mock('../utils/readAloudModelFiles', () => ({
+jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   readAloudDiskBytes: jest.fn(),
 }));
 

@@ -1,4 +1,4 @@
-import { normalized, sentenceEnds } from '../utils/sentences';
+import { normalized, sentenceEnds } from '../utils/read-aloud/sentences';
 
 describe('sentenceEnds', () => {
   it('ends a sentence before a capitalised word', () => {

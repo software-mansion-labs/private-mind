@@ -14,7 +14,7 @@ import {
   useReadAloudStore,
   type ReadAloudPhase,
 } from '../../store/readAloudStore';
-import { previewPlanFor } from '../../utils/readAloudVoices';
+import { previewPlanFor } from '../../utils/read-aloud/readAloudVoices';
 import { Feedback } from '../../utils/Feedback';
 import { Theme, withAlpha } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';

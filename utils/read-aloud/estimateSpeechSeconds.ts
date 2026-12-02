@@ -4,7 +4,7 @@ import {
   REVERB_MAX_CHUNK_SECONDS,
   REVERB_MIN_CHUNK_FRAMES,
   REVERB_PAUSE_SECONDS,
-} from '../constants/read-aloud';
+} from '../../constants/read-aloud';
 import { normalized } from './sentences';
 
 export interface VoiceReference {

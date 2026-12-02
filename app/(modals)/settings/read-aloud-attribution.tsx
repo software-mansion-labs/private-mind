@@ -10,7 +10,7 @@ import {
   READ_ALOUD_MODEL_NAME,
   READ_ALOUD_MODEL_PROVIDER,
 } from '../../../constants/read-aloud';
-import { readAloudModelPageUrl } from '../../../utils/readAloudModelFiles';
+import { readAloudModelPageUrl } from '../../../utils/read-aloud/readAloudModelFiles';
 import { Theme } from '../../../styles/colors';
 
 export default function ReadAloudAttributionScreen() {

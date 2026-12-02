@@ -2,12 +2,12 @@ import {
   MAX_SPOKEN_CHARACTERS,
   PRE_CLEAN_MAX_CHARACTERS,
   SENTENCE_LOOKAHEAD_CHARACTERS,
-} from '../constants/read-aloud';
-import { SOURCE_BLOCK_LABEL } from './attributeSources';
-import { stripCitations } from './citations';
-import { stripSpecialTokens } from './specialTokens';
+} from '../../constants/read-aloud';
+import { SOURCE_BLOCK_LABEL } from '../attributeSources';
+import { stripCitations } from '../citations';
+import { stripSpecialTokens } from '../specialTokens';
 import { sentenceEnds } from './sentences';
-import { stripThinkBlocks } from './thinking';
+import { stripThinkBlocks } from '../thinking';
 
 const FENCED_CODE_BLOCK =
   /(^|\n)[ \t]*(```|~~~)[\s\S]*?(?:\n[ \t]*\2[^\n]*|$)/g;

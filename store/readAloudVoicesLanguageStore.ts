@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ReverbLanguage } from 'react-native-executorch';
 import { deviceLanguage } from '../utils/deviceLanguage';
-import { isReadAloudLanguage } from '../utils/readAloudPlan';
+import { isReadAloudLanguage } from '../utils/read-aloud/readAloudPlan';
 
 const FALLBACK_LANGUAGE: ReverbLanguage = 'en';
 

@@ -7,7 +7,7 @@ import {
   presetVoiceLabel,
   presetVoicesFor,
   previewPlanFor,
-} from '../utils/readAloudVoices';
+} from '../utils/read-aloud/readAloudVoices';
 
 describe('presetVoicesFor', () => {
   it('lists only the voices of the language, by their name prefix', () => {

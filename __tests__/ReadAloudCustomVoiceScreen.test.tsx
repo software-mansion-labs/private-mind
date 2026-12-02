@@ -11,9 +11,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import ReadAloudCustomVoiceScreen from '../app/(modals)/settings/read-aloud-custom-voice';
 import { useCustomVoiceStore } from '../store/customVoiceStore';
 import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
-import { decodePickedVoiceFile } from '../utils/decodeVoiceFile';
-import { whisperLanguageFor } from '../utils/voiceTranscript';
-import * as readAloudModelFiles from '../utils/readAloudModelFiles';
+import { decodePickedVoiceFile } from '../utils/read-aloud/custom-voice/decodeVoiceFile';
+import { whisperLanguageFor } from '../utils/read-aloud/custom-voice/voiceTranscript';
+import * as readAloudModelFiles from '../utils/read-aloud/readAloudModelFiles';
 import {
   CUSTOM_VOICE_PROMPTS,
   VOICE_SAMPLE_RATE,
@@ -91,19 +91,21 @@ const mockRecorder = {
   abort: jest.fn(),
   onClip: (_clip: Float32Array) => {},
 };
-jest.mock('../hooks/useVoiceRecorder', () => ({
+jest.mock('../hooks/read-aloud/useVoiceRecorder', () => ({
   useVoiceRecorder: ({ onClip }: { onClip: (clip: Float32Array) => void }) => {
     mockRecorder.onClip = onClip;
     return mockRecorder;
   },
 }));
 
-jest.mock('../utils/decodeVoiceFile', () => ({
+jest.mock('../utils/read-aloud/custom-voice/decodeVoiceFile', () => ({
   decodePickedVoiceFile: jest.fn(),
 }));
 
-jest.mock('../utils/voiceTranscript', () => {
-  const actual = jest.requireActual('../utils/voiceTranscript');
+jest.mock('../utils/read-aloud/custom-voice/voiceTranscript', () => {
+  const actual = jest.requireActual(
+    '../utils/read-aloud/custom-voice/voiceTranscript'
+  );
   return { ...actual, whisperLanguageFor: jest.fn(actual.whisperLanguageFor) };
 });
 
@@ -553,7 +555,8 @@ describe('the custom voice screen', () => {
 
     afterEach(() => {
       (whisperLanguageFor as jest.Mock).mockImplementation(
-        jest.requireActual('../utils/voiceTranscript').whisperLanguageFor
+        jest.requireActual('../utils/read-aloud/custom-voice/voiceTranscript')
+          .whisperLanguageFor
       );
     });
 

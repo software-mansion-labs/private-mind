@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useIsFocused } from 'expo-router';
-import { useReadAloudStore } from '../store/readAloudStore';
+import { useReadAloudStore } from '../../store/readAloudStore';
 
 export const useStopReadAloudOnLeave = (chatId: number) => {
   const isFocused = useIsFocused();

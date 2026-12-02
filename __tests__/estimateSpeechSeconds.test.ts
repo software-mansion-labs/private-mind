@@ -4,11 +4,11 @@ import {
   estimateChunkSeconds,
   tryEstimateChunkSeconds,
   type VoiceReference,
-} from '../utils/estimateSpeechSeconds';
+} from '../utils/read-aloud/estimateSpeechSeconds';
 import {
   parseVoiceReference,
   voiceReferenceOf,
-} from '../utils/readAloudVoiceReference';
+} from '../utils/read-aloud/readAloudVoiceReference';
 import { REVERB_MAX_CHUNK_SECONDS } from '../constants/read-aloud';
 
 const VOICE: VoiceReference = {

@@ -38,7 +38,7 @@ jest.mock('../utils/Feedback', () => ({
     destructive: jest.fn(),
   },
 }));
-jest.mock('../utils/readAloudSupport', () => ({
+jest.mock('../utils/read-aloud/readAloudSupport', () => ({
   hasReadAloudRam: () => true,
 }));
 jest.mock('react-native-gesture-handler', () => {

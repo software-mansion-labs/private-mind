@@ -1,7 +1,7 @@
 import type { ReverbLanguage, WhisperLanguage } from 'react-native-executorch';
-import { hasRepetitionLoop } from './loopDetection';
-import { withoutNonSpeechNotes } from './whisperTranscript';
-import { VOICE_TRANSCRIPTION_LANGUAGES } from '../constants/read-aloud';
+import { hasRepetitionLoop } from '../../loopDetection';
+import { withoutNonSpeechNotes } from '../../whisperTranscript';
+import { VOICE_TRANSCRIPTION_LANGUAGES } from '../../../constants/read-aloud';
 
 const COMBINING_MARK = /\p{M}/gu;
 const NOT_LETTER_OR_DIGIT = /[^\p{L}\p{N}]+/gu;

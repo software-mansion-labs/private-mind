@@ -5,31 +5,34 @@ import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import Toast from 'react-native-toast-message';
 import type { ReverbLanguage } from 'react-native-executorch';
 import { useVoiceRecorder } from './useVoiceRecorder';
-import { useCustomVoiceStore } from '../store/customVoiceStore';
-import { useSettingsStore } from '../store/settingsStore';
-import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
-import { decodePickedVoiceFile } from '../utils/decodeVoiceFile';
-import { whisperLanguageFor } from '../utils/voiceTranscript';
+import { useCustomVoiceStore } from '../../store/customVoiceStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import { useReadAloudVoicesLanguageStore } from '../../store/readAloudVoicesLanguageStore';
+import { decodePickedVoiceFile } from '../../utils/read-aloud/custom-voice/decodeVoiceFile';
+import { whisperLanguageFor } from '../../utils/read-aloud/custom-voice/voiceTranscript';
 import {
   CUSTOM_VOICE_FILE_UNREADABLE_MESSAGE,
   CUSTOM_VOICE_RECORDING_LABEL,
   customVoiceDownloadNoteCopy,
   customVoiceReadyToast,
-} from '../constants/copy/custom-voice';
+} from '../../constants/copy/custom-voice';
 import {
   customVoiceKey,
   readAloudLanguageLabel,
-} from '../utils/readAloudVoices';
-import { progressTextOf, type Clip } from '../utils/customVoiceDraft';
+} from '../../utils/read-aloud/readAloudVoices';
+import {
+  progressTextOf,
+  type Clip,
+} from '../../utils/read-aloud/custom-voice/customVoiceDraft';
 import {
   formatReadAloudSize,
   missingReadAloudBytes,
-} from '../utils/readAloudModelFiles';
+} from '../../utils/read-aloud/readAloudModelFiles';
 import {
   CUSTOM_VOICE_PROMPTS,
   VOICE_FILE_TYPES,
   CUSTOM_VOICE_KEY_PREFIX,
-} from '../constants/read-aloud';
+} from '../../constants/read-aloud';
 
 export const useCustomVoiceDraft = () => {
   const router = useRouter();

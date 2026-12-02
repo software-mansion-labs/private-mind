@@ -16,7 +16,7 @@ import { SettingsToggleRow } from '../../../components/settings/SettingsToggleRo
 import { CustomVoiceProgress } from '../../../components/settings/custom-voice/CustomVoiceProgress';
 import { CustomVoiceRecorder } from '../../../components/settings/custom-voice/CustomVoiceRecorder';
 import { CustomVoiceSample } from '../../../components/settings/custom-voice/CustomVoiceSample';
-import { useCustomVoiceDraft } from '../../../hooks/useCustomVoiceDraft';
+import { useCustomVoiceDraft } from '../../../hooks/read-aloud/useCustomVoiceDraft';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { TEXT_SELECTION, Theme } from '../../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../../styles/fontStyles';

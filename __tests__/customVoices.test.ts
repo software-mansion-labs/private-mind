@@ -5,7 +5,7 @@ import {
   listCustomVoices,
   loadCustomVoice,
   saveCustomVoice,
-} from '../utils/customVoices';
+} from '../utils/read-aloud/custom-voice/customVoices';
 
 const voice = (language: 'en' | 'de'): ReverbVoice => ({
   codes: BigInt64Array.from(

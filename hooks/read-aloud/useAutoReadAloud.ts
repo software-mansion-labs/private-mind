@@ -2,13 +2,13 @@ import { useEffect } from 'react';
 import {
   readAloudBlockedByModel,
   useReadAloudStore,
-} from '../store/readAloudStore';
-import { useLLMStore } from '../store/llmStore';
-import { useSettingsStore } from '../store/settingsStore';
-import { useSTTStore } from '../store/sttStore';
-import { finishedAnswerOf } from '../utils/autoReadAloud';
-import { readAloudPlanFor } from '../utils/readAloudPlan';
-import { isReadAloudSupported } from '../utils/readAloudSupport';
+} from '../../store/readAloudStore';
+import { useLLMStore } from '../../store/llmStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import { useSTTStore } from '../../store/sttStore';
+import { finishedAnswerOf } from '../../utils/read-aloud/autoReadAloud';
+import { readAloudPlanFor } from '../../utils/read-aloud/readAloudPlan';
+import { isReadAloudSupported } from '../../utils/read-aloud/readAloudSupport';
 
 export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
   const enabled = useSettingsStore((state) => state.readAloudAuto);

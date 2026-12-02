@@ -4,7 +4,7 @@ import type {
   ReverbTtsModel,
   ReverbVoice,
 } from 'react-native-executorch';
-import { REVERB_VOICE_CODEBOOKS } from '../constants/read-aloud';
+import { REVERB_VOICE_CODEBOOKS } from '../../constants/read-aloud';
 import type { VoiceReference } from './estimateSpeechSeconds';
 
 const FILE_SCHEME = 'file://';

@@ -2,7 +2,10 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import SettingsRowGroup from '../SettingsRowGroup';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
-import { sampleSummary, type Clip } from '../../../utils/customVoiceDraft';
+import {
+  sampleSummary,
+  type Clip,
+} from '../../../utils/read-aloud/custom-voice/customVoiceDraft';
 import { Theme } from '../../../styles/colors';
 import { fontFamily, fontSizes } from '../../../styles/fontStyles';
 import { DIMMED_OPACITY, pressedOpacity } from '../../../styles/pressable';

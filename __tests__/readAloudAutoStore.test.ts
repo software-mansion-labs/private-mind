@@ -5,17 +5,17 @@ import { createReverbTextToSpeech } from 'react-native-executorch';
 import { useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { createPcmPlayer } from '../utils/pcmPlayer';
+import { createPcmPlayer } from '../utils/read-aloud/pcmPlayer';
 import {
   isReadAloudDownloaded,
   localReadAloudModel,
-} from '../utils/readAloudModelFiles';
-import { currentSpeedVerdict } from '../utils/readAloudSupport';
+} from '../utils/read-aloud/readAloudModelFiles';
+import { currentSpeedVerdict } from '../utils/read-aloud/readAloudSupport';
 import {
   READ_ALOUD_FAILED_MESSAGE,
   READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE,
 } from '../constants/copy/read-aloud';
-import type { ReadAloudPlan } from '../utils/readAloudPlan';
+import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
 
 jest.mock('../utils/cpuSupport', () => ({
   ...jest.requireActual('../utils/cpuSupport'),
@@ -55,9 +55,11 @@ jest.mock('../store/modelStore', () => ({
   ),
 }));
 
-jest.mock('../utils/pcmPlayer', () => ({ createPcmPlayer: jest.fn() }));
+jest.mock('../utils/read-aloud/pcmPlayer', () => ({
+  createPcmPlayer: jest.fn(),
+}));
 
-jest.mock('../utils/readAloudModelFiles', () => ({
+jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   cancelReadAloudFetch: jest.fn(async () => 'landed'),
   isReadAloudDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(),

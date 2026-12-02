@@ -12,7 +12,7 @@ import {
   speedVerdictFor,
   type SpeedClass,
   synthesisFraction,
-} from '../utils/readAloudDelivery';
+} from '../utils/read-aloud/readAloudDelivery';
 import { REVERB_MAX_CHUNK_SECONDS } from '../constants/read-aloud';
 
 describe('speedVerdictFor', () => {

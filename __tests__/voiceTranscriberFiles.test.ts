@@ -4,7 +4,7 @@ import {
   localVoiceTranscriberModel,
   voiceTranscriberFiles,
   voiceTranscriberModel,
-} from '../utils/voiceTranscriberFiles';
+} from '../utils/read-aloud/custom-voice/voiceTranscriberFiles';
 
 const mockFetch = ResourceFetcher.fetch as jest.Mock;
 const originalOS = Platform.OS;

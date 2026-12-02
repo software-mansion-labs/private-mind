@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
-import { useSettingsStore } from '../store/settingsStore';
+import { useSettingsStore } from '../../store/settingsStore';
 import type {
   ReadAloudQuality,
   ReadAloudQualityChoice,
-} from '../constants/read-aloud';
+} from '../../constants/read-aloud';
 import {
   effectiveReadAloudQuality,
   readAloudConfigKey,

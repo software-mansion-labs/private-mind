@@ -3,13 +3,13 @@ import {
   type ReverbDefaultVoiceName,
   type ReverbLanguage,
 } from 'react-native-executorch';
-import { VOICE_STYLE_LABELS } from '../constants/copy/read-aloud-settings';
+import { VOICE_STYLE_LABELS } from '../../constants/copy/read-aloud-settings';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
   READ_ALOUD_LANGUAGE_NATIVE_NAMES,
   READ_ALOUD_PREVIEW_SENTENCES,
   READ_ALOUD_VOICES,
-} from '../constants/read-aloud';
+} from '../../constants/read-aloud';
 
 export type VoiceChoices = Partial<Record<ReverbLanguage, string>>;
 

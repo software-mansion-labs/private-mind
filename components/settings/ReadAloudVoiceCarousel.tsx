@@ -4,13 +4,13 @@ import { ScrollView } from 'react-native-gesture-handler';
 import type { ReverbLanguage } from 'react-native-executorch';
 import { useCustomVoiceStore } from '../../store/customVoiceStore';
 import { useSettingsStore } from '../../store/settingsStore';
-import type { CustomVoiceInfo } from '../../utils/customVoiceFormat';
+import type { CustomVoiceInfo } from '../../utils/read-aloud/custom-voice/customVoiceFormat';
 import {
   chosenVoiceKey,
   customVoiceKey,
   presetVoiceLabel,
   presetVoicesFor,
-} from '../../utils/readAloudVoices';
+} from '../../utils/read-aloud/readAloudVoices';
 import { space } from '../../constants/design-system';
 import {
   CreateVoiceTile,

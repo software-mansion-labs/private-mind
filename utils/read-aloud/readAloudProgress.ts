@@ -1,4 +1,4 @@
-import { PLAYBACK_FRACTION_CAP_BEFORE_END } from '../constants/read-aloud';
+import { PLAYBACK_FRACTION_CAP_BEFORE_END } from '../../constants/read-aloud';
 
 export interface PlaybackFractionInput {
   elapsed: number;

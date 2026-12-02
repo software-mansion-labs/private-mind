@@ -24,7 +24,7 @@ import { Theme } from '../../styles/colors';
 import {
   elapsedSecondsOf,
   formatPlaybackClock,
-} from '../../utils/readAloudProgress';
+} from '../../utils/read-aloud/readAloudProgress';
 import { pressedOpacity } from '../../styles/pressable';
 import { Glass } from '../Glass';
 import CloseIcon from '../../assets/icons/close.svg';

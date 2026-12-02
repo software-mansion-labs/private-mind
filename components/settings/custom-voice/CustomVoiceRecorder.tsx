@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SettingsRow } from '../SettingsRow';
 import SettingsRowGroup from '../SettingsRowGroup';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
-import { formatPlaybackClock } from '../../../utils/readAloudProgress';
+import { formatPlaybackClock } from '../../../utils/read-aloud/readAloudProgress';
 import { Theme } from '../../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../../styles/fontStyles';
 import { DIMMED_OPACITY, pressedOpacity } from '../../../styles/pressable';

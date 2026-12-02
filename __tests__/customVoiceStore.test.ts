@@ -20,8 +20,8 @@ import {
   isReadAloudDownloaded,
   localReadAloudModel,
   remoteReadAloudBytes,
-} from '../utils/readAloudModelFiles';
-import { loadCustomVoice } from '../utils/customVoices';
+} from '../utils/read-aloud/readAloudModelFiles';
+import { loadCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
 import {
   refuseOnUnsupportedCpu,
   UnsupportedCpuError,
@@ -74,7 +74,7 @@ jest.mock('../store/readAloudStore', () => {
   };
 });
 
-jest.mock('../utils/readAloudModelFiles', () => ({
+jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   cancelReadAloudFetch: jest.fn(async () => 'landed'),
   isReadAloudDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(async () => ({ name: 'reverb' })),
@@ -82,7 +82,7 @@ jest.mock('../utils/readAloudModelFiles', () => ({
 }));
 
 const mockTranscriberModel = { modelPath: '/d/whisper_small.pte' };
-jest.mock('../utils/voiceTranscriberFiles', () => ({
+jest.mock('../utils/read-aloud/custom-voice/voiceTranscriberFiles', () => ({
   localVoiceTranscriberModel: jest.fn(async () => mockTranscriberModel),
 }));
 
