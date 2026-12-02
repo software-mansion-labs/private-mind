@@ -137,36 +137,36 @@ const ModelDownloadRow = ({
     <DownloadedBadge testID="model-download-row-downloaded" />
   ) : undefined;
 
-  const action =
-    isDownloading && !verifying ? (
-      <CircleButton
-        onPress={cancel}
-        backgroundColor={theme.bg.tile}
-        color={theme.text.primary}
-        icon={CloseIcon}
-        size={CANCEL_ICON_SIZE}
-        testID="model-download-row-cancel"
-      />
-    ) : canDelete ? (
-      <CircleButton
-        onPress={remove}
-        backgroundColor={theme.bg.errorSecondary}
-        color={theme.text.error}
-        icon={TrashIcon}
-        size={ACTION_ICON_SIZE}
-        testID="model-download-row-delete"
-      />
-    ) : status === ModelState.NotStarted ? (
-      <CircleButton
-        onPress={isCompatible ? startDownload : undefined}
-        backgroundColor={isCompatible ? theme.bg.accentSoft : theme.border.soft}
-        color={isCompatible ? theme.text.accent : theme.text.defaultTertiary}
-        icon={DownloadArrowIcon}
-        size={ACTION_ICON_SIZE}
-        disabled={!isCompatible}
-        testID="model-download-row-download"
-      />
-    ) : null;
+  const action = isDownloading ? (
+    <CircleButton
+      onPress={cancel}
+      backgroundColor={theme.bg.tile}
+      color={theme.text.primary}
+      icon={CloseIcon}
+      size={CANCEL_ICON_SIZE}
+      disabled={verifying}
+      testID="model-download-row-cancel"
+    />
+  ) : canDelete ? (
+    <CircleButton
+      onPress={remove}
+      backgroundColor={theme.bg.errorSecondary}
+      color={theme.text.error}
+      icon={TrashIcon}
+      size={ACTION_ICON_SIZE}
+      testID="model-download-row-delete"
+    />
+  ) : status === ModelState.NotStarted ? (
+    <CircleButton
+      onPress={isCompatible ? startDownload : undefined}
+      backgroundColor={isCompatible ? theme.bg.accentSoft : theme.border.soft}
+      color={isCompatible ? theme.text.accent : theme.text.defaultTertiary}
+      icon={DownloadArrowIcon}
+      size={ACTION_ICON_SIZE}
+      disabled={!isCompatible}
+      testID="model-download-row-download"
+    />
+  ) : null;
 
   const updateButton = canUpdate && (
     <Pressable
