@@ -58,7 +58,6 @@ import {
   READ_ALOUD_QUALITY_STEPS,
   READ_ALOUD_CACHE_MAX_SECONDS,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
-  OPENER_MAX_REAL_TIME_FACTOR,
   MIN_CHUNKS_TO_RECORD_SPEED,
   PROGRESS_CAP_BEFORE_START,
   AUDIO_INTERRUPTION_BEGAN,
@@ -420,10 +419,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       readAloudSpeedByConfig
     );
     session.configKey = readAloudConfigKey(Platform.OS, session.quality);
-    const openerLimit =
-      readAloudSpeedByConfig[session.configKey] === undefined
-        ? OPENER_MAX_REAL_TIME_FACTOR
-        : STREAMING_MAX_REAL_TIME_FACTOR;
     const mayLowerQuality =
       qualityChoice === 'auto' && session.quality === 'balanced';
     const { opener, rest } = splitSpeechOpener(text);
@@ -527,7 +522,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         requestedAt = performance.now();
       }
       const openerFactor = representativeFactor(segmentFactors);
-      const openerTooSlow = openerFactor !== null && openerFactor > openerLimit;
+      const openerTooSlow =
+        openerFactor !== null && openerFactor > STREAMING_MAX_REAL_TIME_FACTOR;
       if (segmentIndex === 0 && mayLowerQuality && openerTooSlow) {
         segmentQuality = 'fast';
         session.quality = 'fast';

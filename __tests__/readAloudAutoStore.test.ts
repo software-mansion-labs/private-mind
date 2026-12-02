@@ -176,7 +176,7 @@ afterEach(async () => {
 describe('quality under auto', () => {
   it('switches the remainder to fast when the opener cannot keep up, recording each quality under its own key', async () => {
     scriptEngines({
-      auto: (call) => (call === 0 ? { factor: 1.2, chunks: 1 } : FAST_ENOUGH),
+      auto: (call) => (call === 0 ? { factor: 1.2, chunks: 2 } : FAST_ENOUGH),
     });
     await read();
 
@@ -193,18 +193,20 @@ describe('quality under auto', () => {
     expect(settings().readAloudSpeedByConfig['ios:fast']).toBeUndefined();
   });
 
-  it('keeps balanced on a first reading whose opener, warm-up included, is above 0.8 but not above 1', async () => {
+  it('neither lowers the quality nor records the warm-up of an opener of one chunk', async () => {
     scriptEngines({
-      auto: (call) => (call === 0 ? { factor: 0.9, chunks: 1 } : FAST_ENOUGH),
+      auto: (call) => (call === 0 ? { factor: 1.2, chunks: 1 } : FAST_ENOUGH),
     });
     await read();
     expect(stepsUsed.auto).toEqual([6, 6]);
+    const factors = settings().readAloudSpeedByConfig;
+    expect(factors['ios:balanced']).toBeCloseTo(0.4);
+    expect(factors['ios:fast']).toBeUndefined();
   });
 
-  it('lowers to fast for an opener above 0.8 once balanced has been measured', async () => {
-    settings().recordReadAloudSpeed('ios:balanced', 0.7);
+  it('lowers to fast for an opener above 0.8 past its warm-up chunk', async () => {
     scriptEngines({
-      auto: (call) => (call === 0 ? { factor: 0.9, chunks: 1 } : FAST_ENOUGH),
+      auto: (call) => (call === 0 ? { factor: 0.9, chunks: 2 } : FAST_ENOUGH),
     });
     await read();
     expect(stepsUsed.auto).toEqual([6, 4]);

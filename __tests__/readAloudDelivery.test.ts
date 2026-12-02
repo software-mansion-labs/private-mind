@@ -46,8 +46,8 @@ describe('representativeFactor', () => {
     expect(representativeFactor([])).toBeNull();
   });
 
-  it('uses the only chunk there is', () => {
-    expect(representativeFactor([3])).toBe(3);
+  it('knows nothing from the warm-up chunk alone', () => {
+    expect(representativeFactor([3])).toBeNull();
   });
 
   it('ignores the first chunk and takes the median of the rest', () => {
