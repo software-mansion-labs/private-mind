@@ -244,7 +244,7 @@ jest.mock('../components/chat-screen/ChatBarActions', () => {
       <Pressable testID="attach-btn" onPress={onAttach}>
         <Text>+</Text>
       </Pressable>
-      {isGenerating || isProcessingPrompt ? (
+      {isGenerating || isProcessingPrompt || (sendInFlight && !sendPending) ? (
         <Pressable testID="interrupt-btn" onPress={onInterrupt}>
           <Text>Stop</Text>
         </Pressable>
@@ -510,7 +510,7 @@ describe('downloaded model — text input', () => {
     );
   });
 
-  it('keeps the send button up while the turn is still being created (#408)', async () => {
+  it('offers stop, not the mic, while the turn is still being created (#408)', async () => {
     let release: (accepted: boolean) => void = () => {};
     const onSend = jest.fn(
       () =>
@@ -523,13 +523,42 @@ describe('downloaded model — text input', () => {
     fireEvent.press(screen.getByTestId('send-btn'));
 
     expect(screen.queryByTestId('speech-btn')).toBeNull();
-    expect(screen.getByTestId('send-btn')).toBeTruthy();
+    expect(screen.getByTestId('interrupt-btn')).toBeTruthy();
 
     await act(async () => {
       release(true);
     });
 
     expect(screen.getByTestId('speech-btn')).toBeTruthy();
+  });
+
+  it('stops the turn a stop tapped before it started', async () => {
+    const interrupt = jest.fn();
+    let turnStarted = false;
+    mockUseLLMStore.mockImplementation(
+      (selector?: (state: Partial<LLMStore>) => unknown) => {
+        const state = {
+          isGenerating: false,
+          isProcessingPrompt: turnStarted,
+          generatingForChatId: turnStarted ? defaultProps.chatId : null,
+          interrupt,
+          loadModel: jest.fn(),
+          model: null,
+        };
+        return selector ? selector(state) : state;
+      }
+    );
+    const onSend = jest.fn(() => new Promise<boolean>(() => {}));
+    const { rerender } = renderBar({ onSend });
+    fireEvent.changeText(screen.getByPlaceholderText('Ask anything'), 'Hello');
+    fireEvent.press(screen.getByTestId('send-btn'));
+    fireEvent.press(screen.getByTestId('interrupt-btn'));
+    expect(interrupt).not.toHaveBeenCalled();
+
+    turnStarted = true;
+    rerender(<ChatBar {...defaultProps} onSend={jest.fn()} />);
+
+    expect(interrupt).toHaveBeenCalledTimes(1);
   });
 
   it('calls onSend with current input when send button is pressed', () => {
