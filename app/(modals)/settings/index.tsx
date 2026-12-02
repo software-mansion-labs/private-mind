@@ -18,6 +18,7 @@ import DownloadIcon from '../../../assets/icons/download.svg';
 import TrashIcon from '../../../assets/icons/trash.svg';
 import BookIcon from '../../../assets/icons/book-open.svg';
 import StarIcon from '../../../assets/icons/star.svg';
+import ShareIcon from '../../../assets/icons/upload.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
@@ -28,6 +29,8 @@ import { useLLMStore } from '../../../store/llmStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import { Feedback } from '../../../utils/Feedback';
 import { rateApp } from '../../../utils/rateApp';
+import { SHARE_APP_ROW_LABEL } from '../../../constants/copy/share-app';
+import { shareApp } from '../../../utils/shareApp';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { Theme } from '../../../styles/colors';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
@@ -167,6 +170,11 @@ const SettingsScreen = () => {
             label="Rate the app"
             icon={<StarIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={rateApp}
+          />
+          <SettingsRow
+            label={SHARE_APP_ROW_LABEL}
+            icon={<ShareIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={shareApp}
           />
         </SettingsGroup>
         <SettingsGroup title="About">

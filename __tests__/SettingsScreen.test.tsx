@@ -191,6 +191,18 @@ describe('the settings screen', () => {
     );
   });
 
+  it('places Share the app in Help us grow, ahead of About', () => {
+    render(<SettingsScreen />);
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel);
+    expect(screen.getByText('Help us grow')).toBeTruthy();
+    expect(labels.indexOf('Share the app')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('Share the app')).toBeLessThan(
+      labels.indexOf('App info')
+    );
+  });
+
   it('draws every setting group as one grouped surface', () => {
     const view = render(<SettingsScreen />);
     const groups = view.UNSAFE_getAllByType(SettingsRowGroup);
