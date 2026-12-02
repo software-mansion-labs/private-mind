@@ -21,6 +21,7 @@ import StarIcon from '../../../assets/icons/star.svg';
 import ShareIcon from '../../../assets/icons/upload.svg';
 import ChatIcon from '../../../assets/icons/chat.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
+import VolumeIcon from '../../../assets/icons/volume.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useImportChat } from '../../../hooks/useImportChat';
@@ -35,9 +36,17 @@ import { shareApp } from '../../../utils/shareApp';
 import { FEEDBACK_ROW_LABEL } from '../../../constants/copy/feedback';
 import { openFeedback } from '../../../utils/feedbackLink';
 import { currentAppVersion } from '../../../utils/appVersion';
+import { hasReadAloudRam } from '../../../utils/read-aloud/readAloudSupport';
+import { readAloudLanguageLabel } from '../../../utils/read-aloud/readAloudVoices';
+import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesLanguageStore';
 import { Theme } from '../../../styles/colors';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
 import { space } from '../../../constants/design-system';
+import {
+  SETTINGS_AUDIO_GROUP_TITLE,
+  SETTINGS_VOICE_ROW_LABEL,
+  settingsVoiceRowAccessibilityLabel,
+} from '../../../constants/copy/read-aloud-settings';
 
 const SettingsScreen = () => {
   const navigation = useRouter();
@@ -64,6 +73,11 @@ const SettingsScreen = () => {
   const { vectorStore } = useVectorStore();
   const { confirm, ConfirmElement } = useConfirm();
   const importChat = useImportChat();
+  const readAloudSettingsReachable = hasReadAloudRam();
+  const voiceLanguage = useReadAloudVoicesLanguageStore(
+    (state) => state.language
+  );
+  const voiceLanguageLabel = readAloudLanguageLabel(voiceLanguage);
 
   const handleHapticsChange = useCallback(
     (enabled: boolean) => {
@@ -75,6 +89,8 @@ const SettingsScreen = () => {
 
   const handleOpenCustomInstructions = () =>
     navigation.push('/settings/custom-system-prompt');
+  const handleOpenReadAloud = () =>
+    navigation.push('/settings/read-aloud-settings');
   const handleOpenAppInfo = () => navigation.push('/settings/app-info');
   const handleOpenMyPrivateMind = () =>
     navigation.push('/settings/my-private-mind');
@@ -141,6 +157,23 @@ const SettingsScreen = () => {
             testID="settings-speed-stats-switch"
           />
         </SettingsGroup>
+        {readAloudSettingsReachable && (
+          <SettingsGroup title={SETTINGS_AUDIO_GROUP_TITLE}>
+            <SettingsRow
+              label={SETTINGS_VOICE_ROW_LABEL}
+              icon={
+                <VolumeIcon width={20} height={20} style={styles.rowIcon} />
+              }
+              value={voiceLanguageLabel}
+              valueTestID="settings-voice-language-value"
+              accessibilityLabel={settingsVoiceRowAccessibilityLabel(
+                voiceLanguageLabel
+              )}
+              onPress={handleOpenReadAloud}
+              showChevron
+            />
+          </SettingsGroup>
+        )}
         <SettingsGroup title="Data">
           <SettingsRow
             label="Import chat"

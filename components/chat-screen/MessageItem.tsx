@@ -38,12 +38,14 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useMessageReadAloudPlan } from '../../hooks/read-aloud/useMessageReadAloudPlan';
 import { Theme } from '../../styles/colors';
 import ImageLightbox from './ImageLightbox';
 import AttachmentIcon from '../../assets/icons/attachment.svg';
 import BookIcon from '../../assets/icons/book-open.svg';
 import CopyIcon from '../../assets/icons/copy.svg';
 import ForkIcon from '../../assets/icons/fork.svg';
+import ReadAloudButton from './ReadAloudButton';
 import MessageActionButton from './MessageActionButton';
 import {
   MESSAGE_ACTION_ROW_HEIGHT,
@@ -287,6 +289,11 @@ const MessageItem = memo(
     const answerIsIncomplete =
       !!message.stoppedByUser || !!message.cutShortReason;
 
+    const readAloudPlan = useMessageReadAloudPlan(
+      { role, content },
+      showActions && !answerIsIncomplete
+    );
+
     const actions =
       !answerIsIncomplete && (showActions || canShowSourcesAction) ? (
         <View style={styles.actionRow} testID="message-actions">
@@ -323,6 +330,9 @@ const MessageItem = memo(
               />
               <Text style={styles.sourcesButtonLabel}>Sources</Text>
             </Pressable>
+          )}
+          {readAloudPlan && (
+            <ReadAloudButton messageId={message.id} plan={readAloudPlan} />
           )}
         </View>
       ) : null;

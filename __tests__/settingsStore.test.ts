@@ -9,6 +9,10 @@ describe('useSettingsStore', () => {
       customSystemPrompt: '',
       showPerformanceMetrics: false,
       themePreference: 'system',
+      readAloudSpeed: 1,
+      readAloudQuality: 'balanced',
+      readAloudVoices: {},
+      readAloudAuto: false,
     });
   });
 
@@ -65,6 +69,199 @@ describe('useSettingsStore', () => {
 
     useSettingsStore.getState().setShowPerformanceMetrics(false);
     expect(useSettingsStore.getState().showPerformanceMetrics).toBe(false);
+  });
+
+  it('reads aloud at normal speed and automatic quality by default', () => {
+    const initial = useSettingsStore.getInitialState();
+    expect(initial.readAloudSpeed).toBe(1);
+    expect(initial.readAloudQuality).toBe('auto');
+  });
+
+  it('keeps a chosen read-aloud speed and quality', () => {
+    useSettingsStore.getState().setReadAloudSpeed(1.25);
+    useSettingsStore.getState().setReadAloudQuality('fast');
+    expect(useSettingsStore.getState().readAloudSpeed).toBe(1.25);
+    expect(useSettingsStore.getState().readAloudQuality).toBe('fast');
+  });
+
+  it('ignores a speed or quality it does not offer', () => {
+    useSettingsStore.getState().setReadAloudSpeed(2);
+    useSettingsStore.getState().setReadAloudQuality('ultra' as never);
+    expect(useSettingsStore.getState().readAloudSpeed).toBe(1);
+    expect(useSettingsStore.getState().readAloudQuality).toBe('balanced');
+  });
+
+  describe('a stored read-aloud speed', () => {
+    const rehydrateWithSpeed = async (readAloudSpeed: unknown) => {
+      await AsyncStorage.setItem(
+        'app-settings',
+        JSON.stringify({ state: { readAloudSpeed }, version: 0 })
+      );
+      await useSettingsStore.persist.rehydrate();
+      return useSettingsStore.getState().readAloudSpeed;
+    };
+
+    it('comes back as 1.5 when it was above the maximum', async () => {
+      expect(await rehydrateWithSpeed(2)).toBe(1.5);
+    });
+
+    it('snaps to the nearest speed on offer', async () => {
+      expect(await rehydrateWithSpeed(1.1)).toBe(1);
+      expect(await rehydrateWithSpeed(0.2)).toBe(0.75);
+    });
+
+    it('falls back to normal speed when it is not a number', async () => {
+      expect(await rehydrateWithSpeed('fast')).toBe(1);
+    });
+
+    it('keeps a speed on offer', async () => {
+      expect(await rehydrateWithSpeed(1.25)).toBe(1.25);
+    });
+  });
+
+  it('drops the engine choice and fault list an earlier version stored', async () => {
+    await AsyncStorage.setItem(
+      'app-settings',
+      JSON.stringify({
+        state: {
+          readAloudSpeed: 1.25,
+          readAloudEngine: 'gpu',
+          readAloudFailedEngines: ['cpu'],
+          readAloudEngineTrialNoticeShown: true,
+          readAloudSpeedByConfig: { 'cpu:balanced': 0.5 },
+        },
+        version: 0,
+      })
+    );
+    await useSettingsStore.persist.rehydrate();
+    const state = useSettingsStore.getState();
+    expect(state.readAloudSpeed).toBe(1.25);
+    expect(state.readAloudSpeedByConfig).toEqual({ 'cpu:balanced': 0.5 });
+    expect(state).not.toHaveProperty('readAloudEngine');
+    expect(state).not.toHaveProperty('readAloudFailedEngines');
+    expect(state).not.toHaveProperty('readAloudEngineTrialNoticeShown');
+  });
+
+  it('persists the read-aloud choices', async () => {
+    useSettingsStore.getState().setReadAloudSpeed(1.5);
+    useSettingsStore.getState().setReadAloudQuality('best');
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('app-settings')) ?? '{}'
+    );
+    expect(stored.state.readAloudSpeed).toBe(1.5);
+    expect(stored.state.readAloudQuality).toBe('best');
+  });
+
+  it('remembers one voice per language and forgets a removed one', () => {
+    const { setReadAloudVoice, forgetReadAloudVoice } =
+      useSettingsStore.getState();
+    setReadAloudVoice('en', 'custom:abc');
+    setReadAloudVoice('de', 'de_male_standard');
+    expect(useSettingsStore.getState().readAloudVoices).toEqual({
+      en: 'custom:abc',
+      de: 'de_male_standard',
+    });
+
+    forgetReadAloudVoice('custom:abc');
+    expect(useSettingsStore.getState().readAloudVoices).toEqual({
+      de: 'de_male_standard',
+    });
+  });
+
+  it('persists the voice choices', async () => {
+    useSettingsStore.getState().setReadAloudVoice('pl', 'pl_male_standard');
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('app-settings')) ?? '{}'
+    );
+    expect(stored.state.readAloudVoices).toEqual({ pl: 'pl_male_standard' });
+  });
+
+  it('does not read new answers automatically until asked, and keeps the choice', async () => {
+    expect(useSettingsStore.getInitialState().readAloudAuto).toBe(false);
+    useSettingsStore.getState().setReadAloudAuto(true);
+    expect(useSettingsStore.getState().readAloudAuto).toBe(true);
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('app-settings')) ?? '{}'
+    );
+    expect(stored.state.readAloudAuto).toBe(true);
+  });
+
+  describe('read-aloud speed', () => {
+    const KEY = 'ios:balanced';
+    const record = (...readings: number[]) =>
+      readings.forEach((reading) =>
+        useSettingsStore.getState().recordReadAloudSpeed(KEY, reading)
+      );
+    const state = () => useSettingsStore.getState();
+
+    beforeEach(() => {
+      useSettingsStore.setState({
+        readAloudSpeedByConfig: {},
+        readAloudSpeedClassByConfig: {},
+      });
+    });
+
+    it('stores the first reading as it is and classifies it plainly', () => {
+      record(0.85);
+      expect(state().readAloudSpeedByConfig[KEY]).toBe(0.85);
+      expect(state().readAloudSpeedClassByConfig[KEY]).toEqual({
+        factor: 0.85,
+        speedClass: 'slow',
+      });
+    });
+
+    it('averages each new reading with the stored value', () => {
+      record(1, 0.4);
+      expect(state().readAloudSpeedByConfig[KEY]).toBeCloseTo(0.7, 10);
+    });
+
+    it('keeps the class steady across readings around the threshold', () => {
+      record(0.85, 0.78, 0.86, 0.79);
+      expect(state().readAloudSpeedClassByConfig[KEY]?.speedClass).toBe('slow');
+    });
+
+    it('moves the class after a genuine change', () => {
+      record(0.85, 0.4, 0.4);
+      expect(state().readAloudSpeedClassByConfig[KEY]?.speedClass).toBe('good');
+    });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.5])(
+      'ignores the unusable factor %p',
+      (factor) => {
+        record(0.85);
+        record(factor);
+        expect(state().readAloudSpeedByConfig[KEY]).toBe(0.85);
+        expect(state().readAloudSpeedClassByConfig[KEY]?.factor).toBe(0.85);
+      }
+    );
+
+    it('lets the notices be shown again once the speed is forgotten', () => {
+      useSettingsStore.setState({
+        readAloudSlowNoticeShown: true,
+        readAloudTooSlowNoticeShown: true,
+      });
+      state().forgetReadAloudSpeed(KEY);
+      expect(state().readAloudSlowNoticeShown).toBe(false);
+      expect(state().readAloudTooSlowNoticeShown).toBe(false);
+    });
+
+    it('forgets the factor and the class together', () => {
+      record(0.85);
+      state().forgetReadAloudSpeed(KEY);
+      expect(state().readAloudSpeedByConfig[KEY]).toBeUndefined();
+      expect(state().readAloudSpeedClassByConfig[KEY]).toBeUndefined();
+    });
+
+    it('persists the class next to the factor', async () => {
+      record(0.85);
+      await state().hasHydrated;
+      const stored = await AsyncStorage.getItem('app-settings');
+      expect(
+        JSON.parse(stored ?? '{}').state.readAloudSpeedClassByConfig
+      ).toEqual({
+        [KEY]: { factor: 0.85, speedClass: 'slow' },
+      });
+    });
   });
 });
 

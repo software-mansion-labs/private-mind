@@ -109,6 +109,21 @@ describe('SwmAttributionCard', () => {
     expect(screen.getByText('Original model by Google')).toBeTruthy();
   });
 
+  it('names a model Software Mansion AI Labs made without a role line', () => {
+    render(
+      <SwmAttributionCard
+        role="original"
+        provider="Software Mansion AI Labs"
+        subtitle="Reverb TTS"
+        onPress={jest.fn()}
+      />
+    );
+    expect(screen.queryByText('Original model by')).toBeNull();
+    expect(screen.getByText('Software Mansion AI Labs')).toBeTruthy();
+    expect(screen.getByText('Reverb TTS')).toBeTruthy();
+    expect(screen.queryByText('Optimized by')).toBeNull();
+  });
+
   it('says "Prepared for mobile" for the prepared role', () => {
     render(
       <SwmAttributionCard role="prepared" provider="Meta" onPress={jest.fn()} />
@@ -172,6 +187,20 @@ describe('SwmAttributionContent', () => {
     expect(rowLabel('private')).toBe(
       'Private by design: Runs on your device with React Native ExecuTorch'
     );
+  });
+
+  it('has no optimized row for a model Software Mansion AI Labs made', () => {
+    renderContent({
+      family: 'Reverb TTS',
+      provider: 'Software Mansion AI Labs',
+      role: 'original',
+    });
+    expect(
+      screen.getByTestId('swm-attribution-row-original').props
+        .accessibilityLabel
+    ).toBe('Original model: Reverb TTS by Software Mansion AI Labs');
+    expect(screen.queryByTestId('swm-attribution-row-swm')).toBeNull();
+    expect(screen.queryByText('Optimized by')).toBeNull();
   });
 
   it('names the prepared role in the second row', () => {

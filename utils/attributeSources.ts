@@ -14,7 +14,7 @@ export interface AttributedBlock {
 }
 
 const BRACKETED_ORDINAL = /\[(\d{1,3})\]/g;
-const SOURCE_BLOCK_LABEL =
+export const SOURCE_BLOCK_LABEL =
   /(?<![\p{L}\p{N}])Source\s+(\d{1,3})(?![\p{L}\p{N}])/giu;
 
 const citedOrdinalsIn = (block: string): number[] => [

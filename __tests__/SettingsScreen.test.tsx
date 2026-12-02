@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import SettingsRowGroup from '../components/settings/SettingsRowGroup';
 import SettingsScreen from '../app/(modals)/settings/index';
 import { useSettingsStore } from '../store/settingsStore';
+import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -36,6 +37,9 @@ jest.mock('../utils/Feedback', () => ({
     toggleOff: jest.fn(),
     destructive: jest.fn(),
   },
+}));
+jest.mock('../utils/read-aloud/readAloudSupport', () => ({
+  hasReadAloudRam: () => true,
 }));
 jest.mock('react-native-gesture-handler', () => {
   const { Pressable, ScrollView } = require('react-native');
@@ -86,6 +90,14 @@ describe('the settings screen', () => {
     );
     fireEvent.press(screen.getByTestId('settings-context-size'));
     expect(mockPush).toHaveBeenCalledWith('/settings/context-size');
+  });
+
+  it('names the chosen voice language on the Voice row', () => {
+    useReadAloudVoicesLanguageStore.setState({ language: 'de' });
+    render(<SettingsScreen />);
+    expect(
+      screen.getByTestId('settings-voice-language-value')
+    ).toHaveTextContent('Deutsch');
   });
 
   it('keeps the response speed stats switch working', () => {
@@ -218,6 +230,6 @@ describe('the settings screen', () => {
   it('draws every setting group as one grouped surface', () => {
     const view = render(<SettingsScreen />);
     const groups = view.UNSAFE_getAllByType(SettingsRowGroup);
-    expect(groups).toHaveLength(5);
+    expect(groups).toHaveLength(6);
   });
 });

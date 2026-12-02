@@ -37,6 +37,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
 
   const changeStatus = useCallback((newStatus: Status) => {
     statusRef.current = newStatus;
+    useSTTStore.getState().setDictating(newStatus !== 'idle');
 
     // echo status as state for rendering
     setStatus(newStatus);

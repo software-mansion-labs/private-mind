@@ -293,6 +293,9 @@ const loopSpans = (text: string): LoopSpan[] => {
 const closesOpenCodeBlock = (text: string): string =>
   (text.match(/```/g)?.length ?? 0) % 2 === 1 ? `${text}\n\`\`\`` : text;
 
+export const hasRepetitionLoop = (text: string): boolean =>
+  loopSpans(text).length > 0;
+
 export const isRepetitionFromTheStart = (text: string): boolean => {
   const earliest = earliestSpan(loopSpans(text));
   return earliest !== null && earliest.first === 0;
