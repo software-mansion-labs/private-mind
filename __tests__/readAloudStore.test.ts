@@ -1128,6 +1128,19 @@ describe('delivery mode', () => {
     await complete(run, player, reading);
   });
 
+  it('without an estimate, moves the progress with the chunks while it waits for everything', async () => {
+    useSettingsStore.setState({ readAloudSpeedByConfig: { [CONFIG]: 2 } });
+    const { run, player, reading } = start();
+    await deliverTaking(run, 1, chunkAt(0));
+    expect(store().phase).toBe('synthesizing');
+    expect(store().synthesisProgress).toBeCloseTo(0.25, 5);
+    await deliverTaking(run, 1, chunkAt(1));
+    expect(store().synthesisProgress).toBeCloseTo(0.5, 5);
+    await deliverTaking(run, 1, chunkAt(2));
+    await deliverTaking(run, 1, chunkAt(3));
+    await complete(run, player, reading);
+  });
+
   it('keeps streaming while a good phone reads just above the threshold', async () => {
     useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.78);
     useSettingsStore.getState().recordReadAloudSpeed(CONFIG, 0.92);

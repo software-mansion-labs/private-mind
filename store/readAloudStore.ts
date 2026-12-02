@@ -506,8 +506,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
             if (!(await startPlayback(session))) break;
             set({ phase: 'speaking', synthesisProgress: 1 });
           } else {
-            const needed = check ? bufferSecondsNeededToStart(check) : null;
-            const fraction = needed
+            const needed = check
+              ? bufferSecondsNeededToStart(check)
+              : Number.POSITIVE_INFINITY;
+            const fraction = Number.isFinite(needed)
               ? session.seconds / needed
               : synthesisFraction(
                   segmentLengths,
