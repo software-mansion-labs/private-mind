@@ -5,9 +5,8 @@ import {
   SHARE_CARD_BLEED,
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
-  ShareCard,
-  shareCardSize,
-} from '../components/share/ShareCard';
+} from '../constants/share-card';
+import { ShareCard, shareCardSize } from '../components/share/ShareCard';
 import { shareCardContent } from '../utils/shareUsageCard';
 import { EMPTY_USAGE_TOTALS, summarizeUsage } from '../utils/usageStats';
 

@@ -10,14 +10,21 @@ import GlassScreenHeader, {
 } from '../../../components/GlassScreenHeader';
 import PrimaryButton from '../../../components/PrimaryButton';
 import SecondaryButton from '../../../components/SecondaryButton';
-import {
-  SHARE_CARD_RADIUS,
-  ShareCard,
-} from '../../../components/share/ShareCard';
+import { ShareCard } from '../../../components/share/ShareCard';
 import ShareIcon from '../../../assets/icons/share-arrow.svg';
 import XIcon from '../../../assets/icons/social-x.svg';
 import LinkedInIcon from '../../../assets/icons/social-linkedin.svg';
 import { space, textStyles } from '../../../constants/design-system';
+import {
+  EMPTY_NOTE,
+  MAX_CARD_WIDTH,
+  MY_PRIVATE_MIND_TITLE,
+  NETWORK_ICON_SIZE,
+  PRIVACY_NOTE,
+  SHARE_CARD_RADIUS,
+  SHARE_ICON_SIZE,
+} from '../../../constants/share-card';
+import { type SocialNetwork } from '../../../constants/social-share';
 import { loadUsageTotals } from '../../../database/usageStatsRepository';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { Theme } from '../../../styles/colors';
@@ -28,16 +35,7 @@ import {
   shareUsageCard,
   thisPhoneName,
 } from '../../../utils/shareUsageCard';
-import { type SocialNetwork, postToNetwork } from '../../../utils/socialShare';
-
-const MY_PRIVATE_MIND_TITLE = 'My Private Mind';
-const MAX_CARD_WIDTH = 400;
-const SHARE_ICON_SIZE = 20;
-const NETWORK_ICON_SIZE = 22;
-const PRIVACY_NOTE =
-  'These numbers are counted on this phone and never leave it. Sharing sends only this picture and a link to the app.';
-const EMPTY_NOTE =
-  'Nothing written yet. Chat a little and your phone will start filling pages.';
+import { postToNetwork } from '../../../utils/socialShare';
 
 export default function MyPrivateMindScreen() {
   const router = useRouter();

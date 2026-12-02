@@ -5,7 +5,6 @@ import Svg, {
   G,
   Line,
   LinearGradient,
-  Path,
   RadialGradient,
   Rect,
   Stop,
@@ -14,14 +13,64 @@ import Svg, {
 import { useTheme } from '../../context/ThemeContext';
 import { fontFamily } from '../../styles/fontStyles';
 import { stroke } from '../../constants/design-system';
+import {
+  APP_NAME_BASELINE,
+  APP_NAME_SIZE,
+  APP_NAME_X,
+  BADGE_BASELINE,
+  BADGE_HEIGHT,
+  BADGE_TEXT_SIZE,
+  BADGE_TOP,
+  BADGE_WIDTH,
+  CARD_CENTER,
+  CARD_HEIGHT_STEP,
+  CARD_WIDTH_STEP,
+  DARK_BACKGROUND_DEPTH,
+  DARK_GLOW_OPACITY,
+  DETAIL_VALUE_SIZE,
+  DIVIDER_INSET,
+  GLOW_BOTTOM_RADIUS,
+  GLOW_BOTTOM_X,
+  GLOW_BOTTOM_Y,
+  GLOW_TOP_RADIUS,
+  GLOW_TOP_X,
+  GLOW_TOP_Y,
+  HALF_COLUMN_WIDTH,
+  LIGHT_GLOW_OPACITY,
+  LOCK_ICON_WIDTH,
+  LOGO_HEIGHT,
+  LOGO_TOP,
+  LOGO_VIEWBOX_HEIGHT,
+  OWNER_BASELINE,
+  OWNER_SIZE,
+  PADDING,
+  PAGES_BASELINE,
+  PAGES_SIZE,
+  PAGES_UNIT_BASELINE,
+  PAGES_UNIT_SIZE,
+  PANEL_HEIGHT,
+  PANEL_RADIUS,
+  PANEL_ROW_HEIGHT,
+  PANEL_TOP,
+  PANEL_WIDTH,
+  PRIVACY_DETAIL_BASELINE,
+  PRIVACY_DETAIL_SIZE,
+  PRIVACY_GROUP_TOP,
+  PRIVACY_TITLE_BASELINE,
+  PRIVACY_TITLE_SIZE,
+  SHARE_CARD_BLEED,
+  SHARE_CARD_HEIGHT,
+  SHARE_CARD_WIDTH,
+  STAT_LABEL_OFFSET,
+  STAT_LABEL_SIZE,
+  STAT_VALUE_OFFSET,
+  STAT_VALUE_SIZE,
+} from '../../constants/share-card';
 import { isDarkTheme, mixColors, type Theme } from '../../styles/colors';
 import { type ShareCardContent } from '../../utils/shareUsageCard';
-
-export const SHARE_CARD_WIDTH = 360;
-export const SHARE_CARD_HEIGHT = 480;
-export const SHARE_CARD_BLEED = 8;
-const CARD_WIDTH_STEP = 3;
-const CARD_HEIGHT_STEP = 4;
+import { glyphPath } from '../../utils/svgGlyph';
+import LogoIcon from '../../assets/icons/logo.svg';
+import LockIcon from '../../assets/icons/lock-solid.svg';
 
 export const shareCardSize = (
   availableWidth: number
@@ -29,68 +78,6 @@ export const shareCardSize = (
   const steps = Math.floor(availableWidth / CARD_WIDTH_STEP);
   return { width: steps * CARD_WIDTH_STEP, height: steps * CARD_HEIGHT_STEP };
 };
-
-export const SHARE_CARD_RADIUS = 28;
-const PADDING = 24;
-const PANEL_RADIUS = 20;
-const PANEL_TOP = 252;
-const PANEL_HEIGHT = 120;
-const PANEL_ROW_HEIGHT = 60;
-const PANEL_WIDTH = SHARE_CARD_WIDTH - PADDING * 2;
-const HALF_COLUMN_WIDTH = PANEL_WIDTH / 2;
-const CARD_CENTER = SHARE_CARD_WIDTH / 2;
-const DIVIDER_INSET = 12;
-
-const LOGO_PATH =
-  'M270.5 0C419.893 0 541 118.742 541 265.217V530.435H419.275V610H338.125V450.87H459.85V265.217C459.85 162.685 375.075 79.5652 270.5 79.5652C165.925 79.5652 81.15 162.685 81.15 265.217C81.15 349.318 138.185 420.356 216.4 443.18V610H135.25V494.946C54.3991 449.089 0 363.384 0 265.217C0 118.742 121.107 0 270.5 0Z';
-const LOGO_VIEWBOX_HEIGHT = 610;
-const LOGO_HEIGHT = 26;
-const LOGO_TOP = 24;
-const APP_NAME_X = 58;
-const APP_NAME_BASELINE = 44;
-const APP_NAME_SIZE = 18;
-
-const BADGE_WIDTH = 108;
-const BADGE_HEIGHT = 26;
-const BADGE_TOP = 24;
-const BADGE_TEXT_SIZE = 11;
-const BADGE_BASELINE = 41;
-
-const OWNER_BASELINE = 112;
-const OWNER_SIZE = 18;
-const PAGES_BASELINE = 190;
-const PAGES_SIZE = 76;
-const PAGES_UNIT_BASELINE = 226;
-const PAGES_UNIT_SIZE = 24;
-
-const STAT_VALUE_SIZE = 19;
-const STAT_LABEL_SIZE = 11;
-const STAT_VALUE_OFFSET = 30;
-const STAT_LABEL_OFFSET = 47;
-const DETAIL_VALUE_SIZE = 15;
-
-const LOCK_PATH =
-  'M11 5C11 4.49336 10.84 3.71081 10.3887 3.08398C9.97406 2.50819 9.274 2 8 2C6.726 2 6.02594 2.50819 5.61133 3.08398C5.16001 3.71081 5 4.49336 5 5V6H11V5ZM2 18H14V8H2V18ZM7 14V12C7 11.4477 7.44772 11 8 11C8.55229 11 9 11.4477 9 12V14C9 14.5523 8.55229 15 8 15C7.44772 15 7 14.5523 7 14ZM13 6H15C15.5523 6 16 6.44772 16 7V19C16 19.5523 15.5523 20 15 20H1C0.447715 20 0 19.5523 0 19V7C0 6.44772 0.447715 6 1 6H3V5C3 4.17339 3.23977 2.95579 3.98828 1.91602C4.77368 0.825186 6.07408 0 8 0C9.92592 0 11.2263 0.825186 12.0117 1.91602C12.7602 2.95579 13 4.17339 13 5V6Z';
-const LOCK_ICON_WIDTH = 16;
-const LOCK_ICON_HEIGHT = 20;
-const LOCK_TITLE_GAP = 8;
-const PRIVACY_GROUP_TOP = 395;
-const PRIVACY_TITLE_CAP_HEIGHT = 12;
-const PRIVACY_TITLE_BASELINE =
-  PRIVACY_GROUP_TOP +
-  LOCK_ICON_HEIGHT +
-  LOCK_TITLE_GAP +
-  PRIVACY_TITLE_CAP_HEIGHT;
-const PRIVACY_DETAIL_BASELINE = PRIVACY_TITLE_BASELINE + 19;
-const PRIVACY_TITLE_SIZE = 16;
-const PRIVACY_DETAIL_SIZE = 12;
-
-const GLOW_TOP_X = 320;
-const GLOW_TOP_Y = 20;
-const GLOW_TOP_RADIUS = 240;
-const GLOW_BOTTOM_X = 0;
-const GLOW_BOTTOM_Y = 480;
-const GLOW_BOTTOM_RADIUS = 200;
 
 interface CardPalette {
   backgroundTop: string;
@@ -106,10 +93,6 @@ interface CardPalette {
   panelFill: string;
   divider: string;
 }
-
-const LIGHT_GLOW_OPACITY = 0.28;
-const DARK_GLOW_OPACITY = 0.55;
-const DARK_BACKGROUND_DEPTH = 0.82;
 
 const paletteFor = (theme: Theme): CardPalette => {
   const dark = isDarkTheme(theme);
@@ -248,7 +231,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fill="url(#glowBottom)"
       />
       <G transform={`translate(${PADDING} ${LOGO_TOP}) scale(${logoScale})`}>
-        <Path d={LOGO_PATH} fill={palette.logo} />
+        {glyphPath(LogoIcon, palette.logo)}
       </G>
       <Text
         x={APP_NAME_X}
@@ -358,7 +341,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
       <G
         transform={`translate(${CARD_CENTER - LOCK_ICON_WIDTH / 2} ${PRIVACY_GROUP_TOP})`}
       >
-        <Path d={LOCK_PATH} fill={palette.accent} />
+        {glyphPath(LockIcon, palette.accent)}
       </G>
       <Text
         x={CARD_CENTER}
