@@ -47,3 +47,19 @@ export const buildChatSections = (
 
   return Object.entries(sections);
 };
+
+export type DrawerListItem =
+  | { type: 'header'; key: string; title: string; first: boolean }
+  | { type: 'chat'; key: string; chat: Chat };
+
+export const flattenChatSections = (
+  sections: ChatSection[]
+): DrawerListItem[] =>
+  sections.flatMap(([title, sectionChats], index) => [
+    { type: 'header', key: `header-${title}`, title, first: index === 0 },
+    ...sectionChats.map((chat): DrawerListItem => ({
+      type: 'chat',
+      key: `chat-${chat.id}`,
+      chat,
+    })),
+  ]);

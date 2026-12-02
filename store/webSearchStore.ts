@@ -35,9 +35,6 @@ interface WebSearchStore {
   pushWebSearchEvent: (event: WebSearchProgressEvent) => void;
   resetTrace: () => void;
 
-  traceExpanded: boolean;
-  setTraceExpanded: (expanded: boolean) => void;
-
   challengeActive: boolean;
   setChallengeActive: (active: boolean) => void;
 
@@ -56,7 +53,6 @@ export const useWebSearchStore = create<WebSearchStore>()(
       enabledByChat: {},
       isSearchingWeb: false,
       webSearchTrace: [],
-      traceExpanded: false,
       challengeActive: false,
       challengePolicy: DEFAULT_CHALLENGE_POLICY,
       challengeHandlers: null,
@@ -67,12 +63,9 @@ export const useWebSearchStore = create<WebSearchStore>()(
           return {
             isSearchingWeb: searching,
             webSearchTrace: isNewSearch ? [] : state.webSearchTrace,
-            traceExpanded: isNewSearch ? false : state.traceExpanded,
             challengeActive: isNewSearch ? false : state.challengeActive,
           };
         }),
-
-      setTraceExpanded: (expanded) => set({ traceExpanded: expanded }),
 
       pushWebSearchEvent: (event) => {
         const entry: WebSearchTraceEntry = { ...event, id: nextTraceId++ };
@@ -94,7 +87,6 @@ export const useWebSearchStore = create<WebSearchStore>()(
       resetTrace: () =>
         set({
           webSearchTrace: [],
-          traceExpanded: false,
           challengeActive: false,
         }),
 
