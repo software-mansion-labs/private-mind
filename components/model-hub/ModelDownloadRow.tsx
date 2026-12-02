@@ -82,7 +82,7 @@ const ModelDownloadRow = ({
     selection?.selected ?? false,
     matchFamilyCards
   );
-  const { status, progress, rate, startDownload, stopDownload } =
+  const { status, progress, rate, verifying, startDownload, stopDownload } =
     useModelDownload(model, wifiWarningSheetRef);
   const { deleteModelFiles, ConfirmElement } = useDeleteModelFiles();
   const { updateModel, ConfirmElement: UpdateConfirm } = useModelUpdate();
@@ -144,6 +144,7 @@ const ModelDownloadRow = ({
       color={theme.text.primary}
       icon={CloseIcon}
       size={CANCEL_ICON_SIZE}
+      disabled={verifying}
       testID="model-download-row-cancel"
     />
   ) : canDelete ? (
@@ -274,6 +275,7 @@ const ModelDownloadRow = ({
                     modelSize={model.modelSize}
                     progress={progress}
                     rate={rate}
+                    verifying={verifying}
                   />
                 </View>
               )}

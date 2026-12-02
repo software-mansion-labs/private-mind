@@ -112,7 +112,14 @@ import {
   usesTemplateThinkingSwitch,
 } from '../constants/model-profiles';
 import { promptReviewAfterAnswer } from '../utils/reviewPrompt';
+import { countFinishedAnswer } from '../utils/answerUsage';
+import { countWords } from '../utils/usageStats';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
+import { useModelStore } from './modelStore';
+import {
+  noteModelLoadSettled,
+  noteModelLoadStarting,
+} from '../utils/modelFileIntegrity';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
 
@@ -583,6 +590,11 @@ const loadModelInstance = async (
   resetStreamState();
   set({ isLoading: true, model });
 
+  if (!(await useModelStore.getState().verifyModelFile(model))) {
+    set({ isLoading: false, model: null });
+    return;
+  }
+
   const flushStream = () => {
     streamFlushScheduled = false;
     if (benchmarkTokenBudget !== null) {
@@ -624,9 +636,12 @@ const loadModelInstance = async (
   const fromDisk = (path: string) =>
     model.isDownloaded ? preferDownloadedCopy(path) : path;
 
+  const downloadedWeights = model.isDownloaded && model.source !== 'local';
+
   try {
     instanceRunsOnMlx = runsOnMlxDelegate(model);
     instanceFiles = model;
+    if (downloadedWeights) await noteModelLoadStarting(model.modelPath);
     llmInstance = await LLMEngine.load(
       {
         modelSource: fromDisk(model.modelPath),
@@ -685,6 +700,7 @@ const loadModelInstance = async (
         }
       }
     );
+    await noteModelLoadSettled();
 
     applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
     rememberContextCapacityOf(model, llmInstance);
@@ -695,6 +711,11 @@ const loadModelInstance = async (
     console.error('Error loading model:', e);
     unloadLLM();
     set({ isLoading: false, model: null });
+    if (!downloadedWeights) await noteModelLoadSettled();
+    const fileStillUsable =
+      !downloadedWeights ||
+      (await useModelStore.getState().verifyModelFile(model));
+    if (!fileStillUsable) return;
     Toast.show({
       type: 'defaultToast',
       text1: needsUpdate(model)
@@ -1020,7 +1041,11 @@ const reportPromptEstimateAccuracy = (
 
 type LLMGenerationResult = {
   response: string | null;
-  performance: { timeToFirstToken: number; tokensPerSecond: number };
+  performance: {
+    timeToFirstToken: number;
+    tokensPerSecond: number;
+    tokenCount: number;
+  };
   stalled: boolean;
 };
 
@@ -1036,7 +1061,7 @@ const cannotWriteWelcome = (model: Model): boolean =>
 
 const NO_LLM_RESPONSE: LLMGenerationResult = {
   response: null,
-  performance: { timeToFirstToken: 0, tokensPerSecond: 0 },
+  performance: { timeToFirstToken: 0, tokensPerSecond: 0, tokenCount: 0 },
   stalled: false,
 };
 
@@ -1088,11 +1113,12 @@ const generateLLMResponse = (
     reportPromptEstimateAccuracy(messages, instance);
 
     if (finalResponse) {
+      const tokenCount = instance.getGeneratedTokenCount();
       const { timeToFirstToken, tokensPerSecond } = calculatePerformanceMetrics(
         startTime,
         endTime,
         get().performance.firstTokenTime,
-        instance.getGeneratedTokenCount()
+        tokenCount
       );
 
       return {
@@ -1101,7 +1127,7 @@ const generateLLMResponse = (
           : thinkClosedByTemplate
             ? cutThinkingOffAnswer(finalResponse).text
             : finalResponse,
-        performance: { timeToFirstToken, tokensPerSecond },
+        performance: { timeToFirstToken, tokensPerSecond, tokenCount },
         stalled,
       };
     }
@@ -1831,6 +1857,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
 
       const { response: rawResponse } = generation;
       let responsePerformance = generation.performance;
+      let answerTokenCount = generation.performance.tokenCount;
       let finalResponse = rawResponse
         ? tidyVisibleAnswer(rawResponse)
         : rawResponse;
@@ -1950,6 +1977,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           accepted: true,
         });
         finalResponse = retried;
+        answerTokenCount = retryGeneration.performance.tokenCount;
         loopGuardTrimmed = retried !== retryGeneration.response;
       };
 
@@ -2121,6 +2149,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
             finalResponse,
             continuationResponse.trim()
           );
+          answerTokenCount += continuationGeneration.performance.tokenCount;
           responsePerformance = {
             ...continuationGeneration.performance,
             timeToFirstToken: responsePerformance.timeToFirstToken,
@@ -2227,6 +2256,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           },
           () => !get().isGenerating && !get().isLoading
         );
+        if (!openingWelcome) {
+          countFinishedAnswer(db, {
+            chatId,
+            messageId: assistantMessageId,
+            modelName: assistantPlaceholder.modelName ?? '',
+            tokens: answerTokenCount,
+            words: countWords(humanizedResponse),
+            tokensPerSecond: responsePerformance.tokensPerSecond,
+          });
+        }
 
         if (stoppedByUser) {
           armRetry(set, {

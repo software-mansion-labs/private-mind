@@ -10,11 +10,19 @@ interface Props {
   modelSize?: number;
   progress: number;
   rate?: number;
+  verifying?: boolean;
 }
 
-const DownloadProgressDetails = ({ modelSize, progress, rate }: Props) => {
+export const VERIFYING_DOWNLOAD_LABEL = 'Verifying…';
+
+const DownloadProgressDetails = ({
+  modelSize,
+  progress,
+  rate,
+  verifying = false,
+}: Props) => {
   const { styles } = useThemedStyles(createStyles);
-  const remaining = secondsLeft(progress, rate);
+  const remaining = verifying ? undefined : secondsLeft(progress, rate);
 
   return (
     <View style={styles.detailsRow}>
@@ -23,6 +31,11 @@ const DownloadProgressDetails = ({ modelSize, progress, rate }: Props) => {
           {(modelSize * progress).toFixed(2)} of {modelSize.toFixed(2)} GB
         </Text>
       ) : null}
+      {verifying && (
+        <Text style={styles.timeLeft} testID="downloading-model-verifying">
+          {VERIFYING_DOWNLOAD_LABEL}
+        </Text>
+      )}
       {remaining !== undefined && (
         <Text style={styles.timeLeft} testID="downloading-model-time-left">
           {formatTimeLeft(remaining)}
