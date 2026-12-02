@@ -8,7 +8,7 @@ import {
   isWrongLanguageAnswer,
 } from '../messageSources';
 import { normalizeModelText } from '../normalizeModelText';
-import { answerLanguageTurn } from '../answerLanguageTurn';
+import { answerLanguageAnchor } from '../promptUtils';
 import { detectQuestionLanguage } from '../questionLanguage';
 import {
   mapOutsideThink,
@@ -380,8 +380,8 @@ const PROMPT_SUFFIXES = ['/no_think', '/think'];
 
 const echoedInstructions = (visible: string, prompt: string): string[] => {
   const anchors = [
-    answerLanguageTurn(detectQuestionLanguage(prompt)).content,
-    answerLanguageTurn(null).content,
+    answerLanguageAnchor(detectQuestionLanguage(prompt)).trim(),
+    answerLanguageAnchor(null).trim(),
   ];
   return [...anchors, ...PROMPT_SUFFIXES].filter((instruction) =>
     visible.includes(instruction)
