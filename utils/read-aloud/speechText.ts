@@ -198,8 +198,8 @@ export const cleanForSpeech = (
   if (!text) return '';
 
   const codeSpans: string[] = [];
-  const unfenced = stripSpecialTokens(
-    stripThinkBlocks(withinPreCleanLimit(text))
+  const unfenced = withinPreCleanLimit(
+    stripSpecialTokens(stripThinkBlocks(text))
   ).replace(FENCED_CODE_BLOCK, '$1');
   const plain = stripCitations(
     withoutMath(shieldInlineCode(unfenced, codeSpans))
