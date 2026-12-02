@@ -171,6 +171,7 @@ describe('runMigrations from a real old (pre-RAG) schema', () => {
       chatSettings: ['id', 'chatId', 'thinkingEnabled', 'digest'],
       sources: ['id', 'name', 'firstChunk'],
       benchmarks: ['id', 'peakMemory', 'peakMemoryMetric'],
+      usageStats: ['id', 'milestonePagesShown'],
     });
 
     await runMigrations(db.asDb());
