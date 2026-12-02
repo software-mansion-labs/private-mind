@@ -38,10 +38,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
 import { useSettingsStore } from '../../store/settingsStore';
-import { useLLMStore } from '../../store/llmStore';
-import { readAloudBlockedByModel } from '../../store/readAloudStore';
-import { readAloudPlanFor } from '../../utils/readAloudPlan';
-import { useReadAloudSupported } from '../../hooks/useReadAloudSupported';
+import { useMessageReadAloudPlan } from '../../hooks/useMessageReadAloudPlan';
 import { Theme } from '../../styles/colors';
 import ImageLightbox from './ImageLightbox';
 import AttachmentIcon from '../../assets/icons/attachment.svg';
@@ -292,26 +289,9 @@ const MessageItem = memo(
     const answerIsIncomplete =
       !!message.stoppedByUser || !!message.cutShortReason;
 
-    const modelBlocksReadAloud = useLLMStore(readAloudBlockedByModel);
-    const readAloudSupported = useReadAloudSupported();
-    const readAloudVoices = useSettingsStore((state) => state.readAloudVoices);
-    const readAloudPlan = useMemo(
-      () =>
-        showActions &&
-        !answerIsIncomplete &&
-        !modelBlocksReadAloud &&
-        readAloudSupported
-          ? readAloudPlanFor({ role, content }, readAloudVoices)
-          : null,
-      [
-        showActions,
-        answerIsIncomplete,
-        modelBlocksReadAloud,
-        readAloudSupported,
-        role,
-        content,
-        readAloudVoices,
-      ]
+    const readAloudPlan = useMessageReadAloudPlan(
+      { role, content },
+      showActions && !answerIsIncomplete
     );
 
     const actions =
