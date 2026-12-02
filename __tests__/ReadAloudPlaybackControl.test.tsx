@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  AppState,
   Dimensions,
   Platform,
   StyleSheet,
@@ -9,6 +10,7 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
+import { Glass } from '../components/Glass';
 import { useReadAloudStore } from '../store/readAloudStore';
 import {
   READ_ALOUD_PLAYBACK_POLL_MS,
@@ -116,6 +118,28 @@ describe('ReadAloudPlaybackControl', () => {
     expect(
       screen.queryByLabelText('Stop', { includeHiddenElements: true })
     ).toBeNull();
+  });
+
+  it('creates its glass with the material on instead of animating it in from none', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(screen.UNSAFE_getByType(Glass).props.materialOnMount).toBe(true);
+  });
+
+  it('builds its glass again when the app comes back to the foreground', () => {
+    let onAppState: (state: string) => void = () => {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce(((
+      _type: string,
+      handler: (state: string) => void
+    ) => {
+      onAppState = handler;
+      return { remove: jest.fn() };
+    }) as never);
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    const before = screen.getByTestId('read-aloud-control-pill');
+    act(() => onAppState('active'));
+    expect(screen.getByTestId('read-aloud-control-pill')).not.toBe(before);
   });
 
   it('mounts again when reading starts after having been hidden', () => {

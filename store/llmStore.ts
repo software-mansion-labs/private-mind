@@ -129,6 +129,7 @@ export interface LLMStore {
   isProcessingPrompt: boolean;
   isRefining: boolean;
   isBenchmarking: boolean;
+  isUtilityGenerating: boolean;
   db: SQLiteDatabase | null;
   model: Model | null;
   performance: {
@@ -196,6 +197,11 @@ let llmInstance: LLMEngine | null = null;
 let instanceRunsOnMlx = false;
 let modelOffloadChain: Promise<void> = Promise.resolve();
 let modelLoadChain: Promise<void> = Promise.resolve();
+let nextTurnHeldUntil: Promise<unknown> = Promise.resolve();
+
+export const holdNextTurnUntil = (released: Promise<unknown>): void => {
+  nextTurnHeldUntil = released.catch(() => undefined);
+};
 let runnerChain: Promise<unknown> = Promise.resolve();
 let runnerEpoch = 0;
 
@@ -305,7 +311,6 @@ const streamedTextOf = (token: string): string => {
 
 let benchmarkTokenBudget: number | null = null;
 let suppressUtilityStreaming = false;
-let utilityGenerating = false;
 let utilityChain: Promise<void> = Promise.resolve();
 
 export interface UtilityOptions {
@@ -433,7 +438,7 @@ const waitForSettingsHydration = async (): Promise<void> => {
 const MODEL_IDLE_WAIT_LIMIT_MS = 60_000;
 
 const modelIsBusy = (get: () => LLMStore) =>
-  get().isLoading || get().isGenerating || utilityGenerating;
+  get().isLoading || get().isGenerating || get().isUtilityGenerating;
 
 const waitForModelToBecomeIdle = async (get: () => LLMStore) => {
   while (modelIsBusy(get)) {
@@ -506,7 +511,7 @@ const modelIsInUse = (get: () => LLMStore) =>
   get().isGenerating ||
   get().isProcessingPrompt ||
   get().isBenchmarking ||
-  utilityGenerating;
+  get().isUtilityGenerating;
 
 export const MODEL_WARMUP_TIMEOUT_MS = 3_000;
 
@@ -921,15 +926,16 @@ const tidyVisibleAnswer = (response: string): string =>
   );
 
 const runUtilityGeneration = (
+  set: StoreSet,
   instance: LLMEngine,
   messages: ExecutorchMessage[],
   model: Model | null,
   run: UtilityRun
 ): Promise<string> => {
-  utilityGenerating = true;
+  set({ isUtilityGenerating: true });
   return withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled() || run.abandoned) {
-      utilityGenerating = false;
+      set({ isUtilityGenerating: false });
       run.settled = true;
       return '';
     }
@@ -960,7 +966,7 @@ const runUtilityGeneration = (
       }
       streamingUtilityRun = null;
       suppressUtilityStreaming = false;
-      utilityGenerating = false;
+      set({ isUtilityGenerating: false });
       run.settled = true;
     }
   });
@@ -1166,6 +1172,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
   isProcessingPrompt: false,
   isRefining: false,
   isBenchmarking: false,
+  isUtilityGenerating: false,
   db: null,
   generatingForChatId: null,
   generatingMessageLocalId: null,
@@ -1577,7 +1584,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     if (isRetry) await clearTurnStopMark();
 
     await endsWhenStopped(
-      Promise.all([modelLoadChain, utilityChain]),
+      Promise.all([modelLoadChain, utilityChain, nextTurnHeldUntil]),
       abortController.signal
     ).catch(() => undefined);
     const modelBecameIdle = await endsWhenStopped(
@@ -2402,7 +2409,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       get().isGenerating ||
       get().isProcessingPrompt ||
       get().isBenchmarking ||
-      utilityGenerating
+      get().isUtilityGenerating
     ) {
       return;
     }
@@ -2491,12 +2498,13 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       get().isLoading ||
       get().isGenerating ||
       get().isBenchmarking ||
-      utilityGenerating
+      get().isUtilityGenerating
     ) {
       return Promise.resolve('');
     }
     latestUtilityRun = startUtilityRun(options);
     const run = runUtilityGeneration(
+      set,
       llmInstance,
       messages,
       get().model,
@@ -2513,7 +2521,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     sendAbortController?.abort();
     cancelQueuedRunnerWork();
     const state = get();
-    if ((state.isGenerating || utilityGenerating) && llmInstance) {
+    if ((state.isGenerating || state.isUtilityGenerating) && llmInstance) {
       llmInstance.interrupt();
     }
 

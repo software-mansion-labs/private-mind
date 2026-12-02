@@ -119,6 +119,32 @@ describe('useSettingsStore', () => {
     });
   });
 
+  describe('a stored read-aloud quality', () => {
+    const rehydrateWithQuality = async (readAloudQuality: unknown) => {
+      useSettingsStore.setState({ readAloudQuality: 'balanced' });
+      await AsyncStorage.setItem(
+        'app-settings',
+        JSON.stringify({ state: { readAloudQuality }, version: 0 })
+      );
+      await useSettingsStore.persist.rehydrate();
+      return useSettingsStore.getState().readAloudQuality;
+    };
+
+    it.each(['ultra', 4, null, 'constructor'])(
+      'falls back to auto when it is %p, which is not a choice on offer',
+      async (stored) => {
+        expect(await rehydrateWithQuality(stored)).toBe('auto');
+      }
+    );
+
+    it.each(['auto', 'fast', 'balanced', 'best'])(
+      'keeps %p',
+      async (stored) => {
+        expect(await rehydrateWithQuality(stored)).toBe(stored);
+      }
+    );
+  });
+
   it('drops the engine choice and fault list an earlier version stored', async () => {
     await AsyncStorage.setItem(
       'app-settings',

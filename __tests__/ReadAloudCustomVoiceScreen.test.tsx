@@ -191,6 +191,26 @@ beforeEach(() => {
 });
 
 describe('the custom voice screen', () => {
+  it.each(['downloading', 'transcribing'])(
+    'lets the name be typed while the voice checker is %s',
+    (phase) => {
+      setStore({ phase });
+      render(<ReadAloudCustomVoiceScreen />);
+      expect(screen.getByLabelText('Name of the voice').props.editable).toBe(
+        true
+      );
+    }
+  );
+
+  it('locks the name once Create voice is tapped', async () => {
+    setStore({ create: jest.fn(() => new Promise(() => {})) });
+    render(<ReadAloudCustomVoiceScreen />);
+    await createFromRecording();
+    expect(screen.getByLabelText('Name of the voice').props.editable).toBe(
+      false
+    );
+  });
+
   it('says how much creating the first voice downloads before anything is fetched', async () => {
     jest
       .spyOn(readAloudModelFiles, 'missingReadAloudBytes')

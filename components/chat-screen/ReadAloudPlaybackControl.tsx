@@ -84,7 +84,7 @@ export default function ReadAloudPlaybackControl({
     messageId !== READ_ALOUD_PREVIEW_SLOT &&
     messageIds.includes(messageId);
 
-  const { mounted, shownPhase, presenceStyle } = usePillPresence(
+  const { mounted, shownPhase, presenceStyle, glassKey } = usePillPresence(
     visible,
     phase
   );
@@ -121,6 +121,8 @@ export default function ReadAloudPlaybackControl({
       testID="read-aloud-control-shell"
     >
       <Glass
+        key={glassKey}
+        materialOnMount
         radius={PILL_HEIGHT / 2}
         style={styles.pill}
         testID="read-aloud-control-pill"

@@ -207,6 +207,9 @@ export const useSettingsStore = create<SettingsStore>()(
           readAloudSpeed: nearestReadAloudSpeed(
             stored.readAloudSpeed ?? current.readAloudSpeed
           ),
+          readAloudQuality: isReadAloudQualityChoice(stored.readAloudQuality)
+            ? stored.readAloudQuality
+            : DEFAULT_READ_ALOUD_QUALITY,
           conversationMemory: sanitizeConversationMemory(
             stored.conversationMemory
           ),

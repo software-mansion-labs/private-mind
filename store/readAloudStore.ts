@@ -58,7 +58,6 @@ import {
   READ_ALOUD_QUALITY_STEPS,
   READ_ALOUD_CACHE_MAX_SECONDS,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
-  OPENER_MAX_REAL_TIME_FACTOR,
   MIN_CHUNKS_TO_RECORD_SPEED,
   PROGRESS_CAP_BEFORE_START,
   AUDIO_INTERRUPTION_BEGAN,
@@ -164,6 +163,7 @@ interface Session {
   qualityChoice: ReadAloudQualityChoice;
   speed: number;
   quality: ReadAloudQuality;
+  overlappedUtilityGeneration: boolean;
 }
 
 const IDLE_STATE = {
@@ -375,6 +375,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session: Session,
     factorsByQuality: Map<ReadAloudQuality, number[]>
   ) => {
+    if (session.overlappedUtilityGeneration) return;
     const { recordReadAloudSpeed } = useSettingsStore.getState();
     const chunkCount = [...factorsByQuality.values()].reduce(
       (total, factors) => total + factors.length,
@@ -420,10 +421,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       readAloudSpeedByConfig
     );
     session.configKey = readAloudConfigKey(Platform.OS, session.quality);
-    const openerLimit =
-      readAloudSpeedByConfig[session.configKey] === undefined
-        ? OPENER_MAX_REAL_TIME_FACTOR
-        : STREAMING_MAX_REAL_TIME_FACTOR;
     const mayLowerQuality =
       qualityChoice === 'auto' && session.quality === 'balanced';
     const { opener, rest } = splitSpeechOpener(text);
@@ -506,8 +503,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
             if (!(await startPlayback(session))) break;
             set({ phase: 'speaking', synthesisProgress: 1 });
           } else {
-            const needed = check ? bufferSecondsNeededToStart(check) : null;
-            const fraction = needed
+            const needed = check
+              ? bufferSecondsNeededToStart(check)
+              : Number.POSITIVE_INFINITY;
+            const fraction = Number.isFinite(needed)
               ? session.seconds / needed
               : synthesisFraction(
                   segmentLengths,
@@ -525,7 +524,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         requestedAt = performance.now();
       }
       const openerFactor = representativeFactor(segmentFactors);
-      const openerTooSlow = openerFactor !== null && openerFactor > openerLimit;
+      const openerTooSlow =
+        openerFactor !== null && openerFactor > STREAMING_MAX_REAL_TIME_FACTOR;
       if (segmentIndex === 0 && mayLowerQuality && openerTooSlow) {
         segmentQuality = 'fast';
         session.quality = 'fast';
@@ -554,6 +554,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     await synthesizeSpeech(session, files, speaker);
   };
 
+  const noteUtilityRun = (
+    session: Session,
+    llm: ReturnType<typeof useLLMStore.getState>
+  ) => {
+    if (llm.isUtilityGenerating) session.overlappedUtilityGeneration = true;
+  };
+
   const watchForInterruptions = (session: Session) => {
     const interrupt = () => {
       cancel(session, { keep: true });
@@ -562,7 +569,9 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'background') interrupt();
     });
+    noteUtilityRun(session, useLLMStore.getState());
     const llm = useLLMStore.subscribe((state) => {
+      noteUtilityRun(session, state);
       if (readAloudBlockedByModel(state)) interrupt();
     });
     const stt = useSTTStore.subscribe((state) => {
@@ -672,6 +681,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       qualityChoice: useSettingsStore.getState().readAloudQuality,
       speed: useSettingsStore.getState().readAloudSpeed,
       quality: effective.quality,
+      overlappedUtilityGeneration: false,
     };
     current = session;
     set({

@@ -41,6 +41,8 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .filter(Boolean)
     .join(', ') || undefined;
 
+let sendBeingPrepared = false;
+
 export const useSendChatMessage = ({
   chatId,
   model,
@@ -64,70 +66,76 @@ export const useSendChatMessage = ({
     imagePath?: string,
     attachments?: Attachment[]
   ): Promise<boolean | SendRefusal> => {
-    const pinned = await pinModelForSend({
-      chatId,
-      model,
-      userInput,
-      imagePath,
-      attachments,
-      isGenerating,
-      isModelLoading,
-      isSwitching,
-      waitForModelSwitch,
-    });
-    if (typeof pinned === 'string') return pinned;
+    if (sendBeingPrepared) return 'busy';
+    sendBeingPrepared = true;
+    try {
+      const pinned = await pinModelForSend({
+        chatId,
+        model,
+        userInput,
+        imagePath,
+        attachments,
+        isGenerating,
+        isModelLoading,
+        isSwitching,
+        waitForModelSwitch,
+      });
+      if (typeof pinned === 'string') return pinned;
 
-    messagesRef.current?.onMessageSent();
-    dismissKeyboardAfterUiUpdates();
+      messagesRef.current?.onMessageSent();
+      dismissKeyboardAfterUiUpdates();
 
-    const prepared = await prepareChatForSend({
-      db,
-      chatId,
-      pinnedModel: pinned.pinnedModel,
-      userInput,
-      imagePath,
-      attachments,
-      addChat,
-    });
-    if (prepared === false || typeof prepared === 'string') {
-      messagesRef.current?.cancelMessageSent();
-      return prepared;
+      const prepared = await prepareChatForSend({
+        db,
+        chatId,
+        pinnedModel: pinned.pinnedModel,
+        userInput,
+        imagePath,
+        attachments,
+        addChat,
+      });
+      if (prepared === false || typeof prepared === 'string') {
+        messagesRef.current?.cancelMessageSent();
+        return prepared;
+      }
+      const { targetChatId, isNewChat, persistedImagePath } = prepared;
+
+      updateLastUsed(targetChatId);
+      useWebSearchStore.getState().resetTrace();
+
+      const settings: ChatSettings = {
+        systemPrompt: chatSettings.systemPrompt,
+        thinkingEnabled: chatSettings.thinkingEnabled,
+      };
+      const buildSources = createSourceBuilder({
+        targetChatId,
+        userInput,
+        imagePath,
+        attachments,
+        history: messageHistory,
+        enabledSources,
+        systemPrompt: chatSettings.systemPrompt,
+        thinkingEnabled: chatSettings.thinkingEnabled,
+        vectorStore,
+        embeddings,
+        runWithModelOffloaded,
+        enableSource,
+      });
+      const generation = sendChatMessage(
+        userInput,
+        targetChatId,
+        buildSources,
+        settings,
+        persistedImagePath,
+        documentNamesOf(attachments)
+      );
+      if (isNewChat && targetChatId !== chatId) {
+        router.replace(`/chat/${targetChatId}`);
+      }
+
+      return generation;
+    } finally {
+      sendBeingPrepared = false;
     }
-    const { targetChatId, isNewChat, persistedImagePath } = prepared;
-
-    updateLastUsed(targetChatId);
-    useWebSearchStore.getState().resetTrace();
-
-    const settings: ChatSettings = {
-      systemPrompt: chatSettings.systemPrompt,
-      thinkingEnabled: chatSettings.thinkingEnabled,
-    };
-    const buildSources = createSourceBuilder({
-      targetChatId,
-      userInput,
-      imagePath,
-      attachments,
-      history: messageHistory,
-      enabledSources,
-      systemPrompt: chatSettings.systemPrompt,
-      thinkingEnabled: chatSettings.thinkingEnabled,
-      vectorStore,
-      embeddings,
-      runWithModelOffloaded,
-      enableSource,
-    });
-    const generation = sendChatMessage(
-      userInput,
-      targetChatId,
-      buildSources,
-      settings,
-      persistedImagePath,
-      documentNamesOf(attachments)
-    );
-    if (isNewChat && targetChatId !== chatId) {
-      router.replace(`/chat/${targetChatId}`);
-    }
-
-    return generation;
   };
 };

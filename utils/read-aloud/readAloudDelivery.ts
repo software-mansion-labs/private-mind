@@ -91,7 +91,7 @@ export const isUsableFactor = (factor: number): boolean =>
   Number.isFinite(factor) && factor >= 0;
 
 export const representativeFactor = (factors: number[]): number | null => {
-  const measured = factors.length > 1 ? factors.slice(1) : factors;
+  const measured = factors.slice(1);
   if (measured.length === 0) return null;
   const sorted = [...measured].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);

@@ -111,35 +111,41 @@ export const ReadAloudVoiceTile = ({
   const glyphColor = selected ? theme.text.accent : theme.text.primary;
 
   const renderGlyph = () => {
-    if (phase === 'downloading') {
-      return (
-        <Text
-          style={[styles.percent, { color: glyphColor }]}
-          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-        >
-          {voiceTileDownloadPercentCopy(Math.round(downloadProgress * PERCENT))}
-        </Text>
-      );
+    switch (phase) {
+      case 'downloading':
+        return (
+          <Text
+            style={[styles.percent, { color: glyphColor }]}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {voiceTileDownloadPercentCopy(
+              Math.round(downloadProgress * PERCENT)
+            )}
+          </Text>
+        );
+      case 'preparing':
+      case 'synthesizing':
+        return <ActivityIndicator size="small" color={glyphColor} />;
+      case 'speaking':
+      case 'buffering':
+      case 'paused':
+        return (
+          <StopIcon
+            width={STOP_GLYPH_SIZE}
+            height={STOP_GLYPH_SIZE}
+            style={{ color: glyphColor }}
+            testID="read-aloud-voice-stop-glyph"
+          />
+        );
+      default:
+        return (
+          <SoundwaveIcon
+            width={GLYPH_SIZE}
+            height={GLYPH_SIZE}
+            style={{ color: glyphColor }}
+          />
+        );
     }
-    if (phase === 'preparing' || phase === 'synthesizing') {
-      return <ActivityIndicator size="small" color={glyphColor} />;
-    }
-    if (phase === 'speaking') {
-      return (
-        <StopIcon
-          width={STOP_GLYPH_SIZE}
-          height={STOP_GLYPH_SIZE}
-          style={{ color: glyphColor }}
-        />
-      );
-    }
-    return (
-      <SoundwaveIcon
-        width={GLYPH_SIZE}
-        height={GLYPH_SIZE}
-        style={{ color: glyphColor }}
-      />
-    );
   };
 
   return (

@@ -17,6 +17,7 @@ import { useSettingsStore } from '../store/settingsStore';
 import * as conversationRecall from '../utils/recall/recallEmbeddings';
 
 const mockStopReadAloud = jest.fn();
+const mockHoldNextTurnUntil = jest.fn();
 jest.mock('../store/readAloudStore', () => ({
   useReadAloudStore: { getState: () => ({ stop: mockStopReadAloud }) },
 }));
@@ -127,7 +128,11 @@ jest.mock('../store/llmStore', () => {
     setState,
     subscribe,
   });
-  return { useLLMStore: store };
+  return {
+    useLLMStore: store,
+    holdNextTurnUntil: (released: Promise<unknown>) =>
+      mockHoldNextTurnUntil(released),
+  };
 });
 
 const mockedState = () =>
@@ -238,29 +243,72 @@ describe('a reading that is running while the user sends', () => {
     expect(mockStopReadAloud).not.toHaveBeenCalled();
   });
 
-  it('is fully stopped before the model is touched or the send goes ahead', async () => {
+  const stopThatHangs = () => {
     let finishStopping!: () => void;
-    mockStopReadAloud.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finishStopping = resolve;
-        })
-    );
+    const stopped = new Promise<void>((resolve) => {
+      finishStopping = resolve;
+    });
+    mockStopReadAloud.mockImplementationOnce(() => stopped);
+    return { stopped, finishStopping: () => finishStopping() };
+  };
+
+  it('sends without waiting for the reading to wind down, holding the turn until it has', async () => {
+    mockHoldNextTurnUntil.mockClear();
+    const { stopped, finishStopping } = stopThatHangs();
     const state = mockedState();
     state.isProcessingPrompt = true;
     state.generatingForChatId = 4;
 
-    const sending = useSend(7)('hello');
-    await flushPromises();
-    expect(mockStopReadAloud).toHaveBeenCalledTimes(1);
-    expect(state.interrupt).not.toHaveBeenCalled();
-    expect(state.sendChatMessage).not.toHaveBeenCalled();
+    expect(await useSend(7)('hello')).toBe(true);
 
-    finishStopping();
-    expect(await sending).toBe(true);
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+    expect(mockHoldNextTurnUntil).toHaveBeenCalledWith(stopped);
     expect(mockStopReadAloud.mock.invocationCallOrder[0]).toBeLessThan(
       state.interrupt.mock.invocationCallOrder[0]!
     );
+    expect(mockHoldNextTurnUntil.mock.invocationCallOrder[0]).toBeLessThan(
+      state.sendChatMessage.mock.invocationCallOrder[0]!
+    );
+    finishStopping();
+  });
+
+  it('loads no model before the reading has released its own', async () => {
+    const { finishStopping } = stopThatHangs();
+    const state = mockedState();
+    state.model = null;
+
+    const sending = useSend(1)('hello');
+    await flushPromises();
+    expect(state.loadModel).not.toHaveBeenCalled();
+
+    finishStopping();
+    await sending;
+    expect(state.loadModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a double tap on send', () => {
+  it('sends the message once and refuses the second tap as busy', async () => {
+    const state = mockedState();
+    const send = useSend(1);
+
+    const outcomes = await Promise.all([send('hello'), send('hello')]);
+
+    expect(outcomes).toEqual([true, 'busy']);
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the next message once the first has been handed over', async () => {
+    const send = useSend(1);
+    expect(await send('hello')).toBe(true);
+    expect(await send('again')).toBe(true);
+    expect(mockedState().sendChatMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the next message after a refusal', async () => {
+    const send = useSend(1);
+    expect(await send('   ')).toBe('nothing-to-send');
+    expect(await send('hello')).toBe(true);
   });
 });
 

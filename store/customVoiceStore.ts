@@ -203,8 +203,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       return attempt.cancelled ? null : heard;
     } catch (error) {
       if (attempt.cancelled) return null;
-      console.warn('Checking the recording failed', error);
-      return '';
+      throw error;
     } finally {
       attempt.stopTranscribing = null;
       release(module, 'voice checker');

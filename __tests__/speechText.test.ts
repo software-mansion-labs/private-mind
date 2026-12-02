@@ -277,4 +277,11 @@ describe('cutAtSentence', () => {
       'Done here.'
     );
   });
+
+  it('keeps an answer that follows thinking longer than the pre-clean limit', () => {
+    const thinking = `<think>${'Checking the sources about Canada once more. '.repeat(200)}</think>`;
+    expect(
+      cleanForSpeech(`${thinking}\n\nMark Carney is the Prime Minister.`)
+    ).toBe('Mark Carney is the Prime Minister.');
+  });
 });

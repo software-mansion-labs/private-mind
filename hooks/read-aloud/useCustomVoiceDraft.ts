@@ -130,6 +130,7 @@ export const useCustomVoiceDraft = () => {
     onError: showError,
   });
 
+  const [submitting, setSubmitting] = useState(false);
   const creating = phase !== 'idle';
   const busy = creating || recording || picking;
 
@@ -192,12 +193,18 @@ export const useCustomVoiceDraft = () => {
 
   const createCustomVoice = useCallback(async () => {
     if (!clip?.transcript) return;
-    const info = await createVoice({
-      name: trimmedName,
-      language,
-      transcript: clip.transcript,
-      clip: clip.samples,
-    });
+    setSubmitting(true);
+    let info: Awaited<ReturnType<typeof createVoice>>;
+    try {
+      info = await createVoice({
+        name: trimmedName,
+        language,
+        transcript: clip.transcript,
+        clip: clip.samples,
+      });
+    } finally {
+      if (mounted.current) setSubmitting(false);
+    }
     if (!info) return;
     setReadAloudVoice(language, customVoiceKey(info.id));
     useReadAloudVoicesLanguageStore.getState().setLanguage(language);
@@ -217,6 +224,7 @@ export const useCustomVoiceDraft = () => {
     setConsent,
     languageSheetRef,
     creating,
+    nameEditable: !submitting,
     busy,
     recording,
     recordedSeconds,

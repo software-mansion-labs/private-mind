@@ -12,9 +12,10 @@ import {
 import {
   VOICE_CLIP_EMPTY_MESSAGE,
   VOICE_CLIP_SILENT_MESSAGE,
-  VOICE_CLIP_TOO_SHORT_MESSAGE,
+  VOICE_FILE_TOO_LITTLE_SPEECH_MESSAGE,
   VOICE_FILE_TOO_LONG_MESSAGE,
   VOICE_RECORDING_CUT_MESSAGE,
+  VOICE_RECORDING_TOO_LITTLE_SPEECH_MESSAGE,
 } from '../../../constants/copy/custom-voice';
 
 export interface RawAudio {
@@ -138,12 +139,21 @@ const pausedAroundEdges: SpanFilter = (span, frames) =>
 
 const anySpeech: SpanFilter = () => true;
 
+const paddedSpeechSeconds = (spans: SpeechSpan[]): number =>
+  spans.reduce((frames, span) => frames + span.end - span.start, 0) *
+    VOICE_CLIP_FRAME_SECONDS +
+  2 * VOICE_CLIP_PADDING_SECONDS;
+
 const cutAtPauses = (
   samples: Float32Array,
-  usable: SpanFilter
+  usable: SpanFilter,
+  tooLittleSpeechMessage: string
 ): SpeechCut | null => {
   const spans = spansOf(samples);
   if (spans.length === 0) throw new VoiceClipError(VOICE_CLIP_SILENT_MESSAGE);
+  if (paddedSpeechSeconds(spans) < MIN_VOICE_CLIP_SECONDS) {
+    throw new VoiceClipError(tooLittleSpeechMessage);
+  }
   const frames = Math.ceil(samples.length / FRAME_SAMPLES);
   const clean = spans.filter((span) => usable(span, frames));
   const [first] = clean;
@@ -173,9 +183,12 @@ const monoVoiceSamples = ({ channels, sampleRate }: RawAudio): Float32Array => {
   return mono;
 };
 
-const checkedClip = (kept: Float32Array): Float32Array => {
+const checkedClip = (
+  kept: Float32Array,
+  tooLittleSpeechMessage: string
+): Float32Array => {
   if (clipSeconds(kept) < MIN_VOICE_CLIP_SECONDS) {
-    throw new VoiceClipError(VOICE_CLIP_TOO_SHORT_MESSAGE);
+    throw new VoiceClipError(tooLittleSpeechMessage);
   }
   if (rmsOf(kept) < VOICE_CLIP_MIN_RMS) {
     throw new VoiceClipError(VOICE_CLIP_SILENT_MESSAGE);
@@ -185,16 +198,30 @@ const checkedClip = (kept: Float32Array): Float32Array => {
 
 export const prepareRecordedClip = (raw: RawAudio): Float32Array => {
   const mono = monoVoiceSamples(raw);
-  const cut = cutAtPauses(mono, pausedAroundEdges);
+  const cut = cutAtPauses(
+    mono,
+    pausedAroundEdges,
+    VOICE_RECORDING_TOO_LITTLE_SPEECH_MESSAGE
+  );
   if (!cut || cut.droppedSpeech) {
     throw new VoiceClipError(VOICE_RECORDING_CUT_MESSAGE);
   }
-  return checkedClip(mono.slice(cut.start, cut.end));
+  return checkedClip(
+    mono.slice(cut.start, cut.end),
+    VOICE_RECORDING_TOO_LITTLE_SPEECH_MESSAGE
+  );
 };
 
 export const prepareFileClip = (raw: RawAudio): Float32Array => {
   const mono = monoVoiceSamples(raw);
-  const cut = cutAtPauses(mono, anySpeech);
+  const cut = cutAtPauses(
+    mono,
+    anySpeech,
+    VOICE_FILE_TOO_LITTLE_SPEECH_MESSAGE
+  );
   if (!cut) throw new VoiceClipError(VOICE_FILE_TOO_LONG_MESSAGE);
-  return checkedClip(mono.slice(cut.start, cut.end));
+  return checkedClip(
+    mono.slice(cut.start, cut.end),
+    VOICE_FILE_TOO_LITTLE_SPEECH_MESSAGE
+  );
 };
