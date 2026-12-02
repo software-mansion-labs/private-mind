@@ -4790,6 +4790,28 @@ describe('the conversation digest never holds up the next message', () => {
     await turn;
   });
 
+  it('tells others it is writing a digest only for as long as the digest runs', async () => {
+    let finishDigest!: (text: string) => void;
+    mockInstance.generate.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finishDigest = resolve;
+      })
+    );
+    const seen: boolean[] = [];
+    const unsubscribe = useLLMStore.subscribe((state) =>
+      seen.push(state.isUtilityGenerating)
+    );
+    const digest = useLLMStore
+      .getState()
+      .generateUtility([{ role: 'user', content: 'topic?' }], digestOptions);
+    expect(useLLMStore.getState().isUtilityGenerating).toBe(true);
+    finishDigest('topic\n');
+    await digest;
+    unsubscribe();
+    expect(useLLMStore.getState().isUtilityGenerating).toBe(false);
+    expect(seen).toContain(true);
+  });
+
   it('stops a digest as soon as its topic line is complete, instead of letting the model write on', async () => {
     const onToken = capturedTokenCallback!;
     let finishDigest!: (text: string) => void;

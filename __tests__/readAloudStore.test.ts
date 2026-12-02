@@ -45,6 +45,7 @@ jest.mock('../store/llmStore', () => {
       isProcessingPrompt: false,
       isBenchmarking: false,
       isLoading: false,
+      isUtilityGenerating: false,
     })),
   };
 });
@@ -198,6 +199,7 @@ beforeEach(() => {
     isProcessingPrompt: false,
     isBenchmarking: false,
     isLoading: false,
+    isUtilityGenerating: false,
   });
   useSettingsStore.setState({
     readAloudSpeed: 1,
@@ -1172,6 +1174,36 @@ describe('delivery mode', () => {
     expect(
       useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
     ).toBeCloseTo(0.3, 5);
+  });
+
+  it('keeps reading but records no speed when the chat model wrote a digest meanwhile', async () => {
+    const { run, player, reading } = start();
+    await deliverTaking(run, 2, chunkAt(0));
+    useLLMStore.setState({ isUtilityGenerating: true });
+    await deliverTaking(run, 9, chunkAt(1));
+    useLLMStore.setState({ isUtilityGenerating: false });
+    await deliverTaking(run, 2, chunkAt(2));
+    await deliverTaking(run, 2, chunkAt(3));
+    expect(store().phase).not.toBe('idle');
+    await complete(run, player, reading);
+    expect(player.enqueue).toHaveBeenCalledTimes(4);
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
+    ).toBeUndefined();
+  });
+
+  it('records no speed when a digest was still being written as the reading started', async () => {
+    useLLMStore.setState({ isUtilityGenerating: true });
+    const { run, player, reading } = start();
+    await deliverTaking(run, 2, chunkAt(0));
+    useLLMStore.setState({ isUtilityGenerating: false });
+    await deliverTaking(run, 2, chunkAt(1));
+    await deliverTaking(run, 2, chunkAt(2));
+    await deliverTaking(run, 2, chunkAt(3));
+    await complete(run, player, reading);
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig[CONFIG]
+    ).toBeUndefined();
   });
 
   it('does not store a factor from a reading of one chunk', async () => {

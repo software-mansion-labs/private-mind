@@ -163,6 +163,7 @@ interface Session {
   qualityChoice: ReadAloudQualityChoice;
   speed: number;
   quality: ReadAloudQuality;
+  overlappedUtilityGeneration: boolean;
 }
 
 const IDLE_STATE = {
@@ -374,6 +375,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session: Session,
     factorsByQuality: Map<ReadAloudQuality, number[]>
   ) => {
+    if (session.overlappedUtilityGeneration) return;
     const { recordReadAloudSpeed } = useSettingsStore.getState();
     const chunkCount = [...factorsByQuality.values()].reduce(
       (total, factors) => total + factors.length,
@@ -552,6 +554,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     await synthesizeSpeech(session, files, speaker);
   };
 
+  const noteUtilityRun = (
+    session: Session,
+    llm: ReturnType<typeof useLLMStore.getState>
+  ) => {
+    if (llm.isUtilityGenerating) session.overlappedUtilityGeneration = true;
+  };
+
   const watchForInterruptions = (session: Session) => {
     const interrupt = () => {
       cancel(session, { keep: true });
@@ -560,7 +569,9 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'background') interrupt();
     });
+    noteUtilityRun(session, useLLMStore.getState());
     const llm = useLLMStore.subscribe((state) => {
+      noteUtilityRun(session, state);
       if (readAloudBlockedByModel(state)) interrupt();
     });
     const stt = useSTTStore.subscribe((state) => {
@@ -670,6 +681,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       qualityChoice: useSettingsStore.getState().readAloudQuality,
       speed: useSettingsStore.getState().readAloudSpeed,
       quality: effective.quality,
+      overlappedUtilityGeneration: false,
     };
     current = session;
     set({
