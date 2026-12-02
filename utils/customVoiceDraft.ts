@@ -16,19 +16,7 @@ export interface Clip {
   transcript: string | null;
 }
 
-const SECONDS_PER_MINUTE = 60;
-const CLOCK_SECONDS_DIGITS = 2;
 const PERCENT = 100;
-
-export const clockLabel = (seconds: number) => {
-  const whole = Math.floor(seconds);
-  const minutes = Math.floor(whole / SECONDS_PER_MINUTE);
-  const rest = String(whole % SECONDS_PER_MINUTE).padStart(
-    CLOCK_SECONDS_DIGITS,
-    '0'
-  );
-  return `${minutes}:${rest}`;
-};
 
 export const sampleSummary = (clip: Clip) =>
   customVoiceSampleSummary(clip.label, Math.round(clipSeconds(clip.samples)));

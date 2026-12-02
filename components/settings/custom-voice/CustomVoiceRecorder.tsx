@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SettingsRow } from '../SettingsRow';
 import SettingsRowGroup from '../SettingsRowGroup';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
-import { clockLabel } from '../../../utils/customVoiceDraft';
+import { formatPlaybackClock } from '../../../utils/readAloudProgress';
 import { Theme } from '../../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../../styles/fontStyles';
 import { DIMMED_OPACITY, pressedOpacity } from '../../../styles/pressable';
@@ -50,7 +50,7 @@ export const CustomVoiceRecorder = ({
 
   const recordDisabled = !recording && busy;
   const recorderTitle = recording
-    ? `${clockLabel(recordedSeconds)} / ${clockLabel(MAX_VOICE_CLIP_SECONDS)}`
+    ? `${formatPlaybackClock(recordedSeconds)} / ${formatPlaybackClock(MAX_VOICE_CLIP_SECONDS)}`
     : CUSTOM_VOICE_TAP_TO_RECORD;
   const recorderHint = recording
     ? CUSTOM_VOICE_STOP_HINT
