@@ -1,11 +1,12 @@
 import {
   MAX_SPOKEN_CHARACTERS,
+  PRE_CLEAN_MAX_CHARACTERS,
   SENTENCE_LOOKAHEAD_CHARACTERS,
 } from '../constants/read-aloud';
 import { SOURCE_BLOCK_LABEL } from './attributeSources';
 import { stripCitations } from './citations';
 import { stripSpecialTokens } from './specialTokens';
-import { sentenceEnds } from './speechOpener';
+import { sentenceEnds } from './sentences';
 import { stripThinkBlocks } from './thinking';
 
 const FENCED_CODE_BLOCK =
@@ -167,6 +168,19 @@ const cutAtWord = (text: string, limit: number): string => {
   return (lastSpace > 0 ? head.slice(0, lastSpace) : head).trim();
 };
 
+const cutAtWhitespace = (text: string, limit: number): string => {
+  const end = endsInsideSurrogatePair(text, limit) ? limit - 1 : limit;
+  const head = text.slice(0, end);
+  if (/\s/.test(text.charAt(end))) return head;
+  const lastBreak = head.search(/\s\S*$/);
+  return lastBreak > 0 ? head.slice(0, lastBreak) : head;
+};
+
+const withinPreCleanLimit = (text: string): string =>
+  text.length <= PRE_CLEAN_MAX_CHARACTERS
+    ? text
+    : cutAtWhitespace(text, PRE_CLEAN_MAX_CHARACTERS);
+
 export const cutAtSentence = (text: string, limit: number): string => {
   if (text.length <= limit) return text;
   const window = text.slice(0, limit + SENTENCE_LOOKAHEAD_CHARACTERS);
@@ -184,10 +198,9 @@ export const cleanForSpeech = (
   if (!text) return '';
 
   const codeSpans: string[] = [];
-  const unfenced = stripSpecialTokens(stripThinkBlocks(text)).replace(
-    FENCED_CODE_BLOCK,
-    '$1'
-  );
+  const unfenced = stripSpecialTokens(
+    stripThinkBlocks(withinPreCleanLimit(text))
+  ).replace(FENCED_CODE_BLOCK, '$1');
   const plain = stripCitations(
     withoutMath(shieldInlineCode(unfenced, codeSpans))
   )

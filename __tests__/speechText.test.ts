@@ -1,3 +1,4 @@
+import { PRE_CLEAN_MAX_CHARACTERS } from '../constants/read-aloud';
 import { cleanForSpeech, cutAtSentence } from '../utils/speechText';
 
 describe('cleanForSpeech', () => {
@@ -209,6 +210,35 @@ describe('cleanForSpeech', () => {
     const spoken = cleanForSpeech(sentence.repeat(50), 100);
     expect(spoken.length).toBeLessThanOrEqual(100);
     expect(spoken.endsWith('sentence.')).toBe(true);
+  });
+});
+
+describe('cleanForSpeech on a very long input', () => {
+  const sentence = 'The quick brown fox jumps over the lazy dog. ';
+  const huge = sentence.repeat(
+    Math.ceil((PRE_CLEAN_MAX_CHARACTERS * 3) / sentence.length)
+  );
+
+  it('hands the cleaning no more than the pre-clean limit, whatever the spoken limit', () => {
+    const spoken = cleanForSpeech(huge, huge.length);
+    const closingPeriod = 1;
+    expect(spoken.length).toBeLessThanOrEqual(
+      PRE_CLEAN_MAX_CHARACTERS + closingPeriod
+    );
+    expect(huge.startsWith(spoken.slice(0, -closingPeriod))).toBe(true);
+    expect(spoken.length).toBeGreaterThan(PRE_CLEAN_MAX_CHARACTERS - 100);
+  });
+
+  it('cleans markdown before the limit as usual', () => {
+    const text = `**Bold** start. ${huge}`;
+    expect(cleanForSpeech(text).startsWith('Bold start. The quick')).toBe(true);
+  });
+
+  it('never cuts a word in half at the pre-clean limit', () => {
+    const words = 'abcdefghij '.repeat(PRE_CLEAN_MAX_CHARACTERS);
+    expect(cleanForSpeech(words, PRE_CLEAN_MAX_CHARACTERS * 2)).toMatch(
+      /^(abcdefghij )*abcdefghij\.$/
+    );
   });
 });
 

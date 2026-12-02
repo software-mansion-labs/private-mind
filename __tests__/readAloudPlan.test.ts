@@ -1,4 +1,8 @@
-import { READ_ALOUD_VOICES } from '../constants/read-aloud';
+import { REVERB_LANGUAGES } from 'react-native-executorch';
+import {
+  READ_ALOUD_PREVIEW_SENTENCES,
+  READ_ALOUD_VOICES,
+} from '../constants/read-aloud';
 import { isReadAloudLanguage, readAloudPlanFor } from '../utils/readAloudPlan';
 
 const answer = (content: string) => ({
@@ -181,4 +185,16 @@ describe('readAloudPlanFor with chosen voices', () => {
       READ_ALOUD_VOICES.en
     );
   });
+});
+
+describe('the stray-script rule', () => {
+  it.each([...REVERB_LANGUAGES])(
+    'still reads %s: if this fails, a non-Latin language was added and the stray-script rule in readAloudPlan must be revisited',
+    (language) => {
+      const plan = readAloudPlanFor(
+        answer(READ_ALOUD_PREVIEW_SENTENCES[language])
+      );
+      expect(plan?.language).toBe(language);
+    }
+  );
 });

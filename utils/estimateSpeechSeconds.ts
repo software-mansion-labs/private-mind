@@ -5,6 +5,7 @@ import {
   REVERB_MIN_CHUNK_FRAMES,
   REVERB_PAUSE_SECONDS,
 } from '../constants/read-aloud';
+import { normalized } from './sentences';
 
 export interface VoiceReference {
   transcript: string;
@@ -19,8 +20,7 @@ export interface SpeechEstimateInput {
   maxChunkSeconds?: number;
 }
 
-const WHITESPACE = /\s+/;
-const TRAILING_CLOSERS = /[\s"'”’»)\]}]+$/u;
+const TRAILING_CLOSERS_AND_SPACE = /[\s"'”’»)\]}]+$/u;
 const ELLIPSIS = '...';
 
 const roundHalfEven = (value: number): number => {
@@ -28,11 +28,8 @@ const roundHalfEven = (value: number): number => {
   return rounded - value === 0.5 && rounded % 2 !== 0 ? rounded - 1 : rounded;
 };
 
-const normalized = (text: string): string =>
-  text.split(WHITESPACE).filter(Boolean).join(' ');
-
 export const pauseAfterChunk = (chunk: string): number => {
-  const end = chunk.replace(TRAILING_CLOSERS, '');
+  const end = chunk.replace(TRAILING_CLOSERS_AND_SPACE, '');
   const mark = end.endsWith(ELLIPSIS) ? ELLIPSIS : end.slice(-1);
   return REVERB_PAUSE_SECONDS[mark] ?? 0;
 };
