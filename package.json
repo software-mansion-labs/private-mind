@@ -70,6 +70,7 @@
       "^react-native-worklets$": "<rootDir>/__mocks__/react-native-worklets.ts",
       "^react-native-audio-api$": "<rootDir>/__mocks__/react-native-audio-api.ts",
       "^expo-clipboard$": "<rootDir>/__mocks__/expo-clipboard.ts",
+      "^react-native-share$": "<rootDir>/__mocks__/react-native-share.ts",
       "^expo-paste-input$": "<rootDir>/__mocks__/expo-paste-input.tsx",
       "^@gorhom/bottom-sheet$": "<rootDir>/__mocks__/@gorhom/bottom-sheet.tsx",
       "^react-native-safe-area-context$": "<rootDir>/__mocks__/react-native-safe-area-context.ts",

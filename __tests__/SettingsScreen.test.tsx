@@ -156,7 +156,7 @@ describe('the settings screen', () => {
     );
   });
 
-  it('places Help us grow ahead of About', () => {
+  it('places Share my Private Mind in Help us grow, ahead of About', () => {
     render(<SettingsScreen />);
     const labels = screen
       .getAllByRole('button')

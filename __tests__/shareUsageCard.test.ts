@@ -8,15 +8,12 @@ import {
   summarizeUsage,
 } from '../utils/usageStats';
 
-const mockNativeShare = jest.fn<Promise<void>, unknown[]>(async () => {});
-
-jest.mock('../modules/share-image', () => ({
-  nativeShareImage: { share: (...args: unknown[]) => mockNativeShare(...args) },
-}));
-
+import RNShare from 'react-native-share';
 import {
   SHARE_CARD_DIALOG_TITLE,
   SHARE_TEXT_COPIED,
+} from '../constants/share-card';
+import {
   buildUsageShareMessage,
   shareCardContent,
   shareUsageCard,
@@ -36,7 +33,7 @@ const setPlatform = (os: 'ios' | 'android') =>
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
 
 afterEach(() => {
-  mockNativeShare.mockClear();
+  (RNShare.open as jest.Mock).mockClear();
   jest.restoreAllMocks();
 });
 
@@ -119,11 +116,13 @@ describe('opening the share sheet', () => {
     expect(writtenFiles.get('file:///cache/my-private-mind.png')).toBe(
       'iVBORw0KGgo='
     );
-    expect(mockNativeShare).toHaveBeenCalledWith(
-      'file:///cache/my-private-mind.png',
-      'message text',
-      SHARE_CARD_DIALOG_TITLE
-    );
+    expect(RNShare.open).toHaveBeenCalledWith({
+      url: 'file:///cache/my-private-mind.png',
+      message: 'message text',
+      type: 'image/png',
+      title: SHARE_CARD_DIALOG_TITLE,
+      failOnCancel: false,
+    });
   });
 
   it('copies the text and says so first, for apps that drop the text beside an image', async () => {
@@ -133,8 +132,9 @@ describe('opening the share sheet', () => {
       order.push('copied');
       return true;
     });
-    mockNativeShare.mockImplementationOnce(async () => {
+    (RNShare.open as jest.Mock).mockImplementationOnce(async () => {
       order.push('shared');
+      return { success: true, message: '' };
     });
 
     await shareUsageCard('iVBORw0KGgo=', 'message text');
@@ -158,6 +158,6 @@ describe('opening the share sheet', () => {
       url: 'file:///cache/my-private-mind.png',
       message: 'message text',
     });
-    expect(mockNativeShare).not.toHaveBeenCalled();
+    expect(RNShare.open).not.toHaveBeenCalled();
   });
 });

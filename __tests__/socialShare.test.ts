@@ -8,25 +8,21 @@ import {
   summarizeUsage,
 } from '../utils/usageStats';
 
-const mockIsInstalled = jest.fn<boolean, [string]>(() => false);
-const mockShareToPackage = jest.fn<Promise<void>, unknown[]>(async () => {});
+import RNShare from 'react-native-share';
 
-jest.mock('../modules/share-image', () => ({
-  nativeShareImage: {
-    isInstalled: (packageName: string) => mockIsInstalled(packageName),
-    share: jest.fn(),
-    shareToPackage: (...args: unknown[]) => mockShareToPackage(...args),
-  },
-}));
+const mockIsInstalled = RNShare.isPackageInstalled as jest.Mock;
+const mockShareSingle = RNShare.shareSingle as jest.Mock;
 
 import { APP_SITE_URL } from '../constants/store-links';
 import {
+  LINKEDIN_MAKER_PAGE,
   LINKEDIN_TEXT_COPIED,
   SOCIAL_APP_PACKAGES,
-  X_MAKER_ACCOUNT,
-  LINKEDIN_MAKER_PAGE,
   X_HASHTAGS,
+  X_MAKER_ACCOUNT,
   X_POST_LIMIT,
+} from '../constants/social-share';
+import {
   linkedInPostText,
   linkedInShareUrl,
   postToNetwork,
@@ -59,7 +55,7 @@ let openURL: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockIsInstalled.mockReturnValue(false);
+  mockIsInstalled.mockResolvedValue({ isInstalled: false, message: '' });
   openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   setPlatform('android');
 });
@@ -131,7 +127,7 @@ describe('the post for LinkedIn', () => {
 
 describe('posting from the My Private Mind screen', () => {
   it('hands the card and the post with its link to the X app when it is installed', async () => {
-    mockIsInstalled.mockReturnValue(true);
+    mockIsInstalled.mockResolvedValue({ isInstalled: true, message: '' });
 
     await postToNetwork('x', summary, 'Pixel 10', renderCard);
 
@@ -139,11 +135,12 @@ describe('posting from the My Private Mind screen', () => {
     expect(writtenFiles.get('file:///cache/my-private-mind.png')).toBe(
       'iVBORw0KGgo='
     );
-    expect(mockShareToPackage).toHaveBeenCalledWith(
-      'file:///cache/my-private-mind.png',
-      `${xPostText(summary, 'Pixel 10')} ${APP_SITE_URL}`,
-      'com.twitter.android'
-    );
+    expect(mockShareSingle).toHaveBeenCalledWith({
+      social: 'twitter',
+      url: 'file:///cache/my-private-mind.png',
+      message: `${xPostText(summary, 'Pixel 10')} ${APP_SITE_URL}`,
+      type: 'image/png',
+    });
     expect(openURL).not.toHaveBeenCalled();
   });
 
@@ -154,7 +151,7 @@ describe('posting from the My Private Mind screen', () => {
       xIntentUrl(xPostText(summary, 'Pixel 10'))
     );
     expect(renderCard).not.toHaveBeenCalled();
-    expect(mockShareToPackage).not.toHaveBeenCalled();
+    expect(mockShareSingle).not.toHaveBeenCalled();
   });
 
   it('copies the LinkedIn post and says so before opening the web share page', async () => {
@@ -170,21 +167,33 @@ describe('posting from the My Private Mind screen', () => {
   });
 
   it('hands the card to the LinkedIn app when it is installed', async () => {
-    mockIsInstalled.mockReturnValue(true);
+    mockIsInstalled.mockResolvedValue({ isInstalled: true, message: '' });
 
     await postToNetwork('linkedin', summary, 'Pixel 10', renderCard);
 
-    expect(mockShareToPackage).toHaveBeenCalledWith(
-      'file:///cache/my-private-mind.png',
-      linkedInPostText(summary, 'Pixel 10'),
-      'com.linkedin.android'
-    );
+    expect(mockShareSingle).toHaveBeenCalledWith({
+      social: 'linkedin',
+      url: 'file:///cache/my-private-mind.png',
+      message: linkedInPostText(summary, 'Pixel 10'),
+      type: 'image/png',
+    });
     expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the web intent when the app lookup fails', async () => {
+    mockIsInstalled.mockRejectedValue(new Error('lookup failed'));
+
+    await postToNetwork('x', summary, 'Pixel 10', renderCard);
+
+    expect(openURL).toHaveBeenCalledWith(
+      xIntentUrl(xPostText(summary, 'Pixel 10'))
+    );
+    expect(mockShareSingle).not.toHaveBeenCalled();
   });
 
   it('uses the web intents on iOS, where no app can be targeted with an image', async () => {
     setPlatform('ios');
-    mockIsInstalled.mockReturnValue(true);
+    mockIsInstalled.mockResolvedValue({ isInstalled: true, message: '' });
 
     await postToNetwork('x', summary, 'iPhone 17', renderCard);
 

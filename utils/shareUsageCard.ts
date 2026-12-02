@@ -3,7 +3,18 @@ import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
 import { File, Paths } from 'expo-file-system';
 import DeviceInfo from 'react-native-device-info';
-import { nativeShareImage } from '../modules/share-image';
+import RNShare from 'react-native-share';
+import {
+  ELLIPSIS,
+  MAX_DEVICE_NAME_LENGTH,
+  MAX_MODEL_NAME_LENGTH,
+  MODEL_CODE,
+  NO_VALUE,
+  SHARE_CARD_DIALOG_TITLE,
+  SHARE_CARD_FILE_NAME,
+  SHARE_IMAGE_MIME_TYPE,
+  SHARE_TEXT_COPIED,
+} from '../constants/share-card';
 import { APP_STORE_URL, GOOGLE_PLAY_URL } from '../constants/store-links';
 import {
   type UsageSummary,
@@ -13,12 +24,6 @@ import {
   pagesLabel,
   pagesUnit,
 } from './usageStats';
-
-export const SHARE_CARD_FILE_NAME = 'my-private-mind.png';
-export const SHARE_CARD_DIALOG_TITLE = 'Share my Private Mind';
-export const SHARE_TEXT_COPIED = 'Text copied — paste it into your message';
-const MAX_DEVICE_NAME_LENGTH = 24;
-const MODEL_CODE = /^(SM-|[A-Z]{2,}-?\d)/;
 
 export const shareableDeviceName = (model: string | null): string | null => {
   const name = model?.trim();
@@ -57,16 +62,18 @@ export const shareUsageCard = async (
   const imageUri = writeShareCardImage(pngBase64);
   await Clipboard.setStringAsync(message);
   Toast.show({ type: 'defaultToast', text1: SHARE_TEXT_COPIED });
-  if (Platform.OS === 'android' && nativeShareImage) {
-    await nativeShareImage.share(imageUri, message, SHARE_CARD_DIALOG_TITLE);
+  if (Platform.OS === 'android') {
+    await RNShare.open({
+      url: imageUri,
+      message,
+      type: SHARE_IMAGE_MIME_TYPE,
+      title: SHARE_CARD_DIALOG_TITLE,
+      failOnCancel: false,
+    });
     return;
   }
   await Share.share({ url: imageUri, message });
 };
-
-const MAX_MODEL_NAME_LENGTH = 20;
-const ELLIPSIS = '…';
-export const NO_VALUE = '–';
 
 const truncate = (text: string, limit: number): string =>
   text.length > limit

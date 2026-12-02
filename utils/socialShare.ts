@@ -1,8 +1,20 @@
 import { Linking, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
-import { nativeShareImage } from '../modules/share-image';
+import RNShare, { Social } from 'react-native-share';
+import { SHARE_IMAGE_MIME_TYPE } from '../constants/share-card';
 import { APP_SITE_URL } from '../constants/store-links';
+import {
+  LINKEDIN_HASHTAGS,
+  LINKEDIN_MAKER_PAGE,
+  LINKEDIN_TEXT_COPIED,
+  SOCIAL_APP_PACKAGES,
+  X_HASHTAGS,
+  X_LINK_LENGTH,
+  X_MAKER_ACCOUNT,
+  X_POST_LIMIT,
+  type SocialNetwork,
+} from '../constants/social-share';
 import { writeShareCardImage } from './shareUsageCard';
 import {
   type UsageSummary,
@@ -10,21 +22,6 @@ import {
   formatCount,
   pagesLabel,
 } from './usageStats';
-
-export type SocialNetwork = 'x' | 'linkedin';
-
-export const SOCIAL_APP_PACKAGES: Record<SocialNetwork, string> = {
-  x: 'com.twitter.android',
-  linkedin: 'com.linkedin.android',
-};
-
-export const X_POST_LIMIT = 280;
-export const X_LINK_LENGTH = 23;
-export const X_HASHTAGS = '#OnDeviceAI #PrivateMind';
-export const X_MAKER_ACCOUNT = '@swmansion_ai';
-export const LINKEDIN_MAKER_PAGE = 'Software Mansion AI Labs';
-export const LINKEDIN_HASHTAGS = '#OnDeviceAI #Privacy #PrivateMind';
-export const LINKEDIN_TEXT_COPIED = 'Text copied — paste it into your post';
 
 const phonePhrase = (deviceName: string | null): string =>
   deviceName ? `My ${deviceName}` : 'My phone';
@@ -64,19 +61,36 @@ export const xIntentUrl = (text: string, url: string = APP_SITE_URL): string =>
 export const linkedInShareUrl = (url: string = APP_SITE_URL): string =>
   `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
 
-const installedAppFor = (network: SocialNetwork): string | null => {
-  if (Platform.OS !== 'android' || !nativeShareImage) return null;
-  const packageName = SOCIAL_APP_PACKAGES[network];
-  return nativeShareImage.isInstalled(packageName) ? packageName : null;
+const SOCIAL_TARGETS: Record<SocialNetwork, Social.Twitter | Social.Linkedin> =
+  {
+    x: Social.Twitter,
+    linkedin: Social.Linkedin,
+  };
+
+const isInstalled = async (packageName: string): Promise<boolean> => {
+  try {
+    const result = await RNShare.isPackageInstalled(packageName);
+    return result.isInstalled;
+  } catch {
+    return false;
+  }
 };
 
+const canPostToApp = async (network: SocialNetwork): Promise<boolean> =>
+  Platform.OS === 'android' && isInstalled(SOCIAL_APP_PACKAGES[network]);
+
 const postToApp = async (
-  packageName: string,
+  network: SocialNetwork,
   text: string,
   renderCard: () => Promise<string>
 ) => {
   const imageUri = writeShareCardImage(await renderCard());
-  await nativeShareImage?.shareToPackage(imageUri, text, packageName);
+  await RNShare.shareSingle({
+    social: SOCIAL_TARGETS[network],
+    url: imageUri,
+    message: text,
+    type: SHARE_IMAGE_MIME_TYPE,
+  });
 };
 
 const postOnX = async (
@@ -85,9 +99,8 @@ const postOnX = async (
   renderCard: () => Promise<string>
 ) => {
   const text = xPostText(summary, deviceName);
-  const app = installedAppFor('x');
-  if (app) {
-    await postToApp(app, `${text} ${APP_SITE_URL}`, renderCard);
+  if (await canPostToApp('x')) {
+    await postToApp('x', `${text} ${APP_SITE_URL}`, renderCard);
     return;
   }
   await Linking.openURL(xIntentUrl(text));
@@ -101,9 +114,8 @@ const shareOnLinkedIn = async (
   const text = linkedInPostText(summary, deviceName);
   await Clipboard.setStringAsync(text);
   Toast.show({ type: 'defaultToast', text1: LINKEDIN_TEXT_COPIED });
-  const app = installedAppFor('linkedin');
-  if (app) {
-    await postToApp(app, text, renderCard);
+  if (await canPostToApp('linkedin')) {
+    await postToApp('linkedin', text, renderCard);
     return;
   }
   await Linking.openURL(linkedInShareUrl());
