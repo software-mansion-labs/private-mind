@@ -360,7 +360,7 @@ const ChatBar = ({
   const webSearchAvailable =
     isWebSearchReady(model) && hasMemoryForWebSearch(model);
   const contextSizeSheetRef = useRef<BottomSheetModal>(null);
-  const contextSizeValue = useContextSizeLabel(model);
+  const contextSizeValue = useContextSizeLabel();
   const openContextSizeSheet = useCallback(() => {
     dismissPanelIfOpen();
     contextSizeSheetRef.current?.present();
@@ -988,7 +988,6 @@ const ChatBar = ({
           />
           <ContextSizeSheet
             bottomSheetModalRef={contextSizeSheetRef}
-            model={model}
             disabled={isRespondingHere}
           />
           <EmbeddingDownloadSheet

@@ -2,20 +2,15 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useSettingsStore } from '../../store/settingsStore';
-import type { Model } from '../../database/modelRepository';
 import type { ConversationMemory } from '../../constants/context-window';
 import {
   contextSizeOptionsFor,
+  type ContextSizeDevice,
   type ContextSizeOption,
   effectiveContextSize,
-  type ContextSizeEnvironment,
 } from '../../utils/contextSizeOptions';
-import {
-  isModelCompatibleWithRam,
-  thisDeviceName,
-} from '../../utils/modelCompatibility';
+import { thisDeviceName } from '../../utils/modelCompatibility';
 import { deviceMemoryGBOrZero } from '../../utils/deviceMemory';
-import { useModelContextCapacityStore } from '../../store/modelContextCapacityStore';
 import { Feedback } from '../../utils/Feedback';
 import {
   CONTEXT_SIZE_AUTO_HEADER,
@@ -36,43 +31,29 @@ import { dimmedOpacity, pressedOpacity } from '../../styles/pressable';
 const CHECK_SIZE = 20;
 const LABEL_LINE_MIN_HEIGHT = 24;
 
-const useContextSizeEnvironment = (
-  model?: Model | null
-): ContextSizeEnvironment => {
-  const modelCapacityTokens = useModelContextCapacityStore((state) =>
-    model ? state.lastKnown[model.id] : undefined
-  );
-  return useMemo(() => {
-    const deviceRamGB = deviceMemoryGBOrZero();
-    return {
-      model,
-      deviceRamGB,
+const useContextSizeDevice = (): ContextSizeDevice =>
+  useMemo(
+    () => ({
+      deviceRamGB: deviceMemoryGBOrZero(),
       deviceName: thisDeviceName(),
-      modelCapacityTokens,
-      modelFitsDevice: model
-        ? isModelCompatibleWithRam(model, deviceRamGB)
-        : false,
-    };
-  }, [model, modelCapacityTokens]);
-};
+    }),
+    []
+  );
 
-export const useContextSizeLabel = (model?: Model | null): string => {
+export const useContextSizeLabel = (): string => {
   const chosen = useSettingsStore((state) => state.conversationMemory);
-  const { deviceRamGB } = useContextSizeEnvironment(model);
   return CONVERSATION_MEMORY_OPTION_LABELS[
-    effectiveContextSize(chosen, deviceRamGB)
+    effectiveContextSize(chosen, deviceMemoryGBOrZero())
   ];
 };
 
 interface Props {
-  model?: Model | null;
   disabled?: boolean;
   label?: string;
   testIDPrefix?: string;
 }
 
 export const ContextSizeSelector = ({
-  model,
   disabled = false,
   label = CONVERSATION_MEMORY_LABEL,
   testIDPrefix = 'context-size',
@@ -82,9 +63,9 @@ export const ContextSizeSelector = ({
   const setConversationMemory = useSettingsStore(
     (state) => state.setConversationMemory
   );
-  const env = useContextSizeEnvironment(model);
-  const options = useMemo(() => contextSizeOptionsFor(env), [env]);
-  const selected = effectiveContextSize(chosen, env.deviceRamGB);
+  const device = useContextSizeDevice();
+  const options = useMemo(() => contextSizeOptionsFor(device), [device]);
+  const selected = effectiveContextSize(chosen, device.deviceRamGB);
 
   const handleSelect = (level: ConversationMemory) => {
     if (level === selected) return;
