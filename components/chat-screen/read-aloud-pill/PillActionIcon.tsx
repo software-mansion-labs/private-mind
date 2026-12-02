@@ -9,8 +9,8 @@ import PlayIcon from '../../../assets/icons/player_play.svg';
 import ReplayIcon from '../../../assets/icons/replay.svg';
 import { PILL_CROSSFADE_MS, type MainAction } from './pillPhases';
 
-const PLAY_ICON_SIZE = 28;
-const PREPARING_ANIMATION_SIZE = 24;
+const PLAY_ICON_SIZE = 20;
+const PREPARING_ANIMATION_SIZE = 20;
 
 const ACTION_ICONS = {
   pause: PauseIcon,
