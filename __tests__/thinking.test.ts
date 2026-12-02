@@ -8,6 +8,9 @@ import {
   createThinkingOffFilter,
   cutThinkingOffAnswer,
 } from '../utils/thinking';
+import restartedAnswers from './fixtures/lfm3AnswersRestartedAfterStrayClose.json';
+import shortSecondAnswers from './fixtures/lfm3ShortSecondAnswersAfterStrayClose.json';
+import reasoningBeforeStrayClose from './fixtures/lfm3ReasoningBeforeStrayClose.json';
 
 describe('mapOutsideThink', () => {
   const upper = (segment: string) => segment.toUpperCase();
@@ -108,13 +111,13 @@ describe('a close tag no open tag precedes, with thinking off', () => {
     ).toBe(false);
   });
 
-  it('keeps both parts when the text before it was reasoning, not the answer', () => {
+  it('keeps only the answer when the text before it was reasoning about the same question', () => {
     expect(
       cutAtStrayThinkClose(
         'Okay, the user wants to know the capital of Australia. I should answer briefly.</think>The capital of Australia is Canberra.'
       )
     ).toEqual({
-      text: 'Okay, the user wants to know the capital of Australia. I should answer briefly.The capital of Australia is Canberra.',
+      text: 'The capital of Australia is Canberra.',
       answerEnded: false,
     });
   });
@@ -224,7 +227,7 @@ describe('a close tag no open tag precedes, while the answer streams', () => {
   it('shows what it held back, without the tag, once it turns out to be new', () => {
     const filter = createStrayThinkCloseFilter();
     const answer =
-      'The capital of Australia is Canberra, a planned city in the Australian Capital Territory that was chosen as a compromise between Sydney and Melbourne.';
+      'Canberra, a planned city chosen as a compromise between Sydney and Melbourne, has been the seat of government since 1913.';
 
     const shown = pushAll(filter, [
       'Okay, the user wants the capital of Australia. I should answer briefly.',
@@ -271,6 +274,192 @@ describe('a close tag no open tag precedes, while the answer streams', () => {
 
     expect(filter.push('Use a <')).toBe('Use a ');
     expect(filter.finish()).toBe('<');
+  });
+});
+
+const THINK_CLOSE_TAG = '</think>';
+
+const splitAtStrayClose = (raw: string) => {
+  const close = raw.indexOf(THINK_CLOSE_TAG);
+  return {
+    answer: raw.slice(0, close),
+    restart: raw.slice(close + THINK_CLOSE_TAG.length),
+  };
+};
+
+const wordChunks = (text: string): string[] => text.match(/\S+\s*/g) ?? [];
+
+const longAnswer = splitAtStrayClose(restartedAnswers[0].raw).answer;
+
+describe('a long answer followed by a stray close tag, with thinking off', () => {
+  it.each(restartedAnswers.map(({ question, raw }) => [question, raw]))(
+    'ends at the tag when LFM 3 answers the %s question a second time after it',
+    (_question, raw) => {
+      expect(cutThinkingOffAnswer(raw)).toEqual({
+        text: splitAtStrayClose(raw).answer,
+        answerEnded: true,
+      });
+    }
+  );
+
+  it('streams the first answer and none of the second', () => {
+    const { answer, restart } = splitAtStrayClose(restartedAnswers[1].raw);
+    const filter = createThinkingOffFilter();
+
+    const shown = pushAll(filter, [
+      ...wordChunks(answer),
+      THINK_CLOSE_TAG,
+      ...wordChunks(restart),
+    ]).join('');
+
+    expect(shown + filter.finish()).toBe(answer);
+    expect(filter.answerEnded()).toBe(true);
+  });
+
+  it('stops the generation once the second answer is a window long, not at its end', () => {
+    const { answer, restart } = splitAtStrayClose(restartedAnswers[2].raw);
+    const filter = createThinkingOffFilter();
+    const restartWords = wordChunks(restart);
+
+    pushAll(filter, [...wordChunks(answer), THINK_CLOSE_TAG]);
+    const wordsPushedBeforeEnd = restartWords.findIndex((word) => {
+      filter.push(word);
+      return filter.answerEnded();
+    });
+
+    expect(wordsPushedBeforeEnd).toBeGreaterThan(0);
+    expect(wordsPushedBeforeEnd).toBeLessThan(restartWords.length - 1);
+  });
+
+  it('keeps only the short answer that follows long reasoning', () => {
+    const reasoning =
+      'We need to answer whether 391 is a prime number. Let us check: 391 is not obviously prime, so we test divisibility by small primes. It is odd, so not 2. The digits sum to 13, so not 3. It does not end in 0 or 5. Seven times 55 is 385, remainder 6. Thirteen times 30 is 390, remainder 1. Seventeen times 23 is 391, so it is composite.';
+    const answer = 'No, 391 is not prime. It equals 17 × 23.';
+
+    expect(
+      cutThinkingOffAnswer(`${reasoning}${THINK_CLOSE_TAG}${answer}`)
+    ).toEqual({ text: answer, answerEnded: false });
+  });
+
+  it('keeps both parts when the text after a long answer is about something else', () => {
+    const otherSubject =
+      'Bees make honey by gathering nectar from flowers and carrying it back to the hive in a special stomach. Worker bees pass the nectar from mouth to mouth, adding enzymes that split its sugars, then spread it into wax cells and fan it with their wings until most of the water evaporates and the honey thickens.';
+
+    expect(
+      cutThinkingOffAnswer(`${longAnswer}${THINK_CLOSE_TAG}${otherSubject}`)
+    ).toEqual({ text: `${longAnswer}${otherSubject}`, answerEnded: false });
+  });
+});
+
+describe('a second answer shorter than the window after a stray close tag, with thinking off', () => {
+  it.each(shortSecondAnswers.map(({ question, raw }) => [question, raw]))(
+    'keeps only the first answer when LFM 3 answers the %s prompt again',
+    (_question, raw) => {
+      expect(cutThinkingOffAnswer(raw)).toEqual({
+        text: splitAtStrayClose(raw).answer,
+        answerEnded: true,
+      });
+    }
+  );
+
+  it('keeps only the first answer when the rain answer restarts after the tag (synthetic, after a Galaxy S26 Ultra report)', () => {
+    const answer =
+      'Rain forms when the sun heats water in oceans, lakes and rivers, turning it into water vapour that rises into the atmosphere. As the warm, moist air climbs, it cools, and the vapour condenses on tiny particles of dust or salt to form cloud droplets. Inside the cloud these droplets collide and merge, growing larger and heavier. When they become too heavy for the rising air to hold them up, they fall to the ground as rain, completing the cycle of evaporation, condensation and precipitation.';
+    const restart =
+      'Rain forms when water evaporates, rises as vapour and cools in the sky. The vapour condenses into droplets around dust, forming clouds. The droplets join together until they are heavy enough to fall back to Earth as rain.';
+
+    expect(
+      cutThinkingOffAnswer(`${answer}${THINK_CLOSE_TAG}${restart}`)
+    ).toEqual({ text: answer, answerEnded: true });
+  });
+
+  it('streams the first answer and holds the second back until the generation ends', () => {
+    const { answer, restart } = splitAtStrayClose(shortSecondAnswers[0].raw);
+    const filter = createThinkingOffFilter();
+
+    const shown = pushAll(filter, [
+      ...wordChunks(answer),
+      THINK_CLOSE_TAG,
+      ...wordChunks(restart),
+    ]).join('');
+
+    expect(shown).toBe(answer);
+    expect(filter.finish()).toBe('');
+    expect(filter.answerEnded()).toBe(true);
+  });
+});
+
+describe('reasoning before a stray close tag, with thinking off', () => {
+  const [{ raw: reasoningThenAnswer }] = reasoningBeforeStrayClose;
+  const { answer: reasoning, restart: answer } =
+    splitAtStrayClose(reasoningThenAnswer);
+
+  it('keeps only the answer that follows it (LFM 3 reasoning captured with thinking on)', () => {
+    expect(cutThinkingOffAnswer(reasoningThenAnswer)).toEqual({
+      text: answer,
+      answerEnded: false,
+    });
+  });
+
+  it('lets the answer after it finish generating', () => {
+    const filter = createThinkingOffFilter();
+
+    const shown = pushAll(filter, [
+      ...wordChunks(reasoning),
+      THINK_CLOSE_TAG,
+      ...wordChunks(answer),
+    ]).join('');
+
+    expect(shown + filter.finish()).toBe(`${reasoning}${answer}`);
+    expect(filter.answerEnded()).toBe(false);
+  });
+});
+
+describe('a stray close tag between two sentences of one answer, with thinking off', () => {
+  const tagBefore = (text: string, sentence: string): string => {
+    const at = text.indexOf(sentence);
+    return `${text.slice(0, at)}${THINK_CLOSE_TAG}${text.slice(at)}`;
+  };
+
+  it('keeps a comparison whole when the tag falls before its second half', () => {
+    const comparison =
+      'Cats and dogs are both popular pets, but they differ in temperament and care needs. Cats are typically more independent, require less exercise, and are lower maintenance—ideal for busy individuals who want a quieter companion. They’re also less likely to need walks daily and are often better for first-time pet owners. Dogs, on the other hand, need daily exercise, regular walks, and more attention, making them better for active households. However, they tend to be more energetic, may bark, and require more training and space. Cats are generally quieter and don’t need as much attention, while dogs often enjoy interactive play. In short, cats are lower-energy and easier to house alone, whereas dogs thrive on social interaction and outdoor activity.';
+
+    expect(
+      cutThinkingOffAnswer(tagBefore(comparison, 'Dogs, on the other hand'))
+    ).toEqual({ text: comparison, answerEnded: false });
+  });
+
+  it('keeps a long list whole when the tag falls between two items (synthetic)', () => {
+    const list = [
+      '1. Go to bed and get up at the same time every day, even at weekends.',
+      '2. Keep your bedroom dark, quiet and cool while you sleep.',
+      '3. Put your phone away an hour before bed.',
+      '4. Avoid coffee and tea in the afternoon and evening.',
+      '5. Get daylight in the morning to help your body clock.',
+      '6. Exercise during the day, but not in the hour before bed.',
+      '7. Avoid heavy meals and alcohol in the evening.',
+      '8. Use your bed only for sleep.',
+      '9. Keep naps short and early in the day.',
+      '10. Wind down before bed with a book or a warm bath.',
+      '11. If you cannot sleep, get up and go back to bed when you feel sleepy.',
+      '12. Keep the same bedtime routine every night so your body knows it is time to sleep.',
+    ].join('\n');
+
+    expect(cutThinkingOffAnswer(tagBefore(list, '7. Avoid heavy'))).toEqual({
+      text: list,
+      answerEnded: false,
+    });
+  });
+
+  it('keeps a one-sentence follow-up whole when the tag ends it', () => {
+    const followUp =
+      'Cats are typically independent, low-energy, and low-maintenance companions, while dogs require daily exercise, social interaction, and more hands-on care.';
+
+    expect(cutThinkingOffAnswer(`${followUp}${THINK_CLOSE_TAG}`)).toEqual({
+      text: followUp,
+      answerEnded: false,
+    });
   });
 });
 

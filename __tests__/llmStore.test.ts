@@ -947,7 +947,7 @@ describe('sendChatMessage', () => {
       expect(storedAnswer()).toBe(answer);
     });
 
-    it('keeps both parts, like any stray tag, when the text before it was reasoning', async () => {
+    it('lets the answer after reasoning finish, then keeps only the answer', async () => {
       let seenWhileStreaming: string | undefined;
       mockInstance.generate.mockImplementationOnce(async () => {
         capturedTokenCallback!(reasoning);
@@ -962,8 +962,8 @@ describe('sendChatMessage', () => {
 
       expect(seenWhileStreaming).toBe(reasoning);
       expect(mockInstance.interrupt).not.toHaveBeenCalled();
-      expect(shownAnswer()).toBe(`${reasoning}${answer}`);
-      expect(storedAnswer()).toBe(`${reasoning}${answer}`);
+      expect(shownAnswer()).toBe(answer);
+      expect(storedAnswer()).toBe(answer);
     });
 
     it('streams the next turn in full after a turn that ended at the tag', async () => {
