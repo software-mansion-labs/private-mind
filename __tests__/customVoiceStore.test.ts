@@ -7,10 +7,8 @@ import { existingFiles, writtenFiles } from '../__mocks__/expo-file-system';
 import { useCustomVoiceStore } from '../store/customVoiceStore';
 import {
   VOICE_NOT_UNDERSTOOD_MESSAGE,
-  VOICE_READING_INCOMPLETE_MESSAGE,
-  VOICE_READING_MISMATCH_MESSAGE,
+  VOICE_SAMPLE_TOO_SHORT_MESSAGE,
 } from '../constants/copy/custom-voice';
-import { CUSTOM_VOICE_SENTENCES } from '../constants/read-aloud';
 import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
@@ -366,17 +364,17 @@ const fakeTranscriber = (...texts: string[]) => {
 const audioOf = (whisper: ReturnType<typeof fakeTranscriber>, call: number) =>
   (whisper.transcribe.mock.calls[call] as unknown as [Float32Array])[0];
 
-const SENTENCE = CUSTOM_VOICE_SENTENCES.en;
+const SPOKEN = 'I went to the market this morning and bought some apples.';
 
-describe('checking a reading of the sentence', () => {
+describe('transcribing a voice sample', () => {
   const CLIP_SECONDS = 4;
   const clip = new Float32Array(CLIP_SECONDS * 24_000).fill(0.1);
 
-  it('transcribes the clip at 16 kHz in its language and releases Whisper right after', async () => {
-    const whisper = fakeTranscriber(` ${SENTENCE} `);
+  it('transcribes the clip at 16 kHz in its language, returns what was said and releases Whisper right after', async () => {
+    const whisper = fakeTranscriber(` ${SPOKEN} `);
     mockWhisper.mockResolvedValue(whisper);
 
-    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(true);
+    expect(await store().transcribeSample(clip, 'en')).toBe(SPOKEN);
 
     expect(localReadAloudModel).toHaveBeenCalledWith(
       expect.any(String),
@@ -394,66 +392,29 @@ describe('checking a reading of the sentence', () => {
     expect(isCreatingVoice()).toBe(false);
   });
 
-  it('accepts a reading with one word Whisper heard wrong', async () => {
-    mockWhisper.mockResolvedValue(
-      fakeTranscriber(SENTENCE.replace('a cup', 'a mug'))
-    );
-    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(true);
+  it('takes any words the user chose, in any language', async () => {
+    const heard = 'Dzisiaj rano poszedłem na targ i kupiłem jabłka.';
+    mockWhisper.mockResolvedValue(fakeTranscriber(heard));
+    expect(await store().transcribeSample(clip, 'pl')).toBe(heard);
   });
 
-  it('judges a reading with the tolerance of its own language', async () => {
-    mockWhisper.mockResolvedValue(
-      fakeTranscriber(
-        'Każdego ranta otwieram w okno i słucham tato, potem robię sobie gorąco kawę.'
-      )
+  it('accepts exactly the minimum number of words', async () => {
+    mockWhisper.mockResolvedValue(fakeTranscriber('One two three four five.'));
+    expect(await store().transcribeSample(clip, 'en')).toBe(
+      'One two three four five.'
     );
-    expect(
-      await store().checkReading(clip, 'pl', CUSTOM_VOICE_SENTENCES.pl)
-    ).toBe(true);
-    expect(Toast.show).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['skipped a clause', SENTENCE.replace(' and listen to the birds', '')],
-    ['said something before it', `Okay, here goes. ${SENTENCE}`],
-    ['said something after it', `${SENTENCE} Done.`],
-    [
-      'was a different sentence',
-      'Last summer we rented a boat and sailed along the quiet coast.',
-    ],
-  ])('rejects a reading that %s', async (_, heard) => {
-    const whisper = fakeTranscriber(heard);
+  it('asks for more when the sample is too short', async () => {
+    const whisper = fakeTranscriber('Hello there, how are');
     mockWhisper.mockResolvedValue(whisper);
 
-    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(false);
+    expect(await store().transcribeSample(clip, 'en')).toBeNull();
 
     expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({ text1: VOICE_READING_MISMATCH_MESSAGE })
+      expect.objectContaining({ text1: VOICE_SAMPLE_TOO_SHORT_MESSAGE })
     );
     expect(whisper.dispose).toHaveBeenCalledTimes(1);
-  });
-
-  it('says the recording ended too soon when the last words are missing', async () => {
-    const words = SENTENCE.split(' ');
-    mockWhisper.mockResolvedValue(
-      fakeTranscriber(words.slice(0, -3).join(' '))
-    );
-
-    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(false);
-
-    expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({ text1: VOICE_READING_INCOMPLETE_MESSAGE })
-    );
-  });
-
-  it('accepts a whole reading however long the recording runs', async () => {
-    const slowClip = new Float32Array(10 * 24_000).fill(0.1);
-    mockWhisper.mockResolvedValue(fakeTranscriber('Good morning to you.'));
-
-    expect(
-      await store().checkReading(slowClip, 'en', 'Good morning to you.')
-    ).toBe(true);
-    expect(Toast.show).not.toHaveBeenCalled();
   });
 
   it('shows the checking phase while Whisper listens', async () => {
@@ -467,12 +428,12 @@ describe('checking a reading of the sentence', () => {
     );
     mockWhisper.mockResolvedValue(whisper);
 
-    const checking = store().checkReading(clip, 'en', SENTENCE);
+    const checking = store().transcribeSample(clip, 'en');
     await flush();
     await flush();
     expect(store().phase).toBe('transcribing');
-    finish(SENTENCE);
-    expect(await checking).toBe(true);
+    finish(SPOKEN);
+    expect(await checking).toBe(SPOKEN);
   });
 
   it.each([
@@ -483,7 +444,7 @@ describe('checking a reading of the sentence', () => {
     const whisper = fakeTranscriber(text);
     mockWhisper.mockResolvedValue(whisper);
 
-    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(false);
+    expect(await store().transcribeSample(clip, 'en')).toBeNull();
 
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({ text1: VOICE_NOT_UNDERSTOOD_MESSAGE })
@@ -497,7 +458,7 @@ describe('checking a reading of the sentence', () => {
     mockWhisper.mockResolvedValue(whisper);
     jest.spyOn(console, 'warn').mockImplementation(() => {});
 
-    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(false);
+    expect(await store().transcribeSample(clip, 'en')).toBeNull();
 
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({ text1: VOICE_NOT_UNDERSTOOD_MESSAGE })
@@ -517,12 +478,12 @@ describe('checking a reading of the sentence', () => {
     whisper.transcribeStop.mockImplementation(() => finish('Every'));
     mockWhisper.mockResolvedValue(whisper);
 
-    const checking = store().checkReading(clip, 'en', SENTENCE);
+    const checking = store().transcribeSample(clip, 'en');
     await flush();
     await flush();
     await store().cancel();
 
-    expect(await checking).toBe(false);
+    expect(await checking).toBeNull();
     expect(whisper.transcribeStop).toHaveBeenCalledTimes(1);
     expect(whisper.dispose).toHaveBeenCalledTimes(1);
     expect(Toast.show).not.toHaveBeenCalled();
@@ -530,7 +491,7 @@ describe('checking a reading of the sentence', () => {
 
   it('refuses while a chat model is generating', async () => {
     useLLMStore.setState({ isGenerating: true });
-    expect(await store().checkReading(clip, 'en', SENTENCE)).toBe(false);
+    expect(await store().transcribeSample(clip, 'en')).toBeNull();
     expect(mockWhisper).not.toHaveBeenCalled();
   });
 });

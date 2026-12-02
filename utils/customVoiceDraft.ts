@@ -13,7 +13,7 @@ export interface Clip {
   samples: Float32Array;
   origin: ClipOrigin;
   label: string;
-  checked: boolean;
+  transcript: string | null;
 }
 
 const SECONDS_PER_MINUTE = 60;

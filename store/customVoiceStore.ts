@@ -39,10 +39,11 @@ import {
 } from '../utils/storageSpace';
 import { setCreatingVoice } from '../utils/voiceCreationLock';
 import { resampleLinear } from '../utils/voiceClip';
-import { heardReading, readingVerdict } from '../utils/voiceTranscript';
+import { comparableWords, heardReading } from '../utils/voiceTranscript';
 import { localVoiceTranscriberModel } from '../utils/voiceTranscriberFiles';
 import {
   CUSTOM_VOICE_KEY_PREFIX,
+  CUSTOM_VOICE_MIN_TRANSCRIPT_WORDS,
   READ_ALOUD_PROGRESS_INTERVAL_MS,
   VOICE_SAMPLE_RATE,
 } from '../constants/read-aloud';
@@ -52,8 +53,7 @@ import {
   CUSTOM_VOICE_FILES_LABEL,
   VOICE_CREATION_FAILED_MESSAGE,
   VOICE_NOT_UNDERSTOOD_MESSAGE,
-  VOICE_READING_INCOMPLETE_MESSAGE,
-  VOICE_READING_MISMATCH_MESSAGE,
+  VOICE_SAMPLE_TOO_SHORT_MESSAGE,
 } from '../constants/copy/custom-voice';
 
 export type VoiceCreationPhase =
@@ -71,11 +71,10 @@ export interface CustomVoiceStore {
   phase: VoiceCreationPhase;
   downloadProgress: number;
   refresh: () => Promise<void>;
-  checkReading: (
+  transcribeSample: (
     clip: Float32Array,
-    language: WhisperLanguage,
-    sentence: string
-  ) => Promise<boolean>;
+    language: WhisperLanguage
+  ) => Promise<string | null>;
   create: (request: VoiceRequest) => Promise<CustomVoiceInfo | null>;
   cancel: () => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -256,22 +255,18 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       }
     },
 
-    checkReading: async (clip, language, sentence) => {
-      const accepted = await exclusively('transcribing', async (attempt) => {
+    transcribeSample: async (clip, language) => {
+      const transcript = await exclusively('transcribing', async (attempt) => {
         const raw = await listen(attempt, clip, language);
         if (raw === null || attempt.cancelled) return null;
         const heard = heardReading(raw);
         if (heard === null) return rejectWith(VOICE_NOT_UNDERSTOOD_MESSAGE);
-        const verdict = readingVerdict(sentence, heard, language);
-        if (verdict === 'stops-early') {
-          return rejectWith(VOICE_READING_INCOMPLETE_MESSAGE);
+        if (comparableWords(heard).length < CUSTOM_VOICE_MIN_TRANSCRIPT_WORDS) {
+          return rejectWith(VOICE_SAMPLE_TOO_SHORT_MESSAGE);
         }
-        if (verdict === 'differs') {
-          return rejectWith(VOICE_READING_MISMATCH_MESSAGE);
-        }
-        return true;
+        return heard.trim();
       });
-      return accepted === true;
+      return transcript ?? null;
     },
 
     create: (request) =>

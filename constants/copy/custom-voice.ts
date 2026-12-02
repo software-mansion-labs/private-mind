@@ -18,7 +18,9 @@ export const CUSTOM_VOICE_RECORDING_LABEL = 'Recording';
 
 export const CUSTOM_VOICE_TAP_TO_RECORD = 'Tap to record';
 export const CUSTOM_VOICE_RECORD_HINT =
-  'Read the sentence aloud, in a quiet place.';
+  'Talk in your own words for a few seconds, in a quiet place.';
+export const CUSTOM_VOICE_PROMPT_INTRO =
+  'Talk for a few seconds in your own words. Not sure what to say? Try:';
 export const CUSTOM_VOICE_STOP_HINT = 'Tap to stop when you finish.';
 export const CUSTOM_VOICE_RECORD_LABEL = 'Record';
 export const CUSTOM_VOICE_STOP_RECORDING_LABEL = 'Stop recording';
@@ -63,10 +65,8 @@ export const VOICE_CREATION_FAILED_MESSAGE =
   'Could not create the voice. Try again.';
 export const VOICE_NOT_UNDERSTOOD_MESSAGE =
   'Could not understand the recording. Try again in a quiet place.';
-export const VOICE_READING_MISMATCH_MESSAGE =
-  "That didn't match the sentence. Read it exactly as written and try again.";
-export const VOICE_READING_INCOMPLETE_MESSAGE =
-  'The recording ends before the last words. Read the whole sentence and try again.';
+export const VOICE_SAMPLE_TOO_SHORT_MESSAGE =
+  'Say a little more: a few sentences in your own words.';
 
 export const MICROPHONE_DENIED_MESSAGE =
   'Allow microphone access to record your voice.';

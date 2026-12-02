@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SettingsRow } from '../SettingsRow';
+import SettingsRowGroup from '../SettingsRowGroup';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { clockLabel } from '../../../utils/customVoiceDraft';
 import { Theme } from '../../../styles/colors';
@@ -11,6 +12,7 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 import { MAX_VOICE_CLIP_SECONDS } from '../../../constants/read-aloud';
 import {
   CUSTOM_VOICE_CHOOSE_FILE_LABEL,
+  CUSTOM_VOICE_PROMPT_INTRO,
   CUSTOM_VOICE_RECORD_HINT,
   CUSTOM_VOICE_RECORD_LABEL,
   CUSTOM_VOICE_STOP_HINT,
@@ -28,7 +30,7 @@ const STOP_GLYPH_SIZE = 18;
 const ROW_ICON_SIZE = 20;
 
 interface Props {
-  sentence: string;
+  prompt: string;
   recording: boolean;
   recordedSeconds: number;
   busy: boolean;
@@ -37,7 +39,7 @@ interface Props {
 }
 
 export const CustomVoiceRecorder = ({
-  sentence,
+  prompt,
   recording,
   recordedSeconds,
   busy,
@@ -63,14 +65,20 @@ export const CustomVoiceRecorder = ({
     : undefined;
 
   return (
-    <>
+    <SettingsRowGroup separatorInset={0}>
       <View style={styles.card}>
+        <Text
+          style={styles.intro}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {CUSTOM_VOICE_PROMPT_INTRO}
+        </Text>
         <View style={styles.quote}>
           <Text
-            style={styles.sentence}
+            style={styles.prompt}
             maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           >
-            {sentence}
+            {prompt}
           </Text>
         </View>
         <View style={styles.recorder}>
@@ -130,7 +138,7 @@ export const CustomVoiceRecorder = ({
         onPress={onChooseFile}
         disabled={busy}
       />
-    </>
+    </SettingsRowGroup>
   );
 };
 
@@ -139,15 +147,19 @@ const createStyles = (theme: Theme) =>
     card: {
       padding: space.four,
       gap: space.four,
-      borderRadius: radius.eighteen,
-      backgroundColor: theme.bg.softTertiary,
+    },
+    intro: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.md,
+      lineHeight: lineHeights.md,
+      color: theme.text.defaultTertiary,
     },
     quote: {
       paddingLeft: space.three,
       borderLeftWidth: stroke.strong,
       borderLeftColor: theme.text.accent,
     },
-    sentence: {
+    prompt: {
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.md,
       lineHeight: lineHeights.md,

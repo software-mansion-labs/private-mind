@@ -104,14 +104,16 @@ export const VOICE_RECORDING_BUFFER_SAMPLES = 2_400;
 export const VOICE_CODEC_ENCODER_BYTES = 90_000_000;
 export const VOICE_FILE_TYPES = ['audio/*'];
 
-export const CUSTOM_VOICE_SENTENCES: Record<ReverbLanguage, string> = {
-  de: 'Jeden Morgen öffne ich das Fenster und höre den Vögeln zu. Dann koche ich mir Kaffee.',
-  en: 'Every morning I open the window and listen to the birds. Then I make a cup of coffee.',
-  es: 'Cada mañana abro la ventana y escucho a los pájaros. Después preparo un café con leche.',
-  fr: "Chaque matin, j'ouvre la fenêtre et j'écoute les oiseaux. Ensuite, je prépare un café chaud.",
-  it: 'Ogni mattina apro la finestra e ascolto gli uccelli. Poi preparo un caffè caldo.',
-  pl: 'Każdego ranka otwieram okno i słucham ptaków. Potem robię sobie gorącą kawę.',
-  pt: 'Todas as manhãs abro a janela e ouço os pássaros. Depois preparo um café quente.',
+export const CUSTOM_VOICE_MIN_TRANSCRIPT_WORDS = 5;
+
+export const CUSTOM_VOICE_PROMPTS: Record<ReverbLanguage, string> = {
+  de: 'Wie wird das Wetter morgen? Brauche ich einen Regenschirm oder bleibt es sonnig?',
+  en: 'What will the weather be like tomorrow? Do I need an umbrella or will it be sunny?',
+  es: '¿Qué tiempo hará mañana? ¿Necesito un paraguas o va a hacer sol?',
+  fr: 'Quel temps fera-t-il demain ? Dois-je prendre un parapluie ou fera-t-il beau ?',
+  it: 'Che tempo farà domani? Mi serve un ombrello o ci sarà il sole?',
+  pl: 'Jaka będzie jutro pogoda? Czy potrzebuję parasola, czy będzie słonecznie?',
+  pt: 'Como vai estar o tempo amanhã? Preciso de um guarda-chuva ou vai fazer sol?',
 };
 
 export const VOICE_TRANSCRIPTION_LANGUAGES: Partial<
@@ -125,14 +127,6 @@ export const VOICE_TRANSCRIPTION_LANGUAGES: Partial<
   pl: 'pl',
   pt: 'pt',
 };
-export const TRANSCRIPT_MAX_WORD_ERROR_RATE = 0.1;
-export const TRANSCRIPT_MAX_WORD_ERROR_RATE_BY_LANGUAGE: Partial<
-  Record<WhisperLanguage, number>
-> = {
-  pl: 0.25,
-};
-export const TRANSCRIPT_MAX_MISSING_OR_EXTRA_WORDS = 0;
-export const TRANSCRIPT_WORD_SLIP_SHARE = 0.4;
 export const VOICE_CLIP_CUT_GAP_SECONDS = 0.25;
 export const VOICE_CLIP_FRAME_SECONDS = 0.02;
 export const VOICE_CLIP_PADDING_SECONDS = 0.15;

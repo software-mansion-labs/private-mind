@@ -21,7 +21,7 @@ import {
 } from '../utils/readAloudVoices';
 import { progressTextOf, type Clip } from '../utils/customVoiceDraft';
 import {
-  CUSTOM_VOICE_SENTENCES,
+  CUSTOM_VOICE_PROMPTS,
   VOICE_FILE_TYPES,
 } from '../constants/read-aloud';
 
@@ -41,7 +41,9 @@ export const useCustomVoiceDraft = () => {
     (state) => state.downloadProgress
   );
   const createVoice = useCustomVoiceStore((state) => state.create);
-  const checkReading = useCustomVoiceStore((state) => state.checkReading);
+  const transcribeSample = useCustomVoiceStore(
+    (state) => state.transcribeSample
+  );
   const cancelCreation = useCustomVoiceStore((state) => state.cancel);
   const setReadAloudVoice = useSettingsStore(
     (state) => state.setReadAloudVoice
@@ -60,12 +62,12 @@ export const useCustomVoiceDraft = () => {
     };
   }, [cancelCreation]);
 
-  const settle = useCallback((sample: Clip, accepted: boolean) => {
+  const settle = useCallback((sample: Clip, transcript: string | null) => {
     if (!mounted.current) return;
     setClip((current) => {
       if (current?.samples !== sample.samples) return current;
-      if (!accepted) return null;
-      return { ...sample, checked: true };
+      if (!transcript) return null;
+      return { ...sample, transcript };
     });
   }, []);
 
@@ -73,17 +75,12 @@ export const useCustomVoiceDraft = () => {
     async (sample: Clip, sampleLanguage: ReverbLanguage) => {
       const whisperLanguage = whisperLanguageFor(sampleLanguage);
       if (!whisperLanguage) {
-        settle(sample, true);
+        settle(sample, CUSTOM_VOICE_PROMPTS[sampleLanguage]);
         return;
       }
-      const accepted = await checkReading(
-        sample.samples,
-        whisperLanguage,
-        CUSTOM_VOICE_SENTENCES[sampleLanguage]
-      );
-      settle(sample, accepted);
+      settle(sample, await transcribeSample(sample.samples, whisperLanguage));
     },
-    [checkReading, settle]
+    [transcribeSample, settle]
   );
 
   const handleRecordedClip = useCallback(
@@ -92,7 +89,7 @@ export const useCustomVoiceDraft = () => {
         samples,
         origin: 'recording',
         label: CUSTOM_VOICE_RECORDING_LABEL,
-        checked: false,
+        transcript: null,
       };
       setClip(sample);
       listenTo(sample, language);
@@ -126,9 +123,9 @@ export const useCustomVoiceDraft = () => {
       setLanguage(next);
       if (clip?.origin === 'recording') setClip(null);
       if (clip?.origin === 'file') {
-        const unchecked = { ...clip, checked: false };
-        setClip(unchecked);
-        listenTo(unchecked, next);
+        const pending = { ...clip, transcript: null };
+        setClip(pending);
+        listenTo(pending, next);
       }
     },
     [abortRecording, clip, language, listenTo]
@@ -147,7 +144,7 @@ export const useCustomVoiceDraft = () => {
         samples: await decodePickedVoiceFile(asset.uri),
         origin: 'file',
         label: asset.name,
-        checked: false,
+        transcript: null,
       };
       setClip(sample);
       listenTo(sample, language);
@@ -167,16 +164,16 @@ export const useCustomVoiceDraft = () => {
 
   const removeSample = useCallback(() => setClip(null), []);
 
-  const transcript = CUSTOM_VOICE_SENTENCES[language];
+  const prompt = CUSTOM_VOICE_PROMPTS[language];
   const trimmedName = name.trim();
-  const canCreate = !busy && !!clip?.checked && !!trimmedName && consent;
+  const canCreate = !busy && !!clip?.transcript && !!trimmedName && consent;
 
   const createCustomVoice = useCallback(async () => {
-    if (!clip) return;
+    if (!clip?.transcript) return;
     const info = await createVoice({
       name: trimmedName,
       language,
-      transcript,
+      transcript: clip.transcript,
       clip: clip.samples,
     });
     if (!info) return;
@@ -187,15 +184,7 @@ export const useCustomVoiceDraft = () => {
       text1: customVoiceReadyToast(info.name),
     });
     if (mounted.current) router.back();
-  }, [
-    clip,
-    createVoice,
-    language,
-    router,
-    setReadAloudVoice,
-    transcript,
-    trimmedName,
-  ]);
+  }, [clip, createVoice, language, router, setReadAloudVoice, trimmedName]);
 
   return {
     language,
@@ -219,6 +208,6 @@ export const useCustomVoiceDraft = () => {
     canCreate,
     progressText: progressTextOf(phase, downloadProgress),
     languageLabel: readAloudLanguageLabel(language),
-    sentence: transcript,
+    prompt,
   };
 };

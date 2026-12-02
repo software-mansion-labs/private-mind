@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
@@ -7,19 +7,20 @@ import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
 import PrimaryButton from '../../../components/PrimaryButton';
-import TextFieldInput from '../../../components/TextFieldInput';
+import SectionHeader from '../../../components/model-hub/SectionHeader';
 import { CustomKeyboardAvoidingView } from '../../../components/CustomKeyboardAvoidingView';
 import ReadAloudLanguageSheet from '../../../components/bottomSheets/ReadAloudLanguageSheet';
 import { SettingsRow } from '../../../components/settings/SettingsRow';
-import { SettingsSection } from '../../../components/settings/SettingsSection';
+import SettingsRowGroup from '../../../components/settings/SettingsRowGroup';
 import { SettingsToggleRow } from '../../../components/settings/SettingsToggleRow';
 import { CustomVoiceProgress } from '../../../components/settings/custom-voice/CustomVoiceProgress';
 import { CustomVoiceRecorder } from '../../../components/settings/custom-voice/CustomVoiceRecorder';
 import { CustomVoiceSample } from '../../../components/settings/custom-voice/CustomVoiceSample';
 import { useCustomVoiceDraft } from '../../../hooks/useCustomVoiceDraft';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
-import { Theme } from '../../../styles/colors';
-import { radius, space } from '../../../constants/design-system';
+import { TEXT_SELECTION, Theme } from '../../../styles/colors';
+import { fontFamily, fontSizes, lineHeights } from '../../../styles/fontStyles';
+import { radius, space, stroke } from '../../../constants/design-system';
 import { CUSTOM_VOICE_NAME_MAX_LENGTH } from '../../../constants/read-aloud';
 import {
   CUSTOM_VOICE_CONSENT_LABEL,
@@ -35,16 +36,19 @@ import { readAloudLanguageAccessibilityLabel } from '../../../constants/copy/rea
 export default function ReadAloudCustomVoiceScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight(true);
-  const { styles } = useThemedStyles(createStyles, headerHeight);
+  const { styles, theme } = useThemedStyles(createStyles, headerHeight);
+  const [nameFocused, setNameFocused] = useState(false);
   const draft = useCustomVoiceDraft();
 
   const handleBack = () => router.back();
+  const handleNameFocus = () => setNameFocused(true);
+  const handleNameBlur = () => setNameFocused(false);
 
   const renderSample = () => {
     if (!draft.clip) {
       return (
         <CustomVoiceRecorder
-          sentence={draft.sentence}
+          prompt={draft.prompt}
           recording={draft.recording}
           recordedSeconds={draft.recordedSeconds}
           busy={draft.busy}
@@ -75,34 +79,52 @@ export default function ReadAloudCustomVoiceScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <SettingsSection title={CUSTOM_VOICE_NAME_SECTION}>
-              <TextFieldInput
-                value={draft.name}
-                onChangeText={draft.setName}
-                placeholder={CUSTOM_VOICE_NAME_LABEL}
-                borderRadius={radius.eighteen}
-                accessibilityLabel={CUSTOM_VOICE_NAME_LABEL}
-                maxLength={CUSTOM_VOICE_NAME_MAX_LENGTH}
-                editable={!draft.creating}
+            <View style={styles.section}>
+              <SectionHeader title={CUSTOM_VOICE_NAME_SECTION} />
+              <View
+                style={[
+                  styles.inputCard,
+                  nameFocused && styles.inputCardFocused,
+                ]}
+              >
+                <TextInput
+                  {...TEXT_SELECTION}
+                  value={draft.name}
+                  onChangeText={draft.setName}
+                  placeholder={CUSTOM_VOICE_NAME_LABEL}
+                  placeholderTextColor={theme.text.defaultTertiary}
+                  accessibilityLabel={CUSTOM_VOICE_NAME_LABEL}
+                  maxLength={CUSTOM_VOICE_NAME_MAX_LENGTH}
+                  editable={!draft.creating}
+                  onFocus={handleNameFocus}
+                  onBlur={handleNameBlur}
+                  style={styles.input}
+                />
+              </View>
+            </View>
+            <SettingsRowGroup separatorInset={0}>
+              <SettingsRow
+                label={CUSTOM_VOICE_LANGUAGE_LABEL}
+                value={draft.languageLabel}
+                showChevron
+                accessibilityLabel={readAloudLanguageAccessibilityLabel(
+                  draft.languageLabel
+                )}
+                onPress={draft.openLanguageSheet}
+                disabled={draft.creating}
               />
-            </SettingsSection>
-            <SettingsRow
-              label={CUSTOM_VOICE_LANGUAGE_LABEL}
-              detail={draft.languageLabel}
-              accessibilityLabel={readAloudLanguageAccessibilityLabel(
-                draft.languageLabel
-              )}
-              onPress={draft.openLanguageSheet}
-              disabled={draft.creating}
-            />
-            <SettingsSection title={CUSTOM_VOICE_SAMPLE_SECTION}>
+            </SettingsRowGroup>
+            <View style={styles.section}>
+              <SectionHeader title={CUSTOM_VOICE_SAMPLE_SECTION} />
               {renderSample()}
-            </SettingsSection>
-            <SettingsToggleRow
-              label={CUSTOM_VOICE_CONSENT_LABEL}
-              value={draft.consent}
-              onValueChange={draft.setConsent}
-            />
+            </View>
+            <SettingsRowGroup separatorInset={0}>
+              <SettingsToggleRow
+                label={CUSTOM_VOICE_CONSENT_LABEL}
+                value={draft.consent}
+                onValueChange={draft.setConsent}
+              />
+            </SettingsRowGroup>
             {draft.creating ? (
               <CustomVoiceProgress
                 text={draft.progressText}
@@ -150,5 +172,26 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       gap: space.six,
       paddingTop: headerHeight + space.six,
       paddingBottom: space.six,
+    },
+    section: {
+      gap: space.two,
+    },
+    inputCard: {
+      borderRadius: radius.twenty,
+      borderWidth: stroke.soft,
+      borderColor: theme.border.group,
+      backgroundColor: theme.bg.group,
+      paddingHorizontal: space.four,
+      paddingVertical: space.three,
+    },
+    inputCardFocused: {
+      borderColor: theme.text.accent,
+    },
+    input: {
+      padding: 0,
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.md,
+      lineHeight: lineHeights.md,
+      color: theme.text.primary,
     },
   });
