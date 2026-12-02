@@ -68,6 +68,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
 
     const claim = useSTTStore.getState().claimAudioSession();
     sessionClaim.current = claim;
+    let streamingModule: SpeechToTextModule | null = null;
     try {
       isStartCanceled.current = false;
       changeStatus('loading');
@@ -85,10 +86,9 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
         return null;
       }
 
+      streamingModule = useSTTStore.getState().module!;
+      const transcript = openTranscript(streamingModule);
       changeStatus('listening');
-      const streamGenerator = useSTTStore
-        .getState()
-        .module!.stream({ language: 'en' });
       throwIfRecorderFailed(
         recorder.current!.onAudioReady(
           {
@@ -100,9 +100,11 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
         )
       );
       throwIfRecorderFailed(await recorder.current!.start());
+      if (!isStillListening(statusRef)) recorder.current!.stop();
 
-      return followToTheEnd(streamGenerator, () => changeStatus('idle'));
+      return followToTheEnd(transcript, () => changeStatus('idle'));
     } catch (error) {
+      closeAbandonedStream(streamingModule);
       releaseAudioSession(claim);
       changeStatus('idle');
       throw error;
@@ -156,6 +158,10 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
   };
 }
 
+function isStillListening(status: { current: Status }) {
+  return status.current === 'listening';
+}
+
 function throwIfRecorderFailed(
   result: { status: 'success' } | { status: 'error'; message: string } | void
 ) {
@@ -184,8 +190,22 @@ async function closeOpenStream() {
   await streamEnd;
 }
 
+interface OpenTranscript<T> {
+  source: AsyncGenerator<T, void, unknown>;
+  firstUpdate: Promise<IteratorResult<T, void>>;
+}
+
+const reportedOnceRead = () => undefined;
+
+function openTranscript(module: SpeechToTextModule) {
+  const source = module.stream({ language: 'en' });
+  const firstUpdate = source.next();
+  firstUpdate.catch(reportedOnceRead);
+  return { source, firstUpdate };
+}
+
 async function* followToTheEnd<T>(
-  source: AsyncGenerator<T, void, unknown>,
+  { source, firstUpdate }: OpenTranscript<T>,
   onEnd: () => void
 ) {
   let settle!: () => void;
@@ -201,7 +221,7 @@ async function* followToTheEnd<T>(
 
   let leftByConsumer = false;
   try {
-    let next = await readFirstOrDiscardModule(source);
+    let next = await readFirstOrDiscardModule(firstUpdate);
     while (!next.done) {
       leftByConsumer = true;
       yield next.value;
@@ -217,10 +237,10 @@ async function* followToTheEnd<T>(
 }
 
 async function readFirstOrDiscardModule<T>(
-  source: AsyncGenerator<T, void, unknown>
+  firstUpdate: Promise<IteratorResult<T, void>>
 ) {
   try {
-    return await source.next();
+    return await firstUpdate;
   } catch (error) {
     useSTTStore.getState().discardModule();
     throw error;
