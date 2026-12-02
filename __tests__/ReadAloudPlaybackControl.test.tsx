@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AccessibilityInfo,
+  ActivityIndicator,
   Dimensions,
   Platform,
   StyleSheet,
@@ -200,6 +201,23 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.queryByTestId('read-aloud-control-sweep')).toBeNull();
   });
 
+  it('sizes the clock by its widest digits so the pill keeps its width while seconds tick', () => {
+    playAt(0.4);
+    setStore({ messageId: 5, phase: 'speaking', totalSeconds: 48 });
+    renderControl();
+    expect(status().props.children).toBe('0:19');
+    expect(
+      screen.getByText('0:00', { includeHiddenElements: true })
+    ).toBeTruthy();
+  });
+
+  it('shows the generating animation instead of a spinner while preparing', () => {
+    setStore({ messageId: 5, phase: 'preparing' });
+    renderControl();
+    expect(screen.getByTestId('read-aloud-control-preparing')).toBeTruthy();
+    expect(screen.UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+
   it('formats minutes and seconds past the first minute', () => {
     playAt(0.5);
     setStore({ messageId: 5, phase: 'speaking', totalSeconds: 130 });
@@ -386,10 +404,11 @@ describe('ReadAloudPlaybackControl', () => {
     renderControl();
     expect(status().props.numberOfLines).toBe(1);
     expect(status().props.maxFontSizeMultiplier).toBe(1.5);
-    expect(StyleSheet.flatten(status().props.style)).toMatchObject({
-      flexShrink: 1,
-      minWidth: 0,
-    });
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('read-aloud-control-status-slot').props.style
+      )
+    ).toMatchObject({ flexShrink: 1, minWidth: 0, overflow: 'hidden' });
     expect(
       StyleSheet.flatten(
         screen.getByTestId('read-aloud-control-toggle').props.style
