@@ -101,7 +101,7 @@ export default function ReadAloudCustomVoiceScreen() {
                   placeholderTextColor={theme.text.defaultTertiary}
                   accessibilityLabel={CUSTOM_VOICE_NAME_LABEL}
                   maxLength={CUSTOM_VOICE_NAME_MAX_LENGTH}
-                  editable={!draft.creating}
+                  editable={draft.nameEditable}
                   onFocus={handleNameFocus}
                   onBlur={handleNameBlur}
                   style={styles.input}
