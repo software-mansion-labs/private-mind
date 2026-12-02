@@ -16,7 +16,9 @@ import InfoCircleIcon from '../../../assets/icons/info-circle.svg';
 import BenchmarkIcon from '../../../assets/icons/benchmark.svg';
 import DownloadIcon from '../../../assets/icons/download.svg';
 import TrashIcon from '../../../assets/icons/trash.svg';
+import BookIcon from '../../../assets/icons/book-open.svg';
 import StarIcon from '../../../assets/icons/star.svg';
+import ShareIcon from '../../../assets/icons/upload.svg';
 import ChatIcon from '../../../assets/icons/chat.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
@@ -28,10 +30,13 @@ import { useLLMStore } from '../../../store/llmStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import { Feedback } from '../../../utils/Feedback';
 import { rateApp } from '../../../utils/rateApp';
+import { SHARE_APP_ROW_LABEL } from '../../../constants/copy/share-app';
+import { shareApp } from '../../../utils/shareApp';
 import { FEEDBACK_ROW_LABEL } from '../../../constants/copy/feedback';
 import { openFeedback } from '../../../utils/feedbackLink';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { Theme } from '../../../styles/colors';
+import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
 import { space } from '../../../constants/design-system';
 
 const SettingsScreen = () => {
@@ -71,6 +76,8 @@ const SettingsScreen = () => {
   const handleOpenCustomInstructions = () =>
     navigation.push('/settings/custom-system-prompt');
   const handleOpenAppInfo = () => navigation.push('/settings/app-info');
+  const handleOpenMyPrivateMind = () =>
+    navigation.push('/settings/my-private-mind');
 
   const handleDeleteAllChats = useCallback(async () => {
     const confirmed = await confirm({
@@ -157,9 +164,20 @@ const SettingsScreen = () => {
         </SettingsGroup>
         <SettingsGroup title="Help us grow">
           <SettingsRow
+            label={SETTINGS_ROW_LABEL}
+            icon={<BookIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={handleOpenMyPrivateMind}
+            showChevron
+          />
+          <SettingsRow
             label="Rate the app"
             icon={<StarIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={rateApp}
+          />
+          <SettingsRow
+            label={SHARE_APP_ROW_LABEL}
+            icon={<ShareIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={shareApp}
           />
           <SettingsRow
             label={FEEDBACK_ROW_LABEL}

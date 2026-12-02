@@ -10094,6 +10094,7 @@ __metadata:
     react-native-reanimated: 4.5.5
     react-native-safe-area-context: ~5.7.0
     react-native-screens: ~4.26.0
+    react-native-share: 12.3.1
     react-native-streamdown: 0.3.0
     react-native-svg: 15.15.4
     react-native-svg-transformer: ^1.5.0
@@ -10499,6 +10500,13 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: e4aad99f283e1c2a57839959fad93e0222e8bfdf3b59381f378f9949b2e8e76a8c53d1790fce40ec58a5bdcccea1de4a66a0242bb8651587da3822744a51bb4f
+  languageName: node
+  linkType: hard
+
+"react-native-share@npm:12.3.1":
+  version: 12.3.1
+  resolution: "react-native-share@npm:12.3.1"
+  checksum: 57ad39b11efd501908acd2a20cfee8989630c6aac5fbceb5adb804b5d5bc49b8ffb6a0b15301c2dea5c2d3e880376db7a8bfdd14207510d2c2b8cc25a2d1d379
   languageName: node
   linkType: hard
 

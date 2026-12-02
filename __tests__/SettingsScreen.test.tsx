@@ -156,6 +156,24 @@ describe('the settings screen', () => {
     );
   });
 
+  it('places Share my Private Mind in Help us grow, ahead of About', () => {
+    render(<SettingsScreen />);
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel);
+    expect(screen.getByText('Help us grow')).toBeTruthy();
+    expect(labels.indexOf('Share my Private Mind')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('Share my Private Mind')).toBeLessThan(
+      labels.indexOf('App info')
+    );
+  });
+
+  it('opens the share card from its row', () => {
+    render(<SettingsScreen />);
+    fireEvent.press(screen.getByText('Share my Private Mind'));
+    expect(mockPush).toHaveBeenCalledWith('/settings/my-private-mind');
+  });
+
   it('shows no note about when a context size change applies', () => {
     render(<SettingsScreen />);
     expect(screen.queryByText(/next message/i)).toBeNull();
@@ -169,6 +187,18 @@ describe('the settings screen', () => {
     expect(screen.getByText('Help us grow')).toBeTruthy();
     expect(labels.indexOf('Rate the app')).toBeGreaterThanOrEqual(0);
     expect(labels.indexOf('Rate the app')).toBeLessThan(
+      labels.indexOf('App info')
+    );
+  });
+
+  it('places Share the app in Help us grow, ahead of About', () => {
+    render(<SettingsScreen />);
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel);
+    expect(screen.getByText('Help us grow')).toBeTruthy();
+    expect(labels.indexOf('Share the app')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('Share the app')).toBeLessThan(
       labels.indexOf('App info')
     );
   });
