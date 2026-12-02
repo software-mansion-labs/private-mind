@@ -1,101 +1,68 @@
-import React, { memo, useEffect, useState } from 'react';
-import { View, StyleSheet, Text, Pressable } from 'react-native';
-import { useThemedStyles } from '../../hooks/useThemedStyles';
-import { fontFamily, fontSizes } from '../../styles/fontStyles';
-import { Theme } from '../../styles/colors';
-import MarkdownComponent from './MarkdownComponent';
-import Collapsible from './Collapsible';
-import ChevronDown from '../../assets/icons/chevron-down.svg';
-import ChevronUp from '../../assets/icons/chevron-up.svg';
-import RotateLeftIcon from '../../assets/icons/rotate_left.svg';
+import React, { memo, useRef } from 'react';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { BottomSheetModal } from '@gorhom/bottom-sheet';
+import StepIcon, { STEP_ICON_SIZE } from './StepIcon';
+import LightBulbIcon from '../../assets/icons/light_bulb.svg';
 import { Feedback } from '../../utils/Feedback';
-import { pressedOpacity } from '../../styles/pressable';
+import ActivityAnimation from './activity/ActivityAnimation';
+import ReplyDetailLine from './ReplyDetailLine';
+import ThinkingSheet from './ThinkingSheet';
+import type { MessageRef } from '../../hooks/useLiveThinkingContent';
 
-interface Props {
-  content: string;
-  isComplete?: boolean;
+export const THINKING_TITLE = 'Thinking...';
+export const THOUGHT_TITLE = 'Thought details';
+
+interface Props extends MessageRef {
   inProgress: boolean;
 }
 
-const ThinkingBlock = memo(
-  ({ content, isComplete = true, inProgress }: Props) => {
-    const [expanded, setExpanded] = useState(!isComplete);
-    const { styles } = useThemedStyles(createStyles);
+const ThinkingBlock = memo(({ id, localId, inProgress }: Props) => {
+  const sheetRef = useRef<BottomSheetModal>(null);
+  const title = inProgress ? THINKING_TITLE : THOUGHT_TITLE;
 
-    useEffect(() => {
-      if (isComplete) setExpanded(false);
-    }, [isComplete]);
+  const openSheet = () => {
+    Feedback.sheetOpen();
+    Keyboard.dismiss();
+    sheetRef.current?.present();
+  };
 
-    const toggleExpanded = () => {
-      if (inProgress) return;
-      Feedback.sheetOpen();
-      setExpanded((prev) => !prev);
-    };
+  return (
+    <View style={styles.container}>
+      <ReplyDetailLine
+        icon={
+          inProgress ? (
+            <ActivityAnimation
+              kind="hop"
+              size={STEP_ICON_SIZE}
+              testID="thinking-indicator"
+            />
+          ) : (
+            <StepIcon icon={LightBulbIcon} iconWidth={8} iconHeight={11} />
+          )
+        }
+        title={title}
+        onPress={openSheet}
+        accessibilityHint="Shows the model's reasoning"
+        testID="thinking-toggle"
+      />
+      <ThinkingSheet
+        ref={sheetRef}
+        id={id}
+        localId={localId}
+        title={title}
+        inProgress={inProgress}
+      />
+    </View>
+  );
+});
 
-    return (
-      <View style={styles.thinkingBox}>
-        <View style={styles.thinkingHeader}>
-          <Text style={styles.thinkingTitle}>Thinking...</Text>
-          <Pressable
-            onPress={toggleExpanded}
-            style={({ pressed }) => [
-              styles.chevronButton,
-              pressed && pressedOpacity,
-            ]}
-            testID="thinking-toggle"
-          >
-            {inProgress ? (
-              <RotateLeftIcon
-                width={15}
-                height={15}
-                style={styles.chevronIcon}
-              />
-            ) : expanded ? (
-              <ChevronUp width={15} height={8} style={styles.chevronIcon} />
-            ) : (
-              <ChevronDown width={15} height={8} style={styles.chevronIcon} />
-            )}
-          </Pressable>
-        </View>
-        <Collapsible expanded={expanded} growsWithContent={inProgress}>
-          <MarkdownComponent
-            text={content}
-            isThinking={true}
-            streaming={inProgress}
-          />
-        </Collapsible>
-      </View>
-    );
-  }
-);
+ThinkingBlock.displayName = 'ThinkingBlock';
 
 export default ThinkingBlock;
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
-    thinkingBox: {
-      borderRadius: 12,
-      marginTop: 8,
-      marginBottom: 8,
-      borderWidth: 1,
-      borderColor: theme.border.soft,
-      padding: 16,
-    },
-    thinkingHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 6,
-    },
-    thinkingTitle: {
-      fontSize: fontSizes.sm,
-      fontFamily: fontFamily.medium,
-      color: theme.text.primary,
-    },
-    chevronButton: {
-      padding: 4,
-    },
-    chevronIcon: {
-      color: theme.text.primary,
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    marginTop: 6,
+    marginBottom: 6,
+  },
+});
