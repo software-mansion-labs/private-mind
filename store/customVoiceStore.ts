@@ -37,7 +37,6 @@ import {
   shortfallBehind,
   showNotEnoughStorage,
 } from '../utils/storageSpace';
-import { setCreatingVoice } from '../utils/voiceCreationLock';
 import { resampleLinear } from '../utils/voiceClip';
 import { comparableWords, heardReading } from '../utils/voiceTranscript';
 import { localVoiceTranscriberModel } from '../utils/voiceTranscriberFiles';
@@ -222,7 +221,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       stopTranscribing: null,
     };
     current = attempt;
-    setCreatingVoice(true);
+    useReadAloudStore.getState().setCreatingVoice(true);
     set({ phase: startingPhase, downloadProgress: 0 });
     const unwatch = useLLMStore.subscribe((state) => {
       if (readAloudBlockedByModel(state)) get().cancel();
@@ -237,7 +236,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
     } finally {
       unwatch();
       current = null;
-      setCreatingVoice(false);
+      useReadAloudStore.getState().setCreatingVoice(false);
       set({ phase: 'idle', downloadProgress: 0 });
     }
   };

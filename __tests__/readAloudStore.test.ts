@@ -16,7 +16,6 @@ import {
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
 } from '../constants/copy/read-aloud';
 import { saveCustomVoice } from '../utils/customVoices';
-import { setCreatingVoice } from '../utils/voiceCreationLock';
 import { useSettingsStore } from '../store/settingsStore';
 import { createPcmPlayer } from '../utils/pcmPlayer';
 import {
@@ -189,6 +188,7 @@ beforeEach(() => {
     appStateHandler = handler;
     return { remove: jest.fn() };
   }) as never);
+  useReadAloudStore.setState({ creatingVoice: false });
   useLLMStore.setState({
     isGenerating: false,
     isProcessingPrompt: false,
@@ -256,9 +256,9 @@ describe('reading with a custom voice', () => {
   });
 
   it('does not start while a voice is being created', async () => {
-    setCreatingVoice(true);
+    store().setCreatingVoice(true);
     await store().toggle(7, PLAN);
-    setCreatingVoice(false);
+    store().setCreatingVoice(false);
     expect(mockCreate).not.toHaveBeenCalled();
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
@@ -820,9 +820,9 @@ describe('pausing a reading', () => {
       const { run, reading } = await startSpeaking();
       await store().pause();
 
-      setCreatingVoice(true);
+      store().setCreatingVoice(true);
       await store().toggle(READ_ALOUD_PREVIEW_SLOT, PLAN);
-      setCreatingVoice(false);
+      store().setCreatingVoice(false);
 
       expect(store().phase).toBe('idle');
       await run.deliver();

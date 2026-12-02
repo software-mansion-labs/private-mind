@@ -34,7 +34,6 @@ import { splitSpeechOpener } from '../utils/speechOpener';
 import { tryEstimateChunkSeconds } from '../utils/estimateSpeechSeconds';
 import { playbackFractionOf } from '../utils/readAloudProgress';
 import { loadVoiceReference } from '../utils/readAloudVoiceReference';
-import { isCreatingVoice } from '../utils/voiceCreationLock';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
@@ -125,6 +124,8 @@ export interface ReadAloudStore {
   downloadProgress: number;
   synthesisProgress: number;
   totalSeconds: number | null;
+  creatingVoice: boolean;
+  setCreatingVoice: (creating: boolean) => void;
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   replay: () => Promise<void>;
   getPlaybackFraction: () => number;
@@ -695,7 +696,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       });
       return true;
     }
-    if (readAloudBlockedByModel(useLLMStore.getState()) || isCreatingVoice()) {
+    if (
+      readAloudBlockedByModel(useLLMStore.getState()) ||
+      get().creatingVoice
+    ) {
       Toast.show({ type: 'defaultToast', text1: READ_ALOUD_BUSY_MESSAGE });
       return true;
     }
@@ -710,6 +714,9 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
   return {
     ...IDLE_STATE,
+    creatingVoice: false,
+
+    setCreatingVoice: (creating) => set({ creatingVoice: creating }),
 
     getPlaybackFraction: () => {
       const session = current;

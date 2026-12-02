@@ -18,7 +18,6 @@ import {
   isReadAloudDownloaded,
   localReadAloudModel,
 } from '../utils/readAloudModelFiles';
-import { isCreatingVoice } from '../utils/voiceCreationLock';
 import { loadCustomVoice } from '../utils/customVoices';
 import {
   refuseOnUnsupportedCpu,
@@ -51,8 +50,19 @@ jest.mock('../store/modelStore', () => ({
 
 jest.mock('../store/readAloudStore', () => {
   const stop = jest.fn(async () => {});
+  const reading = {
+    stop,
+    creatingVoice: false,
+    setCreatingVoice: (creating: boolean) => {
+      reading.creatingVoice = creating;
+    },
+  };
   return {
-    useReadAloudStore: { getState: () => ({ stop }) },
+    useReadAloudStore: {
+      getState: () => reading,
+      setState: (patch: { creatingVoice: boolean }) =>
+        Object.assign(reading, patch),
+    },
     readAloudBlockedByModel: (state: Record<string, boolean>) =>
       state.isGenerating ||
       state.isProcessingPrompt ||
@@ -110,6 +120,7 @@ beforeEach(() => {
   writtenFiles.clear();
   existingFiles.clear();
   useCustomVoiceStore.setState({ voices: [], phase: 'idle' });
+  useReadAloudStore.setState({ creatingVoice: false });
   useSettingsStore.setState({ readAloudVoices: {} });
   useLLMStore.setState({
     isGenerating: false,
@@ -147,7 +158,7 @@ describe('creating a voice', () => {
     expect(Array.from(saved.codes)).toEqual(Array.from(CODES));
     expect(store().voices).toEqual([info]);
     expect(store().phase).toBe('idle');
-    expect(isCreatingVoice()).toBe(false);
+    expect(useReadAloudStore.getState().creatingVoice).toBe(false);
   });
 
   it('stops a reading before it loads the encoder', async () => {
@@ -181,7 +192,7 @@ describe('creating a voice', () => {
       })
     );
     expect(store().voices).toEqual([]);
-    expect(isCreatingVoice()).toBe(false);
+    expect(useReadAloudStore.getState().creatingVoice).toBe(false);
   });
 
   it('builds no encoder on a CPU the model cannot run on and says why', async () => {
@@ -199,7 +210,7 @@ describe('creating a voice', () => {
       expect.objectContaining({ text1: UNSUPPORTED_CPU_REFUSAL })
     );
     expect(store().phase).toBe('idle');
-    expect(isCreatingVoice()).toBe(false);
+    expect(useReadAloudStore.getState().creatingVoice).toBe(false);
   });
 
   it('blocks a second creation while one runs', async () => {
@@ -216,7 +227,7 @@ describe('creating a voice', () => {
     const first = store().create(REQUEST);
     await flush();
     await flush();
-    expect(isCreatingVoice()).toBe(true);
+    expect(useReadAloudStore.getState().creatingVoice).toBe(true);
     expect(await store().create(REQUEST)).toBeNull();
 
     release();
@@ -389,7 +400,7 @@ describe('transcribing a voice sample', () => {
     expect(mockCreate).not.toHaveBeenCalled();
     expect(Toast.show).not.toHaveBeenCalled();
     expect(store().phase).toBe('idle');
-    expect(isCreatingVoice()).toBe(false);
+    expect(useReadAloudStore.getState().creatingVoice).toBe(false);
   });
 
   it('takes any words the user chose, in any language', async () => {
