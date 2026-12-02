@@ -120,6 +120,21 @@ describe('ReadAloudVoiceTile', () => {
     }
   );
 
+  it.each(['speaking', 'buffering', 'paused'])(
+    'shows the stop glyph while its own preview is %s',
+    (phase) => {
+      renderTile();
+      act(() => previewing('en_female_narrator', phase));
+      expect(tile().props.accessibilityHint).toBe(VOICE_TILE_STOP_PREVIEW_HINT);
+      expect(screen.getByTestId('read-aloud-voice-stop-glyph')).toBeTruthy();
+    }
+  );
+
+  it('shows no stop glyph while idle', () => {
+    renderTile();
+    expect(screen.queryByTestId('read-aloud-voice-stop-glyph')).toBeNull();
+  });
+
   it('offers a plain preview while another voice is previewing', () => {
     renderTile();
     act(() => previewing('en_male_narrator', 'speaking'));
