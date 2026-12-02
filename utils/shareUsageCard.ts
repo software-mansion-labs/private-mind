@@ -121,3 +121,9 @@ export const shareCardContent = (
       ? tokensPerSecond(summary.bestTokensPerSecond)
       : NO_VALUE,
 });
+
+export const milestoneHeadline = (
+  pages: number,
+  deviceName: string | null = thisPhoneName()
+): string =>
+  `${deviceName ? `Your ${deviceName}` : 'Your phone'} has written ${formatCount(pages)} A4 pages`;
