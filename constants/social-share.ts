@@ -11,4 +11,3 @@ export const X_HASHTAGS = '#OnDeviceAI #PrivateMind';
 export const X_MAKER_ACCOUNT = '@swmansion_ai';
 export const LINKEDIN_MAKER_PAGE = 'Software Mansion AI Labs';
 export const LINKEDIN_HASHTAGS = '#OnDeviceAI #Privacy #PrivateMind';
-export const LINKEDIN_TEXT_COPIED = 'Text copied — paste it into your post';

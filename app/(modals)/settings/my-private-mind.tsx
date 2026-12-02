@@ -14,13 +14,19 @@ import { ShareCard } from '../../../components/share/ShareCard';
 import ShareIcon from '../../../assets/icons/share-arrow.svg';
 import XIcon from '../../../assets/icons/social-x.svg';
 import LinkedInIcon from '../../../assets/icons/social-linkedin.svg';
-import { space, textStyles } from '../../../constants/design-system';
 import {
   EMPTY_NOTE,
-  MAX_CARD_WIDTH,
-  MY_PRIVATE_MIND_TITLE,
-  NETWORK_ICON_SIZE,
+  POST_ON_X_LABEL,
   PRIVACY_NOTE,
+  SCREEN_TITLE,
+  SHARE_BUTTON_LABEL,
+  SHARE_FAILED_TOAST,
+  SHARE_ON_LINKEDIN_LABEL,
+} from '../../../constants/copy/share';
+import { space, textStyles } from '../../../constants/design-system';
+import {
+  MAX_CARD_WIDTH,
+  NETWORK_ICON_SIZE,
   SHARE_CARD_RADIUS,
   SHARE_ICON_SIZE,
 } from '../../../constants/share-card';
@@ -80,7 +86,7 @@ export default function MyPrivateMindScreen() {
       await share(summary);
     } catch (error) {
       console.warn('Sharing the card failed:', error);
-      Toast.show({ type: 'defaultToast', text1: 'Could not share the card' });
+      Toast.show({ type: 'defaultToast', text1: SHARE_FAILED_TOAST });
     } finally {
       setSharing(false);
     }
@@ -119,7 +125,7 @@ export default function MyPrivateMindScreen() {
         </View>
         <Text style={styles.note}>{note}</Text>
         <PrimaryButton
-          text="Share"
+          text={SHARE_BUTTON_LABEL}
           icon={
             <ShareIcon
               width={SHARE_ICON_SIZE}
@@ -141,7 +147,7 @@ export default function MyPrivateMindScreen() {
               />
             }
             accessibilityRole="button"
-            accessibilityLabel="Post on X"
+            accessibilityLabel={POST_ON_X_LABEL}
             onPress={handlePostOnX}
             disabled={!summary || sharing}
             style={styles.quickTarget}
@@ -156,18 +162,14 @@ export default function MyPrivateMindScreen() {
               />
             }
             accessibilityRole="button"
-            accessibilityLabel="Share on LinkedIn"
+            accessibilityLabel={SHARE_ON_LINKEDIN_LABEL}
             onPress={handleShareOnLinkedIn}
             disabled={!summary || sharing}
             style={styles.quickTarget}
           />
         </View>
       </ScrollView>
-      <GlassScreenHeader
-        title={MY_PRIVATE_MIND_TITLE}
-        onBack={handleBack}
-        sheet
-      />
+      <GlassScreenHeader title={SCREEN_TITLE} onBack={handleBack} sheet />
     </View>
   );
 }

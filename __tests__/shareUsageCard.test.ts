@@ -9,10 +9,7 @@ import {
 } from '../utils/usageStats';
 
 import RNShare from 'react-native-share';
-import {
-  SHARE_CARD_DIALOG_TITLE,
-  SHARE_TEXT_COPIED,
-} from '../constants/share-card';
+import { SHARE_DIALOG_TITLE, SHARE_TEXT_COPIED } from '../constants/copy/share';
 import {
   buildUsageShareMessage,
   milestoneHeadline,
@@ -132,7 +129,7 @@ describe('opening the share sheet', () => {
       url: 'file:///cache/my-private-mind.png',
       message: 'message text',
       type: 'image/png',
-      title: SHARE_CARD_DIALOG_TITLE,
+      title: SHARE_DIALOG_TITLE,
       failOnCancel: false,
     });
   });

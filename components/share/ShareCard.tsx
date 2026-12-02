@@ -14,6 +14,17 @@ import { useTheme } from '../../context/ThemeContext';
 import { fontFamily } from '../../styles/fontStyles';
 import { stroke } from '../../constants/design-system';
 import {
+  CARD_APP_NAME,
+  CARD_BADGE,
+  CARD_BEST_SPEED_LABEL,
+  CARD_MOST_USED_MODEL_LABEL,
+  CARD_PRIVACY_DETAIL,
+  CARD_PRIVACY_TITLE,
+  CARD_TOKENS_LABEL,
+  CARD_WORDS_LABEL,
+  cardAccessibilityLabel,
+} from '../../constants/copy/share';
+import {
   APP_NAME_BASELINE,
   APP_NAME_SIZE,
   APP_NAME_X,
@@ -179,7 +190,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
       height={size.height}
       viewBox={`0 0 ${SHARE_CARD_WIDTH} ${SHARE_CARD_HEIGHT}`}
       accessible
-      accessibilityLabel={`${content.owner} ${content.pages} ${content.pagesUnit}. ${content.tokens} tokens, ${content.words} words. 0 bytes sent to an AI cloud.`}
+      accessibilityLabel={cardAccessibilityLabel(content)}
     >
       <Defs>
         <LinearGradient id="cardBackground" x1="0" y1="0" x2="0.4" y2="1">
@@ -240,7 +251,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fontSize={APP_NAME_SIZE}
         fill={palette.primary}
       >
-        Private Mind
+        {CARD_APP_NAME}
       </Text>
       <Rect
         x={badgeLeft}
@@ -258,7 +269,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fontSize={BADGE_TEXT_SIZE}
         fill={palette.accent}
       >
-        100% on-device AI
+        {CARD_BADGE}
       </Text>
       <Text
         x={CARD_CENTER}
@@ -311,7 +322,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         top={PANEL_TOP}
         value={content.tokens}
         valueSize={STAT_VALUE_SIZE}
-        label="tokens"
+        label={CARD_TOKENS_LABEL}
         palette={palette}
       />
       <Stat
@@ -319,7 +330,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         top={PANEL_TOP}
         value={content.words}
         valueSize={STAT_VALUE_SIZE}
-        label="words"
+        label={CARD_WORDS_LABEL}
         palette={palette}
       />
       <Stat
@@ -327,7 +338,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         top={secondRowTop}
         value={content.mostUsedModel}
         valueSize={DETAIL_VALUE_SIZE}
-        label="most used model"
+        label={CARD_MOST_USED_MODEL_LABEL}
         palette={palette}
       />
       <Stat
@@ -335,7 +346,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         top={secondRowTop}
         value={content.bestSpeed}
         valueSize={DETAIL_VALUE_SIZE}
-        label="best speed"
+        label={CARD_BEST_SPEED_LABEL}
         palette={palette}
       />
       <G
@@ -351,7 +362,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fontSize={PRIVACY_TITLE_SIZE}
         fill={palette.primary}
       >
-        0 bytes sent to an AI cloud
+        {CARD_PRIVACY_TITLE}
       </Text>
       <Text
         x={CARD_CENTER}
@@ -361,7 +372,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fontSize={PRIVACY_DETAIL_SIZE}
         fill={palette.secondary}
       >
-        Every answer was written on my phone.
+        {CARD_PRIVACY_DETAIL}
       </Text>
     </Svg>
   );

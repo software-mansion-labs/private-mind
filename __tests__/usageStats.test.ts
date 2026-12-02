@@ -1,3 +1,4 @@
+import { pagesLabel } from '../constants/copy/share';
 import { estimatePromptTokens } from '../constants/context-window';
 import {
   EMPTY_USAGE_TOTALS,
@@ -8,7 +9,6 @@ import {
   formatCount,
   formatPages,
   milestoneToOffer,
-  pagesLabel,
   summarizeUsage,
   tokensToPages,
 } from '../utils/usageStats';

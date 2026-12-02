@@ -3,11 +3,19 @@ import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
 import RNShare, { Social } from 'react-native-share';
 import { SHARE_IMAGE_MIME_TYPE } from '../constants/share-card';
+import {
+  LINKEDIN_TEXT_COPIED,
+  approximately,
+  linkedInPost,
+  pagesWritten,
+  xHeadline,
+  xPostFull,
+  xPostShort,
+} from '../constants/copy/share';
 import { APP_SITE_URL } from '../constants/store-links';
 import {
   LINKEDIN_HASHTAGS,
   LINKEDIN_MAKER_PAGE,
-  LINKEDIN_TEXT_COPIED,
   SOCIAL_APP_PACKAGES,
   X_HASHTAGS,
   X_LINK_LENGTH,
@@ -16,18 +24,10 @@ import {
   type SocialNetwork,
 } from '../constants/social-share';
 import { writeShareCardImage } from './shareUsageCard';
-import {
-  type UsageSummary,
-  approximately,
-  formatCount,
-  pagesLabel,
-} from './usageStats';
-
-const phonePhrase = (deviceName: string | null): string =>
-  deviceName ? `My ${deviceName}` : 'My phone';
+import { type UsageSummary, formatCount } from './usageStats';
 
 const pagesPhrase = (summary: UsageSummary): string =>
-  approximately(pagesLabel(summary.pages), summary.approximate);
+  pagesWritten(summary.pages, summary.approximate);
 
 export const xPostLength = (text: string): number =>
   [...text].length + 1 + X_LINK_LENGTH;
@@ -36,24 +36,25 @@ export const xPostText = (
   summary: UsageSummary,
   deviceName: string | null
 ): string => {
-  const headline = `${phonePhrase(deviceName)} has written ${pagesPhrase(summary)} with Private Mind.`;
-  const full = `${headline} The AI runs entirely on the phone: 0 bytes sent to an AI cloud. By ${X_MAKER_ACCOUNT} ${X_HASHTAGS}`;
+  const headline = xHeadline(deviceName, pagesPhrase(summary));
+  const full = xPostFull(headline, X_MAKER_ACCOUNT, X_HASHTAGS);
   if (xPostLength(full) <= X_POST_LIMIT) return full;
-  return `${headline} By ${X_MAKER_ACCOUNT} ${X_HASHTAGS}`;
+  return xPostShort(headline, X_MAKER_ACCOUNT, X_HASHTAGS);
 };
 
 export const linkedInPostText = (
   summary: UsageSummary,
   deviceName: string | null
 ): string =>
-  [
-    `${phonePhrase(deviceName)} has written ${pagesPhrase(summary)} of AI answers with Private Mind: ${approximately(formatCount(summary.words), summary.approximate)} words across ${formatCount(summary.chats)} chats, and not a single byte of it went to an AI cloud.`,
-    '',
-    `Private Mind runs language models entirely on the phone. No account, no server, and it keeps working offline, so what you ask stays with you. It is free and open source, built by ${LINKEDIN_MAKER_PAGE}.`,
-    '',
-    LINKEDIN_HASHTAGS,
-    APP_SITE_URL,
-  ].join('\n');
+  linkedInPost({
+    deviceName,
+    pages: pagesPhrase(summary),
+    words: approximately(formatCount(summary.words), summary.approximate),
+    chats: formatCount(summary.chats),
+    makerPage: LINKEDIN_MAKER_PAGE,
+    hashtags: LINKEDIN_HASHTAGS,
+    siteUrl: APP_SITE_URL,
+  });
 
 export const xIntentUrl = (text: string, url: string = APP_SITE_URL): string =>
   `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;

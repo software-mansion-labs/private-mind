@@ -172,12 +172,3 @@ export const formatPages = (pages: number): string => {
   }
   return formatCount(Math.floor(pages));
 };
-
-export const pagesUnit = (pages: number): string =>
-  pages === 1 ? 'A4 page' : 'A4 pages';
-
-export const pagesLabel = (pages: number): string =>
-  `${formatPages(pages)} ${pagesUnit(pages)}`;
-
-export const approximately = (text: string, approximate: boolean): string =>
-  approximate ? `about ${text}` : text;

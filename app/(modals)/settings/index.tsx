@@ -30,6 +30,7 @@ import { Feedback } from '../../../utils/Feedback';
 import { rateApp } from '../../../utils/rateApp';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { Theme } from '../../../styles/colors';
+import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
 import { space } from '../../../constants/design-system';
 
 const SettingsScreen = () => {
@@ -157,7 +158,7 @@ const SettingsScreen = () => {
         </SettingsGroup>
         <SettingsGroup title="Help us grow">
           <SettingsRow
-            label="Share my Private Mind"
+            label={SETTINGS_ROW_LABEL}
             icon={<BookIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={handleOpenMyPrivateMind}
             showChevron

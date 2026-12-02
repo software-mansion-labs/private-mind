@@ -13,10 +13,10 @@ import RNShare from 'react-native-share';
 const mockIsInstalled = RNShare.isPackageInstalled as jest.Mock;
 const mockShareSingle = RNShare.shareSingle as jest.Mock;
 
+import { LINKEDIN_TEXT_COPIED } from '../constants/copy/share';
 import { APP_SITE_URL } from '../constants/store-links';
 import {
   LINKEDIN_MAKER_PAGE,
-  LINKEDIN_TEXT_COPIED,
   SOCIAL_APP_PACKAGES,
   X_HASHTAGS,
   X_MAKER_ACCOUNT,
