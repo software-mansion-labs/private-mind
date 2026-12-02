@@ -1,13 +1,11 @@
 import { estimatePromptTokens } from '../constants/context-window';
 import {
   EMPTY_USAGE_TOTALS,
-  PAGE_MILESTONES,
   TOKENS_PER_A4_PAGE,
   countWords,
   estimateBackfill,
   formatCount,
   formatPages,
-  milestoneToOffer,
   pagesLabel,
   summarizeUsage,
   tokensToPages,
@@ -129,26 +127,5 @@ describe('marking the backfilled figure as approximate', () => {
     expect(
       summarizeUsage({ ...EMPTY_USAGE_TOTALS, countedTokens: 30 }).approximate
     ).toBe(false);
-  });
-});
-
-describe('choosing a page milestone to celebrate', () => {
-  it('celebrates 10, 100 and 1000 pages', () => {
-    expect(PAGE_MILESTONES).toEqual([10, 100, 1000]);
-  });
-
-  it('offers nothing before the first milestone', () => {
-    expect(milestoneToOffer(9.9, 0)).toBeNull();
-  });
-
-  it('offers a milestone once and never again after it was shown', () => {
-    expect(milestoneToOffer(10.2, 0)).toBe(10);
-    expect(milestoneToOffer(57, 10)).toBeNull();
-  });
-
-  it('offers only the highest milestone when several were crossed at once', () => {
-    expect(milestoneToOffer(150, 0)).toBe(100);
-    expect(milestoneToOffer(1200, 100)).toBe(1000);
-    expect(milestoneToOffer(5000, 1000)).toBeNull();
   });
 });

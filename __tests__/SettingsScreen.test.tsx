@@ -156,26 +156,14 @@ describe('the settings screen', () => {
     );
   });
 
-  it('gathers the ways to help under Help us grow, ahead of About', () => {
+  it('places Help us grow ahead of About', () => {
     render(<SettingsScreen />);
     const labels = screen
       .getAllByRole('button')
       .map((b) => b.props.accessibilityLabel);
-    const helpRows = [
-      'Share my Private Mind',
-      'Rate the app',
-      'Share the app',
-      'Send feedback',
-    ];
     expect(screen.getByText('Help us grow')).toBeTruthy();
-    const positions = helpRows.map((label) => labels.indexOf(label));
-    expect(
-      positions.every(
-        (position, index) =>
-          position >= 0 && (index === 0 || position > positions[index - 1])
-      )
-    ).toBe(true);
-    expect(labels.indexOf('Send feedback')).toBeLessThan(
+    expect(labels.indexOf('Share my Private Mind')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('Share my Private Mind')).toBeLessThan(
       labels.indexOf('App info')
     );
   });

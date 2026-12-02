@@ -18,7 +18,6 @@ import {
   SHARE_CARD_DIALOG_TITLE,
   SHARE_TEXT_COPIED,
   buildUsageShareMessage,
-  milestoneHeadline,
   shareCardContent,
   shareUsageCard,
   shareableDeviceName,
@@ -94,15 +93,6 @@ describe('the card text', () => {
     );
     expect(content.mostUsedModel.length).toBeLessThanOrEqual(20);
     expect(content.mostUsedModel.endsWith('…')).toBe(true);
-  });
-
-  it('names the phone in the milestone headline', () => {
-    expect(milestoneHeadline(100, 'Pixel 10')).toBe(
-      'Your Pixel 10 has written 100 A4 pages'
-    );
-    expect(milestoneHeadline(1000, null)).toBe(
-      'Your phone has written 1,000 A4 pages'
-    );
   });
 });
 

@@ -19,7 +19,7 @@ jest.mock('../modules/share-image', () => ({
   },
 }));
 
-import { APP_SITE_URL } from '../utils/shareApp';
+import { APP_SITE_URL } from '../constants/store-links';
 import {
   LINKEDIN_TEXT_COPIED,
   SOCIAL_APP_PACKAGES,

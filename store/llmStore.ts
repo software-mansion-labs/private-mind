@@ -111,7 +111,7 @@ import {
   chatTemplateFlagsFor,
   usesTemplateThinkingSwitch,
 } from '../constants/model-profiles';
-import { askAfterAnswer } from '../utils/askAfterAnswer';
+import { promptReviewAfterAnswer } from '../utils/reviewPrompt';
 import { countFinishedAnswer } from '../utils/answerUsage';
 import { countWords } from '../utils/usageStats';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
@@ -2229,22 +2229,24 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         armRetry(set, null);
         set({ generationError: null });
-        askAfterAnswer(
+        promptReviewAfterAnswer(
           {
             stoppedByUser,
             tokensPerSecond: responsePerformance.tokensPerSecond,
             cannedReply: !!openingWelcome,
           },
-          () => !get().isGenerating && !get().isLoading,
+          () => !get().isGenerating && !get().isLoading
+        );
+        if (!openingWelcome) {
           countFinishedAnswer(db, {
             chatId,
             messageId: assistantMessageId,
             modelName: assistantPlaceholder.modelName ?? '',
-            tokens: openingWelcome ? 0 : answerTokenCount,
+            tokens: answerTokenCount,
             words: countWords(humanizedResponse),
             tokensPerSecond: responsePerformance.tokensPerSecond,
-          })
-        );
+          });
+        }
 
         if (stoppedByUser) {
           armRetry(set, {

@@ -16,6 +16,10 @@ export const migrateUsageStats = async (db: SQLiteDatabase): Promise<void> => {
   );
   const names = new Set(existing.map((row) => row.name));
 
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_messages_chat_role ON messages (chatId, role, id);`
+  );
+
   if (!names.has('modelUsage')) {
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS modelUsage (
@@ -40,7 +44,6 @@ export const migrateUsageStats = async (db: SQLiteDatabase): Promise<void> => {
       chats INTEGER NOT NULL DEFAULT 0,
       bestTokensPerSecond REAL NOT NULL DEFAULT 0,
       bestTokensPerSecondModel TEXT DEFAULT NULL,
-      milestonePagesShown INTEGER NOT NULL DEFAULT 0,
       backfillThroughMessageId INTEGER DEFAULT NULL
     );
   `);
@@ -64,7 +67,6 @@ interface UsageRow {
   chats: number;
   bestTokensPerSecond: number;
   bestTokensPerSecondModel: string | null;
-  milestonePagesShown: number;
   backfillThroughMessageId: number | null;
 }
 
@@ -184,13 +186,13 @@ export const recordAnswerUsage = async (
   db: SQLiteDatabase,
   answer: FinishedAnswerUsage
 ): Promise<void> => {
-  const earlier = await db.getFirstAsync<{ answers: number }>(
-    `SELECT COUNT(*) AS answers FROM messages
-     WHERE chatId = ? AND role = 'assistant' AND id < ?`,
+  const earlier = await db.getFirstAsync<{ found: number }>(
+    `SELECT 1 AS found FROM messages
+     WHERE chatId = ? AND role = 'assistant' AND id < ? LIMIT 1`,
     answer.chatId,
     answer.messageId
   );
-  const opensChat = (earlier?.answers ?? 0) === 0;
+  const opensChat = !earlier;
 
   await db.withTransactionAsync(async () => {
     await db.runAsync(
@@ -234,15 +236,5 @@ export const loadUsageTotals = async (
     bestTokensPerSecond: row.bestTokensPerSecond,
     bestTokensPerSecondModel: row.bestTokensPerSecondModel,
     mostUsedModel: favourite?.modelName ?? null,
-    milestonePagesShown: row.milestonePagesShown,
   };
 };
-
-export const markMilestoneShown = (db: SQLiteDatabase, pages: number) =>
-  db.runAsync(
-    `UPDATE usageStats SET milestonePagesShown = ?
-     WHERE id = ? AND milestonePagesShown < ?`,
-    pages,
-    USAGE_ROW_ID,
-    pages
-  );

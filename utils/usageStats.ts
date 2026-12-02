@@ -1,7 +1,6 @@
 import { estimatePromptTokens } from '../constants/context-window';
 
 export const TOKENS_PER_A4_PAGE = 650;
-export const PAGE_MILESTONES = [10, 100, 1000] as const;
 export const APPROXIMATE_SHARE_LIMIT = 0.1;
 export const MIN_TOKENS_FOR_SPEED_RECORD = 32;
 
@@ -29,7 +28,6 @@ export interface UsageTotals {
   bestTokensPerSecond: number;
   bestTokensPerSecondModel: string | null;
   mostUsedModel: string | null;
-  milestonePagesShown: number;
 }
 
 export const EMPTY_USAGE_TOTALS: UsageTotals = {
@@ -43,7 +41,6 @@ export const EMPTY_USAGE_TOTALS: UsageTotals = {
   bestTokensPerSecond: 0,
   bestTokensPerSecondModel: null,
   mostUsedModel: null,
-  milestonePagesShown: 0,
 };
 
 export interface UsageSummary {
@@ -147,16 +144,6 @@ export const estimateBackfill = (answers: StoredAnswer[]): UsageBackfill => {
     bestTokensPerSecond,
     bestTokensPerSecondModel,
   };
-};
-
-export const milestoneToOffer = (
-  pages: number,
-  milestonePagesShown: number
-): number | null => {
-  const reached = PAGE_MILESTONES.filter(
-    (milestone) => pages >= milestone && milestone > milestonePagesShown
-  );
-  return reached.length > 0 ? reached[reached.length - 1] : null;
 };
 
 const GROUPED_THOUSANDS = /\B(?=(\d{3})+(?!\d))/g;

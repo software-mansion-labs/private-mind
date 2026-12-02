@@ -42,14 +42,12 @@ class FakeUsageDb {
       return { id: this.messages.length ? this.messages.length : null };
     }
     if (sql.includes('FROM usageStats')) return this.usage;
-    if (sql.includes('COUNT(*)')) {
+    if (sql.includes('SELECT 1 AS found')) {
       const [chatId, messageId] = params;
-      return {
-        answers: this.messages.filter(
-          (m) =>
-            m.chatId === chatId && m.role === 'assistant' && m.id < messageId
-        ).length,
-      };
+      const earlier = this.messages.some(
+        (m) => m.chatId === chatId && m.role === 'assistant' && m.id < messageId
+      );
+      return earlier ? { found: 1 } : null;
     }
     if (sql.includes('FROM modelUsage')) {
       const [top] = [...this.modelUsage.entries()].sort(
@@ -78,7 +76,6 @@ class FakeUsageDb {
         chats: 0,
         bestTokensPerSecond: 0,
         bestTokensPerSecondModel: null,
-        milestonePagesShown: 0,
         backfillThroughMessageId: params[1],
       };
     } else if (sql.includes('estimatedTokens = ?')) {
@@ -113,11 +110,6 @@ class FakeUsageDb {
           bestTokensPerSecond: speed,
           bestTokensPerSecondModel: model,
         });
-      }
-    } else if (sql.includes('SET milestonePagesShown')) {
-      const [pages] = params as number[];
-      if ((row.milestonePagesShown as number) < pages) {
-        row.milestonePagesShown = pages;
       }
     }
   };
@@ -240,20 +232,5 @@ describe('counting a finished answer', () => {
     });
 
     expect((await repo.loadUsageTotals(db.asDb())).bestTokensPerSecond).toBe(0);
-  });
-});
-
-describe('remembering a shown milestone', () => {
-  it('never lowers the milestone already shown', async () => {
-    const repo = freshRepository();
-    const db = new FakeUsageDb();
-    await repo.migrateUsageStats(db.asDb());
-
-    await repo.markMilestoneShown(db.asDb(), 100);
-    await repo.markMilestoneShown(db.asDb(), 10);
-
-    expect((await repo.loadUsageTotals(db.asDb())).milestonePagesShown).toBe(
-      100
-    );
   });
 });

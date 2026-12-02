@@ -2,7 +2,7 @@ import { Linking, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
 import { nativeShareImage } from '../modules/share-image';
-import { APP_SITE_URL } from './shareApp';
+import { APP_SITE_URL } from '../constants/store-links';
 import { writeShareCardImage } from './shareUsageCard';
 import {
   type UsageSummary,
