@@ -1,0 +1,173 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SettingsRow } from '../SettingsRow';
+import { useThemedStyles } from '../../../hooks/useThemedStyles';
+import { clockLabel } from '../../../utils/customVoiceDraft';
+import { Theme } from '../../../styles/colors';
+import { fontFamily, fontSizes, lineHeights } from '../../../styles/fontStyles';
+import { DIMMED_OPACITY, pressedOpacity } from '../../../styles/pressable';
+import { radius, space, stroke } from '../../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
+import { MAX_VOICE_CLIP_SECONDS } from '../../../constants/read-aloud';
+import SoundwaveIcon from '../../../assets/icons/soundwave.svg';
+import StopIcon from '../../../assets/icons/pause_icon.svg';
+import UploadIcon from '../../../assets/icons/upload.svg';
+
+const RECORD_BUTTON_SIZE = 56;
+const RECORD_GLYPH_SIZE = 24;
+const STOP_GLYPH_SIZE = 18;
+const ROW_ICON_SIZE = 20;
+
+interface Props {
+  sentence: string;
+  recording: boolean;
+  recordedSeconds: number;
+  busy: boolean;
+  onRecordPress: () => void;
+  onChooseFile: () => void;
+}
+
+export const CustomVoiceRecorder = ({
+  sentence,
+  recording,
+  recordedSeconds,
+  busy,
+  onRecordPress,
+  onChooseFile,
+}: Props) => {
+  const { styles } = useThemedStyles(createStyles);
+
+  const recordDisabled = !recording && busy;
+  const recorderTitle = recording
+    ? `${clockLabel(recordedSeconds)} / ${clockLabel(MAX_VOICE_CLIP_SECONDS)}`
+    : 'Tap to record';
+  const recorderHint = recording
+    ? 'Tap to stop when you finish.'
+    : 'Read the sentence aloud, in a quiet place.';
+  const recordValue = recording
+    ? {
+        text: `${Math.floor(recordedSeconds)} of ${MAX_VOICE_CLIP_SECONDS} seconds`,
+      }
+    : undefined;
+
+  return (
+    <>
+      <View style={styles.card}>
+        <View style={styles.quote}>
+          <Text
+            style={styles.sentence}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {sentence}
+          </Text>
+        </View>
+        <View style={styles.recorder}>
+          <Pressable
+            onPress={onRecordPress}
+            disabled={recordDisabled}
+            accessibilityRole="button"
+            accessibilityLabel={recording ? 'Stop recording' : 'Record'}
+            accessibilityHint={recorderHint}
+            accessibilityValue={recordValue}
+            accessibilityState={{ disabled: recordDisabled }}
+            testID="custom-voice-record"
+            style={({ pressed }) => [
+              styles.recordButton,
+              recording && styles.recordButtonActive,
+              recordDisabled && styles.dimmed,
+              pressed && pressedOpacity,
+            ]}
+          >
+            {recording ? (
+              <StopIcon
+                width={STOP_GLYPH_SIZE}
+                height={STOP_GLYPH_SIZE}
+                style={styles.recordGlyph}
+              />
+            ) : (
+              <SoundwaveIcon
+                width={RECORD_GLYPH_SIZE}
+                height={RECORD_GLYPH_SIZE}
+                style={styles.recordGlyph}
+              />
+            )}
+          </Pressable>
+          <Text
+            style={styles.recorderTitle}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {recorderTitle}
+          </Text>
+        </View>
+      </View>
+      <SettingsRow
+        label="Choose audio file"
+        icon={
+          <UploadIcon
+            width={ROW_ICON_SIZE}
+            height={ROW_ICON_SIZE}
+            style={styles.rowIcon}
+          />
+        }
+        onPress={onChooseFile}
+        disabled={busy}
+      />
+    </>
+  );
+};
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    card: {
+      padding: space.four,
+      gap: space.four,
+      borderRadius: radius.eighteen,
+      backgroundColor: theme.bg.softTertiary,
+    },
+    quote: {
+      paddingLeft: space.three,
+      borderLeftWidth: stroke.strong,
+      borderLeftColor: theme.text.accent,
+    },
+    sentence: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.md,
+      lineHeight: lineHeights.md,
+      color: theme.text.primary,
+    },
+    recorder: {
+      alignItems: 'center',
+      gap: space.two,
+      paddingVertical: space.two,
+    },
+    recordButton: {
+      width: RECORD_BUTTON_SIZE,
+      height: RECORD_BUTTON_SIZE,
+      borderRadius: radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.bg.main,
+    },
+    recordButtonActive: {
+      backgroundColor: theme.bg.errorPrimary,
+    },
+    recordGlyph: {
+      color: theme.text.onBrand,
+    },
+    recorderTitle: {
+      textAlign: 'center',
+      fontFamily: fontFamily.medium,
+      fontSize: fontSizes.md,
+      lineHeight: lineHeights.md,
+      fontVariant: ['tabular-nums'],
+      color: theme.text.primary,
+    },
+    dimmed: {
+      opacity: DIMMED_OPACITY,
+    },
+    rowIcon: {
+      color: theme.text.primary,
+    },
+  });
