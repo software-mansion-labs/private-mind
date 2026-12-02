@@ -180,12 +180,16 @@ describe('ContextSizeSelector', () => {
     expect(useSettingsStore.getState().conversationMemory).toBe('high');
   });
 
-  it('says High equals Medium on a 6 GB phone', () => {
+  it('disables High on a 6 GB phone, where it would equal Medium', () => {
     phoneWith(6);
     render(<ContextSizeSelector />);
+    expect(
+      screen.getByTestId('context-size-high').props.accessibilityState.disabled
+    ).toBe(true);
     expect(screen.getByTestId('context-size-high-note')).toHaveTextContent(
-      /Same as Medium on this phone/
+      /High is not available on/
     );
+    expect(screen.queryByText(/Same as Medium/)).toBeNull();
   });
 
   it('ignores presses while disabled for a running generation', () => {

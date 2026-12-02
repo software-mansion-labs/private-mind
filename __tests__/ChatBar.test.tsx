@@ -1616,22 +1616,18 @@ describe('the context size entry for this chat', () => {
     useSettingsStore.setState({ conversationMemory: 'auto' });
   });
 
-  it("the chat entry names the size this chat's model really uses", () => {
+  it("names the level alone when this chat's model stops below it", () => {
     rememberModelContextCapacity(smallVision.id, 2048);
     renderBar({ model: smallVision });
-    expect(screen.getByText('menu-context-size:High · 2k')).toBeTruthy();
-    expect(screen.getByTestId('context-size-chat-note')).toHaveTextContent(
-      'This model uses up to 2k.'
-    );
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
   });
 
-  it('Think is named as the reason for 2k', () => {
+  it('names the level alone while Think is on', () => {
     rememberModelContextCapacity(lfm3.id, 8192);
     renderBar({ model: lfm3, thinkingEnabled: true });
-    expect(screen.getByText('menu-context-size:High · 2k')).toBeTruthy();
-    expect(screen.getByTestId('context-size-chat-note')).toHaveTextContent(
-      'Think uses 2k.'
-    );
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
   });
 
   it('names the level alone when the model reaches it', () => {

@@ -46,19 +46,7 @@ describe('the context size sheet', () => {
     expect(useSettingsStore.getState().conversationMemory).toBe('auto');
   });
 
-  it("puts this chat's note above the sizes", () => {
-    render(
-      <ContextSizeSheet
-        bottomSheetModalRef={makeRef() as never}
-        chatNote="This model uses up to 2k."
-      />
-    );
-    expect(screen.getByTestId('context-size-chat-note')).toHaveTextContent(
-      'This model uses up to 2k.'
-    );
-  });
-
-  it('adds no chat note when the chat uses the chosen size', () => {
+  it('adds no chat note above the sizes', () => {
     render(<ContextSizeSheet bottomSheetModalRef={makeRef() as never} />);
     expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
   });

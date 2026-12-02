@@ -1,22 +1,8 @@
 import {
-  chatContextSizeFor,
   contextSizeOptionsFor,
   effectiveContextSize,
-  type ChatContextEnvironment,
   type ContextSizeDevice,
 } from '../utils/contextSizeOptions';
-import type { Model } from '../database/modelRepository';
-
-const lfm3: Model = {
-  id: 11,
-  modelName: 'LFM 3 - 1.7B',
-  source: 'remote',
-  isDownloaded: true,
-  modelPath: '/models/lfm3.pte',
-  tokenizerPath: '/models/tokenizer.json',
-  tokenizerConfigPath: '/models/tokenizer_config.json',
-  thinking: true,
-};
 
 const device = (overrides: Partial<ContextSizeDevice>): ContextSizeDevice => ({
   deviceRamGB: 8,
@@ -88,11 +74,11 @@ describe('contextSizeOptionsFor', () => {
       });
     });
 
-    it('lets High be picked but shows its real 4k and says it equals Medium', () => {
+    it('disables High, which would give no more than Medium, and names the phone', () => {
       expect(optionFor(phone, 'high')).toMatchObject({
-        disabled: false,
-        size: '4k',
-        note: 'Same as Medium on this phone',
+        disabled: true,
+        size: null,
+        note: 'High is not available on Pixel 9.',
       });
     });
   });
@@ -136,98 +122,19 @@ describe('effectiveContextSize', () => {
     }
   );
 
-  it.each(['medium', 'high'] as const)('keeps %s from 6 GB up', (level) => {
-    expect(effectiveContextSize(level, 6)).toBe(level);
+  it('keeps Medium from 6 GB up', () => {
+    expect(effectiveContextSize('medium', 6)).toBe('medium');
+  });
+
+  it('shows a stored High as Medium on a 6–7 GB phone, where they are the same size', () => {
+    expect(effectiveContextSize('high', 6)).toBe('medium');
+  });
+
+  it('keeps High from 8 GB up', () => {
+    expect(effectiveContextSize('high', 8)).toBe('high');
   });
 
   it.each(['low', 'auto'] as const)('keeps %s anywhere', (level) => {
     expect(effectiveContextSize(level, 3)).toBe(level);
-  });
-});
-
-describe('chatContextSizeFor', () => {
-  const chat = (
-    overrides: Partial<ChatContextEnvironment>
-  ): ChatContextEnvironment => ({
-    chosen: 'high',
-    deviceRamGB: 12,
-    model: lfm3,
-    modelCapacityTokens: 8192,
-    modelFitsDevice: true,
-    thinking: false,
-    ...overrides,
-  });
-
-  it('names the level alone when the model reaches it', () => {
-    expect(chatContextSizeFor(chat({}))).toEqual({ label: 'High', note: null });
-  });
-
-  it.each([
-    ['high', 2048, 'High · 2k', 'This model uses up to 2k.'],
-    ['medium', 2048, 'Medium · 2k', 'This model uses up to 2k.'],
-    ['high', 4096, 'High · 4k', 'This model uses up to 4k.'],
-  ] as const)(
-    'names what a %s chat really uses with a %i token model',
-    (chosen, modelCapacityTokens, label, note) => {
-      expect(chatContextSizeFor(chat({ chosen, modelCapacityTokens }))).toEqual(
-        { label, note }
-      );
-    }
-  );
-
-  it('names the level alone while the model has never reported its limit', () => {
-    expect(
-      chatContextSizeFor(chat({ modelCapacityTokens: undefined }))
-    ).toEqual({ label: 'High', note: null });
-  });
-
-  it('Think is named as the reason for 2k', () => {
-    expect(chatContextSizeFor(chat({ thinking: true }))).toEqual({
-      label: 'High · 2k',
-      note: 'Think uses 2k.',
-    });
-  });
-
-  it('names Think even before the model has reported its limit', () => {
-    expect(
-      chatContextSizeFor(
-        chat({ thinking: true, modelCapacityTokens: undefined })
-      )
-    ).toEqual({ label: 'High · 2k', note: 'Think uses 2k.' });
-  });
-
-  it('keeps Auto free of a number when Think is on', () => {
-    expect(
-      chatContextSizeFor(chat({ chosen: 'auto', thinking: true }))
-    ).toEqual({ label: 'Auto', note: 'Think uses 2k.' });
-  });
-
-  it('ignores Think for a model that cannot think', () => {
-    expect(
-      chatContextSizeFor(
-        chat({ thinking: true, model: { ...lfm3, thinking: false } })
-      )
-    ).toEqual({ label: 'High', note: null });
-  });
-
-  it('says nothing for Low, which every model reaches', () => {
-    expect(
-      chatContextSizeFor(
-        chat({ chosen: 'low', thinking: true, modelCapacityTokens: 2048 })
-      )
-    ).toEqual({ label: 'Low', note: null });
-  });
-
-  it('names the level alone without a model in the chat', () => {
-    expect(chatContextSizeFor(chat({ model: null }))).toEqual({
-      label: 'High',
-      note: null,
-    });
-  });
-
-  it('shows a stored High as Auto on a phone that cannot honour it', () => {
-    expect(
-      chatContextSizeFor(chat({ deviceRamGB: 4, modelCapacityTokens: 2048 }))
-    ).toEqual({ label: 'Auto', note: null });
   });
 });

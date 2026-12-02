@@ -2,22 +2,15 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useSettingsStore } from '../../store/settingsStore';
-import type { Model } from '../../database/modelRepository';
 import type { ConversationMemory } from '../../constants/context-window';
 import {
-  chatContextSizeFor,
-  type ChatContextSize,
   contextSizeOptionsFor,
   type ContextSizeDevice,
   type ContextSizeOption,
   effectiveContextSize,
 } from '../../utils/contextSizeOptions';
-import {
-  isModelCompatibleWithRam,
-  thisDeviceName,
-} from '../../utils/modelCompatibility';
+import { thisDeviceName } from '../../utils/modelCompatibility';
 import { deviceMemoryGBOrZero } from '../../utils/deviceMemory';
-import { useModelContextCapacityStore } from '../../store/modelContextCapacityStore';
 import { Feedback } from '../../utils/Feedback';
 import {
   CONTEXT_SIZE_AUTO_HEADER,
@@ -52,29 +45,6 @@ export const useContextSizeLabel = (): string => {
   return CONVERSATION_MEMORY_OPTION_LABELS[
     effectiveContextSize(chosen, deviceMemoryGBOrZero())
   ];
-};
-
-export const useChatContextSize = (
-  model: Model | null | undefined,
-  thinkingEnabled: boolean
-): ChatContextSize => {
-  const chosen = useSettingsStore((state) => state.conversationMemory);
-  const modelCapacityTokens = useModelContextCapacityStore((state) =>
-    model ? state.lastKnown[model.id] : undefined
-  );
-  return useMemo(() => {
-    const deviceRamGB = deviceMemoryGBOrZero();
-    return chatContextSizeFor({
-      chosen,
-      deviceRamGB,
-      model,
-      modelCapacityTokens,
-      modelFitsDevice: model
-        ? isModelCompatibleWithRam(model, deviceRamGB)
-        : false,
-      thinking: thinkingEnabled,
-    });
-  }, [chosen, model, modelCapacityTokens, thinkingEnabled]);
 };
 
 interface Props {
