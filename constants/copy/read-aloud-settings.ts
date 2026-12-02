@@ -7,7 +7,7 @@ export const settingsVoiceRowAccessibilityLabel = (language: string): string =>
 
 export const READ_ALOUD_SETTINGS_TITLE = 'Voice';
 export const READ_ALOUD_SETTINGS_VOICE_SECTION = 'Voice';
-export const READ_ALOUD_SETTINGS_LANGUAGE_DETAIL = 'Change';
+export const READ_ALOUD_SETTINGS_LANGUAGE_LABEL = 'Language';
 export const READ_ALOUD_SETTINGS_PLAYBACK_SECTION = 'Playback';
 export const READ_ALOUD_SETTINGS_SPEED_LABEL = 'Speed';
 export const READ_ALOUD_SETTINGS_AUTOPLAY_LABEL = 'Autoplay new answers';

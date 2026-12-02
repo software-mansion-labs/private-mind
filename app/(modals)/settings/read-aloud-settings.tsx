@@ -11,7 +11,9 @@ import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
 import { SettingsRow } from '../../../components/settings/SettingsRow';
-import { SettingsSection } from '../../../components/settings/SettingsSection';
+import { SettingsGroup } from '../../../components/settings/SettingsGroup';
+import SettingsRowGroup from '../../../components/settings/SettingsRowGroup';
+import SectionHeader from '../../../components/model-hub/SectionHeader';
 import { SettingsToggleRow } from '../../../components/settings/SettingsToggleRow';
 import TrashIcon from '../../../assets/icons/trash.svg';
 import { ReadAloudVoiceCarousel } from '../../../components/settings/ReadAloudVoiceCarousel';
@@ -53,7 +55,7 @@ import {
   READ_ALOUD_REMOVE_MODEL_TITLE,
   READ_ALOUD_SETTINGS_ADVANCED_SECTION,
   READ_ALOUD_SETTINGS_AUTOPLAY_LABEL,
-  READ_ALOUD_SETTINGS_LANGUAGE_DETAIL,
+  READ_ALOUD_SETTINGS_LANGUAGE_LABEL,
   READ_ALOUD_SETTINGS_MODEL_NOT_DOWNLOADED,
   READ_ALOUD_SETTINGS_PLAYBACK_SECTION,
   READ_ALOUD_SETTINGS_QUALITY_LABEL,
@@ -241,30 +243,35 @@ export default function ReadAloudSettingsScreen() {
             subtitle={READ_ALOUD_MODEL_NAME}
             onPress={handleOpenAttribution}
           />
-          <SettingsSection title={READ_ALOUD_SETTINGS_VOICE_SECTION}>
+          <View style={styles.voiceSection}>
+            <SectionHeader title={READ_ALOUD_SETTINGS_VOICE_SECTION} />
             <ReadAloudVoiceCarousel
               key={language}
               language={language}
               onDeleteVoice={handleDeleteVoice}
               onCreateVoice={handleCreateVoice}
             />
-            <SettingsRow
-              label={languageLabel}
-              detail={READ_ALOUD_SETTINGS_LANGUAGE_DETAIL}
-              accessibilityLabel={readAloudLanguageAccessibilityLabel(
-                languageLabel
-              )}
-              onPress={handleOpenLanguage}
-            />
-          </SettingsSection>
-          <SettingsSection title={READ_ALOUD_SETTINGS_PLAYBACK_SECTION}>
+            <SettingsRowGroup separatorInset={0}>
+              <SettingsRow
+                label={READ_ALOUD_SETTINGS_LANGUAGE_LABEL}
+                value={languageLabel}
+                accessibilityLabel={readAloudLanguageAccessibilityLabel(
+                  languageLabel
+                )}
+                onPress={handleOpenLanguage}
+                showChevron
+              />
+            </SettingsRowGroup>
+          </View>
+          <SettingsGroup title={READ_ALOUD_SETTINGS_PLAYBACK_SECTION}>
             <SettingsRow
               label={READ_ALOUD_SETTINGS_SPEED_LABEL}
-              detail={readAloudSpeedCopy(readAloudSpeed)}
+              value={readAloudSpeedCopy(readAloudSpeed)}
               accessibilityLabel={readAloudSpeedAccessibilityLabel(
                 readAloudSpeedCopy(readAloudSpeed)
               )}
               onPress={handleOpenSpeed}
+              showChevron
             />
             <SettingsToggleRow
               label={READ_ALOUD_SETTINGS_AUTOPLAY_LABEL}
@@ -278,18 +285,19 @@ export default function ReadAloudSettingsScreen() {
                 onValueChange={setAllowSlowPhone}
               />
             )}
-          </SettingsSection>
-          <SettingsSection title={READ_ALOUD_SETTINGS_ADVANCED_SECTION}>
+          </SettingsGroup>
+          <SettingsGroup title={READ_ALOUD_SETTINGS_ADVANCED_SECTION}>
             <SettingsRow
               label={READ_ALOUD_SETTINGS_QUALITY_LABEL}
-              detail={optionLabel(QUALITY_OPTIONS, readAloudQuality)}
+              value={optionLabel(QUALITY_OPTIONS, readAloudQuality)}
               accessibilityLabel={readAloudQualityAccessibilityLabel(
                 optionLabel(QUALITY_OPTIONS, readAloudQuality)
               )}
               onPress={handleOpenQuality}
+              showChevron
             />
-          </SettingsSection>
-          <SettingsSection title={READ_ALOUD_SETTINGS_STORAGE_SECTION}>
+          </SettingsGroup>
+          <SettingsGroup title={READ_ALOUD_SETTINGS_STORAGE_SECTION}>
             <SettingsRow
               label={READ_ALOUD_SETTINGS_REMOVE_MODEL_LABEL}
               icon={
@@ -299,7 +307,7 @@ export default function ReadAloudSettingsScreen() {
                   style={styles.rowIcon}
                 />
               }
-              detail={
+              value={
                 voiceModelBytes > 0
                   ? formatReadAloudSize(voiceModelBytes)
                   : READ_ALOUD_SETTINGS_MODEL_NOT_DOWNLOADED
@@ -307,7 +315,7 @@ export default function ReadAloudSettingsScreen() {
               disabled={voiceModelBytes === 0 || voiceModelBusy}
               onPress={handleRemoveVoiceModel}
             />
-          </SettingsSection>
+          </SettingsGroup>
         </ScrollView>
         <GlassScreenHeader
           title={READ_ALOUD_SETTINGS_TITLE}
@@ -354,6 +362,9 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       paddingTop: headerHeight + space.six,
       paddingHorizontal: space.four,
       paddingBottom: theme.insets.bottom + space.four,
+    },
+    voiceSection: {
+      gap: space.two,
     },
     rowIcon: {
       color: theme.text.primary,
