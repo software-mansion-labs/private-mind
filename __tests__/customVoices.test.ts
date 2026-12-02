@@ -91,3 +91,27 @@ describe('saved custom voices', () => {
     expect(await listCustomVoices()).toEqual([]);
   });
 });
+
+describe('voice ids that need encoding', () => {
+  it('lists a voice back under the id it was saved with', async () => {
+    const id = 'mój głos/1 #2';
+    await saveCustomVoice({ id, name: 'Odd', language: 'en' }, voice('en'));
+
+    expect(await listCustomVoices()).toEqual([
+      { id, name: 'Odd', language: 'en' },
+    ]);
+    expect((await loadCustomVoice(id)).transcript).toBe('Hello.');
+    deleteCustomVoice(id);
+    expect(await listCustomVoices()).toEqual([]);
+  });
+
+  it('writes the file under the encoded id', async () => {
+    await saveCustomVoice(
+      { id: 'a b', name: 'Odd', language: 'en' },
+      voice('en')
+    );
+    expect([...writtenFiles.keys()]).toEqual([
+      'file:///documents/read-aloud-voices/a%20b.json',
+    ]);
+  });
+});

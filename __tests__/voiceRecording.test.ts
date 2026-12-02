@@ -122,6 +122,24 @@ describe('createVoiceRecording', () => {
     );
   });
 
+  it('keeps no audio that arrives after the limit was reached', async () => {
+    const seconds = jest.fn();
+    const recording = createVoiceRecording({
+      onSeconds: seconds,
+      onLimit: jest.fn(),
+    });
+    await recording.start();
+    feedPause();
+    feed(18);
+    feed(2, 24_000, 0);
+    const callsAtLimit = seconds.mock.calls.length;
+    feed(5);
+    expect(seconds).toHaveBeenCalledTimes(callsAtLimit);
+    expect(await recording.stop()).toHaveLength(
+      Math.round((18 + 2 * PADDING_SECONDS) * 24_000)
+    );
+  });
+
   it('does not record without microphone permission', async () => {
     (AudioManager.requestRecordingPermissions as jest.Mock).mockResolvedValue(
       'Denied'

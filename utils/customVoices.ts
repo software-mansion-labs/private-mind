@@ -23,7 +23,11 @@ const isVoiceFile = (entry: Directory | File): entry is File =>
 const directory = () => new Directory(Paths.document, CUSTOM_VOICE_DIRECTORY);
 
 const fileOf = (id: string) =>
-  new File(Paths.document, CUSTOM_VOICE_DIRECTORY, `${id}${JSON_EXTENSION}`);
+  new File(
+    Paths.document,
+    CUSTOM_VOICE_DIRECTORY,
+    `${encodeURIComponent(id)}${JSON_EXTENSION}`
+  );
 
 export const newCustomVoiceId = (): string =>
   `${Date.now().toString(VOICE_ID_RADIX)}${Math.random()

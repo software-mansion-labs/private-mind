@@ -68,7 +68,7 @@ export const createVoiceRecording = ({
   };
 
   const collect = ({ buffer }: OnAudioReadyEventType) => {
-    if (!active) return;
+    if (!active || limitReached) return;
     const samples = Float32Array.from(buffer.getChannelData(0));
     sampleRate = buffer.sampleRate;
     chunks.push(samples);
