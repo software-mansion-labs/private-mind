@@ -28,6 +28,7 @@ import { useLLMStore } from '../../../store/llmStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import { Feedback } from '../../../utils/Feedback';
 import { rateApp } from '../../../utils/rateApp';
+import { FEEDBACK_ROW_LABEL } from '../../../constants/copy/feedback';
 import { openFeedback } from '../../../utils/feedbackLink';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { Theme } from '../../../styles/colors';
@@ -161,7 +162,7 @@ const SettingsScreen = () => {
             onPress={rateApp}
           />
           <SettingsRow
-            label="Send feedback"
+            label={FEEDBACK_ROW_LABEL}
             icon={<ChatIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={openFeedback}
           />

@@ -1,6 +1,10 @@
 import { Linking, Platform } from 'react-native';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
+import {
+  FEEDBACK_ISSUE_TITLE,
+  feedbackIssueBody,
+} from '../constants/copy/feedback';
 
 export const FEEDBACK_ISSUES_URL =
   'https://github.com/software-mansion-labs/private-mind/issues/new';
@@ -13,15 +17,8 @@ export interface FeedbackContext {
 }
 
 export const buildFeedbackUrl = (context: FeedbackContext): string => {
-  const body = [
-    'What happened, or what would you like to see?',
-    '',
-    '',
-    '---',
-    `App: ${context.appVersion}`,
-    `Device: ${context.deviceModel} (${context.platform} ${context.osVersion})`,
-  ].join('\n');
-  const query = `title=${encodeURIComponent('Feedback: ')}&body=${encodeURIComponent(body)}`;
+  const body = feedbackIssueBody(context);
+  const query = `title=${encodeURIComponent(FEEDBACK_ISSUE_TITLE)}&body=${encodeURIComponent(body)}`;
   return `${FEEDBACK_ISSUES_URL}?${query}`;
 };
 
