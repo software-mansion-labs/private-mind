@@ -15,6 +15,7 @@ import {
   readAloudDownloadBytes,
   readAloudModelPageUrl,
   readAloudSources,
+  remoteReadAloudBytes,
 } from '../utils/readAloudModelFiles';
 
 jest.mock('../utils/storageSpace', () => ({
@@ -525,5 +526,96 @@ describe('readAloudModelPageUrl', () => {
   it('gives nothing when the model is not on Hugging Face', () => {
     reverb.tokenizerPath = 'https://example.com/tokenizer.json';
     expect(readAloudModelPageUrl()).toBeUndefined();
+  });
+});
+
+describe('a model without a codec encoder', () => {
+  const stripped = (model: unknown) => {
+    const { codecEncoder: _removed, ...modelPaths } = (
+      model as { modelPaths: Record<string, string> }
+    ).modelPaths;
+    return { ...(model as object), modelPaths };
+  };
+  const originals = { ...reverbModels };
+
+  beforeEach(() => {
+    for (const key of ['DEFAULT', 'VULKAN_INT4', 'XNNPACK_8DA8W']) {
+      reverbModels[key] = stripped(originals[key]);
+    }
+  });
+
+  afterEach(() => {
+    Object.assign(reverbModels, originals);
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'lists only real sources on %s',
+    (os) => {
+      Platform.OS = os;
+      const sources = allReadAloudSources();
+      expect(sources.length).toBeGreaterThan(0);
+      expect(sources.every((source) => typeof source === 'string')).toBe(true);
+    }
+  );
+
+  it('removes and measures files without ever seeing an undefined source', async () => {
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      []
+    );
+    await removeReadAloudFiles();
+    const removed = (
+      ExpoResourceFetcher.deleteResources as jest.Mock
+    ).mock.calls.at(-1)!;
+    expect(removed).not.toContain(undefined);
+    await expect(readAloudDiskBytes()).resolves.toBe(0);
+  });
+
+  it('downloads a custom voice setup without naming an encoder', async () => {
+    useOS('ios');
+    expect(readAloudSources('custom:x', true)).not.toContain(undefined);
+  });
+});
+
+describe('the remote size behind the storage check', () => {
+  const getSize = ExpoResourceFetcher.getFilesTotalSize as jest.Mock;
+
+  beforeEach(() => {
+    mockEnsureStorage.mockClear();
+    useOS('ios');
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      []
+    );
+    mockFetch.mockResolvedValue([
+      'file:///d/b.pte',
+      'file:///d/d.pte',
+      'file:///d/t.json',
+      'file:///d/v.json',
+    ]);
+  });
+
+  afterEach(() => {
+    getSize.mockReset();
+    getSize.mockResolvedValue(0);
+  });
+
+  it('demands the sizes the server reports when it answers', async () => {
+    getSize.mockResolvedValue(10 * MEGABYTES);
+    await localReadAloudModel('pl_male_standard', jest.fn());
+    expect(mockEnsureStorage).toHaveBeenCalledWith(40 * MEGABYTES);
+  });
+
+  it('falls back to the built-in sizes when the server cannot be reached', async () => {
+    getSize.mockRejectedValue(new Error('offline'));
+    await localReadAloudModel('pl_male_standard', jest.fn());
+    expect(mockEnsureStorage).toHaveBeenCalledWith((352 + 84 + 2) * MEGABYTES);
+  });
+
+  it('reports the full download size from the server for the shortfall message', async () => {
+    getSize.mockResolvedValue(5 * MEGABYTES);
+    await expect(remoteReadAloudBytes()).resolves.toBe(15 * MEGABYTES);
+    getSize.mockRejectedValue(new Error('offline'));
+    await expect(remoteReadAloudBytes()).resolves.toBe(
+      readAloudDownloadBytes()
+    );
   });
 });

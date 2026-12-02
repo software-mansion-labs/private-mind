@@ -334,3 +334,13 @@ export const wrapAsync =
   <Args extends unknown[], R>(fn: (...args: Args) => R) =>
   async (...args: Args): Promise<R> =>
     fn(...args);
+
+export const REVERB_LANGUAGES = [
+  'de',
+  'en',
+  'es',
+  'fr',
+  'it',
+  'pl',
+  'pt',
+] as const;

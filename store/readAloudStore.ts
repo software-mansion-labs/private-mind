@@ -38,7 +38,7 @@ import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
   localReadAloudModel,
-  readAloudDownloadBytes,
+  remoteReadAloudBytes,
 } from '../utils/readAloudModelFiles';
 import type { ReadAloudPlan } from '../utils/readAloudPlan';
 import {
@@ -263,6 +263,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     return windingDown;
   };
 
+  const reportOutOfSpace = async (error: unknown) =>
+    showNotEnoughStorage(
+      READ_ALOUD_MODEL_FILES_LABEL,
+      shortfallBehind(error, await remoteReadAloudBytes())
+    );
+
   const report = (session: Session, error: unknown) => {
     if (session.cancelled) return;
     console.warn('Read aloud failed', error);
@@ -271,10 +277,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       return;
     }
     if (isOutOfSpaceError(error)) {
-      showNotEnoughStorage(
-        READ_ALOUD_MODEL_FILES_LABEL,
-        shortfallBehind(error, readAloudDownloadBytes())
-      );
+      reportOutOfSpace(error);
       return;
     }
     Toast.show({ type: 'defaultToast', text1: READ_ALOUD_FAILED_MESSAGE });

@@ -5,9 +5,9 @@ import { FSMN_VAD_BYTES } from './sttModelFiles';
 import { toLocalPath } from './localPath';
 import { VOICE_TRANSCRIBER_DOWNLOAD_INCOMPLETE_MESSAGE } from '../constants/copy/custom-voice';
 
-const WHISPER_SMALL_MLX_INT8_BYTES = 289_455_744;
-const WHISPER_SMALL_XNNPACK_INT8_BYTES = 534_980_224;
-const WHISPER_SMALL_TOKENIZER_BYTES = 2_480_466;
+const FALLBACK_WHISPER_SMALL_MLX_INT8_BYTES = 289_455_744;
+const FALLBACK_WHISPER_SMALL_XNNPACK_INT8_BYTES = 534_980_224;
+const FALLBACK_WHISPER_SMALL_TOKENIZER_BYTES = 2_480_466;
 
 export interface TranscriberFile {
   source: string;
@@ -26,10 +26,10 @@ export const voiceTranscriberFiles = (): TranscriberFile[] => {
       source: modelPath,
       bytes:
         Platform.OS === 'ios'
-          ? WHISPER_SMALL_MLX_INT8_BYTES
-          : WHISPER_SMALL_XNNPACK_INT8_BYTES,
+          ? FALLBACK_WHISPER_SMALL_MLX_INT8_BYTES
+          : FALLBACK_WHISPER_SMALL_XNNPACK_INT8_BYTES,
     },
-    { source: tokenizerPath, bytes: WHISPER_SMALL_TOKENIZER_BYTES },
+    { source: tokenizerPath, bytes: FALLBACK_WHISPER_SMALL_TOKENIZER_BYTES },
     { source: vadModel.modelPath, bytes: FSMN_VAD_BYTES },
   ];
 };

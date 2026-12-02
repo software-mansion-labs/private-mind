@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
@@ -20,7 +20,13 @@ import { useCustomVoiceDraft } from '../../../hooks/useCustomVoiceDraft';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { TEXT_SELECTION, Theme } from '../../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../../styles/fontStyles';
-import { radius, space, stroke } from '../../../constants/design-system';
+import {
+  radius,
+  space,
+  stroke,
+  textStyles,
+} from '../../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 import { CUSTOM_VOICE_NAME_MAX_LENGTH } from '../../../constants/read-aloud';
 import {
   CUSTOM_VOICE_CONSENT_LABEL,
@@ -137,6 +143,15 @@ export default function ReadAloudCustomVoiceScreen() {
                 disabled={!draft.canCreate}
               />
             )}
+            {draft.downloadNote && !draft.creating && (
+              <Text
+                style={styles.downloadNote}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                testID="custom-voice-download-note"
+              >
+                {draft.downloadNote}
+              </Text>
+            )}
           </ScrollView>
         </View>
         <GlassScreenHeader
@@ -175,6 +190,12 @@ const createStyles = (theme: Theme, headerHeight: number) =>
     },
     section: {
       gap: space.two,
+    },
+    downloadNote: {
+      ...textStyles.bodySecondaryRegular,
+      marginTop: -space.four,
+      textAlign: 'center',
+      color: theme.text.defaultTertiary,
     },
     inputCard: {
       borderRadius: radius.twenty,

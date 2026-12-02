@@ -13,6 +13,7 @@ import { whisperLanguageFor } from '../utils/voiceTranscript';
 import {
   CUSTOM_VOICE_FILE_UNREADABLE_MESSAGE,
   CUSTOM_VOICE_RECORDING_LABEL,
+  customVoiceDownloadNoteCopy,
   customVoiceReadyToast,
 } from '../constants/copy/custom-voice';
 import {
@@ -21,8 +22,13 @@ import {
 } from '../utils/readAloudVoices';
 import { progressTextOf, type Clip } from '../utils/customVoiceDraft';
 import {
+  formatReadAloudSize,
+  missingReadAloudBytes,
+} from '../utils/readAloudModelFiles';
+import {
   CUSTOM_VOICE_PROMPTS,
   VOICE_FILE_TYPES,
+  CUSTOM_VOICE_KEY_PREFIX,
 } from '../constants/read-aloud';
 
 export const useCustomVoiceDraft = () => {
@@ -51,6 +57,19 @@ export const useCustomVoiceDraft = () => {
 
   const showError = useCallback((message: string) => {
     Toast.show({ type: 'defaultToast', text1: message });
+  }, []);
+
+  const [downloadBytes, setDownloadBytes] = useState(0);
+  useEffect(() => {
+    let live = true;
+    missingReadAloudBytes(CUSTOM_VOICE_KEY_PREFIX, true)
+      .then((bytes) => {
+        if (live) setDownloadBytes(bytes);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, []);
 
   const mounted = useRef(true);
@@ -208,6 +227,10 @@ export const useCustomVoiceDraft = () => {
     canCreate,
     progressText: progressTextOf(phase, downloadProgress),
     languageLabel: readAloudLanguageLabel(language),
+    downloadNote:
+      downloadBytes > 0
+        ? customVoiceDownloadNoteCopy(formatReadAloudSize(downloadBytes))
+        : null,
     prompt,
   };
 };

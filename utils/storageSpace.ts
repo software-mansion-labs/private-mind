@@ -1,5 +1,6 @@
 import { Paths } from 'expo-file-system';
 import Toast from 'react-native-toast-message';
+import { gigabytesCopy } from '../constants/copy/units';
 
 const BYTES_PER_GB = 1_000_000_000;
 
@@ -63,14 +64,15 @@ export const shortfallBehind = (
   return freeBytes === undefined ? undefined : { neededBytes, freeBytes };
 };
 
-const formatGb = (bytes: number) => (bytes / BYTES_PER_GB).toFixed(2);
+const formatGb = (bytes: number) =>
+  gigabytesCopy((bytes / BYTES_PER_GB).toFixed(2));
 
 export const notEnoughStorageMessage = (
   name: string,
   shortfall?: StorageShortfall
 ) =>
   shortfall
-    ? `Not enough storage for ${name}: it needs ${formatGb(shortfall.neededBytes)} GB and ${formatGb(shortfall.freeBytes)} GB is free. Free up space and try again.`
+    ? `Not enough storage for ${name}: it needs ${formatGb(shortfall.neededBytes)} and ${formatGb(shortfall.freeBytes)} is free. Free up space and try again.`
     : `${name} could not be downloaded because this device is out of storage. Free up space and try again.`;
 
 export const showNotEnoughStorage = (

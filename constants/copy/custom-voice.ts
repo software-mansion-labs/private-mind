@@ -13,6 +13,8 @@ export const CUSTOM_VOICE_LANGUAGE_LABEL = 'Language';
 export const CUSTOM_VOICE_SAMPLE_SECTION = 'Sample';
 export const CUSTOM_VOICE_CONSENT_LABEL = 'I have the right to use this voice';
 export const CUSTOM_VOICE_CREATE_BUTTON = 'Create voice';
+export const customVoiceDownloadNoteCopy = (size: string) =>
+  `Creating your first voice downloads ${size} once.`;
 export const CUSTOM_VOICE_CANCEL_BUTTON = 'Cancel';
 export const CUSTOM_VOICE_RECORDING_LABEL = 'Recording';
 

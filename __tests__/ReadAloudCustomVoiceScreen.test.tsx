@@ -13,6 +13,7 @@ import { useCustomVoiceStore } from '../store/customVoiceStore';
 import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 import { decodePickedVoiceFile } from '../utils/decodeVoiceFile';
 import { whisperLanguageFor } from '../utils/voiceTranscript';
+import * as readAloudModelFiles from '../utils/readAloudModelFiles';
 import {
   CUSTOM_VOICE_PROMPTS,
   VOICE_SAMPLE_RATE,
@@ -188,6 +189,27 @@ beforeEach(() => {
 });
 
 describe('the custom voice screen', () => {
+  it('says how much creating the first voice downloads before anything is fetched', async () => {
+    jest
+      .spyOn(readAloudModelFiles, 'missingReadAloudBytes')
+      .mockResolvedValue(380_000_000);
+    render(<ReadAloudCustomVoiceScreen />);
+    expect(
+      await screen.findByText(
+        'Creating your first voice downloads 380 MB once.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('mentions no download once the voice files are on the phone', async () => {
+    const missing = jest
+      .spyOn(readAloudModelFiles, 'missingReadAloudBytes')
+      .mockResolvedValue(0);
+    render(<ReadAloudCustomVoiceScreen />);
+    await waitFor(() => expect(missing).toHaveBeenCalledWith('custom:', true));
+    expect(screen.queryByTestId('custom-voice-download-note')).toBeNull();
+  });
+
   it('cancels a running creation when the screen unmounts', () => {
     const view = render(<ReadAloudCustomVoiceScreen />);
     view.unmount();

@@ -29,7 +29,7 @@ import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
   localReadAloudModel,
-  readAloudDownloadBytes,
+  remoteReadAloudBytes,
 } from '../utils/readAloudModelFiles';
 import { customVoiceKey } from '../utils/readAloudVoices';
 import {
@@ -101,6 +101,12 @@ const release = (module: { dispose: () => void } | null, what: string) => {
 export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
   let current: Attempt | null = null;
 
+  const reportOutOfSpace = async (error: unknown) =>
+    showNotEnoughStorage(
+      CUSTOM_VOICE_FILES_LABEL,
+      shortfallBehind(error, await remoteReadAloudBytes(true))
+    );
+
   const failed = (error: unknown) => {
     console.warn('Creating a voice failed', error);
     if (isUnsupportedCpuError(error)) {
@@ -108,10 +114,7 @@ export const useCustomVoiceStore = create<CustomVoiceStore>((set, get) => {
       return;
     }
     if (isOutOfSpaceError(error)) {
-      showNotEnoughStorage(
-        CUSTOM_VOICE_FILES_LABEL,
-        shortfallBehind(error, readAloudDownloadBytes(true))
-      );
+      reportOutOfSpace(error);
       return;
     }
     Toast.show({

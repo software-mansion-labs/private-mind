@@ -1,4 +1,6 @@
 import Toast from 'react-native-toast-message';
+import { waitFor } from '@testing-library/react-native';
+import { CUSTOM_VOICE_FILES_LABEL } from '../constants/copy/custom-voice';
 import {
   createReverbTextToSpeech,
   createWhisperSpeechToText,
@@ -17,6 +19,7 @@ import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
   localReadAloudModel,
+  remoteReadAloudBytes,
 } from '../utils/readAloudModelFiles';
 import { loadCustomVoice } from '../utils/customVoices';
 import {
@@ -75,7 +78,7 @@ jest.mock('../utils/readAloudModelFiles', () => ({
   cancelReadAloudFetch: jest.fn(async () => 'landed'),
   isReadAloudDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(async () => ({ name: 'reverb' })),
-  readAloudDownloadBytes: jest.fn(() => 500_000_000),
+  remoteReadAloudBytes: jest.fn(async () => 500_000_000),
 }));
 
 const mockTranscriberModel = { modelPath: '/d/whisper_small.pte' };
@@ -193,6 +196,24 @@ describe('creating a voice', () => {
     );
     expect(store().voices).toEqual([]);
     expect(useReadAloudStore.getState().creatingVoice).toBe(false);
+  });
+
+  it('measures an out-of-space failure against the remote size of the voice files', async () => {
+    const module = fakeModule();
+    module.encodeVoice.mockRejectedValue(new Error('No space left on device'));
+    mockCreate.mockResolvedValue(module);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await store().create(REQUEST)).toBeNull();
+
+    await waitFor(() =>
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text1: expect.stringContaining(CUSTOM_VOICE_FILES_LABEL),
+        })
+      )
+    );
+    expect(remoteReadAloudBytes).toHaveBeenCalledWith(true);
   });
 
   it('builds no encoder on a CPU the model cannot run on and says why', async () => {

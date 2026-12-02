@@ -17,6 +17,7 @@ export const READ_ALOUD_VOICES: Record<ReverbLanguage, ReverbDefaultVoiceName> =
   };
 
 export const MAX_SPOKEN_CHARACTERS = 3000;
+export const PRE_CLEAN_MAX_CHARACTERS = 2 * MAX_SPOKEN_CHARACTERS;
 export const LANGUAGE_SAMPLE_CHARACTERS = 600;
 export const MAX_STRAY_SCRIPT_SHARE = 0.1;
 export const MIN_SPOKEN_CHARACTERS = 2;
@@ -101,7 +102,7 @@ export const VOICE_CODEBOOKS = 8;
 export const CUSTOM_VOICE_DIRECTORY = 'read-aloud-voices';
 export const CUSTOM_VOICE_NAME_MAX_LENGTH = 40;
 export const VOICE_RECORDING_BUFFER_SAMPLES = 2_400;
-export const VOICE_CODEC_ENCODER_BYTES = 90_000_000;
+export const FALLBACK_VOICE_CODEC_ENCODER_BYTES = 90_000_000;
 export const VOICE_FILE_TYPES = ['audio/*'];
 
 export const CUSTOM_VOICE_MIN_TRANSCRIPT_WORDS = 5;
