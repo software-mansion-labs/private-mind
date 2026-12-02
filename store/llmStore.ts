@@ -197,6 +197,11 @@ let llmInstance: LLMEngine | null = null;
 let instanceRunsOnMlx = false;
 let modelOffloadChain: Promise<void> = Promise.resolve();
 let modelLoadChain: Promise<void> = Promise.resolve();
+let nextTurnHeldUntil: Promise<unknown> = Promise.resolve();
+
+export const holdNextTurnUntil = (released: Promise<unknown>): void => {
+  nextTurnHeldUntil = released.catch(() => undefined);
+};
 let runnerChain: Promise<unknown> = Promise.resolve();
 let runnerEpoch = 0;
 
@@ -1579,7 +1584,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     if (isRetry) await clearTurnStopMark();
 
     await endsWhenStopped(
-      Promise.all([modelLoadChain, utilityChain]),
+      Promise.all([modelLoadChain, utilityChain, nextTurnHeldUntil]),
       abortController.signal
     ).catch(() => undefined);
     const modelBecameIdle = await endsWhenStopped(

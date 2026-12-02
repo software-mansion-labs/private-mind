@@ -1,6 +1,7 @@
 import {
   BACKGROUND_RELEASE_DELAY_MS,
   MODEL_WARMUP_TIMEOUT_MS,
+  holdNextTurnUntil,
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
   modelNeedsUpdateCopy,
@@ -4834,6 +4835,52 @@ describe('the conversation digest never holds up the next message', () => {
 
     expect(mockInstance.interrupt).toHaveBeenCalledTimes(1);
     expect(digest).toBe('joke, scarecrow joke\n');
+  });
+});
+
+describe('a turn held until a reading aloud has wound down', () => {
+  const settings = { systemPrompt: 'be helpful' };
+
+  beforeEach(async () => {
+    await loadModel();
+    mockPersistMessage.mockResolvedValue(42);
+    mockInstance.generate.mockResolvedValue('Answer.');
+    useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+  });
+
+  it('shows the question at once and starts generating only after the reading let go', async () => {
+    let release!: () => void;
+    holdNextTurnUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      })
+    );
+
+    const turn = useLLMStore
+      .getState()
+      .sendChatMessage('question', 1, noSources, settings);
+    for (let tick = 0; tick < 20; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    expect(
+      useLLMStore.getState().activeChatMessages.map((message) => message.role)
+    ).toEqual(['user', 'assistant']);
+    expect(mockInstance.generate).not.toHaveBeenCalled();
+
+    release();
+    await turn;
+    expect(mockInstance.generate).toHaveBeenCalled();
+  });
+
+  it('still answers when the reading failed to wind down cleanly', async () => {
+    holdNextTurnUntil(Promise.reject(new Error('audio session stuck')));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('question', 1, noSources, settings);
+
+    expect(mockInstance.generate).toHaveBeenCalled();
   });
 });
 
