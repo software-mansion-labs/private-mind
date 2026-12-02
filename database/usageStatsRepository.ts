@@ -10,28 +10,7 @@ import {
 const USAGE_ROW_ID = 1;
 const BACKFILL_BATCH_SIZE = 200;
 
-export const migrateUsageStats = async (db: SQLiteDatabase): Promise<void> => {
-  const existing = await db.getAllAsync<{ name: string }>(
-    `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('usageStats', 'modelUsage')`
-  );
-  const names = new Set(existing.map((row) => row.name));
-
-  await db.execAsync(
-    `CREATE INDEX IF NOT EXISTS idx_messages_chat_role ON messages (chatId, role, id);`
-  );
-
-  if (!names.has('modelUsage')) {
-    await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS modelUsage (
-        modelName TEXT PRIMARY KEY NOT NULL,
-        answers INTEGER NOT NULL DEFAULT 0,
-        tokens INTEGER NOT NULL DEFAULT 0
-      );
-    `);
-  }
-
-  if (names.has('usageStats')) return;
-
+const createUsageStats = async (db: SQLiteDatabase): Promise<void> => {
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS usageStats (
       id INTEGER PRIMARY KEY NOT NULL,
@@ -57,6 +36,40 @@ export const migrateUsageStats = async (db: SQLiteDatabase): Promise<void> => {
   );
 };
 
+const addMilestoneColumn = async (db: SQLiteDatabase): Promise<void> => {
+  const columns = await db.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(usageStats)`
+  );
+  if (columns.some((column) => column.name === 'milestonePagesShown')) return;
+  await db.execAsync(
+    `ALTER TABLE usageStats ADD COLUMN milestonePagesShown INTEGER NOT NULL DEFAULT 0;`
+  );
+};
+
+export const migrateUsageStats = async (db: SQLiteDatabase): Promise<void> => {
+  const existing = await db.getAllAsync<{ name: string }>(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('usageStats', 'modelUsage')`
+  );
+  const names = new Set(existing.map((row) => row.name));
+
+  await db.execAsync(
+    `CREATE INDEX IF NOT EXISTS idx_messages_chat_role ON messages (chatId, role, id);`
+  );
+
+  if (!names.has('modelUsage')) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS modelUsage (
+        modelName TEXT PRIMARY KEY NOT NULL,
+        answers INTEGER NOT NULL DEFAULT 0,
+        tokens INTEGER NOT NULL DEFAULT 0
+      );
+    `);
+  }
+
+  if (!names.has('usageStats')) await createUsageStats(db);
+  await addMilestoneColumn(db);
+};
+
 interface UsageRow {
   countedTokens: number;
   countedWords: number;
@@ -67,6 +80,7 @@ interface UsageRow {
   chats: number;
   bestTokensPerSecond: number;
   bestTokensPerSecondModel: string | null;
+  milestonePagesShown: number;
   backfillThroughMessageId: number | null;
 }
 
@@ -235,6 +249,16 @@ export const loadUsageTotals = async (
     chats: row.chats,
     bestTokensPerSecond: row.bestTokensPerSecond,
     bestTokensPerSecondModel: row.bestTokensPerSecondModel,
+    milestonePagesShown: row.milestonePagesShown,
     mostUsedModel: favourite?.modelName ?? null,
   };
 };
+
+export const markMilestoneShown = (db: SQLiteDatabase, pages: number) =>
+  db.runAsync(
+    `UPDATE usageStats SET milestonePagesShown = ?
+     WHERE id = ? AND milestonePagesShown < ?`,
+    pages,
+    USAGE_ROW_ID,
+    pages
+  );
