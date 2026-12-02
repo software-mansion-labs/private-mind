@@ -115,6 +115,11 @@ import { promptReviewAfterAnswer } from '../utils/reviewPrompt';
 import { countFinishedAnswer } from '../utils/answerUsage';
 import { countWords } from '../utils/usageStats';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
+import { useModelStore } from './modelStore';
+import {
+  noteModelLoadSettled,
+  noteModelLoadStarting,
+} from '../utils/modelFileIntegrity';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
 
@@ -585,6 +590,11 @@ const loadModelInstance = async (
   resetStreamState();
   set({ isLoading: true, model });
 
+  if (!(await useModelStore.getState().verifyModelFile(model))) {
+    set({ isLoading: false, model: null });
+    return;
+  }
+
   const flushStream = () => {
     streamFlushScheduled = false;
     if (benchmarkTokenBudget !== null) {
@@ -626,9 +636,12 @@ const loadModelInstance = async (
   const fromDisk = (path: string) =>
     model.isDownloaded ? preferDownloadedCopy(path) : path;
 
+  const downloadedWeights = model.isDownloaded && model.source !== 'local';
+
   try {
     instanceRunsOnMlx = runsOnMlxDelegate(model);
     instanceFiles = model;
+    if (downloadedWeights) await noteModelLoadStarting(model.modelPath);
     llmInstance = await LLMEngine.load(
       {
         modelSource: fromDisk(model.modelPath),
@@ -687,6 +700,7 @@ const loadModelInstance = async (
         }
       }
     );
+    await noteModelLoadSettled();
 
     applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
     rememberContextCapacityOf(model, llmInstance);
@@ -697,6 +711,11 @@ const loadModelInstance = async (
     console.error('Error loading model:', e);
     unloadLLM();
     set({ isLoading: false, model: null });
+    if (!downloadedWeights) await noteModelLoadSettled();
+    const fileStillUsable =
+      !downloadedWeights ||
+      (await useModelStore.getState().verifyModelFile(model));
+    if (!fileStillUsable) return;
     Toast.show({
       type: 'defaultToast',
       text1: needsUpdate(model)
