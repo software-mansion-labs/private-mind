@@ -41,6 +41,8 @@ import { dimmedOpacity } from '../../styles/pressable';
 import { space } from '../../constants/design-system';
 import { withoutNonSpeechNotes } from '../../utils/whisperTranscript';
 import { COMPOSER_CARD_RADIUS } from './attachments/constants';
+import { isUnsupportedCpuError } from '../../utils/cpuSupport';
+import { UNSUPPORTED_CPU_REFUSAL } from '../../constants/cpu-support';
 
 interface Props {
   onSubmit: (text: string) => void;
@@ -161,6 +163,8 @@ const ChatSpeechInput: React.FC<Props> = ({
             'Voice dictation',
             shortfallBehind(error, WHISPER_DOWNLOAD_SIZE_BYTES)
           );
+        } else if (isUnsupportedCpuError(error)) {
+          Toast.show({ type: 'defaultToast', text1: UNSUPPORTED_CPU_REFUSAL });
         } else {
           Toast.show({
             type: 'defaultToast',

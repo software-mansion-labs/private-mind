@@ -157,7 +157,7 @@ const MarkdownComponent = memo(
           markdownStyle={markdownStyle}
           md4cFlags={MD4C_FLAGS}
           flavor="github"
-          selectable={true}
+          selectable={!streaming}
           onLinkPress={onLinkPress}
           onCopyPress={showCopiedToast}
         />

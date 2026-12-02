@@ -161,6 +161,18 @@ describe('the settings screen', () => {
     expect(screen.queryByText(/next message/i)).toBeNull();
   });
 
+  it('places Rate the app in Help us grow, ahead of About', () => {
+    render(<SettingsScreen />);
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel);
+    expect(screen.getByText('Help us grow')).toBeTruthy();
+    expect(labels.indexOf('Rate the app')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('Rate the app')).toBeLessThan(
+      labels.indexOf('App info')
+    );
+  });
+
   it('places Send feedback in Help us grow, ahead of About', () => {
     render(<SettingsScreen />);
     const labels = screen

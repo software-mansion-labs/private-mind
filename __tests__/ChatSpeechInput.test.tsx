@@ -428,3 +428,25 @@ describe('ChatSpeechInput when the app goes to the background', () => {
     expect(onInterrupted).not.toHaveBeenCalled();
   });
 });
+
+describe('ChatSpeechInput on a processor the AI engine cannot run on', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSpeech.status = 'loading';
+  });
+
+  it('says the phone is not supported instead of a vague start failure', async () => {
+    const { UnsupportedCpuError } = jest.requireActual('../utils/cpuSupport');
+    const { UNSUPPORTED_CPU_REFUSAL } = jest.requireActual(
+      '../constants/cpu-support'
+    );
+    mockSpeech.start.mockRejectedValueOnce(new UnsupportedCpuError());
+    const onCancel = jest.fn();
+    render(<ChatSpeechInput onSubmit={jest.fn()} onCancel={onCancel} />);
+
+    await waitFor(() => expect(onCancel).toHaveBeenCalled());
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: UNSUPPORTED_CPU_REFUSAL })
+    );
+  });
+});

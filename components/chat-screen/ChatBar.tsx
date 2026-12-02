@@ -360,7 +360,7 @@ const ChatBar = ({
   const webSearchAvailable =
     isWebSearchReady(model) && hasMemoryForWebSearch(model);
   const contextSizeSheetRef = useRef<BottomSheetModal>(null);
-  const contextSizeValue = useContextSizeLabel(model);
+  const contextSizeValue = useContextSizeLabel();
   const openContextSizeSheet = useCallback(() => {
     dismissPanelIfOpen();
     contextSizeSheetRef.current?.present();
@@ -512,11 +512,25 @@ const ChatBar = ({
     [clearComposer]
   );
 
+  const stopRequestedBeforeTurnRef = useRef(false);
+
+  const stopResponse = useCallback(() => {
+    if (!isRespondingHere && sendInFlight) {
+      stopRequestedBeforeTurnRef.current = true;
+      return;
+    }
+    interrupt();
+  }, [isRespondingHere, sendInFlight, interrupt]);
+
   useEffect(() => {
     if (!isGeneratingHere && !isProcessingPromptHere) return;
     setSendInFlight(false);
     setSendPending(false);
-  }, [isGeneratingHere, isProcessingPromptHere]);
+    if (stopRequestedBeforeTurnRef.current) {
+      stopRequestedBeforeTurnRef.current = false;
+      interrupt();
+    }
+  }, [isGeneratingHere, isProcessingPromptHere, interrupt]);
 
   const settleSend = useCallback(
     (
@@ -537,6 +551,7 @@ const ChatBar = ({
           console.error('Failed to send message:', error);
         })
         .finally(() => {
+          stopRequestedBeforeTurnRef.current = false;
           setSendPending(false);
           setSendInFlight(false);
         });
@@ -584,6 +599,7 @@ const ChatBar = ({
         console.error('Failed to send message:', error);
       })
       .finally(() => {
+        stopRequestedBeforeTurnRef.current = false;
         setSendPending(false);
         setSendInFlight(false);
         if (holdUntilSwitchLands) releaseHeldInput(true);
@@ -911,7 +927,7 @@ const ChatBar = ({
                   onSend={handleSend}
                   isGenerating={isGeneratingHere}
                   isProcessingPrompt={isProcessingPromptHere}
-                  onInterrupt={interrupt}
+                  onInterrupt={stopResponse}
                   onSpeechInput={openSpeechInput}
                   model={model}
                   pendingModel={pendingModel}
@@ -972,7 +988,6 @@ const ChatBar = ({
           />
           <ContextSizeSheet
             bottomSheetModalRef={contextSizeSheetRef}
-            model={model}
             disabled={isRespondingHere}
           />
           <EmbeddingDownloadSheet

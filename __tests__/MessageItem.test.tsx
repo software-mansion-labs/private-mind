@@ -23,8 +23,8 @@ type MockWebSearchSelector<T = MockWebSearchState> = (
 ) => T;
 
 type ThinkingBlockMockProps = {
-  content: string;
-  isComplete: boolean;
+  id: number;
+  localId?: number;
   inProgress: boolean;
 };
 
@@ -70,12 +70,12 @@ jest.mock('../components/chat-screen/MarkdownComponent', () => {
 
 jest.mock('../components/chat-screen/ThinkingBlock', () => {
   const { Text } = require('react-native');
-  return ({ content, isComplete, inProgress }: ThinkingBlockMockProps) => (
+  return ({ id, localId, inProgress }: ThinkingBlockMockProps) => (
     <Text
       testID="thinking-block"
-      accessibilityLabel={`complete:${isComplete} inProgress:${inProgress}`}
+      accessibilityLabel={`inProgress:${inProgress}`}
     >
-      {content}
+      {`message:${id}/${localId}`}
     </Text>
   );
 });
@@ -592,18 +592,22 @@ describe('thinking block parsing', () => {
     expect(screen.queryByTestId('thinking-block')).toBeNull();
   });
 
-  it('renders ThinkingBlock with complete=true for closed <think> tag', () => {
+  it('renders ThinkingBlock for a closed <think> tag', () => {
     renderItem({ content: '<think>some reasoning</think>Final answer' });
-    const block = screen.getByTestId('thinking-block');
-    expect(block).toBeTruthy();
-    expect(block.props.accessibilityLabel).toContain('complete:true');
-    expect(screen.getByText('some reasoning')).toBeTruthy();
+    expect(screen.getByTestId('thinking-block')).toBeTruthy();
   });
 
-  it('renders ThinkingBlock with complete=false for unclosed <think> tag (streaming)', () => {
+  it('points ThinkingBlock at the message it belongs to', () => {
+    renderItem({
+      message: { ...baseMessage, id: -4, localId: 9 },
+      content: '<think>some reasoning',
+    });
+    expect(screen.getByText('message:-4/9')).toBeTruthy();
+  });
+
+  it('renders ThinkingBlock for an unclosed <think> tag (streaming)', () => {
     renderItem({ content: '<think>still thinking...', isLastMessage: true });
-    const block = screen.getByTestId('thinking-block');
-    expect(block.props.accessibilityLabel).toContain('complete:false');
+    expect(screen.getByTestId('thinking-block')).toBeTruthy();
   });
 
   it('renders normal content after </think> via MarkdownComponent', () => {
