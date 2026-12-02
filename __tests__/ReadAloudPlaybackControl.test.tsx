@@ -120,6 +120,15 @@ describe('ReadAloudPlaybackControl', () => {
     ).toBeNull();
   });
 
+  it('paints a solid surface under its glass so it never shows as a see-through outline', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    const backing = screen.getByTestId('read-aloud-control-backing');
+    expect(StyleSheet.flatten(backing.props.style).backgroundColor).toBe(
+      lightTheme.bg.glassFallback
+    );
+  });
+
   it('creates its glass with the material on instead of animating it in from none', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();

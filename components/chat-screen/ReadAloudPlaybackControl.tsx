@@ -120,6 +120,11 @@ export default function ReadAloudPlaybackControl({
       importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
       testID="read-aloud-control-shell"
     >
+      <View
+        pointerEvents="none"
+        style={styles.backing}
+        testID="read-aloud-control-backing"
+      />
       <Glass
         key={glassKey}
         materialOnMount
@@ -202,6 +207,16 @@ const createStyles = (theme: Theme) =>
       height: PILL_HEIGHT,
       zIndex: 5,
       elevation: 5,
+    },
+    backing: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: PILL_HEIGHT / 2,
+      borderCurve: 'continuous',
+      backgroundColor: theme.bg.glassFallback,
     },
     pill: {
       height: PILL_HEIGHT,
