@@ -16,13 +16,12 @@ export const useMessageReadAloudPlan = (
   const modelBlocksReadAloud = useLLMStore(readAloudBlockedByModel);
   const readAloudSupported = useReadAloudSupported();
   const readAloudVoices = useSettingsStore((state) => state.readAloudVoices);
-  const canReadAloud = offered && !modelBlocksReadAloud && readAloudSupported;
 
-  return useMemo(
+  const plan = useMemo(
     () =>
-      canReadAloud
-        ? readAloudPlanFor({ role, content }, readAloudVoices)
-        : null,
-    [canReadAloud, role, content, readAloudVoices]
+      offered ? readAloudPlanFor({ role, content }, readAloudVoices) : null,
+    [offered, role, content, readAloudVoices]
   );
+
+  return !modelBlocksReadAloud && readAloudSupported ? plan : null;
 };
