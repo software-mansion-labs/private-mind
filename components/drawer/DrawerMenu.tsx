@@ -17,7 +17,7 @@ import {
   NativeSyntheticEvent,
 } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
-import { ScrollView } from 'react-native-gesture-handler';
+import { FlashList, FlashListRef, ListRenderItem } from '@shopify/flash-list';
 import Animated, {
   SharedValue,
   useAnimatedStyle,
@@ -35,7 +35,12 @@ import { DrawerNavSection } from './DrawerNavSection';
 import { DrawerEmptyState } from './DrawerEmptyState';
 import { DrawerFooterDock } from './DrawerFooterDock';
 import { GlassScrollEdge } from '../chat-screen/GlassScrollEdge';
-import { buildChatSections, sortChatsByRecency } from './chatSections';
+import {
+  buildChatSections,
+  DrawerListItem,
+  flattenChatSections,
+  sortChatsByRecency,
+} from './chatSections';
 import { useChatMenu } from '../chat-menu/useChatMenu';
 import {
   DRAWER_HORIZONTAL_PADDING,
@@ -63,7 +68,6 @@ interface Props {
   onMenuActiveChange?: (active: boolean) => void;
   onNavigate?: () => void;
   inputRef?: RefObject<TextInput | null>;
-  scrollRef?: RefObject<ScrollView | null>;
   scrollOffsetRef?: RefObject<number>;
   searchProgress?: SharedValue<number>;
   searchExpansion?: SharedValue<number>;
@@ -91,7 +95,6 @@ const DrawerMenu = ({
   onMenuActiveChange,
   onNavigate,
   inputRef,
-  scrollRef: externalScrollRef,
   scrollOffsetRef,
   searchProgress,
   searchExpansion,
@@ -130,6 +133,7 @@ const DrawerMenu = ({
     [sortedChats, query, now]
   );
 
+  const items = useMemo(() => flattenChatSections(sections), [sections]);
   const hasNoResults = isFiltering && sections.length === 0;
 
   const activeChat = useMemo(
@@ -138,8 +142,7 @@ const DrawerMenu = ({
   );
   const lastSeenActiveChat = useRef(activeChat);
 
-  const internalScrollRef = useRef<ScrollView>(null);
-  const scrollRef = externalScrollRef ?? internalScrollRef;
+  const scrollRef = useRef<FlashListRef<DrawerListItem>>(null);
 
   const [initialScrollOffset] = useState(() => scrollOffsetRef?.current ?? 0);
   const initialContentOffset = useMemo(
@@ -155,19 +158,19 @@ const DrawerMenu = ({
       return;
     }
 
-    scrollRef.current?.scrollTo({
-      y: query ? 0 : (scrollOffsetRef?.current ?? 0),
+    scrollRef.current?.scrollToOffset({
+      offset: query ? 0 : (scrollOffsetRef?.current ?? 0),
       animated: false,
     });
-  }, [query, scrollRef, scrollOffsetRef]);
+  }, [query, scrollOffsetRef]);
 
   useEffect(() => {
     const previous = lastSeenActiveChat.current;
     lastSeenActiveChat.current = activeChat;
     if (!wasUsedAgain(previous, activeChat)) return;
     if (scrollOffsetRef) scrollOffsetRef.current = 0;
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [activeChat, scrollRef, scrollOffsetRef]);
+    scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [activeChat, scrollOffsetRef]);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     onListScroll?.(event);
@@ -179,7 +182,10 @@ const DrawerMenu = ({
     if (Platform.OS === 'ios' || didRestoreScroll.current) return;
     didRestoreScroll.current = true;
     if (initialScrollOffset) {
-      scrollRef.current?.scrollTo({ y: initialScrollOffset, animated: false });
+      scrollRef.current?.scrollToOffset({
+        offset: initialScrollOffset,
+        animated: false,
+      });
     }
   };
 
@@ -198,19 +204,48 @@ const DrawerMenu = ({
     [openMenu]
   );
 
+  const renderItem: ListRenderItem<DrawerListItem> = useCallback(
+    ({ item }) =>
+      item.type === 'header' ? (
+        <Text
+          style={[styles.sectionTitle, !item.first && styles.laterSectionTitle]}
+        >
+          {item.title}
+        </Text>
+      ) : (
+        <DrawerChatRow
+          chat={item.chat}
+          active={pathname === `/chat/${item.chat.id}`}
+          highlighted={openChatId === item.chat.id}
+          onOpen={openChat}
+          onOpenMenu={openChatMenu}
+        />
+      ),
+    [styles, pathname, openChatId, openChat, openChatMenu]
+  );
+
   return (
     <View style={styles.container}>
       <Animated.View
         testID="drawer-list-area"
         style={[styles.listArea, listAreaStyle]}
       >
-        <ScrollView
+        <FlashList
           ref={scrollRef}
           testID="drawer-scroll"
+          data={items}
+          renderItem={renderItem}
+          keyExtractor={getItemKey}
+          getItemType={getItemType}
+          extraData={renderItem}
+          maintainVisibleContentPosition={NO_CONTENT_POSITION_TRACKING}
           style={styles.scrollView}
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: footerHeight + space.four },
+            {
+              paddingBottom:
+                footerHeight + space.four + (items.length ? SECTION_GAP : 0),
+            },
           ]}
           contentOffset={initialContentOffset}
           onScroll={handleScroll}
@@ -218,35 +253,19 @@ const DrawerMenu = ({
           scrollEventThrottle={16}
           keyboardShouldPersistTaps={hasNoResults ? 'always' : 'handled'}
           {...scrollIndicatorProps(headerHeight, searching ? 0 : footerHeight)}
-        >
-          <DrawerNavSection
-            collapsed={isFiltering}
-            height={navHeight}
-            onMeasured={onNavMeasured}
-          />
-
-          {sections.map(([sectionTitle, sectionChats]) => (
-            <View key={sectionTitle} style={styles.section}>
-              <Text style={styles.sectionTitle}>{sectionTitle}</Text>
-              <View>
-                {sectionChats.map((chat) => (
-                  <DrawerChatRow
-                    key={chat.id}
-                    chat={chat}
-                    active={pathname === `/chat/${chat.id}`}
-                    highlighted={openChatId === chat.id}
-                    onOpen={openChat}
-                    onOpenMenu={openChatMenu}
-                  />
-                ))}
-              </View>
-            </View>
-          ))}
-
-          {hasNoResults && (
-            <DrawerEmptyState query={search.trim()} onNavigate={onNavigate} />
-          )}
-        </ScrollView>
+          ListHeaderComponent={
+            <DrawerNavSection
+              collapsed={isFiltering}
+              height={navHeight}
+              onMeasured={onNavMeasured}
+            />
+          }
+          ListFooterComponent={
+            hasNoResults ? (
+              <DrawerEmptyState query={search.trim()} onNavigate={onNavigate} />
+            ) : null
+          }
+        />
       </Animated.View>
 
       <GlassScrollEdge anchor={headerHeight} surface={theme.bg.drawer} />
@@ -279,6 +298,12 @@ const DrawerMenu = ({
 
 export default React.memo(DrawerMenu);
 
+const NO_CONTENT_POSITION_TRACKING = { disabled: true };
+
+const getItemKey = (item: DrawerListItem) => item.key;
+
+const getItemType = (item: DrawerListItem) => item.type;
+
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {
@@ -303,10 +328,6 @@ const createStyles = (theme: Theme) =>
       paddingBottom: space.four,
       paddingHorizontal: DRAWER_HORIZONTAL_PADDING,
     },
-    section: {
-      gap: space.half,
-      marginBottom: SECTION_GAP,
-    },
     sectionTitle: {
       alignSelf: 'flex-start',
       paddingHorizontal: space.three,
@@ -316,5 +337,9 @@ const createStyles = (theme: Theme) =>
       lineHeight: lineHeights.xs,
       letterSpacing: 0.24,
       color: theme.text.defaultTertiary,
+      marginBottom: space.half,
+    },
+    laterSectionTitle: {
+      marginTop: SECTION_GAP,
     },
   });
