@@ -1,20 +1,13 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import WebIcon from '../../assets/icons/web.svg';
 import CheckIcon from '../../assets/icons/check.svg';
 import InfoIcon from '../../assets/icons/info-circle.svg';
-import LogoIcon from '../../assets/icons/logo.svg';
 import WebFavicon from './WebFavicon';
+import ActivityAnimation from './activity/ActivityAnimation';
 import { type Row } from './webSearchTrace';
 import {
   CONNECTOR_GAP,
@@ -30,28 +23,6 @@ interface Props {
   onOpen: (url?: string) => void;
   onOpenChallenge: () => void;
 }
-
-const ActiveStepMarker = () => {
-  const pulse = useSharedValue(0);
-  useEffect(() => {
-    pulse.set(
-      withRepeat(
-        withTiming(1, { duration: 700, easing: Easing.inOut(Easing.ease) }),
-        -1,
-        true
-      )
-    );
-  }, [pulse]);
-  const pulseStyle = useAnimatedStyle(() => ({
-    opacity: 0.45 + 0.55 * pulse.get(),
-    transform: [{ scale: 0.85 + 0.2 * pulse.get() }],
-  }));
-  return (
-    <Animated.View style={pulseStyle} testID="web-search-active-marker">
-      <LogoIcon width={13} height={15} />
-    </Animated.View>
-  );
-};
 
 const rowContentEqual = (a: Row, b: Row): boolean => {
   const prev = a as Record<string, unknown>;
@@ -125,7 +96,11 @@ const WebSearchTraceRow = ({
             <CheckIcon width={11} height={11} style={styles.doneCheck} />
           </View>
         ) : row.active ? (
-          <ActiveStepMarker />
+          <ActivityAnimation
+            kind="radar"
+            size={MARKER_SIZE}
+            testID="web-search-active-marker"
+          />
         ) : (
           <View style={styles.stepDot} />
         );
