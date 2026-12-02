@@ -1,3 +1,4 @@
+export const APP_SITE_URL = 'https://privatemind.swmansion.com';
 export const APP_STORE_URL =
   'https://apps.apple.com/app/private-mind/id6746713439';
 export const GOOGLE_PLAY_URL =
