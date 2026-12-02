@@ -4,4 +4,3 @@ export const APP_STORE_URL =
 export const GOOGLE_PLAY_URL =
   'https://play.google.com/store/apps/details?id=com.swmansion.privatemind';
 export const APP_STORE_REVIEW_URL = `${APP_STORE_URL}?action=write-review`;
-export const APP_SITE_URL = 'https://privatemind.swmansion.com';

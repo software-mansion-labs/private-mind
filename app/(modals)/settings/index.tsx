@@ -19,6 +19,7 @@ import TrashIcon from '../../../assets/icons/trash.svg';
 import BookIcon from '../../../assets/icons/book-open.svg';
 import StarIcon from '../../../assets/icons/star.svg';
 import ShareIcon from '../../../assets/icons/upload.svg';
+import ChatIcon from '../../../assets/icons/chat.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
@@ -31,6 +32,8 @@ import { Feedback } from '../../../utils/Feedback';
 import { rateApp } from '../../../utils/rateApp';
 import { SHARE_APP_ROW_LABEL } from '../../../constants/copy/share-app';
 import { shareApp } from '../../../utils/shareApp';
+import { FEEDBACK_ROW_LABEL } from '../../../constants/copy/feedback';
+import { openFeedback } from '../../../utils/feedbackLink';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { Theme } from '../../../styles/colors';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
@@ -175,6 +178,11 @@ const SettingsScreen = () => {
             label={SHARE_APP_ROW_LABEL}
             icon={<ShareIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={shareApp}
+          />
+          <SettingsRow
+            label={FEEDBACK_ROW_LABEL}
+            icon={<ChatIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={openFeedback}
           />
         </SettingsGroup>
         <SettingsGroup title="About">
