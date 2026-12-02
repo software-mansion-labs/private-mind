@@ -18,8 +18,13 @@ import {
   LOGO_HEIGHT,
   STAR_SIZE,
   NOT_NOW_HEIGHT,
-  MILESTONE_DETAIL,
 } from '../../constants/milestone-sheet';
+import {
+  MILESTONE_DETAIL,
+  MILESTONE_NOT_NOW_LABEL,
+  MILESTONE_RATE_LABEL,
+  MILESTONE_SHARE_LABEL,
+} from '../../constants/copy/milestone';
 import { rateApp } from '../../utils/rateApp';
 import { milestoneHeadline } from '../../utils/shareUsageCard';
 
@@ -67,9 +72,9 @@ const MilestoneSheet = () => {
           <Text style={styles.detail}>{MILESTONE_DETAIL}</Text>
         </View>
         <View style={styles.actions}>
-          <PrimaryButton text="Share my Private Mind" onPress={handleShare} />
+          <PrimaryButton text={MILESTONE_SHARE_LABEL} onPress={handleShare} />
           <SecondaryButton
-            text="Rate Private Mind"
+            text={MILESTONE_RATE_LABEL}
             icon={
               <StarIcon
                 width={STAR_SIZE}
@@ -85,7 +90,7 @@ const MilestoneSheet = () => {
             accessibilityRole="button"
             style={({ pressed }) => [styles.notNow, pressed && pressedOpacity]}
           >
-            <Text style={styles.notNowText}>Not now</Text>
+            <Text style={styles.notNowText}>{MILESTONE_NOT_NOW_LABEL}</Text>
           </Pressable>
         </View>
       </BottomSheetView>

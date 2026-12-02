@@ -1,3 +1,4 @@
+import { milestoneHeadlineCopy } from '../constants/copy/milestone';
 import { Platform, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
@@ -110,5 +111,4 @@ export const shareCardContent = (
 export const milestoneHeadline = (
   pages: number,
   deviceName: string | null = thisPhoneName()
-): string =>
-  `${deviceName ? `Your ${deviceName}` : 'Your phone'} has written ${formatCount(pages)} A4 pages`;
+): string => milestoneHeadlineCopy(deviceName, formatCount(pages));
