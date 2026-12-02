@@ -1,8 +1,4 @@
-import {
-  MAX_VOICE_CLIP_SECONDS,
-  MIN_VOICE_CLIP_SECONDS,
-  VOICE_FILE_MAX_BYTES,
-} from '../read-aloud';
+import { MAX_VOICE_CLIP_SECONDS, VOICE_FILE_MAX_BYTES } from '../read-aloud';
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -73,10 +69,13 @@ export const VOICE_SAMPLE_TOO_SHORT_MESSAGE =
 export const MICROPHONE_DENIED_MESSAGE =
   'Allow microphone access to record your voice.';
 export const VOICE_FILE_TOO_LARGE_MESSAGE = `This file is too large. Choose one under ${VOICE_FILE_MAX_BYTES / BYTES_PER_MEGABYTE} MB.`;
-export const VOICE_CLIP_TOO_SHORT_MESSAGE = `The audio must last at least ${MIN_VOICE_CLIP_SECONDS} second.`;
+export const VOICE_RECORDING_TOO_LITTLE_SPEECH_MESSAGE =
+  'We heard almost no speech. Talk for a few seconds in your own words, close to the microphone.';
+export const VOICE_FILE_TOO_LITTLE_SPEECH_MESSAGE =
+  'This audio has almost no speech. Choose a clip where you talk for a few seconds.';
 export const VOICE_CLIP_EMPTY_MESSAGE = 'The audio has no sound to use.';
 export const VOICE_RECORDING_CUT_MESSAGE =
-  'Pause briefly before and after reading, then try again.';
-export const VOICE_FILE_TOO_LONG_MESSAGE = `Choose audio of the sentence read in under ${MAX_VOICE_CLIP_SECONDS} seconds.`;
+  'Pause briefly before and after you speak, then try again.';
+export const VOICE_FILE_TOO_LONG_MESSAGE = `Choose audio where you speak for under ${MAX_VOICE_CLIP_SECONDS} seconds at a time.`;
 export const VOICE_CLIP_SILENT_MESSAGE =
   'The audio is silent or too quiet. Record closer to the microphone, or choose another file.';

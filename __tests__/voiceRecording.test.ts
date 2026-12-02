@@ -1,7 +1,7 @@
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
 import { useSTTStore } from '../store/sttStore';
 import { createVoiceRecording } from '../utils/read-aloud/custom-voice/voiceRecording';
-import { VOICE_CLIP_TOO_SHORT_MESSAGE } from '../constants/copy/custom-voice';
+import { VOICE_RECORDING_TOO_LITTLE_SPEECH_MESSAGE } from '../constants/copy/custom-voice';
 
 jest.mock('../store/sttStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -103,7 +103,7 @@ describe('createVoiceRecording', () => {
     await recording.start();
     feedReading(0.5);
     await expect(recording.stop()).rejects.toThrow(
-      VOICE_CLIP_TOO_SHORT_MESSAGE
+      VOICE_RECORDING_TOO_LITTLE_SPEECH_MESSAGE
     );
   });
 
