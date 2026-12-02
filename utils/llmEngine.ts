@@ -18,6 +18,7 @@ import type { LLMMessage as ExecutorchMessage } from '../types/llmMessage';
 import { scheduleOnRN } from 'react-native-worklets';
 import { decodeImageRgba } from '../modules/image-pixels';
 import { toLocalPath } from './localPath';
+import { refuseOnUnsupportedCpu } from './cpuSupport';
 
 export interface LLMEngineSources {
   modelSource: string;
@@ -213,6 +214,7 @@ export class LLMEngine {
     sources: LLMEngineSources,
     onToken: (token: string) => void
   ): Promise<LLMEngine> {
+    await refuseOnUnsupportedCpu();
     const tokenizerConfigJson = JSON.parse(
       await new File(sources.tokenizerConfigSource).text()
     ) as TokenizerConfigJson;
