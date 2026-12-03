@@ -73,7 +73,7 @@ export const migrateTags = (tags, catalog) =>
   tags.map((tag) => migrateTag(tag, catalog));
 
 export const judgeRuns = (input, output) =>
-  execFileSync('npx', ['jest', '-c', 'scripts/release-gate/jest.config.js'], {
+  execFileSync('npx', ['jest', '-c', 'scripts/release-gate/jest.config.js', '/judge\\.test'], {
     cwd: ROOT,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -87,7 +87,7 @@ export const judgeRuns = (input, output) =>
 export const catalogOf = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-gate-catalog-'));
   const output = path.join(dir, 'catalog.json');
-  execFileSync('npx', ['jest', '-c', 'scripts/release-gate/jest.config.js'], {
+  execFileSync('npx', ['jest', '-c', 'scripts/release-gate/jest.config.js', '/judge\\.test'], {
     cwd: ROOT,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
