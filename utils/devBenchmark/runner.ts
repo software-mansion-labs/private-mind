@@ -10,6 +10,7 @@ import {
   getChatDigest,
   getChatMessages,
   getChatSettings,
+  persistMessage,
   type ChatSettings,
 } from '../../database/chatRepository';
 import type { Model } from '../../database/modelRepository';
@@ -52,7 +53,9 @@ import {
   closeAbandonedReports,
   closeRun,
   compareWithPreviousRuns,
+  hasFinishedTurns,
   isModelTested,
+  isScenarioDone,
   resumableReport,
   saveRunReport,
   type SavedReport,
@@ -73,6 +76,7 @@ import {
   type ScenarioTurn,
   type TurnAttempt,
   type TurnObservation,
+  type TurnResult,
   type Verdict,
 } from './types';
 
@@ -343,6 +347,11 @@ const settleModel = async (timeoutMs: number): Promise<void> => {
   await waitForIdleModel(timeoutMs);
 };
 
+interface ObservedTurn {
+  attempt: TurnAttempt;
+  cutByStop: boolean;
+}
+
 const observeTurn = async (
   db: SQLiteDatabase,
   chatId: number,
@@ -351,7 +360,7 @@ const observeTurn = async (
   turnTimeoutMs: number,
   buildSources: BuildSources = NO_SOURCES,
   documentName?: string
-): Promise<TurnAttempt> => {
+): Promise<ObservedTurn> => {
   await settleModel(turnTimeoutMs);
   const llm = useLLMStore.getState();
   await llm.setActiveChatId(chatId);
@@ -402,13 +411,43 @@ const observeTurn = async (
       turnMs,
     },
   };
+  const cutByStop =
+    stopRequested &&
+    (answer?.stoppedByUser === true ||
+      !observed.final.trim() ||
+      observed.generationError !== null);
   return {
-    ...observed,
-    systemChars: trace?.systemPromptChars ?? 0,
-    promptMessages: trace?.promptMessages ?? 0,
-    findings: runTurnChecks({ ...observed, turn, turnTimeoutMs }),
-    canned: isCannedAnswer(observed),
+    attempt: {
+      ...observed,
+      systemChars: trace?.systemPromptChars ?? 0,
+      promptMessages: trace?.promptMessages ?? 0,
+      findings: runTurnChecks({ ...observed, turn, turnTimeoutMs }),
+      canned: isCannedAnswer(observed),
+    },
+    cutByStop,
   };
+};
+
+const restoreFinishedTurns = async (
+  db: SQLiteDatabase,
+  chatId: number,
+  model: Model,
+  finished: TurnResult[]
+): Promise<void> => {
+  for (const turn of finished) {
+    await persistMessage(db, {
+      chatId,
+      role: 'user',
+      content: turn.prompt,
+      modelName: model.modelName,
+    });
+    await persistMessage(db, {
+      chatId,
+      role: 'assistant',
+      content: turn.attempts.at(-1)?.final ?? '',
+      modelName: model.modelName,
+    });
+  }
 };
 
 const lastMessageId = async (
@@ -466,7 +505,9 @@ const runScenario = async (
       );
     const documentNameFor = (index: number) =>
       index === 0 ? scenario.document?.name : undefined;
+    await restoreFinishedTurns(db, chatId, model, result.turns);
     for (const [index, turn] of scenario.turns.entries()) {
+      if (index < result.turns.length) continue;
       if (stopRequested) break;
       setActivity(
         `${model.modelName} · ${scenario.title} · turn ${index + 1} of ${scenario.turns.length}`
@@ -482,8 +523,12 @@ const runScenario = async (
         await sourcesForTurn(index, turn),
         documentNameFor(index)
       );
-      const attempts = [first];
-      const firstVerdict = verdictOf(first.findings);
+      if (first.cutByStop) {
+        lastTurnAnswered = false;
+        break;
+      }
+      const attempts = [first.attempt];
+      const firstVerdict = verdictOf(first.attempt.findings);
       let retriedVerdict: Verdict | null = null;
       if (firstVerdict === 'fail' && !stopRequested) {
         await deleteMessagesAfter(db, chatId, keptId);
@@ -500,8 +545,12 @@ const runScenario = async (
           await sourcesForTurn(index, turn),
           documentNameFor(index)
         ).finally(() => setGenerationSeed(runSeed));
-        attempts.push(retry);
-        retriedVerdict = verdictOf(retry.findings);
+        if (retry.cutByStop) {
+          lastTurnAnswered = false;
+          break;
+        }
+        attempts.push(retry.attempt);
+        retriedVerdict = verdictOf(retry.attempt.findings);
       }
       lastTurnAnswered = !!attempts.at(-1)?.final.trim();
       result.turns.push({
@@ -530,12 +579,24 @@ const runScenario = async (
   }
 };
 
+const sameModel = (result: ModelResult, model: Model): boolean =>
+  result.modelId === model.id || result.modelName === model.modelName;
+
+const takeUnfinishedResult = (
+  run: BenchmarkRun,
+  model: Model
+): ModelResult | null => {
+  const index = run.models.findIndex((item) => sameModel(item, model));
+  if (index < 0) return null;
+  return run.models.splice(index, 1)[0] ?? null;
+};
+
 const benchmarkModel = async (
   db: SQLiteDatabase,
   run: BenchmarkRun,
   model: Model
 ): Promise<void> => {
-  const result = newModelResult(model);
+  const result = takeUnfinishedResult(run, model) ?? newModelResult(model);
   run.models.push(result);
   setQueueState(model, 'testing');
   setActivity(`Loading ${model.modelName}`);
@@ -552,28 +613,34 @@ const benchmarkModel = async (
     await publish(run);
     return;
   }
-  result.loadMs = loadMs;
+  result.loadMs ??= loadMs;
 
-  setActivity(`${model.modelName} · speed test`);
-  const speed = await llm.runBenchmark();
-  result.speed = speed
-    ? {
-        tokPerS: speed.tokensPerSecond,
-        ttftMs: speed.timeToFirstToken,
-        peakMemoryBytes: speed.peakMemory,
-      }
-    : null;
-  await publish(run);
+  if (result.speed === undefined) {
+    setActivity(`${model.modelName} · speed test`);
+    const speed = await llm.runBenchmark();
+    result.speed = speed
+      ? {
+          tokPerS: speed.tokensPerSecond,
+          ttftMs: speed.timeToFirstToken,
+          peakMemoryBytes: speed.peakMemory,
+        }
+      : null;
+    await publish(run);
+  }
 
   for (const scenario of DEV_BENCHMARK_SCENARIOS) {
     if (stopRequested) break;
-    const scenarioResult: ScenarioResult = {
+    const known = result.scenarios.find(
+      (item) => item.scenarioId === scenario.id
+    );
+    if (known && isScenarioDone(known)) continue;
+    const scenarioResult: ScenarioResult = known ?? {
       scenarioId: scenario.id,
       title: scenario.title,
       verdict: 'pass',
       turns: [],
     };
-    result.scenarios.push(scenarioResult);
+    if (!known) result.scenarios.push(scenarioResult);
     await runScenario(db, run, model, scenario, scenarioResult);
     result.verdict = worstVerdict(result.scenarios.map((item) => item.verdict));
     await publish(run);
@@ -648,9 +715,6 @@ export const discardPausedRun = async (): Promise<void> => {
   });
 };
 
-const sameModel = (result: ModelResult, model: Model): boolean =>
-  result.modelId === model.id || result.modelName === model.modelName;
-
 const startingRun = (
   mode: BenchmarkMode,
   resume: SavedReport | undefined
@@ -672,7 +736,9 @@ const startingRun = (
   delete resumed.finishedAt;
   resumed.status = 'running';
   resumed.schemaVersion = REPORT_SCHEMA_VERSION;
-  resumed.models = resumed.models.filter(isModelTested);
+  resumed.models = resumed.models.filter(
+    (model) => isModelTested(model) || hasFinishedTurns(model)
+  );
   return resumed;
 };
 
@@ -754,12 +820,18 @@ export const runDevBenchmark = async ({
   if (useDevBenchmarkStore.getState().status === 'running') return;
   stopRequested = false;
 
-  const run = startingRun(resume ? 'full' : mode, resume);
+  const run = startingRun(resume ? resume.run.mode : mode, resume);
   const candidates = withPrefixedFirst(
     modelsToBenchmark(run.mode, quickModel),
     first
-  ).filter((model) => !run.models.some((result) => sameModel(result, model)));
-  run.plannedModels = run.models.length + candidates.length;
+  ).filter(
+    (model) =>
+      !run.models.some(
+        (result) => isModelTested(result) && sameModel(result, model)
+      )
+  );
+  run.plannedModels =
+    run.models.filter(isModelTested).length + candidates.length;
   useDevBenchmarkStore.setState({
     status: 'running',
     activity: 'Preparing',

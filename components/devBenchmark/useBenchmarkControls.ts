@@ -58,7 +58,7 @@ export const useBenchmarkControls = () => {
     if (!resumable) return;
     runDevBenchmark({
       db,
-      mode: 'full',
+      mode: resumable.run.mode,
       resume: resumable,
       prepareEmbeddingModel,
       vectorStore,

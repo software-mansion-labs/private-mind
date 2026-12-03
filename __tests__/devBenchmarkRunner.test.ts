@@ -138,6 +138,19 @@ jest.mock('../database/chatRepository', () => ({
     ...(mockMessages.get(chatId) ?? []),
   ]),
   getChatSettings: jest.fn(async () => ({ systemPrompt: 'Be helpful.' })),
+  persistMessage: jest.fn(
+    async (
+      _db: unknown,
+      message: { chatId: number; role: 'user' | 'assistant'; content: string }
+    ) => {
+      mockMessages.get(message.chatId)!.push({
+        id: ++mockMessageId,
+        timestamp: 0,
+        ...message,
+      });
+      return mockMessageId;
+    }
+  ),
 }));
 
 const mockDeleteChat = jest.fn(async (chatId: number) => {
@@ -188,6 +201,7 @@ let mockTraceFinalFor: ((prompt: string, answer: string) => string) | null =
   null;
 let mockHangOn: { prompt: string; attempt: number } | null = null;
 let mockAfterAnswer: ((prompt: string) => void) | null = null;
+let mockOnHang: (() => void) | null = null;
 let mockSeed = 0;
 const mockSeedsAtSend: number[] = [];
 
@@ -255,6 +269,7 @@ const mockLlm = {
       if (!(await mockModelFreedOrInterrupted())) return true;
       if (mockHangOn?.prompt === prompt && mockHangOn.attempt === attempt) {
         mockLlm.isGenerating = true;
+        mockOnHang?.();
         await mockUntilInterrupted();
         mockBusyUntil = performance.now() + 20;
         return true;
@@ -359,6 +374,7 @@ beforeEach(() => {
   mockHangOn = null;
   mockTraceFinalFor = null;
   mockAfterAnswer = null;
+  mockOnHang = null;
   mockSeed = 0;
   mockSeedsAtSend.length = 0;
   mockSourcesAtSend.length = 0;
@@ -659,6 +675,62 @@ describe('runDevBenchmark', () => {
     expect(run!.models[0]!.scenarios[0]!.turns).toHaveLength(3);
     expect(mockLlm.interrupt).toHaveBeenCalled();
     expect(mockDeleteChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps every finished turn of the model being tested when stopped and drops the turn the stop cut', async () => {
+    mockModelState.models = [
+      baseModel({ id: 1, modelName: 'Small', modelSize: 0.5 }),
+      baseModel({ id: 2, modelName: 'Bigger', modelSize: 1 }),
+    ];
+    mockHangOn = { prompt: 'a dlaczego?', attempt: 1 };
+    mockOnHang = stopDevBenchmark;
+
+    await runDevBenchmark({ db, mode: 'full' });
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(run!.status).toBe('stopped');
+    expect(run!.models).toHaveLength(1);
+    expect(
+      run!.models[0]!.scenarios[0]!.turns.map((turn) => turn.index)
+    ).toEqual([0, 1]);
+    const saved = JSON.parse(
+      writtenFiles.get(useDevBenchmarkStore.getState().reportPath!)!
+    );
+    expect(saved.models[0].scenarios[0].turns).toHaveLength(2);
+  });
+
+  it('resumes the stopped model from its first unfinished turn without repeating the finished ones', async () => {
+    mockModelState.models = [
+      baseModel({ id: 1, modelName: 'Small', modelSize: 0.5 }),
+      baseModel({ id: 2, modelName: 'Bigger', modelSize: 1 }),
+    ];
+    mockHangOn = { prompt: 'a dlaczego?', attempt: 1 };
+    mockOnHang = stopDevBenchmark;
+    await runDevBenchmark({ db, mode: 'full' });
+    mockHangOn = null;
+    mockOnHang = null;
+    mockAttempts.clear();
+    mockLlm.sendChatMessage.mockClear();
+    mockLlm.runBenchmark.mockClear();
+    await refreshResumableReport();
+    const { resumable } = useDevBenchmarkStore.getState();
+    expect(resumable!.run.models).toHaveLength(1);
+
+    await runDevBenchmark({ db, mode: 'full', resume: resumable! });
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(run!.status).toBe('finished');
+    expect(run!.models.map((model) => model.modelName)).toEqual([
+      'Small',
+      'Bigger',
+    ]);
+    const small = run!.models[0]!.scenarios[0]!.turns;
+    expect(small.map((turn) => turn.index)).toEqual([0, 1, 2, 3, 4, 5]);
+    const promptsSentToSmall = mockLlm.sendChatMessage.mock.calls
+      .map(([prompt]) => prompt)
+      .filter((prompt) => prompt === 'cześć');
+    expect(promptsSentToSmall).toHaveLength(1);
+    expect(mockLlm.runBenchmark).toHaveBeenCalledTimes(1);
   });
 
   it('records a generation error and gives the turn its retry', async () => {

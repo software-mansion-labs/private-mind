@@ -92,7 +92,7 @@ export const TURNS_PER_MODEL = DEV_BENCHMARK_SCENARIOS.reduce(
 export const runStatusOf = (run: BenchmarkRun): RunStatus =>
   run.status ?? (run.finishedAt ? 'finished' : 'interrupted');
 
-const isScenarioDone = (result: ScenarioResult): boolean => {
+export const isScenarioDone = (result: ScenarioResult): boolean => {
   if (result.error) return true;
   const definition = DEV_BENCHMARK_SCENARIOS.find(
     (scenario) => scenario.id === result.scenarioId
@@ -105,6 +105,11 @@ export const isModelTested = (model: ModelResult): boolean =>
   (!!model.loadError ||
     (model.scenarios.length >= DEV_BENCHMARK_SCENARIOS.length &&
       model.scenarios.every(isScenarioDone)));
+
+export const hasFinishedTurns = (model: ModelResult): boolean =>
+  !model.skippedReason &&
+  !model.loadError &&
+  model.scenarios.some((scenario) => scenario.turns.length > 0);
 
 const turnsDone = (model: ModelResult): number =>
   model.scenarios.reduce((total, scenario) => total + scenario.turns.length, 0);
@@ -716,7 +721,9 @@ export const resumableReport = (
   const latest = reports
     .filter(
       ({ run }) =>
-        run.mode === 'full' && run.device.id === deviceId && run.build === build
+        run.mode !== 'quick' &&
+        run.device.id === deviceId &&
+        run.build === build
     )
     .sort((a, b) => b.run.startedAt.localeCompare(a.run.startedAt))[0];
   return latest && runStatusOf(latest.run) !== 'finished' ? latest : null;
