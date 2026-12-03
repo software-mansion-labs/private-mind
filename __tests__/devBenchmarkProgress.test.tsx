@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { RunProgress } from '../components/devBenchmark/RunProgress';
+import { pausedAtText } from '../utils/devBenchmark/runPhase';
 import {
   formatDuration,
   modelsFailuresFirst,
@@ -139,6 +140,50 @@ describe('dev benchmark progress', () => {
     const hoursLeft = progress.etaMs! / 3_600_000;
     expect(hoursLeft).toBeGreaterThan(1.8);
     expect(hoursLeft).toBeLessThan(2.2);
+  });
+
+  it('counts a restored paused run the way the running bar did, partial model included', () => {
+    const partial = model(4, 'pass', {
+      scenarios: [
+        {
+          scenarioId: firstScenario.id,
+          title: firstScenario.title,
+          verdict: 'pass',
+          turns: Array.from({ length: 6 }, (_, index) => turn(index, 'pass')),
+        },
+        {
+          scenarioId: DEV_BENCHMARK_SCENARIOS[1]!.id,
+          title: DEV_BENCHMARK_SCENARIOS[1]!.title,
+          verdict: 'pass',
+          turns: Array.from({ length: 5 }, (_, index) => turn(index, 'pass')),
+        },
+        {
+          scenarioId: DEV_BENCHMARK_SCENARIOS[2]!.id,
+          title: DEV_BENCHMARK_SCENARIOS[2]!.title,
+          verdict: 'pass',
+          turns: Array.from({ length: 4 }, (_, index) => turn(index, 'pass')),
+        },
+      ],
+    });
+    const done = (id: number) =>
+      model(id, 'pass', {
+        scenarios: DEV_BENCHMARK_SCENARIOS.map((scenario) => ({
+          scenarioId: scenario.id,
+          title: scenario.title,
+          verdict: 'pass' as const,
+          turns: scenario.turns.map((_, index) => turn(index, 'pass')),
+        })),
+      });
+    const restored: BenchmarkRun = {
+      ...run,
+      status: 'stopped',
+      plannedModels: 15,
+      models: [done(1), done(2), done(3), partial],
+    };
+
+    expect(pausedAtText(restored, [])).toBe(
+      'at 81 of ~330 tests · 3 of 15 models'
+    );
   });
 
   it('gives no ETA before enough turns have finished', () => {

@@ -763,6 +763,32 @@ describe('runDevBenchmark', () => {
     ).toEqual(['Middle', 'Large', 'User model']);
   });
 
+  it('plans a paused run from the models this device can run when the report has no planned count', async () => {
+    mockModelState.models = [
+      baseModel({ id: 1, modelName: 'Small', modelSize: 0.5 }),
+      baseModel({ id: 2, modelName: 'Middle', modelSize: 1 }),
+      baseModel({ id: 3, modelName: 'Large', modelSize: 1.5 }),
+    ];
+    mockAnswerFor = (prompt) => {
+      if (prompt === 'a dlaczego?' && mockLlm.model?.modelName === 'Small') {
+        stopDevBenchmark();
+      }
+      return goodAnswer(prompt);
+    };
+    await runDevBenchmark({ db, mode: 'full' });
+    const { reportPath } = useDevBenchmarkStore.getState();
+    const saved = JSON.parse(writtenFiles.get(reportPath!)!);
+    delete saved.plannedModels;
+    writtenFiles.set(reportPath!, JSON.stringify(saved));
+    useDevBenchmarkStore.setState({ run: null });
+
+    await refreshResumableReport();
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(run!.models).toHaveLength(1);
+    expect(run!.plannedModels).toBe(3);
+  });
+
   it('discards a paused run and deletes its report', async () => {
     mockModelState.models = [
       baseModel({ id: 1, modelName: 'Small', modelSize: 0.5 }),

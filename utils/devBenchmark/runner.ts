@@ -676,6 +676,19 @@ const startingRun = (
   return resumed;
 };
 
+export const plannedModelCount = (run: BenchmarkRun): number => {
+  if (run.plannedModels) return run.plannedModels;
+  const waiting = benchmarkableModels(useModelStore.getState().models).filter(
+    (model) => !run.models.some((result) => sameModel(result, model))
+  );
+  return run.models.length + waiting.length;
+};
+
+const withPlannedModels = (run: BenchmarkRun): BenchmarkRun => ({
+  ...run,
+  plannedModels: plannedModelCount(run),
+});
+
 const latestReport = (reports: SavedReport[]): SavedReport | undefined =>
   [...reports].sort((a, b) =>
     b.run.startedAt.localeCompare(a.run.startedAt)
@@ -696,7 +709,7 @@ export const refreshResumableReport = async (): Promise<void> => {
     records,
     history: reports.map((report) => report.run),
     ...(shown && !current.run
-      ? { run: shown.run, reportPath: shown.path }
+      ? { run: withPlannedModels(shown.run), reportPath: shown.path }
       : {}),
   });
 };

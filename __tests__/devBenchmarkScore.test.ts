@@ -224,6 +224,22 @@ describe('gateScore', () => {
     expect(firstModel.stability).toBe(100);
   });
 
+  it('keeps the failing turns of the model being tested in quality and leaves it out of stability only', () => {
+    const complete = gateScore(runOf([modelOf({ name: 'A' })]));
+    const withPartial = gateScore(
+      runOf([
+        modelOf({ name: 'A' }),
+        modelOf({ name: 'B', unfinished: true, verdict: 'fail' }),
+      ])
+    );
+
+    expect(withPartial.parts.turnsJudged).toBeGreaterThan(
+      complete.parts.turnsJudged
+    );
+    expect(withPartial.quality).toBeLessThan(complete.quality);
+    expect(withPartial.stability).toBe(100);
+  });
+
   it('counts a model that did not load as unstable and leaves it out of speed', () => {
     const score = gateScore(
       runOf([
