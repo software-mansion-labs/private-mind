@@ -217,6 +217,24 @@ describe('LLMEngine with tools', () => {
     expect(toolPreprocessor.dispose).toHaveBeenCalled();
   });
 
+  it('ends a round at the end-of-message token Llama closes its calls with', async () => {
+    const engine = await loadEngine();
+    (runner.generate as jest.Mock).mockImplementationOnce(
+      (_prompt: string, _config: unknown, onToken: (token: string) => void) => {
+        ['{"name": "calculate"}', '<|eom_id|>', 'assistant'].forEach(onToken);
+        return {
+          numTokens: 3,
+          durationMs: 1,
+          tokensPerSecond: 1,
+          prefill: { numTokens: 7, durationMs: 1, tokensPerSecond: 1 },
+        };
+      }
+    );
+    const response = await engine.generate(QUESTION, { tools: [CALCULATE] });
+    expect(response).toBe('{"name": "calculate"}');
+    expect(runner.stop).toHaveBeenCalled();
+  });
+
   it('does not continue from a round that failed', async () => {
     const engine = await loadEngine();
     await engine.generate(QUESTION, { tools: [CALCULATE] });
