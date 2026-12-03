@@ -807,6 +807,25 @@ describe('extractArticle — structured product data', () => {
     expect(article.product?.price).toBeUndefined();
   });
 
+  it('still reads product data placed past the parse limit of a long page', async () => {
+    const group = {
+      '@type': 'ProductGroup',
+      'name': 'Galaxy S25 Ultra',
+      'hasVariant': [
+        { '@type': 'Product', 'name': 'Galaxy S25 Ultra 256GB Black' },
+        { '@type': 'Product', 'name': 'Galaxy S25 Ultra 512GB Silver' },
+      ],
+    };
+    mockFetch(
+      `<html><head><title>Galaxy S25 Ultra</title></head><body><article><p>${'Smartfon z dużym ekranem i aparatem. '.repeat(20_000)}</p></article><script type="application/ld+json">${JSON.stringify(group)}</script></body></html>`
+    );
+    const article = await extractArticle('https://shop.example/s25-long');
+    expect(article.product?.variants).toEqual([
+      'Galaxy S25 Ultra 256GB Black',
+      'Galaxy S25 Ultra 512GB Silver',
+    ]);
+  });
+
   it('lists priced variants of a ProductGroup as items', async () => {
     mockFetch(
       productPage({

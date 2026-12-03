@@ -933,6 +933,26 @@ const sanitizeProduct = (
     variants: product.variants?.map(sanitizeUntrustedText),
   };
 
+const TRAILING_JSON_LD_MAX_CHARS = 200_000;
+
+const productBeyondParseLimit = (
+  fetched: string,
+  metaTags: Parameters<typeof extractStructuredProductFromMeta>[1]
+): StructuredProduct | undefined => {
+  if (fetched.length <= URL_PARSE_MAX_CHARS) return undefined;
+  let budget = TRAILING_JSON_LD_MAX_CHARS;
+  const kept = jsonLdScripts(fetched).filter((script) => {
+    if (script.length > budget) return false;
+    budget -= script.length;
+    return true;
+  });
+  if (kept.length === 0) return undefined;
+  const scriptsOnly = kept
+    .map((script) => `<script type="application/ld+json">${script}</script>`)
+    .join('');
+  return extractStructuredProductFromMeta(scriptsOnly, metaTags);
+};
+
 export const extractArticle = async (
   url: string,
   timeoutMs?: number,
@@ -950,7 +970,8 @@ export const extractArticle = async (
     extractTitle(html, metaTags) ?? hostname(url)
   );
   const product = sanitizeProduct(
-    extractStructuredProductFromMeta(html, metaTags)
+    extractStructuredProductFromMeta(html, metaTags) ??
+      productBeyondParseLimit(fetched, metaTags)
   );
 
   let text = heuristicExtractText(html);
