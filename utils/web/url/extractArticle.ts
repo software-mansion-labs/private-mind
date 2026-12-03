@@ -771,6 +771,16 @@ const variantLabelOf = (
   return name ? (joined ? `${name} (${joined})` : name) : joined;
 };
 
+const variantCountOf = (group: Record<string, unknown>): number =>
+  asArray(group.hasVariant as unknown).length;
+
+const largestGroupOf = (
+  groups: Record<string, unknown>[]
+): Record<string, unknown> =>
+  groups.reduce((best, group) =>
+    variantCountOf(group) > variantCountOf(best) ? group : best
+  );
+
 const extractProductGroup = (
   group: Record<string, unknown>
 ): StructuredProduct | undefined => {
@@ -825,7 +835,7 @@ const extractJsonLdProduct = (html: string): StructuredProduct | undefined => {
     direct.length > 0 ? direct : listed.length === 1 ? listed : [];
   if (singles.length === 1) return extractSingleJsonLdProduct(singles[0]!);
   if (direct.length > 1) return undefined;
-  if (groups.length === 1) return extractProductGroup(groups[0]!);
+  if (groups.length > 0) return extractProductGroup(largestGroupOf(groups));
   const items = extractProductItems(listed);
   return items.length > 0 ? { items } : undefined;
 };
@@ -842,7 +852,11 @@ const extractOpenGraphProduct = (
 };
 
 const declaresNonProductPage = (metaTags: Map<string, string>): boolean => {
-  const type = metaTags.get('og:type')?.trim().toLowerCase();
+  const type = metaTags
+    .get('og:type')
+    ?.trim()
+    .toLowerCase()
+    .replace(/^og:/, '');
   return !!type && type !== 'product' && !type.startsWith('product.');
 };
 

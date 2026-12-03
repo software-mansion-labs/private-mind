@@ -627,6 +627,43 @@ describe('extractArticle — structured product data', () => {
     });
   });
 
+  it('trusts a Product on a page whose og:type is written og:product', async () => {
+    mockFetch(
+      `<html><head><meta property="og:type" content="og:product" />
+      <script type="application/ld+json">${JSON.stringify({
+        '@type': 'BuyAction',
+        'object': {
+          '@type': 'Product',
+          'name': 'iPhone 17 Pro',
+          'offers': { price: '5964', priceCurrency: 'PLN' },
+        },
+      })}</script></head><body><article><p>${'Smartfon. '.repeat(30)}</p></article></body></html>`
+    );
+    const article = await extractArticle('https://shop.example/iphone');
+    expect(article.product).toMatchObject({
+      name: 'iPhone 17 Pro',
+      price: '5964',
+    });
+  });
+
+  it('takes the ProductGroup with the most variants when a page carries several', async () => {
+    mockFetch(
+      productPage([
+        { '@type': 'ProductGroup', 'name': 'Reviews only' },
+        {
+          '@type': 'ProductGroup',
+          'name': 'Galaxy S25 Ultra',
+          'hasVariant': [
+            { '@type': 'Product', 'name': '256GB' },
+            { '@type': 'Product', 'name': '512GB' },
+          ],
+        },
+      ])
+    );
+    const article = await extractArticle('https://shop.example/s25');
+    expect(article.product?.variants).toEqual(['256GB', '512GB']);
+  });
+
   it('unwraps a Product held by a WebPage mainEntity', async () => {
     mockFetch(
       productPage({
