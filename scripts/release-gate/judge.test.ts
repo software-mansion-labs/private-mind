@@ -65,6 +65,9 @@ const judgeReport = (report: any) => {
           checks: findings[0]!
             .filter((finding) => finding.severity === 'fail')
             .map((finding) => finding.check),
+          afterChecks: (findings[1] ?? findings[0]!)
+            .filter((finding) => finding.severity === 'fail')
+            .map((finding) => finding.check),
           ttftMs: saved.attempts[0]?.timings?.ttftMs ?? null,
         });
       }

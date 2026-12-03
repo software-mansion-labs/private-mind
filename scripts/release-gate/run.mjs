@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import {
+  KNOWN_FAILURES_FILE,
+  generateKnownFailures,
+  judgeRuns,
+  loadKnownFailures,
+} from './known.mjs';
 
 const ROOT = path.resolve(
   path.dirname(new URL(import.meta.url).pathname),
@@ -17,6 +24,35 @@ const args = Object.fromEntries(
 );
 const list = (value) => (value ? value.split(',').filter(Boolean) : []);
 
+if (args['tag-known-failures']) {
+  if ((!args.baseline && !args['baseline-judged']) || !args.since) {
+    console.error(`usage: node scripts/release-gate/run.mjs --tag-known-failures
+  --baseline=runs.json --since=1.4.2 [--known=known-failures.json]
+  (--baseline-judged=judged.json takes a baseline that is already judged)`);
+    process.exit(2);
+  }
+  const target = path.resolve(args.known ?? KNOWN_FAILURES_FILE);
+  let judgedFile = args['baseline-judged']
+    ? path.resolve(args['baseline-judged'])
+    : null;
+  if (!judgedFile) {
+    judgedFile = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'release-gate-')),
+      'baseline-judged.json'
+    );
+    judgeRuns(path.resolve(args.baseline), judgedFile);
+  }
+  const previous = fs.existsSync(target) ? loadKnownFailures(target) : [];
+  const tags = generateKnownFailures(
+    JSON.parse(fs.readFileSync(judgedFile, 'utf8')).runs,
+    args.since,
+    previous
+  );
+  fs.writeFileSync(target, `${JSON.stringify(tags, null, 2)}\n`);
+  console.log(`${tags.length} known failures written to ${target}`);
+  process.exit(0);
+}
+
 if (!args.out) {
   console.error(`usage: node scripts/release-gate/run.mjs --out=DIR
   [--seeds=1016,2016,3016] [--phone-seeds=1016]
@@ -24,7 +60,7 @@ if (!args.out) {
   [--ios-device=UDID] [--ios-device-app=PrivateMind.app]
   [--android=SERIAL[,SERIAL]] [--apk=app-release.apk]
   [--bundle=com.swmansion.privatemind.gate]
-  [--baseline=runs.json] [--upload-tag=TAG]
+  [--baseline=runs.json] [--known=known-failures.json] [--upload-tag=TAG]
   [--skip-install] [--skip-start]`);
   process.exit(2);
 }
@@ -265,15 +301,7 @@ fs.writeFileSync(
   )
 );
 
-const judge = (input, output) =>
-  run('npx', ['jest', '-c', 'scripts/release-gate/jest.config.js'], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      RELEASE_GATE_JUDGE_INPUT: input,
-      RELEASE_GATE_JUDGE_OUTPUT: output,
-    },
-  });
+const judge = judgeRuns;
 
 const judgeOutput = path.join(out, 'judged.json');
 log('judging with the current checks');
@@ -294,6 +322,7 @@ try {
     path.join(ROOT, 'scripts/release-gate/report.mjs'),
     `--current=${judgeOutput}`,
     ...(baselineJudged ? [`--baseline=${baselineJudged}`] : []),
+    ...(args.known ? [`--known=${args.known}`] : []),
     `--out=${reportPath}`,
   ]);
 } catch (error) {

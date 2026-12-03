@@ -1,7 +1,12 @@
 import fs from 'node:fs';
+import {
+  KNOWN_FAILURES_FILE,
+  classify,
+  deviceKey,
+  loadKnownFailures,
+} from './known.mjs';
 
 const REPORTED_APART = new Set(['hi', 'ur']);
-const QUALITY_DROP_PP = 3;
 const SPEED_DROP = 0.15;
 
 const args = Object.fromEntries(
@@ -17,13 +22,11 @@ const current = load(args.current);
 const baseline = load(args.baseline);
 if (!current || !args.out) {
   console.error(
-    'usage: node report.mjs --current=judged.json [--baseline=judged.json] --out=report.md'
+    'usage: node report.mjs --current=judged.json [--baseline=judged.json] [--known=known-failures.json] --out=report.md'
   );
   process.exit(2);
 }
 
-const deviceKey = (run) =>
-  `${run.device?.name ?? '?'} · ${run.device?.ramGB ?? '?'} GB (${run.device?.platform ?? '?'}${run.simulator ? ', simulator' : ''})`;
 const pct = (passed, total) => (total ? (100 * passed) / total : null);
 const fmtPct = (value) => (value === null ? '–' : `${value.toFixed(1)}%`);
 const fmtDelta = (value) =>
@@ -161,11 +164,6 @@ for (const [device, q] of nowQuality) {
   const apart = pct(q.apart.after, q.apart.turns);
   const baseAfter = base ? pct(base.main.after, base.main.turns) : null;
   const delta = base ? after - baseAfter : null;
-  if (delta !== null && delta < -QUALITY_DROP_PP) {
-    problems.push(
-      `${device}: pass rate after retry fell ${(-delta).toFixed(1)} points`
-    );
-  }
   lines.push(
     `| ${device} | ${[...q.seeds].join(', ')} | ${fmtPct(first)}${base ? fmtDelta(first - pct(base.main.first, base.main.turns)) : ''} | ${fmtPct(after)}${fmtDelta(delta)} | ${fmtPct(apart)} |`
   );
@@ -207,27 +205,120 @@ for (const [key, s] of nowSpeed) {
   );
 }
 lines.push('');
-lines.push('## Failures on the first try');
-lines.push('');
 const failures = [];
 for (const run of current.runs) {
   for (const model of run.models) {
-    if (model.loadError) {
-      failures.push(
-        `- ${deviceKey(run)} · seed ${run.seed} · ${model.name}: did not load (${model.loadError})`
-      );
-      if (loadedBefore.has(`${model.name} · ${deviceKey(run)}`)) {
-        problems.push(`${model.name} on ${deviceKey(run)} no longer loads`);
-      }
-    }
-    for (const turn of model.turns) {
-      if (turn.first !== 'fail') continue;
-      failures.push(
-        `- ${deviceKey(run)} · seed ${run.seed} · ${model.name} · turn ${turn.index + 1} (${turn.language}): ${turn.checks.join(', ')}${turn.after === 'fail' ? '' : ' — passed on retry'}`
-      );
+    if (!model.loadError) continue;
+    failures.push(
+      `- ${deviceKey(run)} · seed ${run.seed} · ${model.name}: did not load (${model.loadError})`
+    );
+    if (loadedBefore.has(`${model.name} · ${deviceKey(run)}`)) {
+      problems.push(`${model.name} on ${deviceKey(run)} no longer loads`);
     }
   }
 }
+
+const turnLine = (entry) =>
+  `${entry.device} · seed ${[...entry.seeds].join(', ')} · ${entry.model} · ${entry.scenario} · turn ${entry.turn} (${entry.language})`;
+const listByTurn = (entries) => {
+  const grouped = new Map();
+  for (const entry of entries) {
+    const key = turnLine(entry);
+    grouped.set(key, [...(grouped.get(key) ?? []), entry.check]);
+  }
+  return [...grouped].map(([key, checks]) => `- ${key}: ${checks.join(', ')}`);
+};
+
+if (baseline) {
+  const known = loadKnownFailures(args.known || KNOWN_FAILURES_FILE);
+  const result = classify({
+    current: current.runs,
+    baseline: baseline.runs,
+    tags: known,
+  });
+  const devices = [...new Set(current.runs.map((run) => deviceKey(run)))];
+  const count = (entries, device) =>
+    entries.filter((entry) => entry.device === device).length;
+  lines.push('## Against the baseline');
+  lines.push('');
+  lines.push(
+    'Every check that failed on the baseline is tagged in known-failures.json. A failure that is not tagged is a regression and fails the gate.'
+  );
+  lines.push('');
+  lines.push('| Device | Regressions | Fixed | Known | New |');
+  lines.push('|---|---|---|---|---|');
+  for (const device of devices) {
+    lines.push(
+      `| ${device} | ${count(result.regressions, device)} | ${count(result.fixed, device)} | ${count(result.known, device)} | ${count(result.new, device)} |`
+    );
+  }
+  lines.push('');
+  lines.push('## Regressions');
+  lines.push('');
+  lines.push(
+    ...(result.regressions.length ? listByTurn(result.regressions) : ['None.'])
+  );
+  for (const device of new Set(result.regressions.map((e) => e.device))) {
+    problems.push(
+      `${device}: ${count(result.regressions, device)} regression(s)`
+    );
+  }
+  lines.push('');
+  lines.push('## Fixed');
+  lines.push('');
+  if (result.fixed.length) {
+    lines.push(
+      'Previously broken, now works: remove these tags from known-failures.json.'
+    );
+    lines.push('');
+    lines.push(
+      ...result.fixed.map(
+        (e) =>
+          `- ${e.device} · ${e.model} · ${e.scenario} · turn ${e.turn}: ${e.check} (known since ${e.since})`
+      )
+    );
+  } else lines.push('None.');
+  lines.push('');
+  lines.push('## Known failures');
+  lines.push('');
+  if (result.known.length) {
+    lines.push('Tagged and still failing; they do not fail the gate.');
+    lines.push('');
+    lines.push('| Device | Model | Scenario | Turn: checks |');
+    lines.push('|---|---|---|---|');
+    const grouped = new Map();
+    for (const e of result.known) {
+      const key = `${e.device}|${e.model}|${e.scenario}`;
+      const turns = grouped.get(key) ?? new Map();
+      turns.set(e.turn, [...(turns.get(e.turn) ?? []), e.check]);
+      grouped.set(key, turns);
+    }
+    for (const [key, turns] of grouped) {
+      const [device, model, scenario] = key.split('|');
+      const cells = [...turns]
+        .sort(([a], [b]) => a - b)
+        .map(([turn, checks]) => `${turn}: ${checks.join(', ')}`)
+        .join('; ');
+      lines.push(`| ${device} | ${model} | ${scenario} | ${cells} |`);
+    }
+  } else lines.push('None.');
+  lines.push('');
+  lines.push('## New');
+  lines.push('');
+  lines.push(
+    'Turns the baseline did not run that fail; not part of the verdict.'
+  );
+  lines.push('');
+  lines.push(...(result.new.length ? listByTurn(result.new) : ['None.']));
+  lines.push('');
+} else {
+  lines.push('## Failures');
+  lines.push('');
+  lines.push('No baseline given: failures are not classified.');
+  lines.push('');
+}
+lines.push('## Models that did not load');
+lines.push('');
 lines.push(...(failures.length ? failures : ['None.']));
 lines.push('');
 lines.push('## Verdict');
