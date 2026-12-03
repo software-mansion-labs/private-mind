@@ -1,5 +1,8 @@
+import { findScenario } from './modePlan';
 import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
 import { gateScore, type JudgedTurn } from './score';
+import { tallyOfScenario } from './standard/results';
+import { STANDARD_SUITES } from './standard/suites';
 import type { BenchmarkRun, ModelResult } from './types';
 import {
   BASE_VARIANT_IDS,
@@ -14,6 +17,11 @@ export type CategoryId =
   | 'chat'
   | 'languages'
   | 'instructions'
+  | 'math'
+  | 'knowledge'
+  | 'reasoning'
+  | 'ifeval'
+  | 'multilingualMath'
   | 'web'
   | 'documents'
   | 'context'
@@ -34,6 +42,11 @@ export const CATEGORY_DEFINITIONS: CategoryDefinition[] = [
   { id: 'documents', title: 'Documents (RAG)' },
   { id: 'context', title: 'Long chats' },
   { id: 'instructions', title: 'Instructions & format' },
+  { id: 'math', title: 'Math' },
+  { id: 'knowledge', title: 'Knowledge' },
+  { id: 'reasoning', title: 'Reasoning' },
+  { id: 'ifeval', title: 'Instruction following (IFEval)' },
+  { id: 'multilingualMath', title: 'Multilingual math' },
   { id: 'contextWindow', title: 'Context window' },
   { id: 'robustness', title: 'Robustness' },
   { id: 'readAloud', title: 'Read aloud' },
@@ -47,6 +60,9 @@ export const SCENARIO_CATEGORIES: Record<string, CategoryId> = {
   'web-topic-switch': 'web',
   'web-topic-switch-answered': 'web',
   'web-topic-switch-de': 'web',
+  ...Object.fromEntries(
+    STANDARD_SUITES.map((suite) => [suite.scenarioId, suite.category])
+  ),
 };
 
 const BASE_LANGUAGE = 'en';
@@ -59,14 +75,14 @@ export const categoryOfScenario = (scenarioId: string): CategoryId | null =>
   SCENARIO_CATEGORIES[scenarioId] ?? null;
 
 export const categoryOfScenarioTitle = (title: string): CategoryId | null => {
-  const scenario = DEV_BENCHMARK_SCENARIOS.find((item) => item.title === title);
+  const scenario =
+    DEV_BENCHMARK_SCENARIOS.find((item) => item.title === title) ??
+    STANDARD_SUITES.find((suite) => suite.title === title)?.scenario;
   return scenario ? categoryOfScenario(scenario.id) : null;
 };
 
 const languageOfTurn = (scenarioId: string, index: number): string | null =>
-  DEV_BENCHMARK_SCENARIOS.find((scenario) => scenario.id === scenarioId)?.turns[
-    index
-  ]?.language ?? null;
+  findScenario(scenarioId)?.turns[index]?.language ?? null;
 
 export const categoriesOfTurn = (
   scenarioId: string,
@@ -340,6 +356,75 @@ const readAloudScore = (
   };
 };
 
+const standardTallies = (
+  run: BenchmarkRun
+): Map<CategoryId, Map<string, Tally>> => {
+  const byCategory = new Map<CategoryId, Map<string, Tally>>();
+  for (const model of run.models) {
+    if (model.skippedReason || model.loadError) continue;
+    for (const scenario of model.standardScenarios ?? []) {
+      const category = categoryOfScenario(scenario.scenarioId);
+      if (!category) continue;
+      const { correct, judged } = tallyOfScenario(scenario);
+      if (judged === 0) continue;
+      const byModel = byCategory.get(category) ?? new Map<string, Tally>();
+      const tally = byModel.get(model.modelName) ?? { passed: 0, judged: 0 };
+      byModel.set(model.modelName, {
+        passed: tally.passed + correct,
+        judged: tally.judged + judged,
+      });
+      byCategory.set(category, byModel);
+    }
+  }
+  return byCategory;
+};
+
+const addTallies = (
+  models: CategoryModelScore[],
+  incoming: Map<string, Tally>
+): CategoryModelScore[] => {
+  const merged = new Map(models.map((model) => [model.modelName, model]));
+  for (const [modelName, tally] of incoming) {
+    const own = merged.get(modelName);
+    const passed = (own?.passed ?? 0) + tally.passed;
+    const judged = (own?.judged ?? 0) + tally.judged;
+    merged.set(modelName, {
+      modelName,
+      passed,
+      judged,
+      percent: percentOf({ passed, judged }),
+    });
+  }
+  return [...merged.values()];
+};
+
+const withStandardResults = (
+  scores: CategoryScore[],
+  run: BenchmarkRun
+): CategoryScore[] => {
+  const result = [...scores];
+  for (const [id, byModel] of standardTallies(run)) {
+    const at = result.findIndex((score) => score.id === id);
+    const models = addTallies(at < 0 ? [] : result[at]!.models, byModel);
+    const total = models.reduce(
+      (sum, model) => ({
+        passed: sum.passed + model.passed,
+        judged: sum.judged + model.judged,
+      }),
+      { passed: 0, judged: 0 }
+    );
+    const merged: CategoryScore = {
+      ...(at < 0 ? { id, title: categoryTitle(id) } : result[at]!),
+      ...total,
+      percent: percentOf(total),
+      models,
+    };
+    if (at < 0) result.push(merged);
+    else result[at] = merged;
+  }
+  return result;
+};
+
 export const categoryScores = (
   run: BenchmarkRun,
   judged: JudgedTurn[] = judgedTurnsOf(run)
@@ -378,7 +463,7 @@ export const categoryScores = (
     ...variantCategories(run, judged),
   ].filter((category): category is CategoryScore => category !== null);
   const order = CATEGORY_DEFINITIONS.map((definition) => definition.id);
-  return [...scored, ...extras].sort(
+  return withStandardResults([...scored, ...extras], run).sort(
     (a, b) => order.indexOf(a.id) - order.indexOf(b.id)
   );
 };

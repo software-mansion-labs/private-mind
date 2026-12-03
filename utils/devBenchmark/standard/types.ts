@@ -63,6 +63,12 @@ export interface SuiteSource {
 
 export type StandardExpectation =
   | { kind: 'number'; item: string; answer: number }
-  | { kind: 'letter'; item: string; answer: string; options: string[] }
+  | {
+      kind: 'letter';
+      item: string;
+      answer: string;
+      options: string[];
+      choices?: string[];
+    }
   | { kind: 'ifeval'; item: string; instructions: IfevalInstruction[] }
   | { kind: 'text'; item: string; answer: string };

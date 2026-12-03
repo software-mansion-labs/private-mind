@@ -5,6 +5,7 @@ import {
   SCENARIO_CATEGORIES,
 } from '../utils/devBenchmark/categories';
 import { DEV_BENCHMARK_SCENARIOS } from '../utils/devBenchmark/scenarios';
+import { STANDARD_SCENARIOS } from '../utils/devBenchmark/standard/suites';
 import { modelOf, runOf } from './helpers/benchmarkRuns';
 
 describe('benchmark categories', () => {
@@ -16,7 +17,9 @@ describe('benchmark categories', () => {
   );
 
   it('maps no scenario that does not exist', () => {
-    const ids = DEV_BENCHMARK_SCENARIOS.map((scenario) => scenario.id);
+    const ids = [...DEV_BENCHMARK_SCENARIOS, ...STANDARD_SCENARIOS].map(
+      (scenario) => scenario.id
+    );
 
     expect(Object.keys(SCENARIO_CATEGORIES).sort()).toEqual([...ids].sort());
   });

@@ -1,6 +1,7 @@
 import type { AnswerRetry } from '../answerTrace';
 import type { RunRecords } from './records';
 import type { GateScore } from './score';
+import type { StandardExpectation, StandardSuiteId } from './standard/types';
 
 export type Verdict = 'pass' | 'warn' | 'fail';
 
@@ -26,7 +27,9 @@ export type CheckId =
   | 'foreign-script'
   | 'wrong-fact'
   | 'count-broken'
-  | 'topic-carryover';
+  | 'topic-carryover'
+  | 'wrong-answer'
+  | 'instruction-broken';
 
 export interface CheckFinding {
   check: CheckId;
@@ -45,6 +48,8 @@ export interface ScenarioTurn {
   expectCountTo?: number;
   expectTopics?: string[];
   forbidTopics?: string[];
+  standard?: StandardExpectation;
+  promptTokens?: number;
 }
 
 export interface ScenarioDocument {
@@ -59,6 +64,8 @@ export interface Scenario {
   turns: ScenarioTurn[];
   document?: ScenarioDocument;
   web?: boolean;
+  suite?: StandardSuiteId;
+  isolatedTurns?: boolean;
 }
 
 export interface TurnTimings {
@@ -94,6 +101,7 @@ export interface TurnResult {
   prompt: string;
   verdict: Verdict;
   attempts: TurnAttempt[];
+  skipped?: string;
 }
 
 export interface ScenarioResult {
@@ -124,6 +132,9 @@ export interface ModelResult {
   variantTurnsPlanned?: number;
   variantScenarios?: ScenarioResult[];
   variantPeakMemory?: Record<string, number>;
+  baseSkipped?: boolean;
+  standardTurnsPlanned?: number;
+  standardScenarios?: ScenarioResult[];
 }
 
 export type ReverbPhaseStatus = 'running' | 'ok' | 'error' | 'skipped';
@@ -172,7 +183,7 @@ export interface DeviceSummary {
   ramGB: number;
 }
 
-export type BenchmarkMode = 'quick' | 'full' | 'wide';
+export type BenchmarkMode = 'quick' | 'full' | 'wide' | 'standard';
 
 export type RunStatus = 'running' | 'finished' | 'stopped' | 'interrupted';
 

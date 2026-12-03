@@ -15,6 +15,13 @@ import {
   stripThinkBlocks,
   unclosedThinkText,
 } from '../thinking';
+import {
+  containsFact,
+  extractLetter,
+  extractNumber,
+  numbersMatch,
+} from './standard/extract';
+import { failedInstructions } from './standard/ifeval';
 import type {
   CheckFinding,
   CheckId,
@@ -555,6 +562,58 @@ export const checkTopicCarryover: TurnCheck = ({ final, turn }) => {
   return null;
 };
 
+export const checkStandardAnswer: TurnCheck = ({ final, turn }) => {
+  const expectation = turn.standard;
+  if (!expectation || !visibleText(final)) return null;
+  const shown = excerpt(visibleText(final));
+  if (expectation.kind === 'number') {
+    const given = extractNumber(final);
+    return numbersMatch(given, expectation.answer)
+      ? null
+      : finding(
+          'wrong-answer',
+          'fail',
+          String(expectation.answer),
+          given === null ? `no number in "${shown}"` : String(given)
+        );
+  }
+  if (expectation.kind === 'letter') {
+    const given = extractLetter(
+      final,
+      expectation.options,
+      expectation.choices
+    );
+    return given === expectation.answer
+      ? null
+      : finding(
+          'wrong-answer',
+          'fail',
+          expectation.answer,
+          given ?? `no letter in "${shown}"`
+        );
+  }
+  if (expectation.kind === 'text') {
+    return containsFact(final, expectation.answer)
+      ? null
+      : finding('wrong-answer', 'fail', expectation.answer, shown);
+  }
+  const broken = failedInstructions(expectation.instructions, final);
+  return broken.length === 0
+    ? null
+    : finding(
+        'instruction-broken',
+        'fail',
+        expectation.instructions.map((item) => item.id).join(', '),
+        `broke ${broken.join(', ')}`
+      );
+};
+
+export const STANDARD_TURN_CHECKS: TurnCheck[] = [
+  checkAnswered,
+  checkTurnTime,
+  checkStandardAnswer,
+];
+
 export const TURN_CHECKS: TurnCheck[] = [
   checkAnswered,
   checkTurnTime,
@@ -580,7 +639,8 @@ export const TURN_CHECKS: TurnCheck[] = [
 const SEVERITY_RANK: Record<FindingSeverity, number> = { fail: 0, warn: 1 };
 
 export const runTurnChecks = (observation: TurnObservation): CheckFinding[] =>
-  TURN_CHECKS.map((check) => check(observation))
+  (observation.turn.standard ? STANDARD_TURN_CHECKS : TURN_CHECKS)
+    .map((check) => check(observation))
     .filter((result): result is CheckFinding => result !== null)
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
 
