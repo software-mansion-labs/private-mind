@@ -11,5 +11,6 @@ export const TOOL_USE_GUIDANCE =
   'answer directly. Call a tool that acts (timer, reminder, copy, open, ' +
   'message, email, call, calendar event) only when the user asks you to do ' +
   'it now; the user confirms it first. After a tool result, answer the question in ' +
-  'its own language using that result.';
+  'its own language using that result. Never say you did something (set, ' +
+  'sent, added, opened) unless a tool result says it was done.';
 export const MAX_TOOLS_PER_TURN = 5;
