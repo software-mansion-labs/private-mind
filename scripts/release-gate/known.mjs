@@ -58,7 +58,7 @@ export const generateKnownFailures = (runs, since, previous = []) => {
       for (const turn of model.turns) {
         for (const check of failingChecks(turn)) {
           const entry = {
-            device: deviceName(run),
+            device: deviceKey(run),
             model: model.name,
             scenario: turn.scenario,
             turn: turn.index + 1,
@@ -125,7 +125,7 @@ export const classify = ({ current, baseline, tags }) => {
   const ran = new Map();
   for (const run of current) {
     const key = deviceKey(run);
-    const name = deviceName(run);
+    const name = key;
     for (const model of run.models) {
       for (const turn of model.turns) {
         const turnId = `${key}|${model.name}|${turn.scenario}|${turn.index}`;

@@ -35,10 +35,10 @@ Simulators share the seeds between them and run in parallel; a phone runs every 
 `scripts/release-gate/known-failures.json` is the reference point: every check that already fails on the previous release. Each entry is one failing check of one turn:
 
 ```json
-{ "device": "Pixel 8", "model": "Llama 3.2 1B", "scenario": "chat", "turn": 2, "check": "no-repetition", "note": "optional, why", "since": "1.4.2" }
+{ "device": "Pixel 8 · 8 GB (android)", "model": "Llama 3.2 1B", "scenario": "chat", "turn": 2, "check": "no-repetition", "note": "optional, why", "since": "1.4.2" }
 ```
 
-- `device` is the device name from the report (`device.name`); leave it out to apply the entry to every device.
+- `device` is the device key the report prints: name, RAM, platform and `, simulator` when it is one, e.g. `iPhone 17 · 8 GB (ios, simulator)`. A simulator and a phone with the same name therefore never share a tag. Leave it out to apply the entry to every device.
 - `model` is the model name, `scenario` the scenario id, `turn` the 1-based turn number as the report prints it, `check` the name of the failing check. Seeds are not part of the key.
 - `since` is the first release that carried the failure; `note` is free text and survives a refresh.
 

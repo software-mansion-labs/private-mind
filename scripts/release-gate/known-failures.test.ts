@@ -77,7 +77,7 @@ const gate = (current: unknown[], baseline: unknown[], known: unknown[]) => {
 };
 
 const tag = (extra: Record<string, unknown> = {}) => ({
-  device: 'Pixel 8',
+  device: 'Pixel 8 · 8 GB (android)',
   model: 'llama',
   scenario: 'chat',
   turn: 1,
@@ -161,6 +161,23 @@ describe('release gate against known failures', () => {
     );
   });
 
+  it('does not share a tag between a simulator and a phone of the same name', () => {
+    const phone = runOf([failing()], 'iPhone 17');
+    const simulator = { ...runOf([failing()], 'iPhone 17'), simulator: true };
+    const { status, markdown } = gate(
+      [phone, simulator],
+      [phone, simulator],
+      [tag({ device: 'iPhone 17 · 8 GB (android)' })]
+    );
+    expect(status).toBe(1);
+    expect(markdown).toContain(
+      '| iPhone 17 · 8 GB (android) | 0 | 0 | 1 | 0 |'
+    );
+    expect(markdown).toContain(
+      '| iPhone 17 · 8 GB (android, simulator) | 1 | 0 | 0 | 0 |'
+    );
+  });
+
   it('applies a tag without a device to every device', () => {
     const current = [
       runOf([failing()], 'Pixel 8'),
@@ -231,7 +248,7 @@ describe('tagging known failures from a baseline', () => {
     expect(status).toBe(0);
     expect(tags).toEqual([
       {
-        device: 'Galaxy S20',
+        device: 'Galaxy S20 · 8 GB (android)',
         model: 'llama',
         scenario: 'chat',
         turn: 1,
@@ -239,7 +256,7 @@ describe('tagging known failures from a baseline', () => {
         since: '1.4.2',
       },
       {
-        device: 'Pixel 8',
+        device: 'Pixel 8 · 8 GB (android)',
         model: 'llama',
         scenario: 'chat',
         turn: 1,
@@ -247,7 +264,7 @@ describe('tagging known failures from a baseline', () => {
         since: '1.4.2',
       },
       {
-        device: 'Pixel 8',
+        device: 'Pixel 8 · 8 GB (android)',
         model: 'llama',
         scenario: 'chat',
         turn: 1,
@@ -255,7 +272,7 @@ describe('tagging known failures from a baseline', () => {
         since: '1.4.2',
       },
       {
-        device: 'Pixel 8',
+        device: 'Pixel 8 · 8 GB (android)',
         model: 'llama',
         scenario: 'rag',
         turn: 3,
