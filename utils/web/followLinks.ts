@@ -28,22 +28,24 @@ const QUESTION_INTENTS: readonly [LinkIntent, RegExp][] = [
   ],
   [
     'tickets',
-    words('bilet\\p{L}*|ticket\\p{L}*|wstęp\\p{L}*|eintritt\\p{L}*|admission|टिकट|ٹکٹ'),
+    words(
+      'bilet\\p{L}*|ticket\\p{L}*|wstęp\\p{L}*|eintritt\\p{L}*|admission|टिकट|ٹکٹ'
+    ),
   ],
 ];
 
 const LINK_WORDS: Record<LinkIntent, RegExp> = {
   menu: words(
-    'menu|menus|menü|speisekarte|karta|karta dań|jadłospis|carta|la carte|à la carte|food|drinks|dishes|dania|lunch|dinner|मेन्यू|मेनू'
+    'menu|menus|menü|speisekarte|karta|karta dań|jadłospis|carta|la carte|à la carte|food|drinks|dishes|dania|lunch|dinner|मेन्यू|मेनू|مینو|مینیو'
   ),
   prices: words(
-    'cennik|ceny|cena|pricing|prices|price list|plans|preise|preisliste|tarife|abonament\\p{L}*|subscriptions?|premium'
+    'cennik|ceny|cena|pricing|prices|price list|plans|preise|preisliste|tarife|abonament\\p{L}*|subscriptions?|premium|कीमत|कीमतें|दाम|قیمت|قیمتیں'
   ),
   hours: words(
-    'godziny|otwarcia|hours|opening|odwiedź|zwiedzanie|informacje praktyczne|plan your visit|visit|öffnungszeiten|besuch\\p{L}*|anfahrt'
+    'godziny|otwarcia|hours|opening|odwiedź|zwiedzanie|informacje praktyczne|plan your visit|visit|öffnungszeiten|besuch\\p{L}*|anfahrt|खुलने का समय|समय|اوقات'
   ),
   tickets: words(
-    'bilety|bilet|tickets?|eintritt\\p{L}*|admission|cennik|ceny|prices|tarife'
+    'bilety|bilet|tickets?|eintritt\\p{L}*|admission|cennik|ceny|prices|tarife|टिकट|ٹکٹ'
   ),
 };
 

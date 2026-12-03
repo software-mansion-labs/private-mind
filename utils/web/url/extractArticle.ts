@@ -1,8 +1,4 @@
-import type {
-  ExtractedArticle,
-  PageLink,
-  StructuredProduct,
-} from '../types';
+import type { ExtractedArticle, PageLink, StructuredProduct } from '../types';
 import {
   URL_FETCH_ACCEPTED_CONTENT_TYPE,
   URL_FETCH_MAX_BYTES,
