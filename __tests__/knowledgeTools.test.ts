@@ -27,6 +27,14 @@ describe('knowledge tools', () => {
     ).resolves.toBe('42 km = 26.0976 mi');
   });
 
+  it('shows a conversion as amount, source unit and target unit', () => {
+    const convert = toolNamed(createKnowledgeTools({}), 'convert_units')!;
+    expect(convert.preview?.({ value: '42', from: 'km', to: 'mi' })).toBe(
+      '42 km → mi'
+    );
+    expect(convert.preview?.({ value: '42', from: 'km' })).toBeUndefined();
+  });
+
   it('says what went wrong with a conversion', async () => {
     const convert = toolNamed(createKnowledgeTools({}), 'convert_units')!;
     await expect(

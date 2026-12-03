@@ -184,6 +184,21 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('Sorry.');
   });
 
+  it('labels a tool use with the preview the tool gives of its arguments', async () => {
+    const base = toolSet();
+    const calculate = base.tools.find(
+      (tool) => tool.schema.name === 'calculate'
+    )!;
+    const { generate } = scripted([CALCULATE_CALL, '391.']);
+    const result = await loop(generate, {
+      toolSet: {
+        ...base,
+        tools: [{ ...calculate, preview: () => 'seventeen times 23' }],
+      },
+    });
+    expect(result.uses[0].argument).toBe('seventeen times 23');
+  });
+
   it('marks a missing argument as an error the model can read', async () => {
     const { generate, calls } = scripted([
       '<tool_call>\n<function=calculate>\n</function>\n</tool_call>',

@@ -49,6 +49,13 @@ const argumentPreviewOf = (call: LLMToolCall): string | undefined => {
   return clipped(values.join(', ').trim(), TOOL_ARGUMENT_PREVIEW_MAX_CHARS);
 };
 
+const previewOf = (tool: ChatTool, call: LLMToolCall): string | undefined => {
+  const own = tool.preview?.(call.arguments)?.trim();
+  return own
+    ? clipped(own, TOOL_ARGUMENT_PREVIEW_MAX_CHARS)
+    : argumentPreviewOf(call);
+};
+
 const findTool = (toolSet: ChatToolSet, name: string): ChatTool | undefined =>
   toolSet.tools.find((tool) => tool.schema.name === name);
 
@@ -168,7 +175,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       const use: ToolUse = {
         name: call.name,
         label: tool.label,
-        argument: argumentPreviewOf(call),
+        argument: previewOf(tool, call),
         status: 'running',
         ms: 0,
       };

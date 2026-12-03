@@ -29,6 +29,7 @@ export interface ChatTool {
   label: string;
   kind: ToolKind;
   maxResultChars?: number;
+  preview?: (args: Record<string, unknown>) => string | undefined;
   confirmation?: (args: Record<string, unknown>) => ToolConfirmation;
   execute: (
     args: Record<string, unknown>,

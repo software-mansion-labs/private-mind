@@ -119,6 +119,10 @@ const convertCurrencyWith = async (
 const convertUnitsTool = (deps: KnowledgeToolDeps): ChatTool => ({
   label: 'Converted',
   kind: 'info',
+  preview: ({ value, from, to }) =>
+    [value, from, to].every((part) => typeof part === 'string' && part.trim())
+      ? `${String(value).trim()} ${String(from).trim()} → ${String(to).trim()}`
+      : undefined,
   schema: {
     name: 'convert_units',
     description: 'Convert a quantity between units or currencies.',
