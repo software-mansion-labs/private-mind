@@ -104,7 +104,7 @@ const runTool = async (
   signal?: AbortSignal
 ): Promise<ToolRun> => {
   if (!tool.confirmation) return executeTool(tool, call, signal);
-  const request = tool.confirmation(call.arguments);
+  const request = await tool.confirmation(call.arguments);
   if ('error' in request) return { content: request.error, status: 'error' };
   const confirmed = confirmAction ? await confirmAction(request) : false;
   if (!confirmed) {

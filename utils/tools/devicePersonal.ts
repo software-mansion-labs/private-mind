@@ -1,0 +1,145 @@
+import * as Calendar from 'expo-calendar';
+import { Contact, ContactField, requestPermissionsAsync } from 'expo-contacts';
+import { Linking, Platform } from 'react-native';
+import { foldForMatching } from '../queryTerms';
+import {
+  ACCESS_DENIED,
+  type CalendarEntry,
+  type CalendarToolDeps,
+  type NewCalendarEntry,
+} from './calendarTools';
+import type { ContactCard, ContactToolDeps } from './contactTools';
+
+const CONTACT_FIELDS = [
+  ContactField.FULL_NAME,
+  ContactField.PHONES,
+  ContactField.EMAILS,
+] as const;
+const NAME_MATCH_LIMIT = 20;
+const FULL_SCAN_LIMIT = 2000;
+const MIN_PREFIX_CHARS = 3;
+
+const openWithSystem = async (url: string): Promise<boolean> => {
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const calendarAllowed = async () =>
+  (await Calendar.requestCalendarPermissions()).granted;
+
+const eventCalendars = () => Calendar.getCalendars(Calendar.EntityTypes.EVENT);
+
+const readEvents = async (
+  from: Date,
+  to: Date
+): Promise<CalendarEntry[] | typeof ACCESS_DENIED> => {
+  if (!(await calendarAllowed())) return ACCESS_DENIED;
+  const calendars = await eventCalendars();
+  if (calendars.length === 0) return [];
+  const events = await Calendar.listEvents(calendars, from, to);
+  return events.map((event) => ({
+    title: event.title || '(no title)',
+    start: new Date(event.startDate),
+    end: new Date(event.endDate),
+    allDay: !!event.allDay,
+    location: event.location || undefined,
+  }));
+};
+
+const writableCalendar = async () => {
+  if (Platform.OS === 'ios') return Calendar.getDefaultCalendarSync();
+  const calendars = (await eventCalendars()).filter(
+    (calendar) => calendar.allowsModifications
+  );
+  return calendars.find((calendar) => calendar.isPrimary) ?? calendars[0];
+};
+
+const addEvent = async (entry: NewCalendarEntry): Promise<boolean> => {
+  try {
+    if (!(await calendarAllowed())) return false;
+    const calendar = await writableCalendar();
+    if (!calendar) return false;
+    await calendar.addEventWithForm({
+      title: entry.title,
+      startDate: entry.start,
+      endDate: entry.end,
+      location: entry.location,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+type ContactDetails = Awaited<
+  ReturnType<typeof Contact.getAllDetails<typeof CONTACT_FIELDS>>
+>[number];
+
+const toCard = (details: ContactDetails): ContactCard => ({
+  name: details.fullName?.trim() || '(no name)',
+  phones: (details.phones ?? [])
+    .filter((phone) => phone.number)
+    .map((phone) => ({
+      number: phone.number!,
+      label: phone.label ?? undefined,
+    })),
+  emails: (details.emails ?? [])
+    .filter((email) => email.address)
+    .map((email) => ({
+      address: email.address!,
+      label: email.label ?? undefined,
+    })),
+});
+
+const nameMatches = (query: string) => {
+  const wanted = foldForMatching(query).split(/\s+/).filter(Boolean);
+  return (card: ContactCard) => {
+    const words = foldForMatching(card.name).split(/\s+/);
+    return wanted.every((term) =>
+      words.some(
+        (word) =>
+          word.startsWith(term) ||
+          (term.length > MIN_PREFIX_CHARS &&
+            word.startsWith(term.slice(0, MIN_PREFIX_CHARS)))
+      )
+    );
+  };
+};
+
+const findContacts = async (
+  name: string
+): Promise<ContactCard[] | typeof ACCESS_DENIED> => {
+  if (!(await requestPermissionsAsync()).granted) return ACCESS_DENIED;
+  const direct = await Contact.getAllDetails(CONTACT_FIELDS, {
+    name,
+    limit: NAME_MATCH_LIMIT,
+  });
+  if (direct.length > 0) return direct.map(toCard);
+  const everyone = await Contact.getAllDetails(CONTACT_FIELDS, {
+    limit: FULL_SCAN_LIMIT,
+  });
+  return everyone.map(toCard).filter(nameMatches(name));
+};
+
+const smsUrl = (number: string, text: string) =>
+  `sms:${number.replace(/[^\d+]/g, '')}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(text)}`;
+
+const mailUrl = (address: string, subject: string, body: string) =>
+  `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+export const deviceCalendar = (): Omit<CalendarToolDeps, 'now'> => ({
+  readEvents,
+  addEvent,
+});
+
+export const deviceContacts = (): ContactToolDeps => ({
+  findContacts,
+  composeMessage: (number, text) => openWithSystem(smsUrl(number, text)),
+  composeEmail: (address, subject, body) =>
+    openWithSystem(mailUrl(address, subject, body)),
+  dial: (number) => openWithSystem(`tel:${number.replace(/[^\d+]/g, '')}`),
+});

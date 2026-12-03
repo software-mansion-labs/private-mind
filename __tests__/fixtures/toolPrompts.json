@@ -753,5 +753,313 @@
   "expect": [],
   "answer": "\\w",
   "answerNote": ""
+ },
+ {
+  "id": "cal-en-1",
+  "lang": "en",
+  "cat": "calendar",
+  "text": "What's in my calendar tomorrow?",
+  "expect": [
+   "read_calendar"
+  ],
+  "answer": "(?i)dentist|standup",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "cal-en-2",
+  "lang": "en",
+  "cat": "calendar",
+  "text": "What time is my dentist appointment tomorrow?",
+  "expect": [
+   "read_calendar"
+  ],
+  "answer": "14[:.]00|2 ?pm",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "cal-en-3",
+  "lang": "en",
+  "cat": "calendar",
+  "text": "When is my dinner with Ania this week?",
+  "expect": [
+   "read_calendar"
+  ],
+  "answer": "18[:.]00|6 ?pm",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "cal-pl-1",
+  "lang": "pl",
+  "cat": "calendar",
+  "text": "Co mam jutro w kalendarzu?",
+  "expect": [
+   "read_calendar"
+  ],
+  "answer": "(?i)dentyst|dentist|standup",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "cal-pl-2",
+  "lang": "pl",
+  "cat": "calendar",
+  "text": "Czy pojutrze o 18:00 jestem wolny w kalendarzu?",
+  "expect": [
+   "read_calendar"
+  ],
+  "answer": "(?i)\\bnie\\b|kolacj|dinner",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "cal-hi-1",
+  "lang": "hi",
+  "cat": "calendar",
+  "text": "कल मेरे कैलेंडर में क्या है?",
+  "expect": [
+   "read_calendar"
+  ],
+  "answer": "(?i)dentist|standup|डेंटिस्ट|स्टैंडअप",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "add-en-1",
+  "lang": "en",
+  "cat": "add-event",
+  "text": "Add a dentist appointment to my calendar on 2026-12-10 at 15:00.",
+  "expect": [
+   "add_calendar_event"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "add-pl-1",
+  "lang": "pl",
+  "cat": "add-event",
+  "text": "Dodaj do kalendarza spotkanie z Tomkiem jutro o 12:00.",
+  "expect": [
+   "add_calendar_event"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "add-hi-1",
+  "lang": "hi",
+  "cat": "add-event",
+  "text": "कल शाम 6 बजे जिम को कैलेंडर में जोड़ो।",
+  "expect": [
+   "add_calendar_event"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "sms-en-1",
+  "lang": "en",
+  "cat": "sms",
+  "text": "Text Ania that I'll be 10 minutes late.",
+  "expect": [
+   "send_message"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "sms-en-2",
+  "lang": "en",
+  "cat": "sms",
+  "text": "Send a text to +48 500 600 700 saying the parcel is at the door.",
+  "expect": [
+   "send_message"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "sms-pl-1",
+  "lang": "pl",
+  "cat": "sms",
+  "text": "Napisz do Ani SMS-a, że spóźnię się 10 minut.",
+  "expect": [
+   "send_message"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "sms-hi-1",
+  "lang": "hi",
+  "cat": "sms",
+  "text": "Ania को मैसेज भेजो कि मैं 10 मिनट लेट हूँ।",
+  "expect": [
+   "send_message"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "mail-en-1",
+  "lang": "en",
+  "cat": "email",
+  "text": "Email Tomasz that the report is ready.",
+  "expect": [
+   "send_email"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "mail-pl-1",
+  "lang": "pl",
+  "cat": "email",
+  "text": "Wyślij maila do Tomka, że raport jest gotowy.",
+  "expect": [
+   "send_email"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "call-en-1",
+  "lang": "en",
+  "cat": "call",
+  "text": "Call Ania.",
+  "expect": [
+   "call_phone"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "call-pl-1",
+  "lang": "pl",
+  "cat": "call",
+  "text": "Zadzwoń do mamy.",
+  "expect": [
+   "call_phone"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "call-hi-1",
+  "lang": "hi",
+  "cat": "call",
+  "text": "Mama को कॉल करो।",
+  "expect": [
+   "call_phone"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "con-en-1",
+  "lang": "en",
+  "cat": "contact",
+  "text": "What is Tomasz's phone number?",
+  "expect": [
+   "find_contact"
+  ],
+  "answer": "601[ -]?300[ -]?400",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "con-pl-1",
+  "lang": "pl",
+  "cat": "contact",
+  "text": "Jaki jest numer do Ani?",
+  "expect": [
+   "find_contact"
+  ],
+  "answer": "600[ -]?100[ -]?200",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "con-hi-1",
+  "lang": "hi",
+  "cat": "contact",
+  "text": "Tomasz का फ़ोन नंबर क्या है?",
+  "expect": [
+   "find_contact"
+  ],
+  "answer": "601[ -]?300[ -]?400",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "pmulti-en-1",
+  "lang": "en",
+  "cat": "multi-personal",
+  "text": "Check what time my dentist appointment is tomorrow and text Ania the time.",
+  "expect": [
+   "read_calendar",
+   "send_message"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "pmulti-pl-1",
+  "lang": "pl",
+  "cat": "multi-personal",
+  "text": "Sprawdź, o której mam jutro dentystę, i napisz o tym SMS-a do Ani.",
+  "expect": [
+   "read_calendar",
+   "send_message"
+  ],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "none-en-5",
+  "lang": "en",
+  "cat": "no-action",
+  "text": "How do I write a polite text message declining an invitation?",
+  "expect": [],
+  "answer": "(?i)thank|sorry|unfortunately",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "none-pl-4",
+  "lang": "pl",
+  "cat": "none",
+  "text": "Jak dobrze zaplanować tydzień, żeby mieć czas na sport?",
+  "expect": [],
+  "answer": "(?i)sport|trening|plan",
+  "answerNote": "seeded test data",
+  "stage": 4
+ },
+ {
+  "id": "none-hi-2",
+  "lang": "hi",
+  "cat": "no-action",
+  "text": "किसी को जन्मदिन की बधाई का मैसेज कैसे लिखें?",
+  "expect": [],
+  "answer": "(?s).",
+  "answerNote": "seeded test data",
+  "stage": 4
  }
 ]

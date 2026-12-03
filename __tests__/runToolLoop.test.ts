@@ -327,6 +327,34 @@ describe('runToolLoop with actions', () => {
     expect(calls[1].messages.at(-1)?.content).toMatch(/not a timer length/);
   });
 
+  it('waits for a card that has to look something up before the user sees it', async () => {
+    const base = toolSet();
+    const calculate = base.tools.find(
+      (tool) => tool.schema.name === 'calculate'
+    )!;
+    const execute = jest.fn(async () => 'Done.');
+    const slowCard = {
+      ...calculate,
+      kind: 'action' as const,
+      execute,
+      confirmation: async () => ({
+        title: 'Text Anna Kowalska?',
+        detail: '+48 600 100 200',
+        confirmLabel: 'Open Messages',
+      }),
+    };
+    const confirmAction = jest.fn(async () => true);
+    const { generate } = scripted([CALCULATE_CALL, 'Opened.']);
+    await loop(generate, {
+      toolSet: { ...base, tools: [slowCard] },
+      confirmAction,
+    });
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Text Anna Kowalska?' })
+    );
+    expect(execute).toHaveBeenCalled();
+  });
+
   it('never shows the card again after a Cancel, so the answer comes without tools', async () => {
     const { tools, setTimer } = withTimer();
     const confirmAction = jest.fn(async () => false);

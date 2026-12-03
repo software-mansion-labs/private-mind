@@ -2,8 +2,11 @@ import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import { calculate } from './calculator';
 import { stringArgument } from './toolArguments';
+import { clockTextOf, describeDay, isoDayOf, twoDigits } from './dateText';
 import { createKnowledgeTools, type KnowledgeToolDeps } from './knowledgeTools';
 import { createActionTools, type ActionToolDeps } from './actionTools';
+import { createCalendarTools, type CalendarToolDeps } from './calendarTools';
+import { createContactTools, type ContactToolDeps } from './contactTools';
 
 export type ToolParameterSchema = {
   type: 'string';
@@ -30,7 +33,9 @@ export interface ChatTool {
   kind: ToolKind;
   maxResultChars?: number;
   preview?: (args: Record<string, unknown>) => string | undefined;
-  confirmation?: (args: Record<string, unknown>) => ToolConfirmation;
+  confirmation?: (
+    args: Record<string, unknown>
+  ) => ToolConfirmation | Promise<ToolConfirmation>;
   execute: (
     args: Record<string, unknown>,
     signal?: AbortSignal
@@ -54,36 +59,13 @@ export interface ChatToolDeps extends KnowledgeToolDeps {
   readDeviceStatus: () => Promise<DeviceStatus>;
   searchWeb?: (query: string, signal?: AbortSignal) => Promise<string>;
   actions?: ActionToolDeps;
+  calendar?: Omit<CalendarToolDeps, 'now'>;
+  contacts?: ContactToolDeps;
 }
 
-const WEEKDAYS = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 const BYTES_PER_GB = 1024 ** 3;
 const WEB_RESULT_MAX_CHARS = 3000;
 const MINUTES_PER_HOUR = 60;
-
-const twoDigits = (value: number) => String(value).padStart(2, '0');
 
 const utcOffsetOf = (date: Date): string => {
   const offset = -date.getTimezoneOffset();
@@ -94,10 +76,8 @@ const utcOffsetOf = (date: Date): string => {
 };
 
 export const describeDateTime = (date: Date): string =>
-  `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ` +
-  `${date.getFullYear()} (${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-` +
-  `${twoDigits(date.getDate())}), local time ${twoDigits(date.getHours())}:` +
-  `${twoDigits(date.getMinutes())}, ${utcOffsetOf(date)}`;
+  `${describeDay(date)} (${isoDayOf(date)}), local time ${clockTextOf(date)}, ` +
+  utcOffsetOf(date);
 
 const gigabytes = (bytes: number) => `${(bytes / BYTES_PER_GB).toFixed(1)} GB`;
 
@@ -213,6 +193,10 @@ export const createChatTools = (deps: ChatToolDeps): ChatToolSet => ({
     ...(deps.searchWeb ? [webSearchTool(deps.searchWeb)] : []),
     ...createKnowledgeTools(deps),
     ...(deps.actions ? createActionTools(deps.actions) : []),
+    ...(deps.calendar
+      ? createCalendarTools({ ...deps.calendar, now: deps.now })
+      : []),
+    ...(deps.contacts ? createContactTools(deps.contacts) : []),
   ],
   guidance: TOOL_USE_GUIDANCE,
 });

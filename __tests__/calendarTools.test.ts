@@ -1,0 +1,140 @@
+import {
+  ACCESS_DENIED,
+  createCalendarTools,
+  describeCalendar,
+  parseCalendarDay,
+  parseCalendarStart,
+  type CalendarToolDeps,
+} from '../utils/tools/calendarTools';
+import type { ChatTool } from '../utils/tools/chatTools';
+
+const NOW = new Date(2026, 11, 3, 10, 15);
+
+const makeDeps = (overrides: Partial<CalendarToolDeps> = {}) => ({
+  now: () => NOW,
+  readEvents: jest.fn(async () => []),
+  addEvent: jest.fn(async () => true),
+  ...overrides,
+});
+
+const toolNamed = (tools: ChatTool[], name: string) =>
+  tools.find((tool) => tool.schema.name === name)!;
+
+describe('calendar days and starts', () => {
+  it.each([
+    ['today', new Date(2026, 11, 3)],
+    ['Tomorrow', new Date(2026, 11, 4)],
+    ['2026-12-31', new Date(2026, 11, 31)],
+  ])('reads %s', (raw, expected) => {
+    expect(parseCalendarDay(raw, NOW)).toEqual(expected);
+  });
+
+  it.each(['next week', '2026-02-30', '12/05/2026'])('refuses %s', (raw) => {
+    expect(parseCalendarDay(raw, NOW)).toBeNull();
+  });
+
+  it('reads a start as a day and a 24-hour time', () => {
+    expect(parseCalendarStart('2026-12-05 14:30', NOW)).toEqual(
+      new Date(2026, 11, 5, 14, 30)
+    );
+    expect(parseCalendarStart('tomorrow 9:00', NOW)).toEqual(
+      new Date(2026, 11, 4, 9, 0)
+    );
+    expect(parseCalendarStart('2026-12-05T25:00', NOW)).toBeNull();
+  });
+});
+
+describe('describeCalendar', () => {
+  it('lists each day with its events in time order, and says when a day is empty', () => {
+    const text = describeCalendar(
+      [
+        {
+          title: 'Dentist',
+          start: new Date(2026, 11, 3, 14, 0),
+          end: new Date(2026, 11, 3, 14, 45),
+          allDay: false,
+          location: 'Smile Clinic',
+        },
+        {
+          title: 'Standup',
+          start: new Date(2026, 11, 3, 9, 0),
+          end: new Date(2026, 11, 3, 9, 15),
+          allDay: false,
+        },
+      ],
+      new Date(2026, 11, 3),
+      2
+    );
+    expect(text).toBe(
+      'Thursday, 3 December 2026:\n' +
+        '- 09:00–09:15: Standup\n' +
+        '- 14:00–14:45: Dentist (Smile Clinic)\n' +
+        'Friday, 4 December 2026: no events'
+    );
+  });
+});
+
+describe('read_calendar', () => {
+  it('reads the days the model asked for', async () => {
+    const deps = makeDeps();
+    const read = toolNamed(createCalendarTools(deps), 'read_calendar');
+    await read.execute({ date: 'tomorrow', days: '3' });
+    expect(deps.readEvents).toHaveBeenCalledWith(
+      new Date(2026, 11, 4),
+      new Date(2026, 11, 7)
+    );
+  });
+
+  it('tells the model when the calendar may not be read', async () => {
+    const read = toolNamed(
+      createCalendarTools(makeDeps({ readEvents: async () => ACCESS_DENIED })),
+      'read_calendar'
+    );
+    await expect(read.execute({ date: 'today' })).resolves.toMatch(
+      /may not read the calendar/
+    );
+  });
+});
+
+describe('add_calendar_event', () => {
+  it('shows the day, hours and title on the card before anything opens', async () => {
+    const deps = makeDeps();
+    const add = toolNamed(createCalendarTools(deps), 'add_calendar_event');
+    expect(
+      await add.confirmation!({
+        title: 'Dentist',
+        start: '2026-12-05 14:00',
+        minutes: '30',
+      })
+    ).toEqual({
+      title: 'Add to calendar?',
+      detail: 'Saturday, 5 December 2026, 14:00–14:30 · Dentist',
+      confirmLabel: 'Open calendar',
+    });
+    expect(deps.addEvent).not.toHaveBeenCalled();
+  });
+
+  it('opens the calendar with an hour-long event when no length is given', async () => {
+    const deps = makeDeps();
+    const add = toolNamed(createCalendarTools(deps), 'add_calendar_event');
+    await expect(
+      add.execute({ title: 'Call', start: 'tomorrow 9:00' })
+    ).resolves.toMatch(/^Done: the calendar app opened "Call"/);
+    expect(deps.addEvent).toHaveBeenCalledWith({
+      title: 'Call',
+      start: new Date(2026, 11, 4, 9, 0),
+      end: new Date(2026, 11, 4, 10, 0),
+      location: undefined,
+    });
+  });
+
+  it('refuses a start it cannot place', async () => {
+    const add = toolNamed(
+      createCalendarTools(makeDeps()),
+      'add_calendar_event'
+    );
+    expect(
+      await add.confirmation!({ title: 'Lunch', start: 'Friday noon' })
+    ).toEqual({ error: expect.stringMatching(/not a start like/) });
+  });
+});

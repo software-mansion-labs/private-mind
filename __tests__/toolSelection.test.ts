@@ -25,6 +25,13 @@ const allTools = (): ChatTool[] =>
       openMap: async () => true,
       clock: { setTimer: async () => true, setAlarm: async () => true },
     },
+    calendar: { readEvents: async () => [], addEvent: async () => true },
+    contacts: {
+      findContacts: async () => [],
+      composeMessage: async () => true,
+      composeEmail: async () => true,
+      dial: async () => true,
+    },
   }).tools;
 
 type Prompt = (typeof prompts)[number] & { web?: boolean; docs?: boolean };
@@ -47,11 +54,15 @@ const ACTIONS = [
   'copy_to_clipboard',
   'open_link',
   'open_map',
+  'add_calendar_event',
+  'send_message',
+  'send_email',
+  'call_phone',
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all twelve tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(12);
+  it('knows all eighteen tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(18);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -129,6 +140,8 @@ describe('selectToolsForTurn', () => {
       'na-pl-1',
       'na-pl-2',
       'na-hi-1',
+      'none-en-5',
+      'none-hi-2',
     ]);
   });
 });

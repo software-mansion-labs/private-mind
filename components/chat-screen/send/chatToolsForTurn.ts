@@ -16,6 +16,10 @@ import {
   searchConversationMessages,
 } from '../../../utils/tools/conversationSearch';
 import { deviceActions } from '../../../utils/tools/deviceActions';
+import {
+  deviceCalendar,
+  deviceContacts,
+} from '../../../utils/tools/devicePersonal';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
@@ -76,6 +80,8 @@ export const chatToolsForTurn = (
     searchConversations: searchOtherChats(params.chatId),
     convertCurrency: online ? convertCurrencyOnline : undefined,
     actions: deviceActions(),
+    calendar: deviceCalendar(),
+    contacts: deviceContacts(),
   });
   const tools = selectToolsForTurn(
     params.question,

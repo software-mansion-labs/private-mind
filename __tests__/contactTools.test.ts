@@ -1,0 +1,125 @@
+import { ACCESS_DENIED } from '../utils/tools/calendarTools';
+import type { ChatTool } from '../utils/tools/chatTools';
+import {
+  createContactTools,
+  type ContactCard,
+  type ContactToolDeps,
+} from '../utils/tools/contactTools';
+
+const ANIA: ContactCard = {
+  name: 'Anna Kowalska',
+  phones: [
+    { number: '+48 22 123 45 67', label: 'home' },
+    { number: '+48 600 100 200', label: 'mobile' },
+  ],
+  emails: [{ address: 'anna@example.com' }],
+};
+const ANKA: ContactCard = {
+  name: 'Anna Nowak',
+  phones: [{ number: '+48 601 300 400' }],
+  emails: [],
+};
+
+const makeDeps = (
+  found: ContactCard[] | typeof ACCESS_DENIED = [ANIA],
+  overrides: Partial<ContactToolDeps> = {}
+) => ({
+  findContacts: jest.fn(async () => found),
+  composeMessage: jest.fn(async () => true),
+  composeEmail: jest.fn(async () => true),
+  dial: jest.fn(async () => true),
+  ...overrides,
+});
+
+const toolNamed = (tools: ChatTool[], name: string) =>
+  tools.find((tool) => tool.schema.name === name)!;
+
+describe('send_message', () => {
+  it("texts a contact's mobile number, named on the card", async () => {
+    const deps = makeDeps();
+    const send = toolNamed(createContactTools(deps), 'send_message');
+    expect(
+      await send.confirmation!({ to: 'Ania', text: "I'll be 10 minutes late" })
+    ).toEqual({
+      title: 'Text Anna Kowalska?',
+      detail: "Anna Kowalska (+48 600 100 200)\nI'll be 10 minutes late",
+      confirmLabel: 'Open Messages',
+    });
+    await send.execute({ to: 'Ania', text: "I'll be 10 minutes late" });
+    expect(deps.composeMessage).toHaveBeenCalledWith(
+      '+48 600 100 200',
+      "I'll be 10 minutes late"
+    );
+  });
+
+  it('takes a phone number as it is, without looking in the contacts', async () => {
+    const deps = makeDeps();
+    const send = toolNamed(createContactTools(deps), 'send_message');
+    await send.execute({ to: '+48 500 600 700', text: 'Hi' });
+    expect(deps.findContacts).not.toHaveBeenCalled();
+    expect(deps.composeMessage).toHaveBeenCalledWith('+48 500 600 700', 'Hi');
+  });
+
+  it('asks the model to check with the user when several people match', async () => {
+    const send = toolNamed(
+      createContactTools(makeDeps([ANIA, ANKA])),
+      'send_message'
+    );
+    expect(await send.confirmation!({ to: 'Anna', text: 'Hi' })).toEqual({
+      error:
+        'Error: several contacts match "Anna": Anna Kowalska, Anna Nowak. Ask the user which one.',
+    });
+  });
+
+  it('says the contacts are closed instead of guessing a number', async () => {
+    const send = toolNamed(
+      createContactTools(makeDeps(ACCESS_DENIED)),
+      'send_message'
+    );
+    expect(await send.confirmation!({ to: 'Ania', text: 'Hi' })).toEqual({
+      error: expect.stringMatching(/may not read the contacts/),
+    });
+  });
+});
+
+describe('send_email and call_phone', () => {
+  it("emails a contact's address", async () => {
+    const deps = makeDeps();
+    const email = toolNamed(createContactTools(deps), 'send_email');
+    await expect(
+      email.execute({ to: 'Ania', subject: 'Friday', body: 'See you at 10.' })
+    ).resolves.toMatch(/^Done: the mail app opened/);
+    expect(deps.composeEmail).toHaveBeenCalledWith(
+      'anna@example.com',
+      'Friday',
+      'See you at 10.'
+    );
+  });
+
+  it('refuses an email to a contact who has none', async () => {
+    const email = toolNamed(createContactTools(makeDeps([ANKA])), 'send_email');
+    expect(
+      await email.confirmation!({ to: 'Anna Nowak', subject: 'x', body: 'y' })
+    ).toEqual({ error: expect.stringMatching(/has an email address/) });
+  });
+
+  it('dials the mobile number of a contact', async () => {
+    const deps = makeDeps();
+    const call = toolNamed(createContactTools(deps), 'call_phone');
+    expect(await call.confirmation!({ to: 'Ania' })).toMatchObject({
+      title: 'Call Anna Kowalska?',
+      detail: '+48 600 100 200',
+    });
+    await call.execute({ to: 'Ania' });
+    expect(deps.dial).toHaveBeenCalledWith('+48 600 100 200');
+  });
+});
+
+describe('find_contact', () => {
+  it('lists the numbers and emails of each match', async () => {
+    const find = toolNamed(createContactTools(makeDeps()), 'find_contact');
+    await expect(find.execute({ name: 'Ania' })).resolves.toBe(
+      '- Anna Kowalska: home +48 22 123 45 67; mobile +48 600 100 200; anna@example.com'
+    );
+  });
+});
