@@ -71,11 +71,9 @@ describe('selectToolsForTurn', () => {
     }
   });
 
-  it('offers the date and the calculator when nothing else is cued', () => {
-    expect(offeredFor({ text: 'Write a haiku about autumn.' })).toEqual([
-      'calculate',
-      'get_current_datetime',
-    ]);
+  it('offers no tool when the question cues none, so the turn needs no schemas', () => {
+    expect(offeredFor({ text: 'Write a haiku about autumn.' })).toEqual([]);
+    expect(offeredFor({ text: 'Say OK.' })).toEqual([]);
   });
 
   it('offers an action only when the question names it', () => {

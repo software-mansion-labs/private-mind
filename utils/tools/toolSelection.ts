@@ -48,17 +48,12 @@ const TOOL_ORDER: ToolName[] = [
   'get_current_datetime',
 ];
 
-const DEFAULT_TOOLS: ReadonlySet<ToolName> = new Set([
-  'calculate',
-  'get_current_datetime',
-]);
-
 const STATE_GATED: ReadonlySet<ToolName> = new Set([
   'web_search',
   'search_documents',
 ]);
 
-const SCORE = { actionCue: 3, infoCue: 2, chatState: 2, fallback: 1 } as const;
+const SCORE = { actionCue: 3, infoCue: 2, chatState: 2 } as const;
 
 const CUES: Record<ToolName, string[]> = {
   get_current_datetime: [
@@ -120,6 +115,11 @@ const CUES: Record<ToolName, string[]> = {
     'وقت',
   ],
   calculate: [
+    'how many',
+    'ile ',
+    'wie viele',
+    'cuantos',
+    'कितने',
     'plus',
     'minus',
     'times',
@@ -544,8 +544,7 @@ const scoreOf = (
     return tool.kind === 'action' ? SCORE.actionCue : SCORE.infoCue;
   }
   if (tool.kind === 'action') return 0;
-  if (stateOffers(name, state)) return SCORE.chatState;
-  return DEFAULT_TOOLS.has(name as ToolName) ? SCORE.fallback : 0;
+  return stateOffers(name, state) ? SCORE.chatState : 0;
 };
 
 const orderOf = (tool: ChatTool): number => {
