@@ -363,6 +363,7 @@ const ChatBar = ({
   const contextSizeValue = useContextSizeLabel();
   const openContextSizeSheet = useCallback(() => {
     dismissPanelIfOpen();
+    Keyboard.dismiss();
     contextSizeSheetRef.current?.present();
   }, [dismissPanelIfOpen]);
   const contextSize = useMemo(
