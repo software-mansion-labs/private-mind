@@ -1515,3 +1515,228 @@ describe('runWebSearch — searching past the first five results when the model 
     ).toBe(false);
   });
 });
+
+describe('runWebSearch — following a link on a page that does not hold the answer', () => {
+  class FollowProvider implements WebSearchProvider {
+    readonly id = 'follow';
+    constructor(private readonly results: WebSearchResult[]) {}
+    isReady() {
+      return true;
+    }
+    async search() {
+      return this.results;
+    }
+  }
+  const homeUrl = 'https://verde.example/';
+  const menuUrl = 'https://verde.example/menu';
+  const homeText =
+    'Trattoria Verde is a family restaurant in the old town with a garden terrace and a wine cellar. '.repeat(
+      3
+    );
+  const menuText =
+    'Menu: margherita 32 zl, lasagne 41 zl, tiramisu 24 zl, house lemonade 12 zl. '.repeat(
+      3
+    );
+  const towerQuestion = 'Who designed the Spiral Tower of Lindenhof?';
+  const towerUrl = 'https://tower.example/visit';
+  const historyUrl = 'https://tower.example/spiral-tower-lindenhof-history';
+  const towerText =
+    'The Spiral Tower of Lindenhof is a landmark visited by many tourists every summer. '.repeat(
+      4
+    );
+  const historyText =
+    'The Spiral Tower of Lindenhof was designed by architect Mira Okonkwo. '.repeat(
+      4
+    );
+
+  const pagesByUrl: Record<string, ExtractedArticleLike> = {
+    [homeUrl]: {
+      title: 'Trattoria Verde',
+      text: homeText,
+      links: [
+        { url: 'https://verde.example/menu', text: 'Menu' },
+        { url: 'https://facebook.com/verde', text: 'Menu on Facebook' },
+        { url: 'https://verde.example/login', text: 'Log in' },
+      ],
+    },
+    [menuUrl]: { title: 'Menu', text: menuText },
+    [towerUrl]: {
+      title: 'Spiral Tower',
+      text: towerText,
+      links: [
+        {
+          url: historyUrl,
+          text: 'Spiral Tower of Lindenhof design history',
+        },
+      ],
+    },
+    [historyUrl]: { title: 'History', text: historyText },
+  };
+  interface ExtractedArticleLike {
+    title: string;
+    text: string;
+    links?: { url: string; text: string }[];
+  }
+  const reader = () =>
+    jest.fn(async (url: string) => ({
+      url,
+      ...(pagesByUrl[url] ?? { title: 'Other', text: '' }),
+    }));
+  const run = (
+    query: string,
+    results: WebSearchResult[],
+    fetchArticle: ReturnType<typeof reader>,
+    generate: (messages: { content: string }[]) => Promise<string> = noGen
+  ) =>
+    runWebSearch({
+      query,
+      history: [],
+      provider: new FollowProvider(results),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+  const fetchedUrls = (fetchArticle: ReturnType<typeof reader>) =>
+    fetchArticle.mock.calls.map(([url]) => url);
+
+  it('opens the menu link when the question asks for a menu the page does not show', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl)],
+      fetchArticle
+    );
+
+    expect(fetchedUrls(fetchArticle)).toContain(menuUrl);
+    expect(fetchedUrls(fetchArticle)).not.toContain(
+      'https://facebook.com/verde'
+    );
+    expect(fetchedUrls(fetchArticle)).not.toContain(
+      'https://verde.example/login'
+    );
+    expect(out.context.join('\n')).toContain('tiramisu');
+  });
+
+  it('reports every link it opened with its source, text, outcome and kind', async () => {
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl)],
+      reader()
+    );
+
+    expect(out.telemetry.followed).toEqual([
+      { from: homeUrl, url: menuUrl, text: 'Menu', ok: true, kind: 'page' },
+    ]);
+  });
+
+  it('marks a linked PDF as a pdf and records a link that could not be read', async () => {
+    const pdfUrl = 'https://verde.example/menu.pdf';
+    const fetchArticle = jest.fn(async (url: string) => {
+      if (url === pdfUrl) throw new Error('Fetch failed: 404 Not Found');
+      return {
+        url,
+        title: 'Trattoria Verde',
+        text: homeText,
+        links: [{ url: pdfUrl, text: 'Menu (PDF)' }],
+      };
+    });
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl)],
+      fetchArticle as ReturnType<typeof reader>
+    );
+
+    expect(out.telemetry.followed).toEqual([
+      {
+        from: homeUrl,
+        url: pdfUrl,
+        text: 'Menu (PDF)',
+        ok: false,
+        kind: 'pdf',
+      },
+    ]);
+  });
+
+  it('puts the opened page right after the page it was linked from', async () => {
+    const otherUrl = 'https://other.example/verde';
+    pagesByUrl[otherUrl] = {
+      title: 'Verde review',
+      text: 'A review of Trattoria Verde and its terrace in the old town of the city. '.repeat(
+        3
+      ),
+    };
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl), bareResult(otherUrl)],
+      reader()
+    );
+    delete pagesByUrl[otherUrl];
+
+    const order = out.sourceDocuments.map((doc) => doc.url);
+    expect(order.indexOf(menuUrl)).toBe(order.indexOf(homeUrl) + 1);
+  });
+
+  it('opens a linked page when the model finds no answer on the first one', async () => {
+    const fetchArticle = reader();
+    const verdicts = ['NO', 'YES'];
+    const out = await run(
+      towerQuestion,
+      [bareResult(towerUrl)],
+      fetchArticle,
+      async (messages) =>
+        messages[0]?.content.startsWith('You check whether')
+          ? (verdicts.shift() ?? 'YES')
+          : ''
+    );
+
+    expect(fetchedUrls(fetchArticle)).toContain(historyUrl);
+    expect(out.telemetry.followed?.[0]).toMatchObject({
+      from: towerUrl,
+      url: historyUrl,
+      ok: true,
+    });
+    expect(out.context.join('\n')).toContain('Mira Okonkwo');
+  });
+
+  it('does not follow anything when the answer is already on the page', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      towerQuestion,
+      [bareResult(towerUrl)],
+      fetchArticle,
+      async (messages) =>
+        messages[0]?.content.startsWith('You check whether') ? 'YES' : ''
+    );
+
+    expect(fetchedUrls(fetchArticle)).toEqual([towerUrl]);
+    expect(out.telemetry.followed).toBeUndefined();
+  });
+
+  it('does not follow a menu link when the page read is already the menu', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(menuUrl)],
+      fetchArticle
+    );
+
+    expect(fetchedUrls(fetchArticle)).toEqual([menuUrl]);
+    expect(out.telemetry.followed).toBeUndefined();
+  });
+
+  it('never opens a link it already tried', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl), bareResult(menuUrl)],
+      fetchArticle
+    );
+
+    expect(
+      fetchedUrls(fetchArticle).filter((url) => url === menuUrl)
+    ).toHaveLength(1);
+    expect(out.telemetry.followed).toBeUndefined();
+  });
+});

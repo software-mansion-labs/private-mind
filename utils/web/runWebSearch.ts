@@ -55,7 +55,12 @@ import { fairRankByListingRelevance, scopeYearsOf } from './listingRelevance';
 import { promoteTitleConsensus } from './titleConsensus';
 import { promoteVerifiedProducts } from './promoteVerified';
 import { pageCache, serpCache } from './cache/webCache';
-import { extractArticle } from './url/extractArticle';
+import { extractWebPage, isPdfUrl } from './url/pdfArticle';
+import {
+  linkIntentsOf,
+  linksWorthOpening,
+  pageIsAlreadyOnIntent,
+} from './followLinks';
 import type { FetchFailure, FetchFailureReason } from './fetchFailure';
 import { isForeignScript } from './resultScript';
 import {
@@ -86,6 +91,8 @@ import {
   WEB_VERBATIM_MIN_RESULTS,
   WEB_QUERY_GATE,
   WEB_QUERY_REWRITE,
+  WEB_FOLLOW_LINKS,
+  WEB_FOLLOW_MAX_LINKS,
   WEB_RECOVERY_ENABLED,
   WEB_RECOVERY_MAX_RESULTS,
   WEB_RETRIEVAL_FETCH_TOP_N,
@@ -157,6 +164,14 @@ export interface RunWebSearchInput {
   ) => Promise<ResolvedQuote | undefined>;
 }
 
+export interface FollowedLinkTelemetry {
+  from: string;
+  url: string;
+  text: string;
+  ok: boolean;
+  kind: 'pdf' | 'page';
+}
+
 export interface WebRoundTelemetry {
   round: number;
   queries: string[];
@@ -194,6 +209,7 @@ export interface WebSearchTelemetry {
   answerMissingAfterRound1?: boolean;
   sufficiency?: SufficiencyVerdict[];
   deeperPages?: number;
+  followed?: FollowedLinkTelemetry[];
 }
 
 export interface RunWebSearchResult {
@@ -250,7 +266,7 @@ const searchWithCleanup = async (
   const enrichedByUrl = new Map<string, WebSearchResult>();
 
   const useCache = input.useCache ?? false;
-  const baseFetchArticle = input.fetchArticle ?? extractArticle;
+  const baseFetchArticle = input.fetchArticle ?? extractWebPage;
   const timings: WebTimings = { searches: [], pages: [], embedRankMs: 0 };
   const fetchTimed = async (
     url: string,
@@ -830,6 +846,66 @@ const searchWithCleanup = async (
     agreement = rescored.agreement;
     missingAnswer = await stillMissing();
   }
+
+  const followLinksWave = async (): Promise<void> => {
+    const readPages = withReadContent(finalResults).filter((result) =>
+      result.content?.trim()
+    );
+    const intents = linkIntentsOf(query);
+    const intentReached = readPages.some((page) =>
+      pageIsAlreadyOnIntent(page, intents)
+    );
+    if (!missingAnswer && (intents.length === 0 || intentReached)) return;
+    const chosen = linksWorthOpening({
+      question: query,
+      queries: baseQueries,
+      pages: readPages,
+      intents,
+      skip: attempted,
+      max: WEB_FOLLOW_MAX_LINKS,
+    });
+    if (chosen.length === 0) return;
+    const outcomes = new Map<string, boolean>();
+    const opened = await enrichWebResults(
+      chosen.map((link) => ({
+        title: link.text,
+        url: link.url,
+        snippet: '',
+        followedFrom: link.from,
+      })),
+      chosen.length,
+      (page) => {
+        outcomes.set(page.url, page.ok);
+        onPage(page);
+      },
+      attempted,
+      fetchArticle,
+      signal,
+      input.lowMemory
+    );
+    telemetry.followed = chosen.map((link) => ({
+      from: link.from,
+      url: link.url,
+      text: link.text,
+      ok: outcomes.get(link.url) ?? false,
+      kind: isPdfUrl(link.url) ? 'pdf' : 'page',
+    }));
+    const followed = opened.filter((result) => result.content?.trim());
+    if (followed.length === 0) return;
+    followed.forEach((result) => enrichedByUrl.set(result.url, result));
+    const withFollowed = withReadContent(finalResults).flatMap((result) => [
+      result,
+      ...followed.filter((page) => page.followedFrom === result.url),
+    ]);
+    const orphans = followed.filter((page) => !withFollowed.includes(page));
+    const merged = dedupeByBody([...withFollowed, ...orphans]);
+    const rescored = await score(merged, merged.length);
+    finalResults = rescored.grounded;
+    evaluation = rescored.evaluation;
+    agreement = rescored.agreement;
+    missingAnswer = await stillMissing();
+  };
+  if (WEB_FOLLOW_LINKS && !signal?.aborted) await followLinksWave();
 
   if (WEB_RECOVERY_ENABLED && !signal?.aborted) {
     const recovery = planFetchRecovery({
