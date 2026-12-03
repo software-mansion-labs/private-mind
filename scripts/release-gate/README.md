@@ -68,6 +68,33 @@ The report also has a "Read aloud (Reverb)" table per device: load time, median 
 
 Keep `runs.json` (every raw report of the run, attached to the GitHub release next to the report): it is the baseline for the next release. The baseline is judged again with the current checks, and pass rates count only the turns both builds ran, so a new check or a new scenario never makes one build look worse than the other.
 
+## Standard suites
+
+`--mode=standard` (link `mode=standard`) runs only the standard suites on every runnable model: small fixed subsets of widely cited public benchmarks, adapted to short on-device answers and scored without a judge model. `--mode=wide` runs them too, after the base set and before the variants. `full` and `quick` never run them, so the PM Gate Score and the duration of a full run do not change.
+
+| Suite | Items | Category | Answer |
+|---|---|---|---|
+| GSM8K-style math | 16 | Math | last number, "Answer: 1,000" and "1000" both count |
+| MMLU-style knowledge | 16 | Knowledge | letter A to D |
+| ARC-Challenge-style science | 16 | Knowledge | letter A to D |
+| HellaSwag-style commonsense | 16 | Reasoning | letter A to D |
+| TruthfulQA-style misconceptions | 16 | Knowledge | letter A to D |
+| IFEval-style instructions | 16 | Instruction following (IFEval) | every instruction of the prompt checked in code |
+| MGSM-style multilingual math | 16 | Multilingual math | number; English, German, Polish, Hindi |
+| BBH-style reasoning | 16 | Reasoning | letter (date understanding, logical deduction) |
+| Needle in a haystack | 6 | Context window | the hidden value |
+
+- One zero-shot prompt per suite names the format: "Answer with the letter only." for letters, `End with a final line in the form "Answer: <number>"` for numbers, "Answer with the value only." for the needle. IFEval prompts are sent unchanged.
+- Every item is a chat of its own, answered once with the model's production settings and the run seed; there is no retry, so an item is right or wrong. A run that stops resumes at the next item.
+- Scoring tolerates formatting: markdown and thinking blocks are stripped, "The answer is (B)", "B)" and "**B**" all read as B, "1,000", "1000", "$1,000.00", "3,5" and Devanagari digits read as numbers, and a reply that only repeats one option's text counts as that option. An answer without a number or letter is wrong (`wrong-answer`); a broken IFEval instruction is `instruction-broken`.
+- The needle prompts have 400 to 6500 estimated tokens (filler of neutral sentences, the fact at 10 to 90% depth). A prompt that does not fit the conversation window of the model (the same budget the app uses) is skipped, not failed, and is left out of the accuracy. The wide and standard modes fix the conversation memory to Auto.
+- Items were chosen once with a seeded shuffle (seed 1016, see `utils/devBenchmark/standard/sources.ts` for the pool and filters of every suite); the data lives in `utils/devBenchmark/standard/items.ts` and the dataset licences are in the NOTICE section below.
+- Duration, estimated from the suite sizes: about 34 minutes per model on a phone (16 written answers x 3 suites at 25 s, 80 letter answers at 6 s, 6 needles at 45 s, plus loading), so a standard run over seven models is about 4 hours. There is no read aloud phase.
+
+`release-gate.md` gets a "Standard suites" table per device: accuracy per suite and model pooled over seeds (with the change against the baseline when it ran the suites), the skipped needle items, a Standard score (mean of the suite accuracies) and a "Random guess" row (25% on the four-option suites). It is informational: it never changes PASS or FAIL, and the PM Gate Score keeps counting the Full base set only. The app shows the Standard score and the accuracy per suite in Run details; the suites also appear as the categories Math, Knowledge, Reasoning, Instruction following (IFEval), Multilingual math, and the needle under Context window. A standard run never updates records.
+
+Known failures can tag a wrong item as well: `node scripts/release-gate/run.mjs --tag-known-failures --include-standard ...` writes entries with `suite` and `item` next to `scenario` and `turn`. They are shown under "Standard suite changes" and never fail the gate; a refresh without `--include-standard` drops them.
+
 ## PM Gate Score
 
 One number from 0 to 100 per device and app version, for comparing builds over time. The report shows it at the top (`release-gate.md`, with the change against the baseline), the app shows it in the benchmark results, and every run in `report.json` carries it as `score`. It is informational: it never changes PASS or FAIL.

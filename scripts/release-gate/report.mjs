@@ -103,6 +103,94 @@ const wideVariants = (runs) => {
   return byDevice;
 };
 
+const standardByDevice = (runs) => {
+  const byDevice = new Map();
+  for (const run of runs) {
+    const key = deviceKey(run);
+    const entry = byDevice.get(key) ?? { suites: [], models: new Map() };
+    for (const suite of run.standardSuites ?? []) {
+      if (!entry.suites.some((known) => known.id === suite.id)) {
+        entry.suites.push(suite);
+      }
+    }
+    for (const model of run.models) {
+      const turns = model.standardTurns ?? [];
+      if (!turns.length) continue;
+      const suites = entry.models.get(model.name) ?? new Map();
+      for (const turn of turns) {
+        const tally = suites.get(turn.suite) ?? {
+          correct: 0,
+          judged: 0,
+          skipped: 0,
+        };
+        if (turn.skipped) tally.skipped += 1;
+        else {
+          tally.judged += 1;
+          if (turn.after !== 'fail') tally.correct += 1;
+        }
+        suites.set(turn.suite, tally);
+      }
+      entry.models.set(model.name, suites);
+    }
+    if (entry.models.size) byDevice.set(key, entry);
+  }
+  return byDevice;
+};
+
+const standardAccuracy = (tally) =>
+  tally && tally.judged ? (100 * tally.correct) / tally.judged : null;
+
+const standardScoreOf = (suites) => {
+  const values = [...suites.values()]
+    .map(standardAccuracy)
+    .filter((value) => value !== null);
+  return values.length
+    ? values.reduce((sum, value) => sum + value, 0) / values.length
+    : null;
+};
+
+const standardCell = (tally, before) => {
+  const accuracy = standardAccuracy(tally);
+  if (accuracy === null)
+    return tally?.skipped ? `skipped ${tally.skipped}` : '–';
+  const beforeAccuracy = standardAccuracy(before);
+  const skipped = tally.skipped ? `, ${tally.skipped} skipped` : '';
+  return `${fmtPct(accuracy)}${beforeAccuracy === null ? '' : fmtDelta(accuracy - beforeAccuracy)} (${tally.correct}/${tally.judged}${skipped})`;
+};
+
+const standardLines = (runs, baselineRuns) => {
+  const now = standardByDevice(runs);
+  if (!now.size) return [];
+  const before = standardByDevice(baselineRuns);
+  const lines = [
+    '## Standard suites',
+    '',
+    'Informational, never part of the verdict or the PM Gate Score: small fixed subsets of public benchmarks (GSM8K, MMLU, ARC-Challenge, HellaSwag, TruthfulQA MC1, IFEval, MGSM, BBH) and a needle-in-a-haystack test, one answer per item with no retry. Accuracy per suite and model, pooled over seeds; Standard score is the mean of the suite accuracies. The last row of each table is the accuracy of random guessing on the multiple choice suites.',
+    '',
+  ];
+  for (const [device, entry] of now) {
+    const suites = entry.suites;
+    lines.push(`### ${device}`, '');
+    lines.push(
+      `| Model | ${suites.map((suite) => suite.title).join(' | ')} | Standard score |`
+    );
+    lines.push(`|---|${suites.map(() => '---').join('|')}|---|`);
+    for (const [model, tallies] of entry.models) {
+      const prior = before.get(device)?.models.get(model);
+      const score = standardScoreOf(tallies);
+      const priorScore = prior ? standardScoreOf(prior) : null;
+      lines.push(
+        `| ${model} | ${suites.map((suite) => standardCell(tallies.get(suite.id), prior?.get(suite.id))).join(' | ')} | ${score === null ? '–' : `${fmtPct(score)}${priorScore === null ? '' : fmtDelta(score - priorScore)}`} |`
+      );
+    }
+    lines.push(
+      `| Random guess | ${suites.map((suite) => (suite.chance > 0 ? fmtPct(100 * suite.chance) : '–')).join(' | ')} | |`
+    );
+    lines.push('');
+  }
+  return lines;
+};
+
 const turnKey = (model, turn) => `${model.name}|${turn.scenario}|${turn.index}`;
 
 const turnKeysByDevice = (runs) => {
@@ -330,6 +418,7 @@ lines.push(
 );
 lines.push('|---|---|---|---|---|');
 for (const [device, q] of nowQuality) {
+  if (q.main.turns + q.apart.turns === 0) continue;
   const base = baseQuality.get(device);
   const first = pct(q.main.first, q.main.turns);
   const after = pct(q.main.after, q.main.turns);
@@ -399,6 +488,7 @@ if (wide.size) {
   }
 }
 lines.push('');
+lines.push(...standardLines(current.runs, baseline?.runs ?? []));
 const reverbNow = summarizeReverb(current.runs);
 const reverbBaseline = summarizeReverb(baseline?.runs ?? []);
 const reverb = reverbVerdict(reverbNow, reverbBaseline);
@@ -510,6 +600,33 @@ if (baseline) {
   lines.push('');
   lines.push(...(result.new.length ? listByTurn(result.new) : ['None.']));
   lines.push('');
+  const standard = result.standard;
+  const standardDevices = [
+    ...new Set(
+      [
+        ...standard.regressions,
+        ...standard.fixed,
+        ...standard.known,
+        ...standard.new,
+      ].map((entry) => entry.device)
+    ),
+  ];
+  if (standardDevices.length) {
+    lines.push('## Standard suite changes');
+    lines.push('');
+    lines.push(
+      'Informational: items of the standard suites tagged in known-failures.json (generated with --include-standard). Wrong answers are noisy, so they never fail the gate.'
+    );
+    lines.push('');
+    lines.push('| Device | Worse | Fixed | Known | New |');
+    lines.push('|---|---|---|---|---|');
+    for (const device of standardDevices) {
+      lines.push(
+        `| ${device} | ${count(standard.regressions, device)} | ${count(standard.fixed, device)} | ${count(standard.known, device)} | ${count(standard.new, device)} |`
+      );
+    }
+    lines.push('');
+  }
 } else {
   lines.push('## Failures');
   lines.push('');

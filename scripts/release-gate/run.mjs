@@ -29,6 +29,7 @@ if (args['tag-known-failures']) {
   if ((!args.baseline && !args['baseline-judged']) || !args.since) {
     console.error(`usage: node scripts/release-gate/run.mjs --tag-known-failures
   --baseline=runs.json --since=1.4.2 [--known=known-failures.json]
+  [--include-standard]
   (--baseline-judged=judged.json takes a baseline that is already judged)`);
     process.exit(2);
   }
@@ -47,7 +48,8 @@ if (args['tag-known-failures']) {
   const tags = generateKnownFailures(
     JSON.parse(fs.readFileSync(judgedFile, 'utf8')).runs,
     args.since,
-    previous
+    previous,
+    { includeStandard: !!args['include-standard'] }
   );
   fs.writeFileSync(target, `${JSON.stringify(tags, null, 2)}\n`);
   console.log(`${tags.length} known failures written to ${target}`);
@@ -77,7 +79,7 @@ if (!args.out) {
   [--android=SERIAL[,SERIAL]] [--apk=app-release.apk]
   [--bundle=com.swmansion.privatemind.gate]
   [--baseline=runs.json] [--known=known-failures.json] [--upload-tag=TAG]
-  [--skip-install] [--skip-start] [--mode=wide] [--update-records [--records=records.json]]
+  [--skip-install] [--skip-start] [--mode=wide|standard] [--update-records [--records=records.json]]
   (--update-records --judged=judged.json raises the records from an earlier
   judged run without running anything)`);
   process.exit(2);
@@ -100,7 +102,7 @@ const run = (cmd, cmdArgs, options = {}) =>
 const log = (message) =>
   console.log(`${new Date().toISOString().slice(11, 19)} ${message}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const mode = args.mode === 'wide' ? 'wide' : 'full';
+const mode = ['wide', 'standard'].includes(args.mode) ? args.mode : 'full';
 const linkFor = (seed) =>
   `private-mind:///dev-benchmark?mode=${mode}&seed=${seed}&autostart=1`;
 

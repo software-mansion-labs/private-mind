@@ -35,22 +35,33 @@ export const failingChecks = (turn) => {
   return checks.length ? checks : [UNNAMED_CHECK];
 };
 
-const entryKey = (device, model, scenario, turn, check, variant) =>
-  [device, model, scenario, turn, check, ...(variant ? [variant] : [])].join(
-    '|'
-  );
+const entryKey = (device, model, scenario, turn, check, variant, item) =>
+  [
+    device,
+    model,
+    scenario,
+    turn,
+    check,
+    ...(variant ? [variant] : []),
+    ...(item ? [item] : []),
+  ].join('|');
 
-const matchesTag = (tag, device, model, scenario, turn, check, variant) =>
+const matchesTag = (tag, device, model, scenario, turn, check, variant, item) =>
   (tag.device === undefined || tag.device === device) &&
   tag.model === model &&
   tag.scenario === scenario &&
   String(tag.turn) === String(turn) &&
   tag.check === check &&
-  (tag.variant ?? undefined) === (variant ?? undefined);
+  (tag.variant ?? undefined) === (variant ?? undefined) &&
+  (tag.item ?? undefined) === (item ?? undefined);
 
-const turnsWithVariants = (model) => [
+export const measuredStandardTurns = (model) =>
+  (model.standardTurns ?? []).filter((turn) => !turn.skipped);
+
+const turnsWithVariants = (model, includeStandard) => [
   ...model.turns,
   ...(model.variantTurns ?? []),
+  ...(includeStandard ? measuredStandardTurns(model) : []),
 ];
 
 export const loadKnownFailures = (file = KNOWN_FAILURES_FILE) => {
@@ -59,11 +70,16 @@ export const loadKnownFailures = (file = KNOWN_FAILURES_FILE) => {
   return tags;
 };
 
-export const generateKnownFailures = (runs, since, previous = []) => {
+export const generateKnownFailures = (
+  runs,
+  since,
+  previous = [],
+  { includeStandard = false } = {}
+) => {
   const found = new Map();
   for (const run of runs) {
     for (const model of run.models) {
-      for (const turn of turnsWithVariants(model)) {
+      for (const turn of turnsWithVariants(model, includeStandard)) {
         for (const check of failingChecks(turn)) {
           const entry = {
             device: deviceKey(run),
@@ -72,6 +88,7 @@ export const generateKnownFailures = (runs, since, previous = []) => {
             turn: turn.index + 1,
             check,
             ...(turn.variant ? { variant: turn.variant } : {}),
+            ...(turn.item ? { suite: turn.suite, item: turn.item } : {}),
           };
           const key = entryKey(
             entry.device,
@@ -79,7 +96,8 @@ export const generateKnownFailures = (runs, since, previous = []) => {
             entry.scenario,
             entry.turn,
             entry.check,
-            entry.variant
+            entry.variant,
+            entry.item
           );
           if (found.has(key)) continue;
           const before = previous.find((tag) =>
@@ -90,7 +108,8 @@ export const generateKnownFailures = (runs, since, previous = []) => {
               entry.scenario,
               entry.turn,
               entry.check,
-              entry.variant
+              entry.variant,
+              entry.item
             )
           );
           found.set(key, {
@@ -109,14 +128,17 @@ export const generateKnownFailures = (runs, since, previous = []) => {
       a.scenario,
       String(a.turn).padStart(4, '0'),
       a.check,
-      a.variant
+      a.variant,
+      a.item
     ).localeCompare(
       entryKey(
         b.device,
         b.model,
         b.scenario,
         String(b.turn).padStart(4, '0'),
-        b.check
+        b.check,
+        b.variant,
+        b.item
       )
     )
   );
@@ -126,7 +148,7 @@ export const classify = ({ current, baseline, tags }) => {
   const baselineTurns = new Set();
   for (const run of baseline ?? []) {
     for (const model of run.models) {
-      for (const turn of model.turns) {
+      for (const turn of [...model.turns, ...measuredStandardTurns(model)]) {
         baselineTurns.add(
           `${deviceKey(run)}|${model.name}|${turn.scenario}|${turn.index}`
         );
@@ -139,7 +161,7 @@ export const classify = ({ current, baseline, tags }) => {
     const key = deviceKey(run);
     const name = key;
     for (const model of run.models) {
-      for (const turn of model.turns) {
+      for (const turn of [...model.turns, ...measuredStandardTurns(model)]) {
         const turnId = `${key}|${model.name}|${turn.scenario}|${turn.index}`;
         const number = turn.index + 1;
         ran.set(turnId, {
@@ -148,6 +170,7 @@ export const classify = ({ current, baseline, tags }) => {
           model: model.name,
           scenario: turn.scenario,
           number,
+          item: turn.item,
         });
         const isNew = !baselineTurns.has(turnId);
         for (const check of failingChecks(turn)) {
@@ -159,6 +182,9 @@ export const classify = ({ current, baseline, tags }) => {
             turn: number,
             language: turn.language,
             check,
+            ...(turn.item
+              ? { standard: true, suite: turn.suite, item: turn.item }
+              : {}),
             seeds: new Set(),
             status: isNew
               ? 'new'
@@ -169,7 +195,9 @@ export const classify = ({ current, baseline, tags }) => {
                       model.name,
                       turn.scenario,
                       number,
-                      check
+                      check,
+                      undefined,
+                      turn.item
                     )
                   )
                 ? 'known'
@@ -189,7 +217,8 @@ export const classify = ({ current, baseline, tags }) => {
         tag.variant !== undefined ||
         tag.model !== turn.model ||
         tag.scenario !== turn.scenario ||
-        String(tag.turn) !== String(turn.number)
+        String(tag.turn) !== String(turn.number) ||
+        (tag.item ?? undefined) !== (turn.item ?? undefined)
       )
         continue;
       const id = `${turnId}|${tag.check}`;
@@ -201,15 +230,26 @@ export const classify = ({ current, baseline, tags }) => {
         turn: turn.number,
         check: tag.check,
         since: tag.since,
+        ...(turn.item ? { standard: true, item: turn.item } : {}),
       });
     }
   }
-  const byStatus = (status) =>
-    [...failing.values()].filter((entry) => entry.status === status);
+  const byStatus = (status, standard) =>
+    [...failing.values()].filter(
+      (entry) => entry.status === status && !!entry.standard === standard
+    );
+  const fixedOf = (standard) =>
+    [...fixed.values()].filter((entry) => !!entry.standard === standard);
   return {
-    regressions: byStatus('regression'),
-    known: byStatus('known'),
-    new: byStatus('new'),
-    fixed: [...fixed.values()],
+    regressions: byStatus('regression', false),
+    known: byStatus('known', false),
+    new: byStatus('new', false),
+    fixed: fixedOf(false),
+    standard: {
+      regressions: byStatus('regression', true),
+      known: byStatus('known', true),
+      new: byStatus('new', true),
+      fixed: fixedOf(true),
+    },
   };
 };

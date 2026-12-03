@@ -8,8 +8,13 @@ import {
   DEV_BENCHMARK_SCENARIOS,
   retryTimeoutMs,
 } from '../../utils/devBenchmark/scenarios';
+import { runsBaseSet } from '../../utils/devBenchmark/modePlan';
 import { runMeasures } from '../../utils/devBenchmark/records';
 import { gateScore, type JudgedTurn } from '../../utils/devBenchmark/score';
+import {
+  STANDARD_SUITES,
+  standardScenarioById,
+} from '../../utils/devBenchmark/standard/suites';
 import type { CheckFinding, Scenario } from '../../utils/devBenchmark/types';
 
 interface JudgeInput {
@@ -105,6 +110,46 @@ const judgeVariants = (model: any, judgedTurns: JudgedTurn[]) => {
   return variantTurns;
 };
 
+const standardSuitesMeta = () =>
+  STANDARD_SUITES.map((suite) => ({
+    id: suite.id,
+    title: suite.title,
+    scenario: suite.scenarioId,
+    chance: suite.chance,
+  }));
+
+const judgeStandard = (model: any) => {
+  const standardTurns: unknown[] = [];
+  for (const result of model.standardScenarios ?? []) {
+    const scenario = standardScenarioById(result.scenarioId);
+    if (!scenario) continue;
+    for (const saved of result.turns) {
+      const turn = scenario.turns[saved.index];
+      if (!turn?.standard) continue;
+      const identity = {
+        suite: scenario.suite,
+        scenario: scenario.id,
+        item: turn.standard.item,
+        index: saved.index,
+      };
+      if (saved.skipped || saved.attempts.length === 0) {
+        standardTurns.push({ ...identity, skipped: true });
+        continue;
+      }
+      const { findings, verdicts } = judgeAttempts(scenario, turn, saved);
+      standardTurns.push({
+        ...identity,
+        skipped: false,
+        after: verdicts[0],
+        afterChecks: findings[0]!
+          .filter((finding) => finding.severity === 'fail')
+          .map((finding) => finding.check),
+      });
+    }
+  }
+  return standardTurns;
+};
+
 const judgeReport = (report: any) => {
   const judgedTurns: JudgedTurn[] = [];
   const models = report.models.map((model: any) => {
@@ -153,8 +198,10 @@ const judgeReport = (report: any) => {
       turns,
       variantTurns: judgeVariants(model, judgedTurns),
       variantPeakMemory: model.variantPeakMemory ?? {},
+      standardTurns: judgeStandard(model),
     };
   });
+  const scoresBaseSet = runsBaseSet(report.mode);
   return {
     appVersion: report.appVersion,
     build: report.build,
@@ -165,8 +212,9 @@ const judgeReport = (report: any) => {
     embeddingModel: report.embeddingModel ?? null,
     models,
     reverb: judgeReverb(report.reverb),
-    score: gateScore(report, judgedTurns),
-    measures: runMeasures(report, judgedTurns),
+    standardSuites: standardSuitesMeta(),
+    score: scoresBaseSet ? gateScore(report, judgedTurns) : null,
+    measures: scoresBaseSet ? runMeasures(report, judgedTurns) : null,
   };
 };
 
