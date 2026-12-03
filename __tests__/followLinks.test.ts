@@ -102,14 +102,22 @@ describe('linksWorthOpening', () => {
     [
       'Was steht auf der Speisekarte vom Verde?',
       'Speisekarte',
-      'https://verde.example/sk',
+      'https://verde.example/spk',
     ],
-    ['Verde का मेन्यू क्या है', 'मेन्यू', 'https://verde.example/hi'],
-    ['ویرڈی کا مینو کیا ہے', 'مینو', 'https://verde.example/ur'],
-    ['How much is a ticket to the zoo?', 'Tickets', 'https://verde.example/t'],
-    ['Ile kosztuje wejście, cennik zoo', 'Cennik', 'https://verde.example/c'],
+    ['Verde का मेन्यू क्या है', 'मेन्यू', 'https://verde.example/mn'],
+    ['Verde کا مینو کیا ہے', 'مینو', 'https://verde.example/mnu'],
     [
-      'What are the opening hours of the zoo?',
+      'How much is a ticket to the Verde zoo?',
+      'Tickets',
+      'https://verde.example/t',
+    ],
+    [
+      'Ile kosztuje wejście, cennik zoo Verde',
+      'Cennik',
+      'https://verde.example/c',
+    ],
+    [
+      'What are the opening hours of the Verde zoo?',
       'Opening hours',
       'https://verde.example/h',
     ],
@@ -125,7 +133,7 @@ describe('linksWorthOpening', () => {
     const page = pageWith(home, [
       { url: 'https://verde.example/speisekarte', text: 'Mehr' },
     ]);
-    expect(choose('Was steht auf der Speisekarte?', [page])).toEqual([
+    expect(choose('Was steht auf der Speisekarte vom Verde?', [page])).toEqual([
       'https://verde.example/speisekarte',
     ]);
   });
@@ -211,5 +219,87 @@ describe('linksWorthOpening', () => {
     const chosen = choose(question, [page]);
     expect(chosen[0]).toBe('https://shop.example/p/nike-air-max-90-black');
     expect(chosen).not.toContain('https://shop.example/help');
+  });
+
+  it('opens no link that names none of the venue, brand or model in the question', () => {
+    const page = pageWith('https://news.example/', [
+      { url: 'https://news.example/fuel-prices', text: 'Fuel Prices' },
+      { url: 'https://news.example/cennik-uslug', text: 'Cennik usług' },
+    ]);
+    expect(
+      choose('How much does Spotify Premium cost in India?', [page])
+    ).toEqual([]);
+  });
+
+  it.each(['Food', 'Drinks', 'Lunch', 'Plans', 'Premium', 'Prices', 'Visit'])(
+    'gives no intent bonus to the generic link word %s',
+    (text) => {
+      const page = pageWith('https://verde.example/', [
+        { url: 'https://verde.example/section', text },
+      ]);
+      expect(
+        choose('What is on the menu and prices at Verde?', [page])
+      ).toEqual([]);
+    }
+  );
+
+  it.each(['Price list', 'Preisliste', 'Opening hours', 'Tickets', 'Cennik'])(
+    'keeps the specific link word %s',
+    (text) => {
+      const page = pageWith('https://verde.example/', [
+        { url: 'https://verde.example/section', text },
+      ]);
+      expect(
+        choose(
+          'Verde price list, Preisliste, opening hours, tickets, cennik?',
+          [page]
+        )
+      ).toEqual(['https://verde.example/section']);
+    }
+  );
+
+  it('ranks a same-host link above a foreign-host one', () => {
+    const page = pageWith('https://verde.example/', [
+      { url: 'https://menus.example/verde', text: 'Menu' },
+      { url: 'https://verde.example/menu', text: 'Menu' },
+    ]);
+    expect(choose('What is on the menu at Verde?', [page])[0]).toBe(
+      'https://verde.example/menu'
+    );
+  });
+
+  it.each([
+    'https://verde.example/gallery/menu.jpg',
+    'https://verde.example/menu.PNG?w=200',
+    'https://verde.example/menu.webp',
+    'https://verde.example/menu-video.mp4',
+    'https://verde.example/menu.svg',
+  ])('skips the media link %s', (url) => {
+    const page = pageWith('https://verde.example/', [{ url, text: 'Menu' }]);
+    expect(choose('What is on the menu at Verde?', [page])).toEqual([]);
+  });
+
+  it('opens one language variant of a page, not all of them', () => {
+    const page = pageWith('https://verde.example/', [
+      { url: 'https://verde.example/de/menu', text: 'Menu' },
+      { url: 'https://verde.example/nl/menu', text: 'Menu' },
+      { url: 'https://verde.example/en/menu', text: 'Menu' },
+      { url: 'https://verde.example/menu?lang=fr', text: 'Menu' },
+    ]);
+    expect(choose('What is on the menu at Verde?', [page])).toHaveLength(1);
+  });
+
+  it('skips a language variant of a page that was already read', () => {
+    const page = pageWith('https://verde.example/menu', [
+      { url: 'https://verde.example/de/menu', text: 'Menu' },
+    ]);
+    expect(choose('What is on the menu at Verde?', [page])).toEqual([]);
+  });
+
+  it('treats a bare language path as the page it translates', () => {
+    const page = pageWith('https://verde.example/', [
+      { url: 'https://verde.example/en', text: 'Menu' },
+    ]);
+    expect(choose('What is on the menu at Verde?', [page])).toEqual([]);
   });
 });
