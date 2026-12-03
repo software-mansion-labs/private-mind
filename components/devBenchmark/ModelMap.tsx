@@ -164,7 +164,7 @@ export const ModelMap = ({
           numberOfLines={1}
           style={[styles.columnTitle, styles.overallTitle]}
         >
-          All
+          Score
         </Text>
         {columns.map((column) => (
           <Text
