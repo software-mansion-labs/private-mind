@@ -26,6 +26,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   isStopped: () => boolean;
   onToolUses?: (uses: ToolUse[]) => void;
   confirmAction?: (request: ToolConfirmationRequest) => Promise<boolean>;
+  answerDeclined?: () => R | undefined;
   signal?: AbortSignal;
   now?: () => number;
 }
@@ -124,6 +125,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   isStopped,
   onToolUses,
   confirmAction,
+  answerDeclined,
   signal,
   now = Date.now,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
@@ -201,7 +203,9 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
     }
     if (uses.some((use) => use.status === 'cancelled')) {
-      const answer = await generate([...messages, ...exchange], false);
+      const answer =
+        answerDeclined?.() ??
+        (await generate([...messages, ...exchange], false));
       return {
         result: withoutLeftoverCall(answer),
         exchange,

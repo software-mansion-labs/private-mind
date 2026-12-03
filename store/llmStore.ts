@@ -132,6 +132,7 @@ import {
   type ToolCallGate,
 } from '../utils/tools/toolCallFormat';
 import { runToolLoop, type ToolUse } from '../utils/tools/runToolLoop';
+import { declinedReplyFor } from '../utils/tools/declinedReply';
 import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
@@ -1902,6 +1903,10 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 request,
                 abortController.signal
               ),
+          answerDeclined: () => {
+            const reply = declinedReplyFor(newMessage);
+            return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
+          },
           signal: abortController.signal,
         });
         if (loop.outcome === 'malformed') {

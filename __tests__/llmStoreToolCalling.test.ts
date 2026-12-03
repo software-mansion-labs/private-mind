@@ -293,16 +293,14 @@ describe('sendChatMessage with tools', () => {
       ]);
     });
 
-    it('records a cancel and lets the model answer without running it', async () => {
+    it('records a cancel and answers it in the question language without asking the model', async () => {
       const unsubscribe = answerCardWith(false);
-      instance.generate
-        .mockImplementationOnce(streamed(TIMER_CALL))
-        .mockImplementationOnce(streamed('OK, I did not set a timer.'));
+      instance.generate.mockImplementationOnce(streamed(TIMER_CALL));
 
       await useLLMStore
         .getState()
         .sendChatMessage(
-          'Set a 10 minute timer',
+          'Ustaw minutnik na 10 minut, żebym nie przypaliła makaronu.',
           1,
           sourcesWith(actionTools()),
           settings
@@ -310,15 +308,36 @@ describe('sendChatMessage with tools', () => {
       unsubscribe();
 
       expect(setTimer).not.toHaveBeenCalled();
-      expect(instance.generate.mock.calls[1][0].at(-1).content).toMatch(
-        /^Cancelled:/
+      const answeredTheCancel = instance.generate.mock.calls.some(
+        ([messages]: [{ content: unknown }[]]) =>
+          String(messages.at(-1)?.content ?? '').startsWith('Cancelled:')
       );
+      expect(answeredTheCancel).toBe(false);
       expect(persistedAnswer()).toMatchObject({
-        content: 'OK, I did not set a timer.',
+        content: 'Anulowano. Nic nie zostało zrobione.',
         retrievalStats: {
           tools: [expect.objectContaining({ status: 'cancelled' })],
         },
       });
+    });
+
+    it('lets the model answer a cancel when the question language is unclear', async () => {
+      const unsubscribe = answerCardWith(false);
+      instance.generate
+        .mockImplementationOnce(streamed(TIMER_CALL))
+        .mockImplementationOnce(streamed('OK, no timer.'));
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage('⏱ 10', 1, sourcesWith(actionTools()), settings);
+      unsubscribe();
+
+      const answeredTheCancel = instance.generate.mock.calls.some(
+        ([messages]: [{ content: unknown }[]]) =>
+          String(messages.at(-1)?.content ?? '').startsWith('Cancelled:')
+      );
+      expect(answeredTheCancel).toBe(true);
+      expect(persistedAnswer()).toMatchObject({ content: 'OK, no timer.' });
     });
 
     it('cancels the card when the user stops the turn', async () => {
