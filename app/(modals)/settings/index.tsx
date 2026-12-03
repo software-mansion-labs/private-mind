@@ -14,6 +14,7 @@ import GlassScreenHeader, {
 import EditIcon from '../../../assets/icons/edit.svg';
 import InfoCircleIcon from '../../../assets/icons/info-circle.svg';
 import BenchmarkIcon from '../../../assets/icons/benchmark.svg';
+import PuzzleIcon from '../../../assets/icons/puzzle.svg';
 import DownloadIcon from '../../../assets/icons/download.svg';
 import TrashIcon from '../../../assets/icons/trash.svg';
 import BookIcon from '../../../assets/icons/book-open.svg';
@@ -165,8 +166,10 @@ const SettingsScreen = () => {
           <SettingsToggleRow
             label="Tools (experimental)"
             description="Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, and the web when Web is on. Timers, reminders, copying and opening links or maps always ask you first."
+            icon={<PuzzleIcon width={20} height={20} style={styles.rowIcon} />}
             value={toolCallingEnabled}
             onValueChange={setToolCallingEnabled}
+            testID="settings-tools-switch"
           />
         </SettingsGroup>
         {readAloudSettingsReachable && (
