@@ -165,6 +165,14 @@ describe('selectToolsForTurn', () => {
     );
   });
 
+  it('does not read "timer" as a question about the time', () => {
+    expect(cuedToolNames('How do I use a kitchen timer?')).not.toContain(
+      'get_current_datetime'
+    );
+    expect(cuedToolNames('What time is it?')).toContain('get_current_datetime');
+    expect(cuedToolNames("What's the time?")).toContain('get_current_datetime');
+  });
+
   it('does not read "called" as a request to call', () => {
     expect(cuedToolNames('What was it called?')).not.toContain('call_phone');
     expect(cuedToolNames('Call Ania.')).toContain('call_phone');
