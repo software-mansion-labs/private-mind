@@ -1,6 +1,14 @@
 import type { CameraType, FlashMode } from 'expo-camera';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import {
+  AppState,
+  PixelRatio,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   type SharedValue,
@@ -51,6 +59,9 @@ interface Props {
   flights: Flight[];
   isFlying: boolean;
   attachAndLeave: (leaving: Flight[]) => void;
+  attachPhotos: (photos: LibraryPhoto[]) => void;
+  attachCapture: (capture: Promise<string | null>) => void;
+  launchFlights: () => void;
   attachedIds: string[];
   maxSelection: number;
   imagesEnabled: boolean;
@@ -75,6 +86,9 @@ const AttachmentOverlay = ({
   flights,
   isFlying,
   attachAndLeave,
+  attachPhotos,
+  attachCapture,
+  launchFlights,
   attachedIds,
   maxSelection,
   imagesEnabled,
@@ -89,6 +103,7 @@ const AttachmentOverlay = ({
   const [facing, setFacing] = useState<CameraType>('back');
   const [flash, setFlash] = useState<FlashMode>('off');
   const capturing = useRef(false);
+  const [holdCamera, setHoldCamera] = useState(false);
 
   const [photosOpened, setPhotosOpened] = useState(false);
   useEffect(() => {
@@ -106,6 +121,36 @@ const AttachmentOverlay = ({
       setEnteredSheet(true);
     else if (panel.mode === 'closed') setEnteredSheet(false);
   }, [panel.mode]);
+
+  const { leaveAfterCapture } = panel;
+  const leaveWhileCapturing = useCallback(
+    (capture: Promise<string | null>) => {
+      const pending = {
+        closed: false,
+        done: false,
+        uri: null as string | null,
+      };
+      const attachCaptured = (uri: string | null) => {
+        if (uri) attachPhotos([{ id: uri, uri }]);
+      };
+      capture.then((uri) => {
+        pending.done = true;
+        pending.uri = uri;
+        capturing.current = false;
+        if (pending.closed) setHoldCamera(false);
+      });
+      leaveAfterCapture(() => {
+        pending.closed = true;
+        if (pending.done) {
+          attachCaptured(pending.uri);
+          return;
+        }
+        setHoldCamera(true);
+        attachCapture(capture);
+      });
+    },
+    [attachCapture, attachPhotos, leaveAfterCapture]
+  );
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: panel.open.get() }));
   const plusTargetStyle = useAnimatedStyle(() => ({
@@ -169,24 +214,34 @@ const AttachmentOverlay = ({
 
   const capturePhoto = useCallback(async () => {
     if (capturing.current) return;
+    const camera = cameraRef.current;
+    if (!camera) return;
     capturing.current = true;
-    try {
-      const uri = await cameraRef.current?.takePicture();
-      if (!uri) return;
+    if (!CAPTURE_FLIES_INTO_COMPOSER) {
       Feedback.attach();
-
+      leaveWhileCapturing(camera.takePicture());
+      return;
+    }
+    try {
+      const uri = await camera.takePicture();
+      if (!uri) return;
+      const decoded = await Image.loadAsync(uri, {
+        maxWidth: PixelRatio.getPixelSizeForLayoutSize(gridWidth),
+      }).catch(() => undefined);
+      Feedback.attach();
       attachAndLeave([
         {
           photo: { id: uri, uri },
           slot: 0,
           from: { x: GUTTER, y: sheetTop, w: gridWidth, h: gridHeight },
           fromRadius: GRID.panelRadius,
+          decoded,
         },
       ]);
     } finally {
       capturing.current = false;
     }
-  }, [attachAndLeave, gridHeight, gridWidth, sheetTop]);
+  }, [attachAndLeave, gridHeight, gridWidth, leaveWhileCapturing, sheetTop]);
 
   const flipCamera = useCallback(() => {
     Feedback.toggleOn();
@@ -300,7 +355,7 @@ const AttachmentOverlay = ({
               />
             }
             grid={
-              !enteredSheet ? null : panel.sheet === 'camera' ? (
+              !enteredSheet && !holdCamera ? null : panel.sheet === 'camera' ? (
                 <CameraSheet
                   ref={cameraRef}
                   width={gridWidth}
@@ -308,7 +363,8 @@ const AttachmentOverlay = ({
                   facing={facing}
                   flash={flash}
                   preview={
-                    panel.mode === 'camera' && !panel.closing && !isFlying
+                    holdCamera ||
+                    (panel.mode === 'camera' && !panel.closing && !isFlying)
                   }
                   lifting={isFlying}
                 />
@@ -360,6 +416,7 @@ const AttachmentOverlay = ({
             strip={strip}
             composerBottom={composerBottom}
             rowsBelowStrip={rowsBelowStrip}
+            onShown={launchFlights}
           />
         </View>
       ) : null}
@@ -372,6 +429,8 @@ const ShownMarker = ({ onShown }: { onShown: () => void }) => (
 );
 
 const markerStyle = { position: 'absolute', width: 1, height: 1 } as const;
+
+const CAPTURE_FLIES_INTO_COMPOSER = Platform.OS === 'ios';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const PLUS_TARGET_SLOP = 8;

@@ -75,10 +75,12 @@ type ResolvedPhoto =
   | { uri: null; inCloud: true }
   | { uri: null; inCloud: false };
 
+const isLibraryAsset = (uri: string) => uri.startsWith('ph://');
+
 const resolveLibraryUri = async (
   photo: LibraryImage
 ): Promise<ResolvedPhoto> => {
-  if (!photo.uri.startsWith('ph://')) return { uri: photo.uri };
+  if (!isLibraryAsset(photo.uri)) return { uri: photo.uri };
   try {
     const local = await withTimeout(
       MediaLibrary.getAssetInfoAsync(photo.id, {
@@ -178,9 +180,12 @@ export const useAttachment = () => {
         id: photo.id,
         type: 'image' as const,
         uri: photo.uri,
-        status: 'loading' as const,
+        status: isLibraryAsset(photo.uri)
+          ? ('loading' as const)
+          : ('ready' as const),
       }))
     );
+    if (!picked.some((photo) => isLibraryAsset(photo.uri))) return;
 
     const resolved = await Promise.all(
       picked.map(async (photo) => ({
@@ -211,6 +216,26 @@ export const useAttachment = () => {
         return { ...attachment, uri: match.uri, status: 'ready' as const };
       })
     );
+  }, []);
+
+  const addCapturingImage = useCallback((capture: Promise<string | null>) => {
+    currentDocumentAttachmentIdRef.current = null;
+    documentAbortRef.current?.abort();
+    const requestId = attachmentRequestRef.current + 1;
+    attachmentRequestRef.current = requestId;
+    const id = `capture-${Date.now()}`;
+
+    setAttachments([{ id, type: 'image', uri: '', status: 'loading' }]);
+    capture.then((uri) => {
+      if (attachmentRequestRef.current !== requestId) return;
+      setAttachments((prev) =>
+        prev.flatMap((attachment) => {
+          if (attachment.id !== id) return attachment;
+          if (!uri) return [];
+          return { ...attachment, uri, status: 'ready' as const };
+        })
+      );
+    });
   }, []);
 
   const pickSystemPhoto =
@@ -657,6 +682,7 @@ export const useAttachment = () => {
     attachments,
     embeddingDownloadSheetRef,
     addImages,
+    addCapturingImage,
     pickSystemPhoto,
     presentDownloadSheet,
     pickDocument,

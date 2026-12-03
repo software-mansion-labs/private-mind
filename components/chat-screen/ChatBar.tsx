@@ -219,6 +219,7 @@ const ChatBar = ({
     attachments,
     embeddingDownloadSheetRef,
     addImages,
+    addCapturingImage,
     pickSystemPhoto,
     presentDownloadSheet,
     pickDocument,
@@ -304,7 +305,7 @@ const ChatBar = ({
     [addImages]
   );
 
-  const { flights, isFlying, attach, strip, attachAndLeave } =
+  const { flights, isFlying, attach, strip, attachAndLeave, launchFlights } =
     useAttachmentFlights({
       hasAttachments: attachments.length > 0,
       onAttachPhotos: handleAttachPhotos,
@@ -980,6 +981,9 @@ const ChatBar = ({
             flights={flights}
             isFlying={isFlying}
             attachAndLeave={attachAndLeave}
+            attachPhotos={handleAttachPhotos}
+            attachCapture={addCapturingImage}
+            launchFlights={launchFlights}
             attachedIds={attachments.map((attachment) => attachment.id)}
             maxSelection={MAX_IMAGE_ATTACHMENTS}
             imagesEnabled={isVisionModel}

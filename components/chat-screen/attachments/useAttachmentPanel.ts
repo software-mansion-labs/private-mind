@@ -55,6 +55,7 @@ export function useAttachmentPanel({
   const awaitingOverlayLayout = useRef(false);
   const openRequested = useRef(false);
   const closingRef = useRef(false);
+  const onClosedRef = useRef<(() => void) | null>(null);
 
   const open = useSharedValue(0);
   const plusOut = useSharedValue(0);
@@ -76,6 +77,9 @@ export function useAttachmentPanel({
   const closeSheet = useCallback(() => {
     openRequested.current = false;
     closingRef.current = false;
+    const onClosed = onClosedRef.current;
+    onClosedRef.current = null;
+    onClosed?.();
     setOverlayWarm(false);
     setMode('closed');
     setClosing(false);
@@ -165,14 +169,14 @@ export function useAttachmentPanel({
   }, [coolOverlay]);
 
   const closePanel = useCallback(
-    (refocus: boolean) => {
+    (refocus: boolean, keepPreview = false) => {
       refocusOnCloseRef.current = refocus;
       closingRef.current = true;
       awaitingOverlayLayout.current = false;
       onLeaveSheet?.();
-      if (modeRef.current === 'photos' || modeRef.current === 'camera') {
-        setClosing(true);
-      }
+      const showsSheet =
+        modeRef.current === 'photos' || modeRef.current === 'camera';
+      if (showsSheet && !keepPreview) setClosing(true);
       const closeTiming = { duration: DURATION.close, easing: EASE_FADE };
       blur.set(withTiming(1, closeTiming));
       morph.set(withTiming(0, closeTiming));
@@ -203,6 +207,15 @@ export function useAttachmentPanel({
   );
 
   const dismiss = useCallback(() => closePanel(true), [closePanel]);
+
+  const leaveAfterCapture = useCallback(
+    (onClosed: () => void) => {
+      if (closingRef.current) return;
+      onClosedRef.current = onClosed;
+      closePanel(true, true);
+    },
+    [closePanel]
+  );
 
   const showSheet = useCallback(
     (next: Sheet) => {
@@ -312,7 +325,6 @@ export function useAttachmentPanel({
 
   const collapseForLeave = useCallback(() => {
     awaitingOverlayLayout.current = false;
-    setClosing(true);
     blur.set(withTiming(1, { duration: DURATION.panel, easing: EASE_FADE }));
     gridOpacity.set(
       withTiming(0, { duration: DURATION.crossfade, easing: EASE_FADE })
@@ -350,6 +362,7 @@ export function useAttachmentPanel({
     onOverlayLayout,
     dismiss,
     dismissWithoutRefocus,
+    leaveAfterCapture,
     backToMenu,
     onMenuAction,
     collapseForLeave,
