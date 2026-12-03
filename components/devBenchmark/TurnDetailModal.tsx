@@ -79,7 +79,7 @@ export const TurnDetailModal = ({ failedTurn, onClose }: Props) => {
       {failedTurn && (
         <View style={styles.container}>
           <ScrollView contentContainerStyle={styles.content}>
-            <Text style={styles.title}>
+            <Text accessibilityRole="header" style={styles.title}>
               {failedTurn.record.model} · {failedTurn.record.scenario} turn{' '}
               {failedTurn.record.turn}
             </Text>
@@ -95,7 +95,12 @@ export const TurnDetailModal = ({ failedTurn, onClose }: Props) => {
             {failedTurn.turn.attempts.map(renderAttempt)}
           </ScrollView>
           <View style={styles.footer}>
-            <SecondaryButton text="Close" onPress={onClose} />
+            <SecondaryButton
+              text="Close"
+              accessibilityRole="button"
+              accessibilityLabel="Close the turn detail"
+              onPress={onClose}
+            />
           </View>
         </View>
       )}

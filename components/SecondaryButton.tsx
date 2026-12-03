@@ -24,6 +24,7 @@ interface Props {
   accessibilityRole?: AccessibilityRole;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  testID?: string;
 }
 
 const SecondaryButton = ({
@@ -36,11 +37,13 @@ const SecondaryButton = ({
   accessibilityRole,
   accessibilityLabel,
   accessibilityHint,
+  testID,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles, disabled);
 
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={accessibilityRole}

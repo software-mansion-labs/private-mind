@@ -80,7 +80,7 @@ export const REGRESSION_THRESHOLDS: Record<RegressionMetric, number> = {
 
 const SYSTEM_AND_CURRENT_MESSAGES = 2;
 
-const TURNS_PER_MODEL = DEV_BENCHMARK_SCENARIOS.reduce(
+export const TURNS_PER_MODEL = DEV_BENCHMARK_SCENARIOS.reduce(
   (total, scenario) => total + scenario.turns.length,
   0
 );

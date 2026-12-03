@@ -36,6 +36,10 @@ import type { BenchmarkMode } from '../../utils/devBenchmark/types';
 import { ModelSelector } from '../benchmark/ModelSelector';
 import PrimaryButton from '../PrimaryButton';
 import SecondaryButton from '../SecondaryButton';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import { radius, space } from '../../constants/design-system';
+import { FilterTabs, type ResultsFilter } from './FilterTabs';
+import { RunProgress } from './RunProgress';
 import { IssueList } from './IssueList';
 import { ResultsTable } from './ResultsTable';
 import { ReverbResults } from './ReverbResults';
@@ -48,8 +52,8 @@ const MODE_LABELS: Record<BenchmarkMode, string> = {
 };
 
 const MODE_DESCRIPTIONS: Record<BenchmarkMode, string> = {
-  quick: 'One downloaded model, every scenario.',
-  full: 'Every built-in model this device can run. Missing models download one by one.',
+  quick: 'tests one downloaded model on every scenario.',
+  full: 'tests every built-in model this device can run and Reverb; missing models download one by one.',
 };
 
 const QUEUE_STATE_LABELS: Record<QueuedModelState, string> = {
@@ -60,6 +64,8 @@ const QUEUE_STATE_LABELS: Record<QueuedModelState, string> = {
   tested: 'tested',
   skipped: 'skipped',
 };
+
+const BENCHMARK_MODES: BenchmarkMode[] = ['quick', 'full'];
 
 const SCENARIO_TITLES = DEV_BENCHMARK_SCENARIOS.map(
   (scenario) => scenario.title
@@ -97,6 +103,7 @@ export const DevBenchmarkScreen = () => {
   const [mode, setMode] = useState<BenchmarkMode>(launch.mode);
   const [quickModel, setQuickModel] = useState<Model | undefined>();
   const [openTurn, setOpenTurn] = useState<FailedTurn | null>(null);
+  const [filter, setFilter] = useState<ResultsFilter>('all');
 
   const isBusy = status === 'running' || status === 'stopping';
   const canStart = !isBusy && (mode === 'full' || !!quickModel);
@@ -106,6 +113,7 @@ export const DevBenchmarkScreen = () => {
 
   const issues = useMemo(() => (run ? modelIssues(run) : []), [run]);
   const turns = useMemo(() => (run ? failedTurns(run) : []), [run]);
+  const failureCount = issues.length + turns.length + regressions.length;
 
   const loadEmbeddingModelOnce = (load: () => Promise<unknown>) =>
     useLLMStore.getState().runWithModelOffloaded(
@@ -177,19 +185,25 @@ export const DevBenchmarkScreen = () => {
 
   const renderModeOption = (option: BenchmarkMode) => {
     const handleSelect = () => setMode(option);
+    const selected = mode === option;
     return (
       <Pressable
         key={option}
+        testID={`dev-benchmark-mode-${option}`}
+        accessibilityRole="button"
+        accessibilityState={{ selected, disabled: isBusy }}
+        accessibilityLabel={`${MODE_LABELS[option]} mode. ${MODE_DESCRIPTIONS[option]}`}
         disabled={isBusy}
         onPress={handleSelect}
         style={({ pressed }) => [
           styles.modeOption,
-          mode === option && styles.modeOptionSelected,
+          selected && styles.modeOptionSelected,
           pressed && styles.pressed,
         ]}
       >
         <Text
-          style={[styles.modeText, mode === option && styles.modeTextSelected]}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          style={[styles.modeText, selected && styles.modeTextSelected]}
         >
           {MODE_LABELS[option]}
         </Text>
@@ -197,85 +211,143 @@ export const DevBenchmarkScreen = () => {
     );
   };
 
+  const renderQueueEntry = (entry: {
+    modelId: number;
+    modelName: string;
+    state: QueuedModelState;
+  }) => (
+    <Text key={entry.modelId} style={styles.caption}>
+      {entry.modelName}: {QUEUE_STATE_LABELS[entry.state]}
+    </Text>
+  );
+
+  const renderModeHint = (option: BenchmarkMode) => (
+    <Text key={option} style={styles.caption}>
+      <Text style={styles.hintMode}>{MODE_LABELS[option]}</Text>{' '}
+      {MODE_DESCRIPTIONS[option]}
+    </Text>
+  );
+
+  const renderSetup = () => (
+    <View testID="dev-benchmark-setup" style={styles.card}>
+      <View style={styles.modes}>{BENCHMARK_MODES.map(renderModeOption)}</View>
+      {!run && BENCHMARK_MODES.map(renderModeHint)}
+      {run && renderModeHint(mode)}
+      {mode === 'quick' && (
+        <ModelSelector model={quickModel} onSelect={setQuickModel} />
+      )}
+      <Text style={styles.caption}>
+        Keep this screen open: the screen stays on while the benchmark runs, and
+        every scenario uses a temporary chat that is deleted afterwards.
+      </Text>
+      <PrimaryButton
+        testID="dev-benchmark-run"
+        text="Run benchmark"
+        accessibilityRole="button"
+        accessibilityHint={MODE_DESCRIPTIONS[mode]}
+        disabled={!canStart}
+        onPress={handleStart}
+      />
+      {resumable && (
+        <View style={styles.section}>
+          <Text style={styles.caption}>
+            The full run started {resumable.run.startedAt} did not finish (
+            {runStatusOf(resumable.run)}).{' '}
+            {resumable.run.models.filter(isModelTested).length} models are done.
+            Resuming skips them and adds the rest to the same report.
+          </Text>
+          <SecondaryButton
+            testID="dev-benchmark-resume"
+            text="Resume full run"
+            onPress={handleResume}
+          />
+        </View>
+      )}
+    </View>
+  );
+
+  const renderRunning = () =>
+    run ? (
+      <View style={styles.section}>
+        <RunProgress
+          run={run}
+          queue={queue}
+          activity={activity}
+          stopping={status === 'stopping'}
+          onStop={stopDevBenchmark}
+        />
+        {queue.length > 0 && (
+          <View style={styles.queue}>{queue.map(renderQueueEntry)}</View>
+        )}
+      </View>
+    ) : (
+      <Text style={styles.activity}>{activity || 'Preparing'}</Text>
+    );
+
+  const renderResults = () => {
+    if (!run) return null;
+    return (
+      <View style={styles.section}>
+        <FilterTabs
+          filter={filter}
+          failureCount={failureCount}
+          showReverb={!!run.reverb}
+          onChange={setFilter}
+        />
+        {filter === 'all' && (
+          <>
+            <ResultsTable
+              run={run}
+              scenarioTitles={SCENARIO_TITLES}
+              failedTurns={turns}
+              onOpenTurn={setOpenTurn}
+            />
+            {run.reverb && <ReverbResults reverb={run.reverb} />}
+          </>
+        )}
+        {filter === 'failures' && (
+          <IssueList
+            modelIssues={issues}
+            failedTurns={turns}
+            regressions={regressions}
+            onOpenTurn={setOpenTurn}
+          />
+        )}
+        {filter === 'reverb' && run.reverb && (
+          <ReverbResults reverb={run.reverb} />
+        )}
+        <View style={styles.actions}>
+          <SecondaryButton
+            testID="dev-benchmark-copy"
+            text="Copy for AI"
+            accessibilityRole="button"
+            accessibilityHint="Copies the report as markdown for an AI assistant"
+            onPress={handleCopy}
+          />
+        </View>
+        {reportPath && (
+          <Text selectable style={styles.caption}>
+            {reportPath}
+          </Text>
+        )}
+      </View>
+    );
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.modes}>
-          {(['quick', 'full'] as const).map(renderModeOption)}
-        </View>
-        <Text style={styles.caption}>{MODE_DESCRIPTIONS[mode]}</Text>
-        {mode === 'quick' && (
-          <ModelSelector model={quickModel} onSelect={setQuickModel} />
-        )}
-        <Text style={styles.caption}>
-          Keep this screen open: the screen stays on while the benchmark runs,
-          and every scenario uses a temporary chat that is deleted afterwards.
-        </Text>
-        {isBusy ? (
-          <SecondaryButton
-            text={status === 'stopping' ? 'Stopping…' : 'Stop'}
-            disabled={status === 'stopping'}
-            onPress={stopDevBenchmark}
-          />
-        ) : (
-          <PrimaryButton
-            text="Run benchmark"
-            disabled={!canStart}
-            onPress={handleStart}
-          />
-        )}
-        {!isBusy && resumable && (
-          <View style={styles.section}>
-            <Text style={styles.caption}>
-              The full run started {resumable.run.startedAt} did not finish (
-              {runStatusOf(resumable.run)}).{' '}
-              {resumable.run.models.filter(isModelTested).length} models are
-              done. Resuming skips them and adds the rest to the same report.
-            </Text>
-            <SecondaryButton text="Resume full run" onPress={handleResume} />
-          </View>
-        )}
-        {!!activity && <Text style={styles.activity}>{activity}</Text>}
-        {isBusy && queue.length > 0 && (
-          <View style={styles.section}>
-            {queue.map((entry) => (
-              <Text key={entry.modelId} style={styles.caption}>
-                {entry.modelName}: {QUEUE_STATE_LABELS[entry.state]}
-              </Text>
-            ))}
-          </View>
-        )}
-        {run && (
-          <>
-            <Text style={styles.heading}>Results</Text>
-            <Text style={styles.caption}>
-              {run.appVersion} ({run.build}) · {run.device.name} ·{' '}
-              {run.device.platform} {run.device.osVersion} · {run.device.ramGB}{' '}
-              GB RAM · {runStatusOf(run)}
-            </Text>
-            <ScoreSummary run={run} />
-            <ResultsTable run={run} scenarioTitles={SCENARIO_TITLES} />
-            {run.reverb && <ReverbResults reverb={run.reverb} />}
-            <Text style={styles.heading}>Red and yellow</Text>
-            <IssueList
-              modelIssues={issues}
-              failedTurns={turns}
-              regressions={regressions}
-              onOpenTurn={setOpenTurn}
-            />
-            <SecondaryButton text="Copy for AI" onPress={handleCopy} />
-            {reportPath && (
-              <Text selectable style={styles.caption}>
-                {reportPath}
-              </Text>
-            )}
-          </>
-        )}
+        {run && <ScoreSummary run={run} status={status} />}
+        {isBusy && renderRunning()}
+        {renderResults()}
+        {!isBusy && renderSetup()}
       </ScrollView>
       <TurnDetailModal failedTurn={openTurn} onClose={handleCloseTurn} />
     </View>
   );
 };
+
+const MODE_HEIGHT = 40;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
@@ -284,18 +356,24 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.bg.softPrimary,
     },
     content: {
-      gap: 16,
-      padding: 16,
-      paddingBottom: theme.insets.bottom + 16,
+      gap: space.four,
+      padding: space.four,
+      paddingBottom: theme.insets.bottom + space.four,
+    },
+    card: {
+      gap: space.three,
+      padding: space.four,
+      borderRadius: radius.eighteen,
+      backgroundColor: theme.bg.group,
     },
     modes: {
       flexDirection: 'row',
-      gap: 8,
+      gap: space.two,
     },
     modeOption: {
       flex: 1,
-      height: 40,
-      borderRadius: 12,
+      height: MODE_HEIGHT,
+      borderRadius: radius.full,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.bg.softSecondary,
@@ -315,21 +393,26 @@ const createStyles = (theme: Theme) =>
       opacity: 0.6,
     },
     section: {
-      gap: 4,
+      gap: space.three,
     },
-    heading: {
-      fontFamily: fontFamily.medium,
-      fontSize: fontSizes.md,
-      color: theme.text.primary,
+    queue: {
+      gap: space.one,
+    },
+    actions: {
+      gap: space.two,
     },
     activity: {
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.sm,
       color: theme.text.primary,
     },
+    hintMode: {
+      fontFamily: fontFamily.medium,
+      color: theme.text.primary,
+    },
     caption: {
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.sm,
-      color: theme.text.defaultTertiary,
+      color: theme.text.defaultSecondary,
     },
   });

@@ -23,6 +23,7 @@ interface Props {
   textStyle?: TextStyle;
   accessibilityRole?: AccessibilityRole;
   accessibilityHint?: string;
+  testID?: string;
 }
 
 const PrimaryButton = ({
@@ -34,11 +35,13 @@ const PrimaryButton = ({
   textStyle,
   accessibilityRole,
   accessibilityHint,
+  testID,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles, disabled);
 
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={accessibilityRole}

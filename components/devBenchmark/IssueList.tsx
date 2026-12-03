@@ -39,6 +39,9 @@ export const IssueList = ({
     return (
       <Pressable
         key={`${record.model}-${record.scenario}-${record.turn}`}
+        accessibilityRole="button"
+        accessibilityLabel={failedTurnSentence(record)}
+        accessibilityHint="Opens the turn detail"
         onPress={handlePress}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
@@ -53,7 +56,11 @@ export const IssueList = ({
     failedTurns.length === 0 &&
     regressions.length === 0
   ) {
-    return <Text style={styles.empty}>Nothing red or yellow.</Text>;
+    return (
+      <Text testID="dev-benchmark-no-issues" style={styles.empty}>
+        Nothing red or yellow.
+      </Text>
+    );
   }
 
   return (
