@@ -131,7 +131,10 @@ export const runProgress = (
   const resumedModels = run.models.filter(
     (model) => !queue.some((entry) => entry.modelId === model.modelId)
   ).length;
-  const modelCount = queue.length + resumedModels;
+  const modelCount =
+    queue.length === 0 && run.plannedModels
+      ? run.plannedModels
+      : queue.length + resumedModels;
   const skipped = run.models.filter((model) => model.skippedReason).length;
   const turnsTotal = Math.max(1, (modelCount - skipped) * TURNS_PER_MODEL);
   const turns = run.models.flatMap((model) =>

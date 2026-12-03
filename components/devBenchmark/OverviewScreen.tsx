@@ -37,14 +37,23 @@ import { ScoreHero } from './ScoreHero';
 import { useBenchmarkControls } from './useBenchmarkControls';
 import { useBenchmarkData } from './useBenchmarkData';
 
+const sameVersion = (a: BenchmarkRun, b: BenchmarkRun): boolean =>
+  a.appVersion === b.appVersion && a.build === b.build;
+
+const previousLabelOf = (run: BenchmarkRun, previous: BenchmarkRun): string =>
+  sameVersion(run, previous)
+    ? shortDate(previous.startedAt)
+    : versionLabel(previous.appVersion, previous.build);
+
 const versionLineOf = (
   run: BenchmarkRun,
   previous: BenchmarkRun | null
 ): string => {
   const current = `this run: ${versionLabel(run.appVersion, run.build)}`;
-  return previous
-    ? `${current} · previous: ${versionLabel(previous.appVersion, previous.build)}`
-    : current;
+  if (!previous) return current;
+  return sameVersion(run, previous)
+    ? `${current} · previous run: ${shortDate(previous.startedAt)}`
+    : `${current} · previous: ${versionLabel(previous.appVersion, previous.build)}`;
 };
 
 const recordSourceLineOf = (
@@ -138,9 +147,8 @@ export const OverviewScreen = () => {
   };
   const simulator = run.simulator === true || DeviceInfo.isEmulatorSync();
   const breaks = run.records?.broken ?? null;
-  const previousLabel = comparison
-    ? versionLabel(comparison.previous.appVersion, comparison.previous.build)
-    : null;
+  const previousRun = comparison?.previous ?? null;
+  const previousLabel = previousRun ? previousLabelOf(run, previousRun) : null;
   const renderCategory = (category: CategoryScore) => {
     const handlePress = open(`/dev-benchmark/category?id=${category.id}`);
     const percent = Math.round(category.percent);
@@ -173,6 +181,7 @@ export const OverviewScreen = () => {
         recordValue={reference?.score ?? null}
         delta={comparison?.scoreDelta ?? null}
         previousLabel={previousLabel}
+        comparisonPending={loaded.comparisonPending}
         newRecord={!!breaks?.score}
         firstReference={breaks?.firstReference ?? false}
         deviceLine={run.device.name}

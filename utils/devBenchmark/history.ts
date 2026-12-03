@@ -1,6 +1,6 @@
 import { categoryScores, type CategoryId } from './categories';
 import { modelEntries } from './leaderboard';
-import { runStatusOf } from './report';
+import { isModelTested, runStatusOf } from './report';
 import { gateScore } from './score';
 import type { BenchmarkRun } from './types';
 
@@ -13,8 +13,13 @@ export interface RunComparison {
 
 const isSimulator = (run: BenchmarkRun): boolean => run.simulator === true;
 
+export const isCompleteRun = (run: BenchmarkRun): boolean =>
+  runStatusOf(run) === 'finished' &&
+  run.models.length > 0 &&
+  run.models.every((model) => !!model.skippedReason || isModelTested(model));
+
 const isComparable = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
-  runStatusOf(candidate) === 'finished' &&
+  isCompleteRun(candidate) &&
   candidate.mode === run.mode &&
   candidate.device.id === run.device.id &&
   isSimulator(candidate) === isSimulator(run) &&
@@ -93,6 +98,7 @@ export const comparisonWithHistory = (
   run: BenchmarkRun,
   history: BenchmarkRun[]
 ): RunComparison | null => {
+  if (!isCompleteRun(run)) return null;
   const previous = previousFinishedRun(run, history);
   return previous ? compareRuns(run, previous) : null;
 };

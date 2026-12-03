@@ -62,4 +62,25 @@ describe('benchmark history', () => {
     expect(formatDelta(0)).toBe('±0');
     expect(formatDelta(null)).toBe('');
   });
+
+  it('never compares with a run that did not finish every model', () => {
+    const unfinished = at(10, {
+      models: [
+        modelOf('Model A'),
+        {
+          ...modelOf('Model B'),
+          scenarios: modelOf('Model B').scenarios.slice(0, 1),
+        },
+      ],
+    });
+    const stopped = at(12, { status: 'stopped', finishedAt: undefined });
+
+    expect(previousFinishedRun(at(20), [unfinished, stopped])).toBeNull();
+  });
+
+  it('gives no comparison for a run that is still paused', () => {
+    const paused = at(20, { status: 'stopped', finishedAt: undefined });
+
+    expect(comparisonWithHistory(paused, [at(10)])).toBeNull();
+  });
 });

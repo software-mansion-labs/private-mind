@@ -186,6 +186,7 @@ export interface BenchmarkRun {
   mode: BenchmarkMode;
   device: DeviceSummary;
   simulator?: boolean;
+  plannedModels?: number;
   seed?: number;
   embeddingModel?: EmbeddingModelReadiness;
   models: ModelResult[];

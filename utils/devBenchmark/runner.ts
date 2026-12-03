@@ -746,6 +746,7 @@ export const runDevBenchmark = async ({
     modelsToBenchmark(run.mode, quickModel),
     first
   ).filter((model) => !run.models.some((result) => sameModel(result, model)));
+  run.plannedModels = run.models.length + candidates.length;
   useDevBenchmarkStore.setState({
     status: 'running',
     activity: 'Preparing',

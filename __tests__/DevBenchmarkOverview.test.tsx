@@ -205,7 +205,9 @@ describe('dev benchmark overview', () => {
     expect(screen.getByTestId('dev-benchmark-status')).toHaveTextContent(
       'Paused'
     );
-    expect(screen.getByText(/Paused at \d+ of \d+ tests/)).toBeTruthy();
+    expect(
+      screen.getByText(/Paused at \d+ of ~\d+ tests · \d+ of \d+ models/)
+    ).toBeTruthy();
     fireEvent.press(screen.getByTestId('dev-benchmark-resume'));
 
     expect(mockResume).toHaveBeenCalledTimes(1);
@@ -238,5 +240,51 @@ describe('dev benchmark overview', () => {
     render(<OverviewScreen />);
 
     expect(screen.getByText(/record set in 1\.4\.3 \(5\)/)).toBeTruthy();
+  });
+
+  it('counts models and tests of a paused run restored from disk against the planned models', () => {
+    const paused = {
+      ...runOf({}, [modelOf('A'), modelOf('B'), modelOf('C'), modelOf('D')]),
+      status: 'stopped' as const,
+      finishedAt: undefined,
+      plannedModels: 15,
+    };
+    show(paused, { resumable: { path: '/r.json', run: paused }, queue: [] });
+    render(<OverviewScreen />);
+
+    expect(
+      screen.getByText('Paused at 88 of ~330 tests · 4 of 15 models')
+    ).toBeTruthy();
+  });
+
+  it('shows no change for a run that is not finished and says to compare later', () => {
+    const paused = {
+      ...cleanRun(),
+      status: 'stopped' as const,
+      finishedAt: undefined,
+    };
+    const previous = runOf({
+      startedAt: '2026-11-01T10:00:00.000Z',
+      appVersion: '1.4.2',
+    });
+    show(paused, {
+      history: [previous],
+      resumable: { path: '/r.json', run: paused },
+    });
+    render(<OverviewScreen />);
+
+    expect(screen.getByTestId('dev-benchmark-compare-pending')).toBeTruthy();
+    expect(screen.queryByText(/ vs /)).toBeNull();
+  });
+
+  it('names the date of the previous run when it has the same version', () => {
+    const previous = runOf({ startedAt: '2026-11-01T10:00:00.000Z' });
+    show(cleanRun(), { history: [previous] });
+    render(<OverviewScreen />);
+
+    expect(screen.getByTestId('dev-benchmark-versions')).toHaveTextContent(
+      /^this run: 1\.4\.3 \(5\) · previous run: 1 Nov$/
+    );
+    expect(screen.getByText(/vs 1 Nov/)).toBeTruthy();
   });
 });

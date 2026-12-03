@@ -1,6 +1,6 @@
 import type { DevBenchmarkStatus } from '../../store/devBenchmarkStore';
 import { runProgress } from './progress';
-import { runStatusOf, type SavedReport } from './report';
+import { isModelTested, runStatusOf, type SavedReport } from './report';
 import type { BenchmarkRun } from './types';
 
 export type RunPhase =
@@ -40,10 +40,7 @@ export const pausedAtText = (
   run: BenchmarkRun,
   queue: Array<{ modelId: number }>
 ): string => {
-  if (queue.length === 0) {
-    const done = run.models.filter((model) => !model.skippedReason).length;
-    return `${done} models done`;
-  }
   const progress = runProgress(run, queue, Date.now());
-  return `at ${progress.turnsDone} of ${progress.turnsTotal} tests`;
+  const modelsDone = run.models.filter(isModelTested).length;
+  return `at ${progress.turnsDone} of ~${progress.turnsTotal} tests · ${modelsDone} of ${progress.modelCount} models`;
 };

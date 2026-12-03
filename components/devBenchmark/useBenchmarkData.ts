@@ -1,7 +1,11 @@
 import { useMemo } from 'react';
 import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
 import { categoryScores } from '../../utils/devBenchmark/categories';
-import { comparisonWithHistory } from '../../utils/devBenchmark/history';
+import {
+  comparisonWithHistory,
+  isCompleteRun,
+  previousFinishedRun,
+} from '../../utils/devBenchmark/history';
 import { modelEntries } from '../../utils/devBenchmark/leaderboard';
 import { problemItems } from '../../utils/devBenchmark/problems';
 import { recordFor } from '../../utils/devBenchmark/records';
@@ -23,6 +27,8 @@ export const useBenchmarkData = () => {
       score: run.score ?? gateScore(run),
       categories: categoryScores(run),
       comparison: comparisonWithHistory(run, history),
+      comparisonPending:
+        !isCompleteRun(run) && !!previousFinishedRun(run, history),
       reference: recordFor(records, run),
       problems: problemItems(run, regressions),
       entries: modelEntries(run),

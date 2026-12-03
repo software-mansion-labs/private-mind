@@ -16,6 +16,7 @@ interface Props {
   recordValue: number | null;
   delta: number | null;
   previousLabel: string | null;
+  comparisonPending: boolean;
   newRecord: boolean;
   firstReference: boolean;
   deviceLine: string;
@@ -49,6 +50,7 @@ export const ScoreHero = ({
   recordValue,
   delta,
   previousLabel,
+  comparisonPending,
   newRecord,
   firstReference,
   deviceLine,
@@ -150,6 +152,15 @@ export const ScoreHero = ({
             ]}
           >
             {deltaText} vs {previousLabel}
+          </Text>
+        ) : null}
+        {comparisonPending ? (
+          <Text
+            testID="dev-benchmark-compare-pending"
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            style={styles.device}
+          >
+            compare when finished
           </Text>
         ) : null}
         <View style={styles.chips}>
