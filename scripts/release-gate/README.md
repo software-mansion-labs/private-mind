@@ -65,3 +65,32 @@ The gate also fails when a model's chat speed drops more than 15% (phones only) 
 The report also has a "Read aloud (Reverb)" table per device: load time, median time to first audio, median real-time factor (synthesis time over audio time, below 1 is faster than real time) and peak memory, measured by the last phase of a full run with the largest tested chat model still loaded. The gate fails when the median real-time factor is more than 15% worse than the baseline on the same device (phones only), or when Reverb loaded on the baseline and now errors or the app is killed during the phase. A baseline without Reverb, or a skipped phase (files missing and offline, too little RAM), is informational.
 
 Keep `runs.json` (every raw report of the run, attached to the GitHub release next to the report): it is the baseline for the next release. The baseline is judged again with the current checks, and pass rates count only the turns both builds ran, so a new check or a new scenario never makes one build look worse than the other.
+
+## PM Gate Score
+
+One number from 0 to 100 per device and app version, for comparing builds over time. The report shows it at the top (`release-gate.md`, with the change against the baseline), the app shows it in the benchmark results, and every run in `report.json` carries it as `score`. It is informational: it never changes PASS or FAIL.
+
+The function is `gateScore` in `utils/devBenchmark/score.ts`. The app calls it on the raw report; the judge (`judge.test.ts`) calls the same function on the same report with the turns re-judged by the current checks, so the Mac side and the app share one source of truth. A baseline is judged again the same way, so old baselines get a score too. A report without Reverb still scores.
+
+```
+total       = round(0.5 * quality + 0.3 * performance + 0.2 * stability)
+quality     = 100 * judged turns that pass after one retry / judged turns
+performance = average of the available components, each
+              clamp(50 + 25 * log2(ratio), 0, 100)
+  decode    ratio = median tok/s across loaded models / REFERENCE_DECODE_TPS
+  first tok ratio = REFERENCE_TTFT_MS / median time to first token
+  Reverb    ratio = REFERENCE_RTF / median real-time factor (only when status is ok)
+stability   = 100 * models that loaded and finished without error or kill
+              / models attempted; times 0.8 when Reverb was attempted and ended
+              in error or was killed (a skipped Reverb does not count)
+```
+
+| Constant | Value |
+|---|---|
+| `REFERENCE_DECODE_TPS` | 20 |
+| `REFERENCE_TTFT_MS` | 1500 |
+| `REFERENCE_RTF` | 0.5 |
+
+Each part and the total are rounded to integers. With several seeds on one device the report shows the mean of the per-run scores. The report also shows `Quality on shared turns`, the pass rate over the turns the baseline ran too, when a baseline exists. A simulator score is labelled "simulator (speed not comparable)".
+
+Changing the formula, a weight, a constant or a rule means bumping `SCORE_VERSION` (`scoreVersion` in the output). Never compare scores across score versions: the report prints "different score version" instead of a delta.

@@ -58,6 +58,7 @@ import {
 } from './report';
 import { runReverbPhase, startingReverbResult } from './reverbPhase';
 import { DEV_BENCHMARK_SCENARIOS, retryTimeoutMs } from './scenarios';
+import { gateScore } from './score';
 import {
   REPORT_SCHEMA_VERSION,
   type BenchmarkMode,
@@ -114,6 +115,7 @@ const snapshotOf = (run: BenchmarkRun): BenchmarkRun =>
   JSON.parse(JSON.stringify(run)) as BenchmarkRun;
 
 const publish = async (run: BenchmarkRun): Promise<void> => {
+  run.score = gateScore(run);
   useDevBenchmarkStore.setState({ run: snapshotOf(run) });
   try {
     const reportPath = await saveRunReport(run);

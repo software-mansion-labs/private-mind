@@ -39,6 +39,7 @@ import SecondaryButton from '../SecondaryButton';
 import { IssueList } from './IssueList';
 import { ResultsTable } from './ResultsTable';
 import { ReverbResults } from './ReverbResults';
+import { ScoreSummary } from './ScoreSummary';
 import { TurnDetailModal } from './TurnDetailModal';
 
 const MODE_LABELS: Record<BenchmarkMode, string> = {
@@ -252,6 +253,7 @@ export const DevBenchmarkScreen = () => {
               {run.device.platform} {run.device.osVersion} · {run.device.ramGB}{' '}
               GB RAM · {runStatusOf(run)}
             </Text>
+            <ScoreSummary run={run} />
             <ResultsTable run={run} scenarioTitles={SCENARIO_TITLES} />
             {run.reverb && <ReverbResults reverb={run.reverb} />}
             <Text style={styles.heading}>Red and yellow</Text>

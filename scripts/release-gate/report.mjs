@@ -9,6 +9,8 @@ import { reverbLines, reverbVerdict, summarizeReverb } from './reverb.mjs';
 
 const REPORTED_APART = new Set(['hi', 'ur']);
 const SPEED_DROP = 0.15;
+const SIMULATOR_SCORE_LABEL = 'simulator (speed not comparable)';
+const SCORE_PARTS = ['total', 'quality', 'performance', 'stability'];
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((arg) => {
@@ -110,6 +112,63 @@ const speed = (runs) => {
   );
 };
 
+const meanRounded = (values) =>
+  Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
+
+const scoresByDevice = (runs) => {
+  const byDevice = new Map();
+  for (const run of runs) {
+    if (!run.score) continue;
+    const key = deviceKey(run);
+    const entry = byDevice.get(key) ?? {
+      simulator: !!run.simulator,
+      version: run.score.scoreVersion,
+      scores: [],
+    };
+    entry.scores.push(run.score);
+    byDevice.set(key, entry);
+  }
+  return new Map(
+    [...byDevice].map(([key, entry]) => [
+      key,
+      {
+        simulator: entry.simulator,
+        version: entry.version,
+        ...Object.fromEntries(
+          SCORE_PARTS.map((part) => [
+            part,
+            meanRounded(entry.scores.map((score) => score[part])),
+          ])
+        ),
+      },
+    ])
+  );
+};
+
+const sharedQuality = (runs, device, keys) => {
+  let turns = 0;
+  let passed = 0;
+  for (const run of runs) {
+    if (deviceKey(run) !== device) continue;
+    for (const model of run.models) {
+      for (const turn of model.turns) {
+        if (!keys.has(turnKey(model, turn))) continue;
+        turns += 1;
+        if (turn.after !== 'fail') passed += 1;
+      }
+    }
+  }
+  return pct(passed, turns);
+};
+
+const sharedKeys = (device) => {
+  const now = nowKeys.get(device) ?? new Set();
+  const before = baseKeys.get(device) ?? new Set();
+  return new Set([...now].filter((key) => before.has(key)));
+};
+
+const fmtSigned = (value) => `${value >= 0 ? '+' : ''}${value}`;
+
 const nowKeys = turnKeysByDevice(current.runs);
 const baseKeys = turnKeysByDevice(baseline?.runs ?? []);
 const inBoth = (device, key) =>
@@ -144,6 +203,56 @@ lines.push(
 if (baseline) {
   const b = baseline.runs[0] ?? {};
   lines.push(`Compared with ${b.appVersion ?? '?'} (${b.build ?? '?'}).`);
+}
+lines.push('');
+lines.push('## PM Gate Score');
+lines.push('');
+const nowScores = scoresByDevice(current.runs);
+const baseScores = scoresByDevice(baseline?.runs ?? []);
+if (nowScores.size) {
+  lines.push(
+    'Quality 50%, performance 30%, stability 20%, each 0 to 100. Informational: the score does not change the verdict. Scores are comparable only within the same score version; a simulator score is not comparable for speed.'
+  );
+  lines.push('');
+  lines.push(
+    baseline
+      ? '| Device | Score | Quality | Performance | Stability | Score vs baseline | Quality on shared turns |'
+      : '| Device | Score | Quality | Performance | Stability |'
+  );
+  lines.push(
+    baseline ? '|---|---|---|---|---|---|---|' : '|---|---|---|---|---|'
+  );
+  for (const [device, score] of nowScores) {
+    const base = baseScores.get(device);
+    const comparable = base && base.version === score.version;
+    const label = score.simulator ? ` · ${SIMULATOR_SCORE_LABEL}` : '';
+    const cells = [
+      device,
+      `${score.total}${label}`,
+      score.quality,
+      score.performance,
+      score.stability,
+    ];
+    if (baseline) {
+      const shared = sharedKeys(device);
+      const nowShared = sharedQuality(current.runs, device, shared);
+      const baseShared = sharedQuality(baseline.runs, device, shared);
+      let versus = 'no baseline score';
+      if (base && !comparable) versus = 'different score version';
+      if (comparable) {
+        versus = `${fmtSigned(score.total - base.total)} (was ${base.total})`;
+      }
+      cells.push(
+        versus,
+        nowShared === null
+          ? '–'
+          : `${fmtPct(nowShared)}${baseShared === null ? '' : fmtDelta(nowShared - baseShared)}`
+      );
+    }
+    lines.push(`| ${cells.join(' | ')} |`);
+  }
+} else {
+  lines.push('No score in these reports.');
 }
 lines.push('');
 lines.push('## Quality');

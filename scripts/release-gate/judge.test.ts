@@ -8,6 +8,7 @@ import {
   DEV_BENCHMARK_SCENARIOS,
   retryTimeoutMs,
 } from '../../utils/devBenchmark/scenarios';
+import { gateScore, type JudgedTurn } from '../../utils/devBenchmark/score';
 import type { CheckFinding, Scenario } from '../../utils/devBenchmark/types';
 
 interface JudgeInput {
@@ -49,6 +50,7 @@ const judgeReverb = (reverb: any) =>
     : null;
 
 const judgeReport = (report: any) => {
+  const judgedTurns: JudgedTurn[] = [];
   const models = report.models.map((model: any) => {
     const turns: unknown[] = [];
     const chatTokPerS: number[] = [];
@@ -72,6 +74,13 @@ const judgeReport = (report: any) => {
         const verdicts = findings.map(verdictOf);
         const tokPerS = saved.attempts[0]?.timings?.tokPerS;
         if (typeof tokPerS === 'number') chatTokPerS.push(tokPerS);
+        judgedTurns.push({
+          model: model.modelName,
+          scenario: scenario.id,
+          index: saved.index,
+          passed:
+            verdictAfterRetry(verdicts[0]!, verdicts[1] ?? null) !== 'fail',
+        });
         turns.push({
           scenario: scenario.id,
           index: saved.index,
@@ -108,6 +117,7 @@ const judgeReport = (report: any) => {
     embeddingModel: report.embeddingModel ?? null,
     models,
     reverb: judgeReverb(report.reverb),
+    score: gateScore(report, judgedTurns),
   };
 };
 

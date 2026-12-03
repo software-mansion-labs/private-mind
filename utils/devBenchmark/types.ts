@@ -1,4 +1,5 @@
 import type { AnswerRetry } from '../answerTrace';
+import type { GateScore } from './score';
 
 export type Verdict = 'pass' | 'warn' | 'fail';
 
@@ -187,4 +188,5 @@ export interface BenchmarkRun {
   embeddingModel?: EmbeddingModelReadiness;
   models: ModelResult[];
   reverb?: ReverbResult;
+  score?: GateScore;
 }
