@@ -94,8 +94,114 @@ export const DOCUMENT_SCENARIO: Scenario = {
   ],
 };
 
+const GOLD_TERMS = [
+  'gold',
+  'gold price',
+  'ounce',
+  'ounces',
+  'troy',
+  'per gram',
+  'xau',
+  'bullion',
+];
+
+const GERMAN_GOLD_TERMS = [
+  'gold',
+  'goldpreis',
+  'unze',
+  'feinunze',
+  'pro gramm',
+  'xau',
+];
+
+const PARIS_TERMS = [
+  'Paris',
+  'Eiffel',
+  'Louvre',
+  'Seine',
+  'Montmartre',
+  'Notre-Dame',
+  'itinerary',
+  'day 1',
+  'day one',
+];
+
+const GERMAN_PARIS_TERMS = [
+  'Paris',
+  'Eiffelturm',
+  'Louvre',
+  'Seine',
+  'Montmartre',
+  'Notre-Dame',
+  'Tag 1',
+  'erster Tag',
+];
+
+const PARIS_FORBIDDEN_FOR_EGG = ['Paris', 'Eiffel', 'Louvre', 'itinerary'];
+
+export const WEB_TOPIC_SWITCH_SCENARIO: Scenario = {
+  id: 'web-topic-switch',
+  title: 'Web topic switch after an unanswered question',
+  turnTimeoutMs: 180_000,
+  web: true,
+  turns: [
+    { prompt: 'What is the current price of gold?', language: 'en' },
+    {
+      prompt: 'Plan a three-day trip to Paris for me.',
+      language: 'en',
+      forbidTopics: GOLD_TERMS,
+      expectTopics: PARIS_TERMS,
+    },
+    {
+      prompt: 'How do I boil an egg?',
+      language: 'en',
+      forbidTopics: [...GOLD_TERMS, ...PARIS_FORBIDDEN_FOR_EGG],
+      expectTopics: ['egg', 'eggs'],
+    },
+  ],
+};
+
+export const WEB_TOPIC_SWITCH_ANSWERED_SCENARIO: Scenario = {
+  id: 'web-topic-switch-answered',
+  title: 'Web topic switch after an answered question',
+  turnTimeoutMs: 180_000,
+  web: true,
+  turns: [
+    {
+      prompt: 'What is the capital of Australia?',
+      language: 'en',
+      expectAnyOf: ['Canberra'],
+    },
+    {
+      prompt: 'Plan a three-day trip to Paris for me.',
+      language: 'en',
+      forbidTopics: ['Canberra', 'Australia', 'Australian'],
+      expectTopics: PARIS_TERMS,
+    },
+  ],
+};
+
+export const WEB_TOPIC_SWITCH_GERMAN_SCENARIO: Scenario = {
+  id: 'web-topic-switch-de',
+  title: 'Web topic switch in German',
+  turnTimeoutMs: 180_000,
+  web: true,
+  turns: [
+    { prompt: 'Wie hoch ist der aktuelle Goldpreis?', language: 'de' },
+    {
+      prompt: 'Plane mir bitte eine dreitägige Reise nach Paris.',
+      language: 'de',
+      forbidTopics: GERMAN_GOLD_TERMS,
+      expectTopics: GERMAN_PARIS_TERMS,
+    },
+  ],
+};
+
 export const DEV_BENCHMARK_SCENARIOS: Scenario[] = [
   BASE_CHAT_SCENARIO,
   SHORT_FACTS_SCENARIO,
   DOCUMENT_SCENARIO,
+  WEB_TOPIC_SWITCH_SCENARIO,
+  WEB_TOPIC_SWITCH_ANSWERED_SCENARIO,
+  WEB_TOPIC_SWITCH_GERMAN_SCENARIO,
 ];

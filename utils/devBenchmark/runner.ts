@@ -24,6 +24,7 @@ import {
 } from '../../store/llmStore';
 import { useModelStore } from '../../store/modelStore';
 import { useSourceStore } from '../../store/sourceStore';
+import { useWebSearchStore } from '../../store/webSearchStore';
 import {
   createSourceBuilder,
   type BuildSources,
@@ -429,8 +430,13 @@ const runScenario = async (
   let digestBeforeLastTurn: string | null = null;
   let lastTurnAnswered = false;
   let documentSourceId: number | null = null;
+  const challengePolicyBefore = useWebSearchStore.getState().challengePolicy;
   try {
     const settings = await getChatSettings(db, chatId);
+    if (scenario.web) {
+      useWebSearchStore.getState().setEnabled(chatId, true);
+      useWebSearchStore.getState().updateChallengePolicy('skip');
+    }
     if (scenario.document) {
       setActivity(
         `${model.modelName} · ${scenario.title} · reading the document`
@@ -507,6 +513,7 @@ const runScenario = async (
     result.error = String(error);
     result.verdict = 'fail';
   } finally {
+    useWebSearchStore.getState().updateChallengePolicy(challengePolicyBefore);
     if (lastTurnAnswered) {
       await waitForDigestUpdate(db, chatId, digestBeforeLastTurn);
     }

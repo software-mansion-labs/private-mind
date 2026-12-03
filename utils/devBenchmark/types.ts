@@ -23,7 +23,8 @@ export type CheckId =
   | 'unreal-speed'
   | 'foreign-script'
   | 'wrong-fact'
-  | 'count-broken';
+  | 'count-broken'
+  | 'topic-carryover';
 
 export interface CheckFinding {
   check: CheckId;
@@ -40,6 +41,8 @@ export interface ScenarioTurn {
   expectTable?: boolean;
   expectAnyOf?: string[];
   expectCountTo?: number;
+  expectTopics?: string[];
+  forbidTopics?: string[];
 }
 
 export interface ScenarioDocument {
@@ -53,6 +56,7 @@ export interface Scenario {
   turnTimeoutMs: number;
   turns: ScenarioTurn[];
   document?: ScenarioDocument;
+  web?: boolean;
 }
 
 export interface TurnTimings {

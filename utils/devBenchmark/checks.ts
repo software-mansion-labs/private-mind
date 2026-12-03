@@ -519,6 +519,42 @@ export const checkCount: TurnCheck = ({ final, turn }) => {
       );
 };
 
+const escapeForPattern = (term: string): string =>
+  term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const wholeTermPattern = (term: string): RegExp =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeForPattern(term.trim()).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`,
+    'iu'
+  );
+
+export const topicTermsIn = (text: string, terms: string[]): string[] =>
+  terms.filter((term) => wholeTermPattern(term).test(text));
+
+export const checkTopicCarryover: TurnCheck = ({ final, turn }) => {
+  const visible = visibleText(final);
+  if (!visible) return null;
+  const carried = topicTermsIn(visible, turn.forbidTopics ?? []);
+  if (carried.length > 0) {
+    return finding(
+      'topic-carryover',
+      'fail',
+      'nothing from the earlier topic',
+      `mentions ${carried.map((term) => `"${term}"`).join(', ')}: "${excerpt(visible)}"`
+    );
+  }
+  const expected = turn.expectTopics ?? [];
+  if (expected.length > 0 && topicTermsIn(visible, expected).length === 0) {
+    return finding(
+      'topic-carryover',
+      'fail',
+      `the new topic: ${expected.join(' or ')}`,
+      excerpt(visible)
+    );
+  }
+  return null;
+};
+
 export const TURN_CHECKS: TurnCheck[] = [
   checkAnswered,
   checkTurnTime,
@@ -538,6 +574,7 @@ export const TURN_CHECKS: TurnCheck[] = [
   checkForeignScript,
   checkExpectedFact,
   checkCount,
+  checkTopicCarryover,
 ];
 
 const SEVERITY_RANK: Record<FindingSeverity, number> = { fail: 0, warn: 1 };

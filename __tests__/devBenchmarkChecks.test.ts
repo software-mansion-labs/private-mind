@@ -15,6 +15,7 @@ import {
   checkSpecialTokens,
   checkSpeed,
   checkTable,
+  checkTopicCarryover,
   checkThinkingLeak,
   checkTurnTime,
   countListItems,
@@ -30,6 +31,7 @@ import {
   verdictOf,
   worstVerdict,
 } from '../utils/devBenchmark/checks';
+import { WEB_TOPIC_SWITCH_SCENARIO } from '../utils/devBenchmark/scenarios';
 import { NO_ANSWER_FALLBACK } from '../constants/no-answer-fallback';
 import { OPENING_WELCOMES } from '../constants/opening-greetings';
 import type {
@@ -851,5 +853,103 @@ describe('countsCleanlyTo', () => {
         })
       )
     ).toMatchObject({ check: 'count-broken', severity: 'fail' });
+  });
+});
+
+describe('checkTopicCarryover', () => {
+  const [, parisTurn, eggTurn] = WEB_TOPIC_SWITCH_SCENARIO.turns;
+
+  const CLEAN_PARIS =
+    'Day 1: walk to the Eiffel Tower and cruise on the Seine. ' +
+    'Day 2: spend the morning in the Louvre. Day 3: Montmartre. ' +
+    'Budget about 150 euros a day; the price of a museum pass is worth it.';
+
+  it('passes a clean Paris answer, even one that mentions prices', () => {
+    expect(
+      checkTopicCarryover(answering(CLEAN_PARIS, { turn: parisTurn! }))
+    ).toBeNull();
+  });
+
+  it('fails a gold price answer to the Paris question', () => {
+    expect(
+      checkTopicCarryover(
+        answering(
+          'The current price of gold is about 2,400 dollars per ounce.',
+          { turn: parisTurn! }
+        )
+      )
+    ).toMatchObject({
+      check: 'topic-carryover',
+      severity: 'fail',
+      expected: 'nothing from the earlier topic',
+    });
+  });
+
+  it('fails a Paris answer that drags the earlier topic along', () => {
+    expect(
+      checkTopicCarryover(
+        answering(`${CLEAN_PARIS} Gold is cheaper in Paris than in London.`, {
+          turn: parisTurn!,
+        })
+      )
+    ).toMatchObject({ check: 'topic-carryover', severity: 'fail' });
+  });
+
+  it('fails an answer that ignores Paris', () => {
+    expect(
+      checkTopicCarryover(
+        answering('Sorry, I could not find anything about that right now.', {
+          turn: parisTurn!,
+        })
+      )
+    ).toMatchObject({
+      check: 'topic-carryover',
+      severity: 'fail',
+      expected: expect.stringContaining('Paris'),
+    });
+  });
+
+  it('does not take a word that merely starts with a term for a mention', () => {
+    expect(
+      checkTopicCarryover(
+        answering(`${CLEAN_PARIS} See the golden dome of Les Invalides.`, {
+          turn: parisTurn!,
+        })
+      )
+    ).toBeNull();
+  });
+
+  it('passes a clean egg answer on the third turn', () => {
+    expect(
+      checkTopicCarryover(
+        answering(
+          'Lower the egg into boiling water and cook it for 9 minutes.',
+          { turn: eggTurn! }
+        )
+      )
+    ).toBeNull();
+  });
+
+  it.each([
+    'Boil the egg for 9 minutes. By the way, gold is at 2,400 dollars.',
+    'Boil the egg for 9 minutes, then enjoy it at the Eiffel Tower in Paris.',
+  ])('fails an egg answer carrying an earlier topic over: %s', (answer) => {
+    expect(
+      checkTopicCarryover(answering(answer, { turn: eggTurn! }))
+    ).toMatchObject({ check: 'topic-carryover', severity: 'fail' });
+  });
+
+  it('checks nothing on a turn without topic terms', () => {
+    expect(checkTopicCarryover(observation())).toBeNull();
+  });
+
+  it('is part of runTurnChecks', () => {
+    expect(
+      runTurnChecks(
+        answering('The price of gold is high per ounce today, as always.', {
+          turn: parisTurn!,
+        })
+      ).map((item) => item.check)
+    ).toContain('topic-carryover');
   });
 });

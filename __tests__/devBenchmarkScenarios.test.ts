@@ -3,6 +3,9 @@ import {
   DEV_BENCHMARK_SCENARIOS,
   DOCUMENT_SCENARIO,
   SHORT_FACTS_SCENARIO,
+  WEB_TOPIC_SWITCH_ANSWERED_SCENARIO,
+  WEB_TOPIC_SWITCH_GERMAN_SCENARIO,
+  WEB_TOPIC_SWITCH_SCENARIO,
 } from '../utils/devBenchmark/scenarios';
 import { detectQuestionLanguage } from '../utils/questionLanguage';
 
@@ -77,5 +80,55 @@ describe('document scenario', () => {
 
   it('is part of the benchmark', () => {
     expect(DEV_BENCHMARK_SCENARIOS).toContain(DOCUMENT_SCENARIO);
+  });
+});
+
+describe('web topic switch scenarios', () => {
+  const scenarios = [
+    WEB_TOPIC_SWITCH_SCENARIO,
+    WEB_TOPIC_SWITCH_ANSWERED_SCENARIO,
+    WEB_TOPIC_SWITCH_GERMAN_SCENARIO,
+  ];
+
+  it('are part of the benchmark with web search on', () => {
+    for (const scenario of scenarios) {
+      expect(DEV_BENCHMARK_SCENARIOS).toContain(scenario);
+      expect(scenario.web).toBe(true);
+    }
+    expect(WEB_TOPIC_SWITCH_SCENARIO.id).toBe('web-topic-switch');
+  });
+
+  it.each(
+    scenarios.flatMap((scenario) =>
+      scenario.turns.map((turn) => [turn.prompt, turn.language])
+    )
+  )(
+    'is read by the app as the language it is meant to test: %s',
+    (prompt, language) => {
+      expect(detectQuestionLanguage(prompt)?.code).toBe(language);
+    }
+  );
+
+  it('switches topic from gold to Paris to an egg', () => {
+    const [gold, paris, egg] = WEB_TOPIC_SWITCH_SCENARIO.turns;
+    expect(gold?.forbidTopics).toBeUndefined();
+    expect(paris?.forbidTopics).toContain('gold');
+    expect(paris?.expectTopics).toContain('Paris');
+    expect(egg?.forbidTopics).toEqual(
+      expect.arrayContaining(['gold', 'Paris'])
+    );
+  });
+
+  it('forbids no term it also expects', () => {
+    for (const scenario of scenarios) {
+      for (const turn of scenario.turns) {
+        const forbidden = (turn.forbidTopics ?? []).map((term) =>
+          term.toLowerCase()
+        );
+        for (const term of turn.expectTopics ?? []) {
+          expect(forbidden).not.toContain(term.toLowerCase());
+        }
+      }
+    }
   });
 });
