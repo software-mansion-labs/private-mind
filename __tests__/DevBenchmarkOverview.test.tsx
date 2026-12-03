@@ -12,7 +12,23 @@ import {
   CONTEXT_SCENARIO_IDS,
   TEMPERATURE_SCENARIO_IDS,
 } from '../utils/devBenchmark/variants';
-import { modelOf, runOf, wideModelOf } from './helpers/benchmarkRuns';
+import { versionPoints } from '../utils/devBenchmark/trend';
+import {
+  STANDARD_SUITES,
+  standardTurnsPerModel,
+} from '../utils/devBenchmark/standard/suites';
+import type {
+  ModelResult,
+  ScenarioResult,
+  TurnResult,
+  Verdict,
+} from '../utils/devBenchmark/types';
+import {
+  attemptOf,
+  modelOf,
+  runOf,
+  wideModelOf,
+} from './helpers/benchmarkRuns';
 
 const mockPush = jest.fn();
 
@@ -391,5 +407,143 @@ describe('dev benchmark overview', () => {
     expect(mockPush).toHaveBeenCalledWith(
       '/dev-benchmark/category?id=robustness'
     );
+  });
+});
+
+const suiteResultOf = (
+  suite: (typeof STANDARD_SUITES)[number],
+  passRate: number
+): ScenarioResult => {
+  const total = suite.scenario.turns.length;
+  const passing = Math.round(total * passRate);
+  const turns: TurnResult[] = suite.scenario.turns.map((turn, index) => {
+    const verdict: Verdict = index < passing ? 'pass' : 'fail';
+    return {
+      index,
+      prompt: turn.prompt,
+      verdict,
+      attempts: [attemptOf(verdict)],
+    };
+  });
+  return {
+    scenarioId: suite.scenarioId,
+    title: suite.title,
+    verdict: 'pass',
+    turns,
+  };
+};
+
+const withStandardOf = (model: ModelResult, passRate: number): ModelResult => ({
+  ...model,
+  standardTurnsPlanned: standardTurnsPerModel(),
+  standardScenarios: STANDARD_SUITES.map((suite) =>
+    suiteResultOf(suite, passRate)
+  ),
+});
+
+const standardModelOf = (name: string, passRate: number): ModelResult => ({
+  ...withStandardOf(modelOf(name), passRate),
+  scenarios: [],
+  baseSkipped: true,
+});
+
+const standardRunOf = (passRate: number, overrides = {}) =>
+  runOf({ mode: 'standard', ...overrides }, [
+    standardModelOf('Model A', passRate),
+    standardModelOf('Model B', passRate),
+  ]);
+
+describe('dev benchmark overview: standard score', () => {
+  it('shows the Standard score and the suite breakdown, never a PM Gate Score', () => {
+    show(standardRunOf(0.5));
+    render(<OverviewScreen />);
+
+    expect(screen.getByText('STANDARD SCORE')).toBeTruthy();
+    expect(screen.queryByText('PM GATE SCORE')).toBeNull();
+    expect(screen.queryByText(/PM Gate Score/)).toBeNull();
+    expect(screen.queryByText(/of record/)).toBeNull();
+    expect(screen.queryByText(/No reference yet/)).toBeNull();
+    expect(screen.queryByTestId('dev-benchmark-extra-score')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('dev-benchmark-score'));
+
+    expect(screen.getByTestId('dev-benchmark-subscore-gsm8k')).toBeTruthy();
+    expect(screen.getByTestId('dev-benchmark-subscore-needle')).toBeTruthy();
+    expect(screen.getAllByText(/^guessing \d+%$/).length).toBe(
+      STANDARD_SUITES.length
+    );
+    expect(screen.queryByTestId('dev-benchmark-subscore-quality')).toBeNull();
+  });
+
+  it('shows the standard categories without record markers', () => {
+    show(standardRunOf(0.5));
+    render(<OverviewScreen />);
+
+    expect(screen.getByTestId('dev-benchmark-category-math')).toBeTruthy();
+    expect(screen.getByTestId('dev-benchmark-category-knowledge')).toBeTruthy();
+    expect(
+      screen.getByTestId('dev-benchmark-category-multilingualMath')
+    ).toBeTruthy();
+    expect(screen.queryByTestId('dev-benchmark-category-chat')).toBeNull();
+    expect(screen.queryByTestId('dev-benchmark-legend')).toBeNull();
+  });
+
+  it('keeps the PM Gate Score hero of a wide run and adds a Standard score line', () => {
+    const base = runOf({ mode: 'wide' }, [
+      withStandardOf(modelOf('Model A'), 0.5),
+    ]);
+    show(base);
+    render(<OverviewScreen />);
+
+    expect(screen.getByText('PM GATE SCORE')).toBeTruthy();
+    expect(screen.getByTestId('dev-benchmark-extra-score')).toHaveTextContent(
+      /^Standard score \d+%$/
+    );
+  });
+
+  it('puts no Standard score line on a full run', () => {
+    show(cleanRun());
+    render(<OverviewScreen />);
+
+    expect(screen.queryByTestId('dev-benchmark-extra-score')).toBeNull();
+  });
+
+  it('compares the Standard scores of standard runs and wide runs, never the PM Gate Score', () => {
+    const older = standardRunOf(0.25, {
+      startedAt: '2026-11-01T10:00:00.000Z',
+      appVersion: '1.4.2',
+    });
+    const wide = runOf(
+      {
+        mode: 'wide',
+        startedAt: '2026-11-15T10:00:00.000Z',
+        appVersion: '1.4.3',
+        build: '4',
+      },
+      [withStandardOf(modelOf('Model A'), 0.75)]
+    );
+    const full = runOf({ startedAt: '2026-11-20T10:00:00.000Z' });
+    const current = standardRunOf(0.5);
+
+    const points = versionPoints(current, [older, wide, full]);
+
+    expect(points.map((point) => point.label)).toEqual([
+      expect.stringContaining('1.4.2'),
+      expect.stringContaining('1.4.3 (4)'),
+      expect.stringContaining('1.4.3 (5)'),
+    ]);
+    expect(points[0]!.score).toBeLessThan(points[2]!.score);
+    expect(points[2]!.score).toBeLessThan(points[1]!.score);
+
+    expect(Object.keys(points[0]!.categories)).not.toContain('chat');
+  });
+
+  it('keeps wide runs apart from full runs in the PM Gate trend', () => {
+    const wide = runOf({ mode: 'wide' }, [
+      withStandardOf(modelOf('Model A'), 0.5),
+    ]);
+    const older = standardRunOf(0.5, { startedAt: '2026-11-01T10:00:00.000Z' });
+
+    expect(versionPoints(wide, [older, cleanRun()])).toHaveLength(1);
   });
 });

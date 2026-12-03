@@ -6,7 +6,6 @@ import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
-import type { CategoryId } from '../../utils/devBenchmark/categories';
 import type {
   Heatmap,
   HeatmapCell,
@@ -16,7 +15,7 @@ import { scoreColor, withAlpha } from './verdictColor';
 
 export interface MapSelection {
   modelName: string;
-  categoryId: CategoryId;
+  categoryId: string;
 }
 
 interface Props {
@@ -55,7 +54,7 @@ export const ModelMap = ({
   const shown = rowLimit === undefined ? rows : rows.slice(0, rowLimit);
   const hidden = rows.length - shown.length;
   const nameStyle = [styles.modelName, compact && styles.modelNameCompact];
-  const titleOf = (id: CategoryId): string =>
+  const titleOf = (id: string): string =>
     columns.find((column) => column.id === id)?.title ?? id;
 
   const renderOverall = (row: HeatmapRow) => {

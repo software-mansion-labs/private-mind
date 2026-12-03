@@ -1,6 +1,12 @@
-import { categoryScores, type CategoryId } from './categories';
+import {
+  categoryScores,
+  standardCategoryScores,
+  type CategoryId,
+  type CategoryScore,
+} from './categories';
 import { isCompleteRun } from './history';
 import { gateScore } from './score';
+import { standardScore } from './standard/results';
 import type { BenchmarkRun } from './types';
 import { versionLabel } from './versionLabel';
 
@@ -30,21 +36,43 @@ export interface VersionComparison {
 const versionKey = (run: BenchmarkRun): string =>
   `${run.appVersion}|${run.build ?? ''}`;
 
+const hasStandardPart = (candidate: BenchmarkRun): boolean =>
+  candidate.mode === 'standard' ||
+  (candidate.mode === 'wide' && standardScore(candidate) !== null);
+
+const sameModeFamily = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
+  run.mode === 'standard'
+    ? hasStandardPart(candidate)
+    : candidate.mode === run.mode;
+
 const sameSetup = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
-  candidate.mode === run.mode &&
+  sameModeFamily(run, candidate) &&
   candidate.device.id === run.device.id &&
   (candidate.simulator === true) === (run.simulator === true);
 
-const pointOf = (run: BenchmarkRun): VersionPoint => ({
-  key: versionKey(run),
-  label: versionLabel(run.appVersion, run.build),
-  score: (run.score ?? gateScore(run)).total,
-  categories: Object.fromEntries(
-    categoryScores(run).map((category) => [
+const percentsOfCategories = (
+  scores: CategoryScore[]
+): VersionPoint['categories'] =>
+  Object.fromEntries(
+    scores.map((category) => [
       category.id,
       { title: category.title, percent: Math.round(category.percent) },
     ])
-  ),
+  );
+
+const standardPointOf = (run: BenchmarkRun): VersionPoint => ({
+  key: versionKey(run),
+  label: versionLabel(run.appVersion, run.build),
+  score: standardScore(run) ?? 0,
+  categories: percentsOfCategories(standardCategoryScores(run)),
+  startedAt: run.startedAt,
+});
+
+const gatePointOf = (run: BenchmarkRun): VersionPoint => ({
+  key: versionKey(run),
+  label: versionLabel(run.appVersion, run.build),
+  score: (run.score ?? gateScore(run)).total,
+  categories: percentsOfCategories(categoryScores(run)),
   startedAt: run.startedAt,
 });
 
@@ -66,7 +94,7 @@ export const versionPoints = (
     });
   return [...latest.values()]
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-    .map(pointOf);
+    .map(run.mode === 'standard' ? standardPointOf : gatePointOf);
 };
 
 const changeOf = (

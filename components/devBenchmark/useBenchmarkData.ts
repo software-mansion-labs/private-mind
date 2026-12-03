@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
 import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
-import { categoryScores } from '../../utils/devBenchmark/categories';
+import {
+  categoryScores,
+  standardCategoryScores,
+} from '../../utils/devBenchmark/categories';
 import {
   comparisonWithHistory,
   isCompleteRun,
@@ -10,6 +13,10 @@ import { modelEntries } from '../../utils/devBenchmark/leaderboard';
 import { problemItems } from '../../utils/devBenchmark/problems';
 import { recordFor } from '../../utils/devBenchmark/records';
 import { gateScore } from '../../utils/devBenchmark/score';
+import {
+  standardScore,
+  suiteAccuracies,
+} from '../../utils/devBenchmark/standard/results';
 
 export const useBenchmarkData = () => {
   const status = useDevBenchmarkStore((state) => state.status);
@@ -23,13 +30,19 @@ export const useBenchmarkData = () => {
     if (!run) {
       return { status, run, regressions, recordBreaks, records, loaded: null };
     }
+    const isStandard = run.mode === 'standard';
+    const suites = suiteAccuracies(run);
     const loaded = {
-      score: run.score ?? gateScore(run),
-      categories: categoryScores(run),
+      score: isStandard ? null : (run.score ?? gateScore(run)),
+      standard:
+        suites.length > 0 ? { score: standardScore(run), suites } : null,
+      categories: isStandard
+        ? standardCategoryScores(run)
+        : categoryScores(run),
       comparison: comparisonWithHistory(run, history),
       comparisonPending:
         !isCompleteRun(run) && !!previousFinishedRun(run, history),
-      reference: recordFor(records, run),
+      reference: isStandard ? null : recordFor(records, run),
       problems: problemItems(run, regressions),
       entries: modelEntries(run),
     };

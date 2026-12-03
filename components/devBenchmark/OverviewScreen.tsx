@@ -29,6 +29,8 @@ import {
 import { versionLabel } from '../../utils/devBenchmark/versionLabel';
 import type { DeviceRecord } from '../../utils/devBenchmark/records';
 import type { BenchmarkRun } from '../../utils/devBenchmark/types';
+import type { GateScore } from '../../utils/devBenchmark/score';
+import type { SuiteAccuracy } from '../../utils/devBenchmark/standard/results';
 import PrimaryButton from '../PrimaryButton';
 import { NavRow } from './NavRow';
 import { ActionBar } from './ActionBar';
@@ -39,7 +41,12 @@ import { ModelMapPanel } from './ModelMapPanel';
 import { ProblemsSummary } from './ProblemsSummary';
 import { RunProgress } from './RunProgress';
 import { RunStateCard } from './RunStateCard';
-import { ScoreHero } from './ScoreHero';
+import {
+  GATE_NAMES,
+  ScoreHero,
+  STANDARD_NAMES,
+  type HeroPart,
+} from './ScoreHero';
 import { TileLegend } from './TileLegend';
 import { useBenchmarkControls } from './useBenchmarkControls';
 import { useBenchmarkData } from './useBenchmarkData';
@@ -53,6 +60,29 @@ const recordLineOf = (
 
 const versionLineOf = (run: BenchmarkRun, simulator: boolean): string =>
   `this run ${versionLabel(run.appVersion, run.build)} · ${MODE_LABELS[run.mode]}${simulator ? ' · simulator' : ''}`;
+
+const FULL_PERCENT = 100;
+
+const gateParts = (score: GateScore): HeroPart[] => [
+  { key: 'quality', title: 'Quality', value: score.quality },
+  { key: 'speed', title: 'Speed', value: score.performance },
+  { key: 'stability', title: 'Stability', value: score.stability },
+];
+
+const suiteParts = (suites: SuiteAccuracy[]): HeroPart[] =>
+  suites.flatMap((suite) =>
+    suite.accuracy === null
+      ? []
+      : [
+          {
+            key: suite.suite,
+            title: suite.title,
+            value: Math.round(suite.accuracy),
+            unit: '%',
+            note: `guessing ${Math.round(suite.chance * FULL_PERCENT)}%`,
+          },
+        ]
+  );
 
 const TILE_COLUMNS = 2;
 
@@ -127,7 +157,9 @@ export const OverviewScreen = () => {
     );
   }
 
-  const { score, categories, comparison, reference, problems } = loaded;
+  const { score, standard, categories, comparison, reference, problems } =
+    loaded;
+  const isStandard = run.mode === 'standard';
   const phase: RunPhase = runPhase(run, status, resumable);
   const handleDiscard = () => {
     discardPausedRun();
@@ -226,24 +258,29 @@ export const OverviewScreen = () => {
       }
     >
       <ScoreHero
-        total={score.total}
+        names={score ? GATE_NAMES : STANDARD_NAMES}
+        total={score ? score.total : (standard?.score ?? 0)}
+        withRecords={!!score}
+        extraLine={
+          score && standard?.score != null
+            ? `Standard score ${standard.score}%`
+            : null
+        }
         statusLabel={PHASE_LABELS[phase]}
-        recordPercent={percentOfRecord(score.total, reference?.score)}
+        recordPercent={
+          score ? percentOfRecord(score.total, reference?.score) : null
+        }
         delta={comparison?.scoreDelta ?? null}
         comparisonPending={loaded.comparisonPending}
         newRecord={!!breaks?.score}
         firstReference={breaks?.firstReference ?? false}
         versionLine={versionLineOf(run, simulator)}
         recordLine={recordLineOf(reference)}
-        subScores={{
-          quality: score.quality,
-          speed: score.performance,
-          stability: score.stability,
-        }}
+        parts={score ? gateParts(score) : suiteParts(standard?.suites ?? [])}
       />
       {categories.length > 0 && (
         <>
-          <TileLegend />
+          {(!isStandard || !!reference || !!comparison) && <TileLegend />}
           <View testID="dev-benchmark-categories" style={styles.tiles}>
             {inRows(categories).map(renderTileRow)}
           </View>

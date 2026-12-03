@@ -49,7 +49,7 @@ export const ModelDetailScreen = () => {
     >
       {run && <VersionCaption run={run} />}
       {entry.score !== null && (
-        <Card title="Score">
+        <Card title={run?.mode === 'standard' ? 'Standard score' : 'Score'}>
           <Text style={styles.score}>{entry.score}</Text>
           <Text style={styles.text}>
             {formatTokPerS(entry.tokPerS)} tok/s · TTFT{' '}

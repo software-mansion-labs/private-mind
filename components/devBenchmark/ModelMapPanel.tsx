@@ -7,7 +7,6 @@ import { Theme } from '../../styles/colors';
 import type { Heatmap } from '../../utils/devBenchmark/heatmap';
 import type { FailedTurn } from '../../utils/devBenchmark/report';
 import type { ProblemItem } from '../../utils/devBenchmark/problems';
-import type { CategoryId } from '../../utils/devBenchmark/categories';
 import { Card } from './Card';
 import { MAP_ROW_LIMIT, ModelMap, type MapSelection } from './ModelMap';
 import { ProblemRow } from './ProblemRows';
@@ -39,13 +38,13 @@ export const ModelMapPanel = ({
       `/dev-benchmark/model?name=${encodeURIComponent(name)}` as Href
     );
 
-  const titleOf = (id: CategoryId): string =>
+  const titleOf = (id: string): string =>
     heatmap.columns.find((column) => column.id === id)?.title ?? id;
   const failedTurns = selection
     ? problems.filter(
         (item) =>
           item.turn?.record.model === selection.modelName &&
-          item.categories.includes(selection.categoryId)
+          item.categories.some((id) => id === selection.categoryId)
       )
     : [];
 

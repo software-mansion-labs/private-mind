@@ -168,7 +168,7 @@ export const DetailsScreen = () => {
         />
       )}
       {run && <Card title="Run">{detailRows(run).map(renderRow)}</Card>}
-      {loaded && (
+      {loaded?.score && (
         <Card title="Score parts">
           {renderRow(['Quality', `${loaded.score.quality}`])}
           {renderRow(['Performance', `${loaded.score.performance}`])}

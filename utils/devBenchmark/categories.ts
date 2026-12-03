@@ -425,6 +425,13 @@ const withStandardResults = (
   return result;
 };
 
+const CATEGORY_ORDER = CATEGORY_DEFINITIONS.map((definition) => definition.id);
+
+export const standardCategoryScores = (run: BenchmarkRun): CategoryScore[] =>
+  withStandardResults([], run).sort(
+    (a, b) => CATEGORY_ORDER.indexOf(a.id) - CATEGORY_ORDER.indexOf(b.id)
+  );
+
 export const categoryScores = (
   run: BenchmarkRun,
   judged: JudgedTurn[] = judgedTurnsOf(run)
@@ -462,8 +469,7 @@ export const categoryScores = (
     readAloudScore(run, judged),
     ...variantCategories(run, judged),
   ].filter((category): category is CategoryScore => category !== null);
-  const order = CATEGORY_DEFINITIONS.map((definition) => definition.id);
   return withStandardResults([...scored, ...extras], run).sort(
-    (a, b) => order.indexOf(a.id) - order.indexOf(b.id)
+    (a, b) => CATEGORY_ORDER.indexOf(a.id) - CATEGORY_ORDER.indexOf(b.id)
   );
 };

@@ -10,14 +10,37 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { formatDelta } from '../../utils/devBenchmark/delta';
 import { scoreColor } from './verdictColor';
 
-export interface SubScores {
-  quality: number;
-  speed: number;
-  stability: number;
+export interface HeroPart {
+  key: string;
+  title: string;
+  value: number;
+  unit?: string;
+  note?: string;
 }
 
+export interface HeroNames {
+  caption: string;
+  score: string;
+  parts: string;
+}
+
+export const GATE_NAMES: HeroNames = {
+  caption: 'PM GATE SCORE',
+  score: 'PM Gate Score',
+  parts: 'quality, speed and stability',
+};
+
+export const STANDARD_NAMES: HeroNames = {
+  caption: 'STANDARD SCORE',
+  score: 'Standard score',
+  parts: 'each suite against guessing',
+};
+
 interface Props {
+  names: HeroNames;
   total: number;
+  withRecords: boolean;
+  extraLine?: string | null;
   statusLabel: string;
   recordPercent: number | null;
   recordLine: string | null;
@@ -26,18 +49,14 @@ interface Props {
   newRecord: boolean;
   firstReference: boolean;
   versionLine: string;
-  subScores: SubScores;
+  parts: HeroPart[];
 }
 
 const TOTAL_FONT_SIZE = 96;
 const TOTAL_LINE_HEIGHT = 104;
 const EXPAND_MS = 220;
 
-const SUB_SCORE_LABELS: Array<[keyof SubScores, string]> = [
-  ['quality', 'Quality'],
-  ['speed', 'Speed'],
-  ['stability', 'Stability'],
-];
+const PART_BASIS = '30%';
 
 const badgeText = (
   newRecord: boolean,
@@ -48,7 +67,10 @@ const badgeText = (
 };
 
 export const ScoreHero = ({
+  names,
   total,
+  withRecords,
+  extraLine = null,
   statusLabel,
   recordPercent,
   recordLine,
@@ -57,7 +79,7 @@ export const ScoreHero = ({
   newRecord,
   firstReference,
   versionLine,
-  subScores,
+  parts,
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const [expanded, setExpanded] = useState(false);
@@ -67,9 +89,10 @@ export const ScoreHero = ({
     recordPercent === null ? 'No reference yet' : `${recordPercent}% of record`;
   const badge = badgeText(newRecord, firstReference);
   const label = [
-    `PM Gate Score ${total}`,
-    recordText,
-    recordLine,
+    `${names.score} ${total}`,
+    extraLine,
+    withRecords ? recordText : null,
+    withRecords ? recordLine : null,
     deltaText ? `${deltaText} against the previous run` : null,
     versionLine,
     statusLabel,
@@ -79,26 +102,40 @@ export const ScoreHero = ({
 
   const handleToggle = () => setExpanded((open) => !open);
 
-  const renderSubScore = ([key, title]: [keyof SubScores, string]) => (
+  const renderPart = (part: HeroPart) => (
     <View
-      key={key}
-      testID={`dev-benchmark-subscore-${key}`}
+      key={part.key}
+      testID={`dev-benchmark-subscore-${part.key}`}
       accessible
-      accessibilityLabel={`${title} ${subScores[key]}`}
+      accessibilityLabel={[
+        `${part.title} ${part.value}${part.unit ?? ''}`,
+        part.note,
+      ]
+        .filter(Boolean)
+        .join(', ')}
       style={styles.subScore}
     >
       <Text
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-        style={[styles.subValue, { color: scoreColor(theme, subScores[key]) }]}
+        style={[styles.subValue, { color: scoreColor(theme, part.value) }]}
       >
-        {subScores[key]}
+        {part.value}
+        {part.unit ?? ''}
       </Text>
       <Text
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         style={styles.subTitle}
       >
-        {title}
+        {part.title}
       </Text>
+      {part.note ? (
+        <Text
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          style={styles.subNote}
+        >
+          {part.note}
+        </Text>
+      ) : null}
     </View>
   );
 
@@ -109,9 +146,7 @@ export const ScoreHero = ({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint={
-          expanded
-            ? 'Hides quality, speed and stability'
-            : 'Shows quality, speed and stability'
+          expanded ? `Hides ${names.parts}` : `Shows ${names.parts}`
         }
         accessibilityState={{ expanded }}
         onPress={handleToggle}
@@ -121,7 +156,7 @@ export const ScoreHero = ({
           maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           style={styles.caption}
         >
-          PM GATE SCORE
+          {names.caption}
         </Text>
         <View style={styles.scoreRow}>
           <Text
@@ -148,13 +183,24 @@ export const ScoreHero = ({
             </Text>
           ) : null}
         </View>
-        <Text
-          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-          style={styles.record}
-        >
-          {recordText}
-          {recordLine ? ` · ${recordLine}` : ''}
-        </Text>
+        {extraLine ? (
+          <Text
+            testID="dev-benchmark-extra-score"
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            style={styles.record}
+          >
+            {extraLine}
+          </Text>
+        ) : null}
+        {withRecords ? (
+          <Text
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            style={styles.record}
+          >
+            {recordText}
+            {recordLine ? ` · ${recordLine}` : ''}
+          </Text>
+        ) : null}
         <View style={styles.chips}>
           {badge ? (
             <Text
@@ -196,7 +242,7 @@ export const ScoreHero = ({
           exiting={FadeOut.duration(EXPAND_MS)}
           style={styles.subScores}
         >
-          {SUB_SCORE_LABELS.map(renderSubScore)}
+          {parts.map(renderPart)}
         </Animated.View>
       )}
     </View>
@@ -268,10 +314,12 @@ const createStyles = (theme: Theme) =>
     },
     subScores: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: space.two,
     },
     subScore: {
-      flex: 1,
+      flexGrow: 1,
+      flexBasis: PART_BASIS,
       alignItems: 'center',
       gap: space.half,
       paddingVertical: space.three,
@@ -283,8 +331,15 @@ const createStyles = (theme: Theme) =>
       fontSize: fontSizes.xl,
     },
     subTitle: {
+      textAlign: 'center',
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.xs,
       color: theme.text.defaultSecondary,
+    },
+    subNote: {
+      textAlign: 'center',
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.xs,
+      color: theme.text.defaultTertiary,
     },
   });

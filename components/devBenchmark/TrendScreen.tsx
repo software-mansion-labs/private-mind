@@ -37,6 +37,7 @@ export const TrendScreen = () => {
   const [picked, setPicked] = useState<{ from?: string; to?: string }>({});
 
   const points = run ? versionPoints(run, history) : [];
+  const isStandardTrend = run?.mode === 'standard';
   if (points.length === 0) {
     return (
       <BenchmarkFrame
@@ -177,7 +178,9 @@ export const TrendScreen = () => {
 
   return (
     <BenchmarkFrame title="Compare versions" back testID="dev-benchmark-trend">
-      <Card title="PM Gate Score per version">
+      <Card
+        title={`${isStandardTrend ? 'Standard score' : 'PM Gate Score'} per version`}
+      >
         <View style={styles.bars}>{points.map(renderBar)}</View>
       </Card>
       <Text

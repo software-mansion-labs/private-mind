@@ -2,6 +2,7 @@ import { categoryScores, type CategoryId } from './categories';
 import { modelEntries } from './leaderboard';
 import { isModelTested, runStatusOf } from './report';
 import { gateScore } from './score';
+import { standardScore } from './standard/results';
 import type { BenchmarkRun } from './types';
 
 export interface RunComparison {
@@ -76,23 +77,34 @@ const deltasOf = <Key extends string>(
     })
   ) as Partial<Record<Key, number>>;
 
+const scoreDeltaOf = (
+  run: BenchmarkRun,
+  previous: BenchmarkRun
+): number | null => {
+  if (run.mode === 'standard') {
+    const now = standardScore(run);
+    const before = standardScore(previous);
+    return now === null || before === null ? null : now - before;
+  }
+  const now = run.score ?? gateScore(run);
+  const before = previous.score ?? gateScore(previous);
+  return now.scoreVersion === before.scoreVersion
+    ? now.total - before.total
+    : null;
+};
+
 export const compareRuns = (
   run: BenchmarkRun,
   previous: BenchmarkRun
-): RunComparison => {
-  const now = run.score ?? gateScore(run);
-  const before = previous.score ?? gateScore(previous);
-  const sameFormula = now.scoreVersion === before.scoreVersion;
-  return {
-    previous,
-    scoreDelta: sameFormula ? now.total - before.total : null,
-    categoryDeltas: deltasOf(percentsOf(run), percentsOf(previous)),
-    modelDeltas: deltasOf(
-      modelScoresOf(run),
-      modelScoresOf(previous)
-    ) as Record<string, number>,
-  };
-};
+): RunComparison => ({
+  previous,
+  scoreDelta: scoreDeltaOf(run, previous),
+  categoryDeltas: deltasOf(percentsOf(run), percentsOf(previous)),
+  modelDeltas: deltasOf(modelScoresOf(run), modelScoresOf(previous)) as Record<
+    string,
+    number
+  >,
+});
 
 export const comparisonWithHistory = (
   run: BenchmarkRun,
