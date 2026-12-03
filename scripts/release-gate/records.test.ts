@@ -18,16 +18,18 @@ const judgedRun = (
   status: 'finished',
   mode: 'full',
   device: { name: 'Pixel 8', ramGB: 8, platform: 'android' },
-  score: { scoreVersion: 1, total: score },
+  scoreVersion: 2,
+  scenarioSetVersion: 2,
+  score: { scoreVersion: 2, total: score },
   measures: { score, categories, models: { Llama: score } },
   models: [],
   ...overrides,
 });
 
-const update = (runs: unknown[], existing?: unknown) => {
+const update = (runs: unknown[], existing?: unknown, catalog?: unknown) => {
   const judged = path.join(workDir, 'judged.json');
   const records = path.join(workDir, 'records.json');
-  fs.writeFileSync(judged, JSON.stringify({ runs }));
+  fs.writeFileSync(judged, JSON.stringify({ runs, catalog }));
   fs.rmSync(records, { force: true });
   if (existing) fs.writeFileSync(records, JSON.stringify(existing));
   const result = spawnSync(
@@ -48,12 +50,71 @@ describe('release gate records', () => {
     );
 
     expect(committed.devices).toEqual({});
+    expect(committed).toMatchObject({ scoreVersion: 2, scenarioSetVersion: 2 });
+  });
+
+  it('re-keys a legacy record book by device key and catalog model id', () => {
+    const legacy = {
+      scoreVersion: 2,
+      devices: {
+        'Pixel 8 · 7.5 GB (android)': {
+          score: 70,
+          categories: { web: 80 },
+          models: { 'Qwen 2.5 - 0.5B': 70 },
+          sources: {
+            categories: {},
+            models: { 'Qwen 2.5 - 0.5B': { build: '1' } },
+          },
+        },
+      },
+    };
+    const catalog = {
+      scenarioSetVersion: 2,
+      scoreVersion: 2,
+      models: { 'Qwen 2.5 - 0.5B': 'qwen2.5-0.5b' },
+    };
+
+    const { book } = update([], legacy, catalog);
+
+    expect(Object.keys(book.devices)).toEqual(['Pixel 8 · 8 GB · android']);
+    expect(book.devices['Pixel 8 · 8 GB · android'].models).toEqual({
+      'qwen2.5-0.5b': 70,
+    });
+    expect(
+      book.devices['Pixel 8 · 8 GB · android'].sources.models['qwen2.5-0.5b']
+    ).toEqual({ build: '1' });
+  });
+
+  it('refuses a run of another score version instead of mixing it into the records', () => {
+    const existing = update([judgedRun(70)]).book;
+
+    const mixed = update(
+      [
+        judgedRun(95, {
+          scoreVersion: 1,
+          score: { scoreVersion: 1, total: 95 },
+        }),
+      ],
+      existing
+    );
+
+    expect(mixed.result.stdout).toContain('refused a run');
+    expect(mixed.book.devices['Pixel 8 · 8 GB · android'].score).toBe(70);
+  });
+
+  it('refuses a run of another scenario set version', () => {
+    const existing = update([judgedRun(70)]).book;
+
+    const mixed = update([judgedRun(95, { scenarioSetVersion: 1 })], existing);
+
+    expect(mixed.result.stdout).toContain('refused a run');
+    expect(mixed.book.devices['Pixel 8 · 8 GB · android'].score).toBe(70);
   });
 
   it('records the first finished full run of a device', () => {
     const { book } = update([judgedRun(70)]);
 
-    expect(book.devices['Pixel 8 · 8 GB (android)']).toMatchObject({
+    expect(book.devices['Pixel 8 · 8 GB · android']).toMatchObject({
       score: 70,
       categories: { web: 80 },
       models: { Llama: 70 },
@@ -68,7 +129,7 @@ describe('release gate records', () => {
 
     expect(better.result.stdout).toContain('score 70 -> 75');
     expect(better.result.stdout).toContain('category web 80 -> 90');
-    expect(worse.book.devices['Pixel 8 · 8 GB (android)']).toMatchObject({
+    expect(worse.book.devices['Pixel 8 · 8 GB · android']).toMatchObject({
       score: 75,
       categories: { web: 90 },
     });
@@ -82,7 +143,7 @@ describe('release gate records', () => {
       first
     ).book;
 
-    const record = second.devices['Pixel 8 · 8 GB (android)'];
+    const record = second.devices['Pixel 8 · 8 GB · android'];
     expect(record).toMatchObject({ appVersion: '1.4.4', build: '9' });
     expect(record.updatedAt).toBeTruthy();
     expect(record.sources.categories.web).toMatchObject({
@@ -100,7 +161,7 @@ describe('release gate records', () => {
     ]);
 
     expect(Object.keys(book.devices)).toEqual([
-      'Pixel 8 · 8 GB (android, simulator)',
+      'Pixel 8 · 8 GB · android · simulator',
     ]);
   });
 });

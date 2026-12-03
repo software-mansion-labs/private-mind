@@ -37,12 +37,13 @@ Simulators share the seeds between them and run in parallel; a phone runs every 
 `scripts/release-gate/known-failures.json` is the reference point: every check that already fails on the previous release. Each entry is one failing check of one turn:
 
 ```json
-{ "device": "Pixel 8 · 8 GB (android)", "model": "Llama 3.2 1B", "scenario": "chat", "turn": 2, "check": "no-repetition", "note": "optional, why", "since": "1.4.2" }
+{ "device": "SM-G781B · 6 GB · android", "model": "llama3.2-1b", "turnId": "chat.followup-why.pl", "check": "content-missing", "note": "optional, why", "since": "1.4.2" }
 ```
 
-- `device` is the device key the report prints: name, RAM, platform and `, simulator` when it is one, e.g. `iPhone 17 · 8 GB (ios, simulator)`. A simulator and a phone with the same name therefore never share a tag. Leave it out to apply the entry to every device.
-- `model` is the model name, `scenario` the scenario id, `turn` the 1-based turn number as the report prints it, `check` the name of the failing check. Seeds are not part of the key.
+- `device` is the device key: hardware model identifier (`iPhone18,3`, `SM-G781B`), RAM class in GB, platform, plus `simulator` when it is one, e.g. `iPhone18,3 · 8 GB · ios`. It does not depend on the user's device name or the install UUID, so a reinstall keeps the key. Leave it out to apply the entry to every device.
+- `model` is the catalog id of the model (`MODEL_CATALOG_IDS` in `utils/devBenchmark/modelKeys.ts`), not the display name. `turnId` is the stable turn id from `scenarios.ts` (`docqa.memo.codename`), not a turn number. `check` is the check id; only the primary cause of a failing turn is tagged. Seeds are not part of the key.
 - `since` is the first release that carried the failure; `note` is free text and survives a refresh.
+- Old entries (`scenario` + 1-based `turn`, model display name, `Name · 8 GB (android)` device) are still read: they are mapped onto the new keys on load. `node scripts/release-gate/run.mjs --migrate-keys` rewrites `known-failures.json` and `records.json` in place.
 
 Generate or refresh it from the previous release's `runs.json` (the baseline is judged with the current checks, so a new check that fails on it is tagged too):
 
@@ -57,7 +58,7 @@ Only turns that still fail after the retry are written. A refresh keeps `note` a
 
 `release-gate.md` gives, per device, the share of turns that pass on the first try and after one retry (Hindi and Urdu apart), the median speed per model, and a verdict. Pass rates are information only; the verdict comes from the known failures:
 
-- **regression**: a (device, model, scenario, turn, check) that fails after retry now and is not in `known-failures.json`. Listed in full under "Regressions" and fails the gate.
+- **regression**: a (device key, model catalog id, turn id, check) that fails after retry now and is not in `known-failures.json`. Listed in full under "Regressions" and fails the gate.
 - **known**: tagged and still failing. Counted and listed compactly; does not fail the gate.
 - **fixed**: tagged but passes now. Listed under "Fixed" as previously broken, now works; remove the tag.
 - **new**: a turn the baseline never ran. Listed apart; does not fail the gate.
@@ -103,9 +104,11 @@ The function is `gateScore` in `utils/devBenchmark/score.ts`. The app calls it o
 
 ```
 total       = round(0.5 * quality + 0.3 * performance + 0.2 * stability)
-quality     = 100 * judged turns that pass after one retry / judged turns
-performance = average of the available components, each
-              clamp(50 + 25 * log2(ratio), 0, 100)
+quality     = 100 * credit / weighted turns
+  credit    1 for a pass on the first try, 0.5 for a pass after the retry, 0 for a fail
+  weighted  every turn except smoke turns (weight 0, still run and listed as smoke failures)
+performance = clamp(average of the available components, 0, 100), each component
+              max(0, 50 + 25 * log2(ratio)) with no ceiling at the metric level
   decode    ratio = median tok/s across loaded models / REFERENCE_DECODE_TPS
   first tok ratio = REFERENCE_TTFT_MS / median time to first token
   Reverb    ratio = REFERENCE_RTF / median real-time factor (only when status is ok)
@@ -114,26 +117,44 @@ stability   = 100 * models that loaded and finished without error or kill
               in error or was killed (a skipped Reverb does not count)
 ```
 
-| Constant | Value |
-|---|---|
-| `REFERENCE_DECODE_TPS` | 20 |
-| `REFERENCE_TTFT_MS` | 1500 |
-| `REFERENCE_RTF` | 0.5 |
+Score v2 changes against v1:
+
+- **Reference models.** The headline `total` is computed on `REFERENCE_MODEL_IDS` only (`qwen2.5-0.5b`, `lfm2.5-1.2b`, `bielik-v3.0`: three families that load on a 4 GB iPhone SE), so devices that run a different number of models stay comparable. The score of every model that ran is kept as `allModels` (informational); `basis` is `reference`, or `all` when no reference model ran. The list is pinned per `scoreVersion`.
+- **Retry.** A pass after the retry is worth 0.5; `firstTryPassRate` is reported apart.
+- **Smoke turns.** Turns that nearly every model passes (`smoke: true` in `scenarios.ts`) do not weigh in quality.
+- **Web.** The web scenarios count only when they ran against the recorded search results (`webSource: "fixture"`, the default). A run started with `web=live` in the launch link (`private-mind:///dev-benchmark?mode=full&web=live`) searches the real web and leaves the web scenarios out of the score. Reports without `webSource` ran live.
+- **Speed.** The references stay at 20 tok/s, 1500 ms and RTF 0.5. A component is floored at 0 but not capped at 100; only the combined `performance` is clamped, so a fast decode offsets a slow first token instead of saturating.
 
 Each part and the total are rounded to integers. With several seeds on one device the report shows the mean of the per-run scores. The report also shows `Quality on shared turns`, the pass rate over the turns the baseline ran too, when a baseline exists. A simulator score is labelled "simulator (speed not comparable)".
+
+### Versions and comparability
+
+Every report carries `schemaVersion`, `scoreVersion`, `scenarioSetVersion` (bumped by hand when a scenario, prompt or expectation changes), `suiteHash` (a hash of the scenarios of the mode plus every check version, pinned in `__tests__/devBenchmarkSuite.test.ts`), `deviceKey` and `device.hardwareModel`. Scenarios, turns and checks have a `version` or `id`. Runs, trends, records and the baseline compare only when the device key, the mode and the `scenarioSetVersion` match; a report without the stamps counts as `scenarioSetVersion` 1 and never mixes with the current set.
+
+### Web fixtures
+
+`utils/devBenchmark/webFixtures.json` holds recorded search results for the web scenarios (gold price in English and German, Paris in both, the capital of Australia, boiling an egg). The runner installs `WebFixtureSearchProvider` through the narrow `utils/web/searchOverride.ts` seam, which `gatherWebSources` reads; nothing else in the production path changes and the override is cleared after every scenario.
+
+### Re-judging stored reports
+
+```sh
+node scripts/release-gate/run.mjs --rejudge report1.json report2.json [--out=judged.json]
+```
+
+Judges the stored reports again with the current checks and prints, per run, the pass rate as stored (v1) next to the re-judged one, quality v2 on the reference models and on all models, the first-try rate, the number of turns that stopped failing (false positives removed) and the turns that newly fail (for example gibberish caught by the content checks). Turns whose stored prompt differs from the current scenario are skipped and counted.
 
 Changing the formula, a weight, a constant or a rule means bumping `SCORE_VERSION` (`scoreVersion` in the output). Never compare scores across score versions: the report prints "different score version" instead of a delta.
 
 ## Records
 
-`scripts/release-gate/records.json` holds the best results ever seen, per device key (the same key as in known failures): the best PM Gate Score, the best pass rate of each category (chat, languages, web search, documents, instructions, read aloud) and the best score of each model. The app shows every value as a percentage of its record, with the record itself equal to 100%.
+`scripts/release-gate/records.json` holds the best results ever seen, per device key (the same key as in known failures; models are keyed by catalog id): the best PM Gate Score, the best pass rate of each category (chat, languages, web search, documents, instructions, read aloud) and the best score of each model. The app shows every value as a percentage of its record, with the record itself equal to 100%.
 
 ```sh
 node scripts/release-gate/run.mjs --out=release-gate-1.4.3 ... --update-records
 node scripts/release-gate/run.mjs --update-records --judged=release-gate-1.4.3/judged.json
 ```
 
-`--update-records` raises records from judged runs that finished in full mode and prints each record it raised. A quick or unfinished run never changes a record, and a simulator has its own key. Records written with another `scoreVersion` are not mixed: bump the version and start a new file. The app keeps its own copy on the device (Run details, Copy records / Import from clipboard); paste the copied JSON over this file's `devices` to carry a phone's records here.
+`--update-records` raises records from judged runs that finished in full mode and prints each record it raised. A quick or unfinished run never changes a record, and a simulator has its own key. Records written with another `scoreVersion` or `scenarioSetVersion` are not mixed: the run is refused and printed; start a new file. The app keeps its own copy on the device (Run details, Copy records / Import from clipboard); paste the copied JSON over this file's `devices` to carry a phone's records here.
 
 ## NOTICE: third-party benchmark items
 

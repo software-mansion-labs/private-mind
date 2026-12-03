@@ -60,13 +60,18 @@ const write = (name: string, value: unknown) => {
   return file;
 };
 
-const gate = (current: unknown[], baseline: unknown[], known: unknown[]) => {
+const gate = (
+  current: unknown[],
+  baseline: unknown[],
+  known: unknown[],
+  catalog?: unknown
+) => {
   const out = path.join(workDir, 'release-gate.md');
   const result = spawnSync(
     'node',
     [
       path.join(GATE_DIR, 'report.mjs'),
-      `--current=${write('current.json', { runs: current })}`,
+      `--current=${write('current.json', { runs: current, catalog })}`,
       `--baseline=${write('baseline.json', { runs: baseline })}`,
       `--known=${write('known.json', known)}`,
       `--out=${out}`,
@@ -97,7 +102,7 @@ describe('release gate against known failures', () => {
       [tag()]
     );
     expect(status).toBe(0);
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 0 | 1 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 0 | 0 | 1 | 0 |');
     expect(markdown).toContain('1: answers-question');
   });
 
@@ -108,7 +113,7 @@ describe('release gate against known failures', () => {
       [tag()]
     );
     expect(status).toBe(0);
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 1 | 0 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 0 | 1 | 0 | 0 |');
     expect(markdown).toContain('remove these tags');
     expect(markdown).toContain('known since 1.4.2');
   });
@@ -141,7 +146,7 @@ describe('release gate against known failures', () => {
       []
     );
     expect(status).toBe(0);
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 0 | 0 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 0 | 0 | 0 | 0 |');
   });
 
   it('applies a device-specific tag to that device only', () => {
@@ -155,9 +160,9 @@ describe('release gate against known failures', () => {
     ];
     const { status, markdown } = gate(current, baseline, [tag()]);
     expect(status).toBe(1);
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 0 | 1 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 0 | 0 | 1 | 0 |');
     expect(markdown).toContain(
-      '| Galaxy S20 · 8 GB (android) | 1 | 0 | 0 | 0 |'
+      '| Galaxy S20 · 8 GB · android | 1 | 0 | 0 | 0 |'
     );
   });
 
@@ -171,10 +176,10 @@ describe('release gate against known failures', () => {
     );
     expect(status).toBe(1);
     expect(markdown).toContain(
-      '| iPhone 17 · 8 GB (android) | 0 | 0 | 1 | 0 |'
+      '| iPhone 17 · 8 GB · android | 0 | 0 | 1 | 0 |'
     );
     expect(markdown).toContain(
-      '| iPhone 17 · 8 GB (android, simulator) | 1 | 0 | 0 | 0 |'
+      '| iPhone 17 · 8 GB · android · simulator | 1 | 0 | 0 | 0 |'
     );
   });
 
@@ -201,7 +206,7 @@ describe('release gate against known failures', () => {
       []
     );
     expect(status).toBe(0);
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 0 | 0 | 1 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 0 | 0 | 0 | 1 |');
   });
 
   it('still fails when a model that loaded in the baseline no longer loads', () => {
@@ -248,34 +253,30 @@ describe('tagging known failures from a baseline', () => {
     expect(status).toBe(0);
     expect(tags).toEqual([
       {
-        device: 'Galaxy S20 · 8 GB (android)',
+        device: 'Galaxy S20 · 8 GB · android',
         model: 'llama',
-        scenario: 'chat',
-        turn: 1,
+        turnId: 'chat#1',
         check: 'answers-question',
         since: '1.4.2',
       },
       {
-        device: 'Pixel 8 · 8 GB (android)',
+        device: 'Pixel 8 · 8 GB · android',
         model: 'llama',
-        scenario: 'chat',
-        turn: 1,
+        turnId: 'chat#1',
         check: 'answers-question',
         since: '1.4.2',
       },
       {
-        device: 'Pixel 8 · 8 GB (android)',
+        device: 'Pixel 8 · 8 GB · android',
         model: 'llama',
-        scenario: 'chat',
-        turn: 1,
+        turnId: 'chat#1',
         check: 'no-repetition',
         since: '1.4.2',
       },
       {
-        device: 'Pixel 8 · 8 GB (android)',
+        device: 'Pixel 8 · 8 GB · android',
         model: 'llama',
-        scenario: 'rag',
-        turn: 3,
+        turnId: 'rag#3',
         check: 'language',
         since: '1.4.2',
       },
@@ -288,7 +289,14 @@ describe('tagging known failures from a baseline', () => {
       [tag({ since: '1.3.0', note: 'model never answers this' })]
     );
     expect(tags).toEqual([
-      tag({ since: '1.3.0', note: 'model never answers this' }),
+      {
+        device: 'Pixel 8 · 8 GB · android',
+        model: 'llama',
+        turnId: 'chat#1',
+        check: 'answers-question',
+        since: '1.3.0',
+        note: 'model never answers this',
+      },
     ]);
   });
 
@@ -339,10 +347,10 @@ describe('wide variants in the release gate', () => {
     expect(status).toBe(0);
     expect(markdown).toContain('## Wide variants');
     expect(markdown).toContain(
-      '| Pixel 8 · 8 GB (android) | ctx:low | 100.0% (1/1) | 100 ms |'
+      '| Pixel 8 · 8 GB · android | ctx:low | 100.0% (1/1) | 100 ms |'
     );
     expect(markdown).toContain(
-      '| Pixel 8 · 8 GB (android) | ctx:max | 50.0% (1/2) | 800 ms | 3.00 GB |'
+      '| Pixel 8 · 8 GB · android | ctx:max | 50.0% (1/2) | 800 ms | 3.00 GB |'
     );
   });
 
@@ -360,7 +368,7 @@ describe('wide variants in the release gate', () => {
     );
 
     expect(status).toBe(0);
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 0 | 0 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 0 | 0 | 0 | 0 |');
   });
 
   it('writes a variant failure as its own tag, apart from the same turn in the base set', () => {
@@ -393,5 +401,72 @@ describe('wide variants in the release gate', () => {
       undefined,
       'ctx:max',
     ]);
+  });
+});
+
+describe('keys that survive a rename and a reorder', () => {
+  const catalog = {
+    scenarios: { chat: { turnIds: ['chat.first', 'chat.second'] } },
+    models: { llama: 'llama3.2-1b' },
+  };
+  const keyed = (turns: ReturnType<typeof turn>[]) => {
+    const run = runOf(turns);
+    return {
+      ...run,
+      deviceKey: 'tokay · 8 GB · android',
+      models: run.models.map((model) => ({
+        ...model,
+        catalogId: 'llama3.2-1b',
+        name: 'LLaMA 3.2 - 1B',
+        turns: model.turns.map((item) => ({
+          ...item,
+          turnId: `chat.${item.index === 0 ? 'first' : 'second'}`,
+        })),
+      })),
+    };
+  };
+
+  it('maps a legacy tag by scenario and turn number onto the turn id and the catalog model id', () => {
+    const legacy = tag({
+      device: 'tokay · 8 GB (android)',
+      model: 'llama',
+      scenario: 'chat',
+      turn: 2,
+    });
+    const failingSecond = [turn({}), { ...failing(), index: 1 }];
+
+    const { status, markdown } = gate(
+      [keyed(failingSecond)],
+      [keyed(failingSecond)],
+      [legacy],
+      catalog
+    );
+
+    expect(status).toBe(0);
+    expect(markdown).toContain('| tokay · 8 GB · android | 0 | 0 | 1 | 0 |');
+  });
+
+  it('still matches a tag when the model was renamed and its turn moved', () => {
+    const byId = {
+      device: 'tokay · 8 GB · android',
+      model: 'llama3.2-1b',
+      turnId: 'chat.second',
+      check: 'answers-question',
+      since: '1.4.2',
+    };
+    const moved = [{ ...failing(), index: 0 }];
+    const run = keyed(moved);
+    const renamed = {
+      ...run,
+      models: run.models.map((model) => ({
+        ...model,
+        name: 'Llama 1B',
+        turns: model.turns.map((item) => ({ ...item, turnId: 'chat.second' })),
+      })),
+    };
+
+    const { status } = gate([renamed], [renamed], [byId], catalog);
+
+    expect(status).toBe(0);
   });
 });

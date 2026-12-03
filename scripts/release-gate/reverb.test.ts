@@ -72,7 +72,7 @@ describe('release gate Reverb section', () => {
     expect(status).toBe(0);
     expect(markdown).toContain('## Read aloud (Reverb)');
     expect(markdown).toContain(
-      '| Pixel 8 · 8 GB (android) | Qwen 3 4B | 2.0 s (+0.0 s) | 0.8 s (+0.0 s) | 0.55 (+10%) | 2.00 GB | ok |'
+      '| Pixel 8 · 8 GB · android | Qwen 3 4B | 2.0 s (+0.0 s) | 0.8 s (+0.0 s) | 0.55 (+10%) | 2.00 GB | ok |'
     );
   });
 

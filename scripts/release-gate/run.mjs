@@ -2,12 +2,20 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { RECORDS_FILE, updateRecords } from './records.mjs';
+import {
+  RECORDS_FILE,
+  loadRecords,
+  migrateRecords,
+  updateRecords,
+} from './records.mjs';
+import { rejudgeFiles } from './rejudge.mjs';
 import {
   KNOWN_FAILURES_FILE,
+  catalogOf,
   generateKnownFailures,
   judgeRuns,
   loadKnownFailures,
+  migrateTags,
 } from './known.mjs';
 
 const ROOT = path.resolve(
@@ -25,10 +33,46 @@ const args = Object.fromEntries(
 );
 const list = (value) => (value ? value.split(',').filter(Boolean) : []);
 
+if (args.rejudge) {
+  const files = process.argv
+    .slice(2)
+    .filter((arg) => !arg.startsWith('--'))
+    .concat(args.rejudge === 'true' ? [] : [args.rejudge]);
+  if (!files.length) {
+    console.error(`usage: node scripts/release-gate/run.mjs --rejudge report.json [report.json ...] [--out=judged.json]
+  re-judges stored reports with the current checks and prints the old and new
+  quality side by side`);
+    process.exit(2);
+  }
+  const { summary, output } = rejudgeFiles(
+    files,
+    args.out ? path.resolve(args.out) : undefined
+  );
+  console.log(summary);
+  console.log(`\njudged runs written to ${output}`);
+  process.exit(0);
+}
+
+if (args['migrate-keys']) {
+  const catalog = catalogOf();
+  const known = path.resolve(args.known ?? KNOWN_FAILURES_FILE);
+  const records = path.resolve(args.records ?? RECORDS_FILE);
+  const tags = migrateTags(JSON.parse(fs.readFileSync(known, 'utf8')), catalog);
+  fs.writeFileSync(known, `${JSON.stringify(tags, null, 2)}\n`);
+  const book = migrateRecords(loadRecords(records), catalog);
+  fs.writeFileSync(records, `${JSON.stringify(book, null, 2)}\n`);
+  console.log(
+    `${tags.length} known failures and ${Object.keys(book.devices).length} device records keyed by turn id, catalog model id and device key`
+  );
+  process.exit(0);
+}
+
 if (args['tag-known-failures']) {
   if ((!args.baseline && !args['baseline-judged']) || !args.since) {
     console.error(`usage: node scripts/release-gate/run.mjs --tag-known-failures
   --baseline=runs.json --since=1.4.2 [--known=known-failures.json]
+  [--migrate-keys [--known=...] [--records=...]]  (maps old keys to turn ids,
+  catalog model ids and device keys)
   [--include-standard]
   (--baseline-judged=judged.json takes a baseline that is already judged)`);
     process.exit(2);
@@ -44,19 +88,30 @@ if (args['tag-known-failures']) {
     );
     judgeRuns(path.resolve(args.baseline), judgedFile);
   }
-  const previous = fs.existsSync(target) ? loadKnownFailures(target) : [];
+  const judgedBaseline = JSON.parse(fs.readFileSync(judgedFile, 'utf8'));
+  const previous = fs.existsSync(target)
+    ? loadKnownFailures(target, judgedBaseline.catalog)
+    : [];
   const tags = generateKnownFailures(
-    JSON.parse(fs.readFileSync(judgedFile, 'utf8')).runs,
+    judgedBaseline.runs,
     args.since,
     previous,
-    { includeStandard: !!args['include-standard'] }
+    {
+      includeStandard: !!args['include-standard'],
+      catalog: judgedBaseline.catalog,
+    }
   );
   fs.writeFileSync(target, `${JSON.stringify(tags, null, 2)}\n`);
   console.log(`${tags.length} known failures written to ${target}`);
   process.exit(0);
 }
 
-const logRaised = (raised, file) => {
+const logRaised = ({ raised, refused }, file) => {
+  for (const item of refused) {
+    console.log(
+      `refused a run of ${item.device}: score v${item.scoreVersion} on scenario set ${item.scenarioSetVersion} does not mix with the records`
+    );
+  }
   for (const item of raised) {
     console.log(
       `new record on ${item.device}: ${item.what} ${item.previous} -> ${item.current}`

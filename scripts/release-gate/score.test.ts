@@ -38,19 +38,19 @@ const rawReport = (reverb?: unknown) => ({
       verdict: 'pass',
       scenarios: [
         {
-          scenarioId: 'base-chat',
-          title: 'Base chat',
+          scenarioId: 'document-qa',
+          title: 'Document questions',
           verdict: 'pass',
           turns: [
             {
               index: 0,
-              prompt: 'Hello',
+              prompt: 'What is the codename of the project in this document?',
               verdict: 'pass',
               attempts: [
                 {
-                  raw: 'Hello! How can I help you today?',
-                  tidied: 'Hello! How can I help you today?',
-                  final: 'Hello! How can I help you today?',
+                  raw: 'The codename is Blue Heron.',
+                  tidied: 'The codename is Blue Heron.',
+                  final: 'The codename is Blue Heron.',
                   retries: [],
                   generationError: null,
                   timings: { ttftMs: 750, tokPerS: 40, turnMs: 2000 },
@@ -119,13 +119,16 @@ describe('PM Gate Score parity between the app and the Mac side', () => {
         scenario: turn.scenario,
         index: turn.index,
         passed: turn.after !== 'fail',
+        firstTry: turn.first !== 'fail',
+        smoke: turn.smoke,
       }))
     );
 
     expect(run.score).toEqual(
       gateScore(report as unknown as BenchmarkRun, judged)
     );
-    expect(run.score.scoreVersion).toBe(1);
+    expect(run.score.scoreVersion).toBe(2);
+    expect(judged).toHaveLength(1);
     expect(run.score.total).toBeGreaterThan(0);
   });
 });
@@ -212,7 +215,7 @@ describe('PM Gate Score in the report', () => {
       markdown.indexOf('## Quality')
     );
     expect(markdown).toContain(
-      '| Pixel 8 · 8 GB (android) | 80 | 80 | 80 | 80 | +10 (was 70) | 100.0% (+0.0) |'
+      '| Pixel 8 · 8 GB · android | 80 | 80 | 80 | 80 | +10 (was 70) | 100.0% (+0.0) |'
     );
   });
 

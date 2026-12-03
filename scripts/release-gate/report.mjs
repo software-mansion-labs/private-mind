@@ -4,6 +4,8 @@ import {
   classify,
   deviceKey,
   loadKnownFailures,
+  modelKeyOf,
+  turnKeyOf,
 } from './known.mjs';
 import { reverbLines, reverbVerdict, summarizeReverb } from './reverb.mjs';
 
@@ -191,7 +193,7 @@ const standardLines = (runs, baselineRuns) => {
   return lines;
 };
 
-const turnKey = (model, turn) => `${model.name}|${turn.scenario}|${turn.index}`;
+const turnKey = (model, turn) => `${modelKeyOf(model)}|${turnKeyOf(turn)}`;
 
 const turnKeysByDevice = (runs) => {
   const byDevice = new Map();
@@ -235,7 +237,7 @@ const speed = (runs) => {
   const byModel = new Map();
   for (const run of runs) {
     for (const model of run.models) {
-      const key = `${model.name} · ${deviceKey(run)}`;
+      const key = `${modelKeyOf(model)} · ${deviceKey(run)}`;
       const entry = byModel.get(key) ?? {
         chat: [],
         test: [],
@@ -337,7 +339,7 @@ const loadedBefore = new Set(
   (baseline?.runs ?? []).flatMap((run) =>
     run.models
       .filter((model) => !model.loadError)
-      .map((model) => `${model.name} · ${deviceKey(run)}`)
+      .map((model) => `${modelKeyOf(model)} · ${deviceKey(run)}`)
   )
 );
 const problems = [];
@@ -501,7 +503,7 @@ for (const run of current.runs) {
     failures.push(
       `- ${deviceKey(run)} · seed ${run.seed} · ${model.name}: did not load (${model.loadError})`
     );
-    if (loadedBefore.has(`${model.name} · ${deviceKey(run)}`)) {
+    if (loadedBefore.has(`${modelKeyOf(model)} · ${deviceKey(run)}`)) {
       problems.push(`${model.name} on ${deviceKey(run)} no longer loads`);
     }
   }
@@ -519,11 +521,15 @@ const listByTurn = (entries) => {
 };
 
 if (baseline) {
-  const known = loadKnownFailures(args.known || KNOWN_FAILURES_FILE);
+  const known = loadKnownFailures(
+    args.known || KNOWN_FAILURES_FILE,
+    current.catalog
+  );
   const result = classify({
     current: current.runs,
     baseline: baseline.runs,
     tags: known,
+    catalog: current.catalog,
   });
   const devices = [...new Set(current.runs.map((run) => deviceKey(run)))];
   const count = (entries, device) =>

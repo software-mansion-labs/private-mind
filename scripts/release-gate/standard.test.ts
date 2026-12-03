@@ -117,7 +117,7 @@ describe('the Standard suites table of the release gate report', () => {
     const { markdown } = report([current()]);
 
     expect(markdown).toContain('## Standard suites');
-    expect(markdown).toContain('### Pixel 8 · 8 GB (android)');
+    expect(markdown).toContain('### Pixel 8 · 8 GB · android');
     expect(markdown).toContain(
       '| Model | GSM8K-style math | MMLU-style knowledge | Needle in a haystack | Standard score |'
     );
@@ -208,10 +208,9 @@ describe('known failures of the standard suites', () => {
     expect(status).toBe(0);
     expect(tags).toEqual([
       {
-        device: 'Pixel 8 · 8 GB (android)',
+        device: 'Pixel 8 · 8 GB · android',
         model: 'llama',
-        scenario: 'std-gsm8k',
-        turn: 3,
+        turnId: 'std.gsm8k.gsm8k-item-2',
         check: 'wrong-answer',
         suite: 'gsm8k',
         item: 'gsm8k-item-2',
@@ -251,7 +250,7 @@ describe('known failures of the standard suites', () => {
 
     expect(status).toBe(0);
     expect(markdown).toContain('## Standard suite changes');
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 1 | 0 | 1 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 1 | 0 | 1 | 0 |');
   });
 
   it('reports a tagged item that is right now as fixed', () => {
@@ -260,7 +259,7 @@ describe('known failures of the standard suites', () => {
 
     const { markdown } = report([current], [baseline], [tag]);
 
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 1 | 0 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 0 | 1 | 0 | 0 |');
   });
 
   it('does not match a tag of another item of the same suite', () => {
@@ -270,6 +269,6 @@ describe('known failures of the standard suites', () => {
 
     const { markdown } = report([current], [baseline], [other]);
 
-    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 1 | 0 | 0 | 0 |');
+    expect(markdown).toContain('| Pixel 8 · 8 GB · android | 1 | 0 | 0 | 0 |');
   });
 });
