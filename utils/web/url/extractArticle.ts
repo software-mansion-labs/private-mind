@@ -1,4 +1,8 @@
-import type { ExtractedArticle, StructuredProduct } from '../types';
+import type {
+  ExtractedArticle,
+  PageLink,
+  StructuredProduct,
+} from '../types';
 import {
   URL_FETCH_ACCEPTED_CONTENT_TYPE,
   URL_FETCH_MAX_BYTES,
@@ -6,6 +10,8 @@ import {
   URL_FETCH_USER_AGENT,
   URL_PARSE_MAX_CHARS,
   WEB_CONTENT_MIN_CHARS,
+  WEB_PAGE_LINKS_MAX,
+  WEB_PAGE_LINK_TEXT_MAX_CHARS,
 } from '../../../constants/web';
 import { hostname } from '../hostname';
 import {
@@ -21,6 +27,7 @@ import {
   scanTags,
   stripTags,
 } from './htmlScan';
+import { resolveHref } from './resolveHref';
 
 const fromCodePoint = (code: number): string => {
   if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return '';
@@ -279,6 +286,41 @@ export const linkTexts = (html: string): Set<string> =>
       decodeEntities(match[1]!).replace(/\s+/g, ' ').trim().toLowerCase()
     )
   );
+
+const ANCHOR = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+const HREF_ATTR = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const LABEL_ATTR = /\b(?:aria-label|title)\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const IMAGE_ALT = /<img\b[^>]*\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+
+const firstGroup = (match: RegExpMatchArray | null): string =>
+  match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
+
+const anchorLabel = (attributes: string, inner: string): string =>
+  [
+    stripTags(inner),
+    firstGroup(attributes.match(LABEL_ATTR)),
+    firstGroup(inner.match(IMAGE_ALT)),
+  ]
+    .map((candidate) => singleLine(decodeEntities(candidate)))
+    .find((candidate) => candidate.length > 0) ?? '';
+
+export const extractPageLinks = (html: string, pageUrl: string): PageLink[] => {
+  const page = pageUrl.replace(/#.*$/, '');
+  const links = new Map<string, PageLink>();
+  for (const match of html.matchAll(ANCHOR)) {
+    if (links.size >= WEB_PAGE_LINKS_MAX) break;
+    const attributes = match[1]!;
+    const href = decodeEntities(firstGroup(attributes.match(HREF_ATTR)));
+    const url = href ? resolveHref(href, page) : null;
+    if (!url || url === page || links.has(url)) continue;
+    const text = anchorLabel(attributes, match[2]!).slice(
+      0,
+      WEB_PAGE_LINK_TEXT_MAX_CHARS
+    );
+    if (text) links.set(url, { url, text });
+  }
+  return [...links.values()];
+};
 
 const dropMenuRuns = (text: string, links: Set<string> = new Set()): string => {
   const lines = text.split('\n');
@@ -785,5 +827,12 @@ export const extractArticle = async (
     return { url, title, text: '', siteName: hostname(url) };
   }
 
-  return { url, title, text, siteName: hostname(url), product };
+  return {
+    url,
+    title,
+    text,
+    siteName: hostname(url),
+    product,
+    links: extractPageLinks(html, url),
+  };
 };

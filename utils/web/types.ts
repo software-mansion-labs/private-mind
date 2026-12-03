@@ -7,6 +7,11 @@ export interface StructuredProduct {
   availability?: string;
 }
 
+export interface PageLink {
+  url: string;
+  text: string;
+}
+
 export interface WebSearchResult {
   title: string;
   url: string;
@@ -15,6 +20,8 @@ export interface WebSearchResult {
   publishedAt?: string;
   sourceQuery?: string;
   product?: StructuredProduct;
+  links?: PageLink[];
+  followedFrom?: string;
 }
 
 export interface ExtractedArticle {
@@ -25,6 +32,7 @@ export interface ExtractedArticle {
   byline?: string;
   siteName?: string;
   product?: StructuredProduct;
+  links?: PageLink[];
 }
 
 export interface WebSourceDocument extends SourceDocument {

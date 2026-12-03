@@ -148,7 +148,38 @@ export const assertPublicHttpUrl = (url: string): string => {
   return host;
 };
 
-export const fetchTextWithLimit = (
+export class UnsupportedContentTypeError extends Error {
+  constructor(readonly contentType: string) {
+    super(`Unsupported content type: ${contentType}`);
+    this.name = 'UnsupportedContentTypeError';
+  }
+}
+
+export interface FetchLimits {
+  timeoutMs: number;
+  signal?: AbortSignal;
+  headers?: Record<string, string>;
+  maxBytes?: number;
+  contentTypePattern?: RegExp;
+}
+
+export interface FetchedBytes {
+  bytes: Uint8Array;
+  contentType: string;
+}
+
+export const fetchTextWithLimit = async (
+  url: string,
+  limits: FetchLimits
+): Promise<string> => {
+  const { bytes, contentType } = await fetchBytesWithLimit(url, limits);
+  if (limits.contentTypePattern && looksBinary(bytes)) {
+    throw new Error(`Refusing to read a binary body: ${url}`);
+  }
+  return decodeBytes(bytes, sniffCharset(bytes, contentType));
+};
+
+export const fetchBytesWithLimit = (
   url: string,
   {
     timeoutMs,
@@ -156,15 +187,9 @@ export const fetchTextWithLimit = (
     headers = {},
     maxBytes = URL_FETCH_MAX_BYTES,
     contentTypePattern,
-  }: {
-    timeoutMs: number;
-    signal?: AbortSignal;
-    headers?: Record<string, string>;
-    maxBytes?: number;
-    contentTypePattern?: RegExp;
-  }
-): Promise<string> =>
-  new Promise<string>((resolve, reject) => {
+  }: FetchLimits
+): Promise<FetchedBytes> =>
+  new Promise<FetchedBytes>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let settled = false;
 
@@ -175,10 +200,11 @@ export const fetchTextWithLimit = (
       signal?.removeEventListener('abort', onAbort);
       run();
     };
-    const fail = (message: string) => {
+    const failWith = (error: Error) => {
       xhr.abort();
-      finish(() => reject(new Error(message)));
+      finish(() => reject(error));
     };
+    const fail = (message: string) => failWith(new Error(message));
 
     const timer = setTimeout(() => fail(`Fetch timed out: ${url}`), timeoutMs);
     const onAbort = () => fail(`Fetch aborted: ${url}`);
@@ -213,7 +239,7 @@ export const fetchTextWithLimit = (
       if (!contentTypePattern) return;
       const declared = xhr.getResponseHeader?.('content-type') ?? '';
       if (declared && !contentTypePattern.test(declared)) {
-        fail(`Unsupported content type: ${declared}`);
+        failWith(new UnsupportedContentTypeError(declared));
       }
     };
 
@@ -236,17 +262,8 @@ export const fetchTextWithLimit = (
         );
         return;
       }
-      if (contentTypePattern && looksBinary(bytes)) {
-        finish(() =>
-          reject(new Error(`Refusing to read a binary body: ${url}`))
-        );
-        return;
-      }
-      const charset = sniffCharset(
-        bytes,
-        xhr.getResponseHeader?.('content-type')
-      );
-      finish(() => resolve(decodeBytes(bytes, charset)));
+      const contentType = xhr.getResponseHeader?.('content-type') ?? '';
+      finish(() => resolve({ bytes, contentType }));
     };
 
     try {
