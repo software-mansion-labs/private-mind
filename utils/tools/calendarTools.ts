@@ -226,7 +226,7 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
     if ('error' in entry) return entry.error;
     const opened = await deps.addEvent(entry);
     return opened
-      ? `Done: the calendar app opened "${entry.title}" on ${describeNewEntry(entry)}; the user saves it there.`
+      ? `Not saved yet: the calendar app opened "${entry.title}" on ${describeNewEntry(entry)}. Only the user can save it there; do not say it was added.`
       : 'Failed: no calendar app could open the event.';
   },
 });

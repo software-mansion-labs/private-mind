@@ -45,7 +45,9 @@ describe('send_message', () => {
       detail: "Anna Kowalska (+48 600 100 200)\nI'll be 10 minutes late",
       confirmLabel: 'Open Messages',
     });
-    await send.execute({ to: 'Ania', text: "I'll be 10 minutes late" });
+    await expect(
+      send.execute({ to: 'Ania', text: "I'll be 10 minutes late" })
+    ).resolves.toMatch(/^Not sent yet: .*do not say it was sent/);
     expect(deps.composeMessage).toHaveBeenCalledWith(
       '+48 600 100 200',
       "I'll be 10 minutes late"
@@ -88,7 +90,7 @@ describe('send_email and call_phone', () => {
     const email = toolNamed(createContactTools(deps), 'send_email');
     await expect(
       email.execute({ to: 'Ania', subject: 'Friday', body: 'See you at 10.' })
-    ).resolves.toMatch(/^Done: the mail app opened/);
+    ).resolves.toMatch(/^Not sent yet: the mail app opened a draft/);
     expect(deps.composeEmail).toHaveBeenCalledWith(
       'anna@example.com',
       'Friday',
