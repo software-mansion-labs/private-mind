@@ -1,5 +1,5 @@
 import React, { type Ref } from 'react';
-import { StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import {
   BottomSheetModal,
   BottomSheetScrollView,
@@ -32,9 +32,10 @@ const LiveThinkingMarkdown = ({
   return <MarkdownComponent text={content} isThinking streaming={inProgress} />;
 };
 
+const SNAP_POINTS = [`${MAX_SHEET_HEIGHT_RATIO * 100}%`];
+
 const ThinkingSheet = ({ ref, id, localId, title, inProgress }: Props) => {
   const { styles } = useThemedStyles(createStyles);
-  const { height: screenHeight } = useWindowDimensions();
   const {
     scrollRef,
     onContentSizeChange,
@@ -47,13 +48,18 @@ const ThinkingSheet = ({ ref, id, localId, title, inProgress }: Props) => {
   return (
     <BackDismissibleSheetModal
       ref={ref}
-      enableDynamicSizing
-      maxDynamicContentSize={screenHeight * MAX_SHEET_HEIGHT_RATIO}
+      snapPoints={SNAP_POINTS}
+      enableDynamicSizing={false}
       onDismiss={resetFollowing}
     >
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      </View>
       <BottomSheetScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.sheet}
+        contentContainerStyle={styles.content}
         onContentSizeChange={onContentSizeChange}
         onScrollBeginDrag={onScrollBeginDrag}
         onScrollEndDrag={onScrollEndDrag}
@@ -61,9 +67,6 @@ const ThinkingSheet = ({ ref, id, localId, title, inProgress }: Props) => {
         showsVerticalScrollIndicator={false}
         testID="thinking-sheet"
       >
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
         <LiveThinkingMarkdown
           id={id}
           localId={localId}
@@ -78,12 +81,14 @@ export default ThinkingSheet;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    sheet: {
+    header: {
       paddingHorizontal: space.four,
       paddingTop: space.two,
+      paddingBottom: space.three,
+    },
+    content: {
+      paddingHorizontal: space.four,
       paddingBottom: theme.insets.bottom + space.six,
-      gap: space.three,
-      backgroundColor: theme.bg.sheet,
     },
     title: {
       ...textStyles.titleH3,
