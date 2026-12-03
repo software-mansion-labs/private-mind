@@ -63,6 +63,12 @@ export const WEB_FAST_PLAN_MIN_TERMS = 2;
 
 export const WEB_ANSWER_SHAPE_MAX_PAGES = 4;
 export const WEB_REFINED_QUERY_MAX_TERMS = 8;
+export const WEB_SEARCH_DEEP_RESULTS = 10;
+export const WEB_DEEP_EXTRA_PAGES = 3;
+export const WEB_MODEL_SUFFICIENCY_CHECK = true;
+export const WEB_SUFFICIENCY_NOTES_CHARS = 1800;
+export const WEB_SUFFICIENCY_MAX_CHECKS = 3;
+export const WEB_DEEP_MAX_STEPS = 2;
 
 export const URL_FETCH_TIMEOUT_MS = 12000;
 export const URL_FETCH_MAX_BYTES = 2_000_000;

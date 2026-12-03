@@ -65,6 +65,10 @@ import {
   type AnswerShape,
 } from './answerShape';
 import { englishQueryFor } from './englishQuery';
+import {
+  askWhetherNotesAnswer,
+  type SufficiencyVerdict,
+} from './sufficiencyCheck';
 import { topKForBudget } from './retrievalBudget';
 import { demoteUnaskedVariants } from './variantMatch';
 import {
@@ -89,6 +93,12 @@ import {
   WEB_PAGE_CACHE_MIN_COST,
   SEARCH_REGION_BY_LANGUAGE,
   WEB_ANSWER_SHAPE_MAX_PAGES,
+  WEB_DEEP_EXTRA_PAGES,
+  WEB_DEEP_MAX_STEPS,
+  WEB_MODEL_SUFFICIENCY_CHECK,
+  WEB_SEARCH_DEEP_RESULTS,
+  WEB_SUFFICIENCY_MAX_CHECKS,
+  WEB_SUFFICIENCY_NOTES_CHARS,
   WEB_REFINED_QUERY_MAX_TERMS,
 } from '../../constants/web';
 import { detectQuestionLanguage } from '../questionLanguage';
@@ -182,6 +192,8 @@ export interface WebSearchTelemetry {
   englishQuery?: string;
   answerShape?: AnswerShape;
   answerMissingAfterRound1?: boolean;
+  sufficiency?: SufficiencyVerdict[];
+  deeperPages?: number;
 }
 
 export interface RunWebSearchResult {
@@ -469,7 +481,7 @@ const searchWithCleanup = async (
           const region =
             SEARCH_REGION_BY_LANGUAGE[detectQuestionLanguage(q)?.code ?? ''];
           found = await provider.search(q, {
-            maxResults: candidatePages,
+            maxResults: Math.max(candidatePages, WEB_SEARCH_DEEP_RESULTS),
             ...(signal ? { signal } : {}),
             ...(region ? { region } : {}),
             onEngine: (engine) => {
@@ -597,6 +609,7 @@ const searchWithCleanup = async (
       singleWave = false,
       embed = useEmbeddings,
       firstWave = WEB_ENRICH_WAVE_FIRST,
+      maxPages = maxEnrich,
     } = {}
   ): Promise<{
     grounded: WebSearchResult[];
@@ -614,8 +627,8 @@ const searchWithCleanup = async (
     });
     let enriched = capped;
     let target = WEB_ADAPTIVE_ENRICH
-      ? Math.min(Math.max(1, firstWave), maxEnrich)
-      : maxEnrich;
+      ? Math.min(Math.max(1, firstWave), maxPages)
+      : maxPages;
     let waves = 0;
     let spent = 0;
 
@@ -654,12 +667,12 @@ const searchWithCleanup = async (
       WEB_ADAPTIVE_ENRICH &&
       !singleWave &&
       (outcome.evaluation.shouldCorrect || lacksExpectedAnswer(enriched)) &&
-      target < maxEnrich &&
+      target < maxPages &&
       !signal?.aborted &&
       hasUntriedPageInReach();
 
     while (shouldWiden()) {
-      target = Math.min(target + WEB_ENRICH_WAVE_STEP, maxEnrich);
+      target = Math.min(target + WEB_ENRICH_WAVE_STEP, maxPages);
       outcome = await runWave();
     }
     return { ...outcome, enrichedPages: target, waves };
@@ -722,8 +735,11 @@ const searchWithCleanup = async (
     baseQueries = [...baseQueries, ...zeroResultRescues];
     telemetry.plannedQueries = baseQueries;
   }
-  const found = foundGroups.flat();
-  const outcome = await groundAndEvaluate(foundGroups, candidatePages, {
+  const primaryGroups = foundGroups.map((group) =>
+    group.slice(0, candidatePages)
+  );
+  const found = primaryGroups.flat();
+  const outcome = await groundAndEvaluate(primaryGroups, candidatePages, {
     firstWave: Math.max(WEB_ENRICH_WAVE_FIRST, partQueries.length),
   });
 
@@ -749,6 +765,72 @@ const searchWithCleanup = async (
   ]);
   if (answerShape) telemetry.answerMissingAfterRound1 = answerMissing;
 
+  const withReadContent = (results: WebSearchResult[]): WebSearchResult[] =>
+    results.map((result) => enrichedByUrl.get(result.url) ?? result);
+  const modelFindsAnswer = async (
+    results: WebSearchResult[]
+  ): Promise<boolean> => {
+    const checks = telemetry.sufficiency ?? [];
+    if (
+      !WEB_MODEL_SUFFICIENCY_CHECK ||
+      !plannerRewrites ||
+      checks.length >= WEB_SUFFICIENCY_MAX_CHECKS ||
+      signal?.aborted
+    ) {
+      return true;
+    }
+    const notes = webResultsToContext(
+      results,
+      query,
+      0,
+      WEB_SUFFICIENCY_NOTES_CHARS,
+      { displayQuery: query, expects: plan.expects, intent: plan.kind }
+    ).context.join('\n\n');
+    const verdict = await askWhetherNotesAnswer(query, notes, generate);
+    telemetry.sufficiency = [...checks, verdict];
+    return verdict !== 'no';
+  };
+  const stillMissing = async (): Promise<boolean> =>
+    answerShape
+      ? lacksExpectedAnswer([...foundGroups.flat(), ...enrichedByUrl.values()])
+      : !(await modelFindsAnswer(finalResults));
+
+  let missingAnswer = answerShape ? answerMissing : await stillMissing();
+  const hasUnreadReserve = (): boolean =>
+    foundGroups
+      .flat()
+      .some((result) => !attempted.has(result.url) && !result.content);
+  for (
+    let step = 0;
+    missingAnswer &&
+    step < WEB_DEEP_MAX_STEPS &&
+    hasUnreadReserve() &&
+    !signal?.aborted;
+    step++
+  ) {
+    const pagesBefore = enrichedByUrl.size;
+    const deeper = await groundAndEvaluate(
+      foundGroups,
+      WEB_SEARCH_DEEP_RESULTS,
+      {
+        singleWave: true,
+        embed: false,
+        firstWave: WEB_DEEP_EXTRA_PAGES,
+        maxPages: WEB_DEEP_EXTRA_PAGES,
+      }
+    );
+    telemetry.deeperPages =
+      (telemetry.deeperPages ?? 0) + enrichedByUrl.size - pagesBefore;
+    const merged = dedupeByBody(
+      withReadContent([...finalResults, ...deeper.grounded])
+    );
+    const rescored = await score(merged, merged.length);
+    finalResults = rescored.grounded;
+    evaluation = rescored.evaluation;
+    agreement = rescored.agreement;
+    missingAnswer = await stillMissing();
+  }
+
   if (WEB_RECOVERY_ENABLED && !signal?.aborted) {
     const recovery = planFetchRecovery({
       query,
@@ -756,8 +838,8 @@ const searchWithCleanup = async (
       failures: telemetry.fetchFailures,
       triedQueries: baseQueries,
       needsMore:
-        outcome.contentCount === 0 || evaluation.shouldCorrect || answerMissing,
-      ...(answerMissing
+        outcome.contentCount === 0 || evaluation.shouldCorrect || missingAnswer,
+      ...(missingAnswer
         ? {
             refinedQuery: refinedKeywordQuery(
               englishQuery ?? query,
@@ -783,7 +865,7 @@ const searchWithCleanup = async (
       const recoveryGroups = (await runQueries(recoveryQueries, 2, seen)).map(
         (group, index) =>
           promotePrimarySources(
-            keepRecovered(group, index).filter(
+            keepRecovered(group.slice(0, candidatePages), index).filter(
               (item) => !deadHosts.has(hostname(item.url))
             ),
             recovery.subject

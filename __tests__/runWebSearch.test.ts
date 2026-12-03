@@ -492,7 +492,8 @@ describe('runWebSearch', () => {
       provider,
       embeddings: fakeEmbeddings,
       embeddingModelReady: true,
-      generate: async () => {
+      generate: async (messages) => {
+        if (messages[0]?.content.startsWith('You check whether')) return 'YES';
         await delay(40);
         return '{"needs_search": true, "intent": "weather", "kind": "fact", "queries": ["warsaw weather"]}';
       },
@@ -1407,5 +1408,110 @@ describe('runWebSearch — looking for the kind of answer the question asks for'
     expect(out.telemetry.englishQuery).toBe(english);
     expect(out.telemetry.answerMissingAfterRound1).toBe(false);
     expect(out.context.join('\n')).toContain('2017');
+  });
+});
+
+describe('runWebSearch — searching past the first five results when the model finds no answer', () => {
+  class DeepProvider implements WebSearchProvider {
+    readonly id = 'deep';
+    calls: string[] = [];
+    constructor(private readonly map: Record<string, WebSearchResult[]>) {}
+    isReady() {
+      return true;
+    }
+    async search(query: string, options?: { maxResults?: number }) {
+      this.calls.push(query);
+      return (this.map[query] ?? []).slice(0, options?.maxResults ?? 5);
+    }
+  }
+  const question = 'Who designed the Spiral Tower of Lindenhof?';
+  const urls = Array.from(
+    { length: 10 },
+    (_, n) => `https://site${n + 1}.example/tower`
+  );
+  const filler =
+    'The Spiral Tower of Lindenhof is a landmark visited by many tourists every summer. '.repeat(
+      4
+    );
+  const answer =
+    'The Spiral Tower of Lindenhof was designed by architect Mira Okonkwo. '.repeat(
+      4
+    );
+  const reader = (answerUrl: string) =>
+    jest.fn(async (url: string) => ({
+      url,
+      title: 'Spiral Tower',
+      text: url === answerUrl ? answer : filler,
+    }));
+  const judgeSaying =
+    (...verdicts: string[]) =>
+    async (messages: { content: string }[]) =>
+      messages[0]?.content.startsWith('You check whether')
+        ? (verdicts.shift() ?? 'YES')
+        : '';
+  const run = (
+    generate: (messages: { content: string }[]) => Promise<string>,
+    fetchArticle: ReturnType<typeof reader>,
+    query = question
+  ) =>
+    runWebSearch({
+      query,
+      history: [],
+      provider: new DeepProvider({ [query]: urls.map(bareResult) }),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+
+  it('reads results six to ten when the model says the first pages do not answer', async () => {
+    const fetchArticle = reader(urls[7]!);
+    const out = await run(judgeSaying('NO', 'NO', 'YES'), fetchArticle);
+
+    expect(fetchArticle.mock.calls.map(([url]) => url)).toContain(urls[7]);
+    expect(out.telemetry.sufficiency).toEqual(['no', 'no', 'yes']);
+    expect(out.telemetry.deeperPages).toBeGreaterThan(0);
+    expect(out.context.join('\n')).toContain('Mira Okonkwo');
+  });
+
+  it('stops at the first pages when the model says they answer', async () => {
+    const fetchArticle = reader(urls[0]!);
+    const out = await run(judgeSaying('YES'), fetchArticle);
+
+    expect(out.telemetry.sufficiency).toEqual(['yes']);
+    expect(out.telemetry.deeperPages).toBeUndefined();
+    expect(fetchArticle.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it('treats a reply that is neither yes nor no as enough, so it never loops on noise', async () => {
+    const fetchArticle = reader(urls[0]!);
+    const out = await run(judgeSaying('maybe'), fetchArticle);
+
+    expect(out.telemetry.sufficiency).toEqual(['unclear']);
+    expect(out.telemetry.deeperPages).toBeUndefined();
+  });
+
+  it('asks the model at most three times and then searches again with keywords', async () => {
+    const out = await run(judgeSaying('NO', 'NO', 'NO', 'NO'), reader('none'));
+
+    expect(out.telemetry.sufficiency).toEqual(['no', 'no', 'no']);
+    expect(out.telemetry.deeperPages).toBe(6);
+    expect(out.telemetry.recovery[0]?.kind).toBe('refine');
+  });
+
+  it('does not ask the model when the question asks for a year', async () => {
+    const generate = jest.fn(judgeSaying('NO'));
+    await run(
+      generate,
+      reader('none'),
+      'In which year was the Spiral Tower of Lindenhof designed?'
+    );
+
+    expect(
+      generate.mock.calls.some(([messages]) =>
+        messages[0]?.content.startsWith('You check whether')
+      )
+    ).toBe(false);
   });
 });
