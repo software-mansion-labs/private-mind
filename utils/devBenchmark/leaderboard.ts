@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from './modePlan';
 import { modelSummary } from './progress';
 import { isModelTested } from './report';
 import { modelStandardScore } from './standard/results';
@@ -30,7 +31,7 @@ export const modelScore = (
 ): number => modelGateScore(run, model, judged).total;
 
 const entryScore = (run: BenchmarkRun, model: ModelResult): number | null => {
-  if (run.mode !== 'standard') return modelScore(run, model);
+  if (!isSuiteOnlyMode(run.mode)) return modelScore(run, model);
   const score = modelStandardScore(model);
   return score === null ? null : Math.round(score);
 };

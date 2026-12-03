@@ -1,7 +1,12 @@
 import { sha256Hex } from '../sha256';
 import { stableJson } from '../suite';
 import type { Scenario } from '../types';
+import {
+  EXTENDED_BASELINE_STANDARD_SUITES,
+  EXTENDED_SUITES,
+} from '../extended/suites';
 import { STANDARD_SUITES } from './suites';
+import type { BenchmarkMode } from '../types';
 
 export interface SuiteStamp {
   id: string;
@@ -39,3 +44,13 @@ export const standardSuiteStamps = (): SuiteStamp[] => {
   );
   return standardStamps;
 };
+
+export const suiteStampsFor = (mode: BenchmarkMode): SuiteStamp[] =>
+  mode === 'extended'
+    ? [
+        ...standardSuiteStamps().filter((stamp) =>
+          EXTENDED_BASELINE_STANDARD_SUITES.includes(stamp.id)
+        ),
+        ...EXTENDED_SUITES.map((suite) => stampOf(suite.id, suite.scenarios)),
+      ]
+    : standardSuiteStamps();

@@ -1553,3 +1553,186 @@ describe('runDevBenchmark in standard mode', () => {
     expect(model.standardTurnsPlanned).toBe(4);
   });
 });
+
+jest.mock('../utils/devBenchmark/goldenStorage', () => {
+  const stored = new Map<string, string>();
+  return {
+    loadGolden: async (device: string, model: string) =>
+      stored.get(`${device}|${model}`) ?? null,
+    saveGolden: async (device: string, model: string, prefix: string) => {
+      stored.set(`${device}|${model}`, prefix);
+    },
+  };
+});
+
+describe('runDevBenchmark in extended mode', () => {
+  const extendedModule = jest.requireActual(
+    '../utils/devBenchmark/extended/suites'
+  );
+  const originalSuites = [...extendedModule.EXTENDED_SUITES];
+  const originalScenarios = [...extendedModule.EXTENDED_SCENARIOS];
+
+  const memoryScenario: Scenario = {
+    id: 'ext-multiturn-probe',
+    version: 1,
+    title: 'Multi-turn probe',
+    turnTimeoutMs: 60_000,
+    noRetry: true,
+    turns: [
+      {
+        id: 'ext.multiturn.probe.t1',
+        prompt: 'Remember: cat Pistachio.',
+        language: 'en',
+      },
+      {
+        id: 'ext.multiturn.probe',
+        prompt: 'What is my cat called?',
+        language: 'en',
+        extended: {
+          suite: 'multiturn',
+          item: 'probe',
+          rules: [{ type: 'includes', anyOf: ['Pistachio'] }],
+        },
+      },
+    ],
+  };
+
+  const documentScenario: Scenario = {
+    id: 'ext-rag-probe',
+    version: 1,
+    title: 'Document probe',
+    turnTimeoutMs: 60_000,
+    noRetry: true,
+    document: { name: 'probe.txt', text: 'Nothing here.' },
+    turns: [
+      {
+        id: 'ext.rag.probe',
+        prompt: 'Who owns it?',
+        language: 'en',
+        extended: {
+          suite: 'rag',
+          item: 'probe',
+          rules: [{ type: 'declinesFromDocument' }],
+        },
+      },
+    ],
+  };
+
+  const answers = (prompt: string): string => {
+    if (prompt.startsWith('Remember')) return 'Noted.';
+    if (prompt.startsWith('What is my cat')) return 'Your cat is Mochi.';
+    if (prompt.startsWith('Count from one')) return 'one, two, three, four';
+    return 'ok';
+  };
+
+  beforeEach(() => {
+    const suites = [
+      {
+        id: 'multiturn',
+        title: 'Multi-turn memory',
+        estimatedTurnMs: 1,
+        scenarios: [memoryScenario],
+      },
+      {
+        id: 'rag',
+        title: 'Document faithfulness',
+        estimatedTurnMs: 1,
+        scenarios: [documentScenario],
+      },
+    ];
+    extendedModule.EXTENDED_SUITES.splice(0, Infinity, ...suites);
+    extendedModule.EXTENDED_SCENARIOS.splice(
+      0,
+      Infinity,
+      memoryScenario,
+      documentScenario
+    );
+    const standard = jest.requireMock('../utils/devBenchmark/standard/suites');
+    standard.STANDARD_SUITES.splice(0);
+    standard.STANDARD_SCENARIOS.splice(0);
+    mockAnswerFor = answers;
+    mockModelState.models = [baseModel({ id: 1, modelName: 'Small' })];
+    rememberModelContextCapacity(1, 8192);
+    mockLlm.runBenchmark.mockClear();
+    mockLlm.runBenchmark.mockImplementation((async () => ({
+      totalTime: 1000,
+      timeToFirstToken: 250,
+      tokensPerSecond: 20,
+      tokensGenerated: 64,
+      peakMemory: GB,
+      promptTokens: 128,
+      text: 'one, two, three, four',
+    })) as never);
+  });
+
+  afterAll(() => {
+    extendedModule.EXTENDED_SUITES.splice(0, Infinity, ...originalSuites);
+    extendedModule.EXTENDED_SCENARIOS.splice(0, Infinity, ...originalScenarios);
+  });
+
+  it('runs the speed protocol with a discarded warm-up and three timed repeats per step', async () => {
+    await runDevBenchmark({ db, mode: 'extended' });
+
+    const model = useDevBenchmarkStore.getState().run!.models[0]!;
+    const protocol = model.speedProtocol!;
+    expect(protocol.ladder.map((step) => step.requestedTokens)).toEqual([
+      128, 512, 1024, 2048,
+    ]);
+    expect(protocol.ladder[0]!.decodeTokPerS!.samples).toHaveLength(3);
+    expect(protocol.ladder[0]!.prefillTokPerS!.median).toBeCloseTo(512);
+    expect(protocol.golden.status).toBe('captured');
+    expect(protocol.excludedFromScore).toBe(false);
+    expect(model.speed!.tokPerSRepeats).toEqual([20, 20, 20]);
+    expect(mockLlm.runBenchmark).toHaveBeenCalledTimes(1 + 1 + 4 * 4);
+  });
+
+  it('excludes the speed numbers when the greedy prefix no longer matches the golden one', async () => {
+    await runDevBenchmark({ db, mode: 'extended' });
+    mockLlm.runBenchmark.mockImplementation((async () => ({
+      totalTime: 1000,
+      timeToFirstToken: 250,
+      tokensPerSecond: 20,
+      tokensGenerated: 64,
+      peakMemory: GB,
+      promptTokens: 128,
+      text: 'uno, dos, tres, cuatro',
+    })) as never);
+
+    await runDevBenchmark({ db, mode: 'extended' });
+
+    const protocol =
+      useDevBenchmarkStore.getState().run!.models[0]!.speedProtocol!;
+    expect(protocol.golden.status).toBe('mismatch');
+    expect(protocol.excludedFromScore).toBe(true);
+  });
+
+  it('scores the checked turn of a multi-turn chat, gives no retry and no PM Gate Score', async () => {
+    await runDevBenchmark({ db, mode: 'extended' });
+
+    const { run } = useDevBenchmarkStore.getState();
+    const model = run!.models[0]!;
+    const memory = model.standardScenarios!.find(
+      (item) => item.scenarioId === 'ext-multiturn-probe'
+    )!;
+    expect(memory.turns.map((turn) => turn.attempts.length)).toEqual([1, 1]);
+    expect(memory.turns[1]!.verdict).toBe('fail');
+    expect(run!.score).toBeUndefined();
+    expect(run!.extendedScore).toBe(0);
+    expect(run!.suites!.map((suite) => suite.id)).toEqual(['multiturn', 'rag']);
+    expect(mockRunReverbPhase).not.toHaveBeenCalled();
+  });
+
+  it('skips document scenarios when the search model is not available', async () => {
+    await runDevBenchmark({ db, mode: 'extended' });
+
+    const model = useDevBenchmarkStore.getState().run!.models[0]!;
+    const rag = model.standardScenarios!.find(
+      (item) => item.scenarioId === 'ext-rag-probe'
+    )!;
+    expect(rag.turns[0]).toMatchObject({
+      attempts: [],
+      skipped: expect.stringContaining('search model'),
+    });
+    expect(isModelTested(model)).toBe(true);
+  });
+});

@@ -1,7 +1,6 @@
-import { runsBaseSet, runsReadAloud, runsStandardSuites } from './modePlan';
+import { runsBaseSet, runsReadAloud, standardEstimatedMsFor } from './modePlan';
 import { estimatedVariantTurns } from './progress';
 import { TURNS_PER_MODEL } from './report';
-import { standardEstimatedMsPerModel } from './standard/suites';
 import type { BenchmarkMode, BenchmarkRun } from './types';
 
 export const DEFAULT_TURN_MS = 25_000;
@@ -58,9 +57,7 @@ export const estimateRunMs = ({
   const turnsPerModel =
     baseTurns + (mode === 'wide' ? estimatedVariantTurns(ramGB) : 0);
   const perTurn = turnMs ?? DEFAULT_TURN_MS;
-  const standardMs = runsStandardSuites(mode)
-    ? standardEstimatedMsPerModel()
-    : 0;
+  const standardMs = standardEstimatedMsFor(mode);
   const readAloud = runsReadAloud(mode) ? READ_ALOUD_MS : 0;
   return (
     models * (turnsPerModel * perTurn + standardMs + MODEL_OVERHEAD_MS) +

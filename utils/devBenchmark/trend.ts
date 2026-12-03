@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from './modePlan';
 import {
   categoryScores,
   standardCategoryScores,
@@ -39,11 +40,11 @@ const versionKey = (run: BenchmarkRun): string =>
   `${run.appVersion}|${run.build ?? ''}`;
 
 const hasStandardPart = (candidate: BenchmarkRun): boolean =>
-  candidate.mode === 'standard' ||
+  isSuiteOnlyMode(candidate.mode) ||
   (candidate.mode === 'wide' && standardScore(candidate) !== null);
 
 const sameModeFamily = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
-  run.mode === 'standard'
+  isSuiteOnlyMode(run.mode)
     ? hasStandardPart(candidate)
     : candidate.mode === run.mode;
 
@@ -96,7 +97,7 @@ export const versionPoints = (
     });
   return [...latest.values()]
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-    .map(run.mode === 'standard' ? standardPointOf : gatePointOf);
+    .map(isSuiteOnlyMode(run.mode) ? standardPointOf : gatePointOf);
 };
 
 const changeOf = (

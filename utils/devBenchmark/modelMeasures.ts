@@ -1,3 +1,4 @@
+import { modelExtendedScore } from './extended/results';
 import { modelCatalogId } from './modelKeys';
 import { modelGateScore, type JudgedTurn } from './score';
 import { modelStandardScore } from './standard/results';
@@ -12,6 +13,8 @@ export interface ModelMeasures {
   quality: number | null;
   firstTryPassRate: number | null;
   standardScore: number | null;
+  minAvailableBytes: number | null;
+  extendedScore: number | null;
 }
 
 const hasBaseTurns = (model: ModelResult): boolean =>
@@ -28,12 +31,16 @@ export const modelMeasures = (
       : null;
   return {
     catalogId: modelCatalogId(model),
-    decodeTokPerS: model.speed?.tokPerS ?? null,
+    decodeTokPerS: model.speedProtocol?.excludedFromScore
+      ? null
+      : (model.speed?.tokPerS ?? null),
     ttftMs: model.speed?.ttftMs ?? null,
     loadMs: model.loadMs ?? null,
     peakMemoryBytes: model.speed?.peakMemoryBytes ?? null,
     quality: score?.quality ?? null,
     firstTryPassRate: score?.firstTryPassRate ?? null,
     standardScore: modelStandardScore(model),
+    minAvailableBytes: model.memoryLedger?.minAvailableBytes ?? null,
+    extendedScore: modelExtendedScore(model),
   };
 };

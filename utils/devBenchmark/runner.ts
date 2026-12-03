@@ -24,6 +24,7 @@ import {
   setGenerationSeed,
   setGenerationTemperature,
   useLLMStore,
+  type BenchmarkOptions,
 } from '../../store/llmStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { getGenerationConfigForModel } from '../../constants/default-models';
@@ -73,20 +74,31 @@ import { runReverbPhase, startingReverbResult } from './reverbPhase';
 import {
   fixesConversationMemory,
   runsBaseSet,
+  runsExtended,
   runsReadAloud,
   runsStandardSuites,
   runsVariants,
+  standardScenariosFor,
+  standardTurnsFor,
 } from './modePlan';
 import { DEV_BENCHMARK_SCENARIOS, retryTimeoutMs } from './scenarios';
 import { setWebSearchOverride } from '../web/searchOverride';
 import { deviceKeyOf } from './deviceKey';
 import { WebFixtureSearchProvider } from './webFixtureProvider';
-import { catalogIdOf } from './modelKeys';
+import { catalogIdOf, REFERENCE_MODEL_IDS } from './modelKeys';
+import { getMemoryFootprintBytes } from '../../modules/memory-probe';
 import { gateScore, SCORE_VERSION } from './score';
 import { SCENARIO_SET_VERSION, suiteHashFor } from './suite';
 import { needleFitsBudget } from './standard/needle';
-import { standardSuiteStamps } from './standard/stamps';
-import { STANDARD_SUITES, standardTurnsPerModel } from './standard/suites';
+import {
+  stampTelemetry,
+  waitForCoolDown,
+  lowestAvailableMemory,
+} from './deviceTelemetry';
+import { extendedScore } from './extended/results';
+import { SUSTAINED_MODEL_COUNT } from './extended/speed';
+import { runSpeedProtocol, runSustainedDecode } from './extendedPhase';
+import { suiteStampsFor } from './standard/stamps';
 import {
   variantPlanFor,
   variantTurnCount,
@@ -156,6 +168,7 @@ const snapshotOf = (run: BenchmarkRun): BenchmarkRun =>
 
 const scoreRun = (run: BenchmarkRun): void => {
   if (runsBaseSet(run.mode)) run.score = gateScore(run);
+  if (runsExtended(run.mode)) run.extendedScore = extendedScore(run);
 };
 
 const publish = async (run: BenchmarkRun): Promise<void> => {
@@ -573,7 +586,7 @@ const runScenario = async (
       const attempts = [first.attempt];
       const firstVerdict = verdictOf(first.attempt.findings);
       let retriedVerdict: Verdict | null = null;
-      if (firstVerdict === 'fail' && !stopRequested) {
+      if (firstVerdict === 'fail' && !stopRequested && !scenario.noRetry) {
         await deleteMessagesAfter(db, chatId, keptId);
         setActivity(
           `${model.modelName} · ${shownTitle} · retrying turn ${index + 1}`
@@ -806,6 +819,18 @@ const runIsolatedScenario = async (
   }
 };
 
+const SKIPPED_NO_SEARCH_MODEL = 'needs the search model';
+
+const skipScenario = (scenario: Scenario, result: ScenarioResult): void => {
+  result.turns = scenario.turns.map((turn, index) => ({
+    index,
+    prompt: persistedPrompt(turn.prompt),
+    verdict: 'pass',
+    attempts: [],
+    skipped: SKIPPED_NO_SEARCH_MODEL,
+  }));
+};
+
 const runStandardSuites = async (
   db: SQLiteDatabase,
   run: BenchmarkRun,
@@ -813,20 +838,73 @@ const runStandardSuites = async (
   result: ModelResult
 ): Promise<void> => {
   result.standardScenarios ??= [];
-  for (const suite of STANDARD_SUITES) {
+  for (const scenario of standardScenariosFor(run.mode)) {
     if (stopRequested) break;
     const known = result.standardScenarios.find(
-      (item) => item.scenarioId === suite.scenarioId
+      (item) => item.scenarioId === scenario.id
     );
     if (known && isScenarioDone(known)) continue;
     const scenarioResult: ScenarioResult = known ?? {
-      scenarioId: suite.scenarioId,
-      title: suite.title,
+      scenarioId: scenario.id,
+      title: scenario.title,
       verdict: 'pass',
       turns: [],
     };
     if (!known) result.standardScenarios.push(scenarioResult);
-    await runIsolatedScenario(db, run, model, suite.scenario, scenarioResult);
+    if (scenario.document && !documentTools) {
+      skipScenario(scenario, scenarioResult);
+    } else if (scenario.isolatedTurns) {
+      await runIsolatedScenario(db, run, model, scenario, scenarioResult);
+    } else {
+      await runScenario(db, run, model, scenario, scenarioResult);
+    }
+    await publish(run);
+  }
+};
+
+const stampModel = (result: ModelResult, label: string): void => {
+  const stamp = stampTelemetry(label);
+  if (stamp) result.telemetry = [...(result.telemetry ?? []), stamp];
+};
+
+const coolDownBeforeModel = async (result: ModelResult): Promise<void> => {
+  stampModel(result, 'before cool-down');
+  setActivity('Waiting for the phone to cool down');
+  const outcome = await waitForCoolDown({ sleep });
+  if (outcome === 'timeout') stampModel(result, 'cool-down timed out');
+  else stampModel(result, 'before load');
+};
+
+const runExtendedMeasurements = async (
+  run: BenchmarkRun,
+  model: Model,
+  result: ModelResult
+): Promise<void> => {
+  const llm = useLLMStore.getState();
+  const context = {
+    measure: (options?: BenchmarkOptions) => llm.runBenchmark(options),
+    isStopped: () => stopRequested,
+    setActivity: (text: string) => setActivity(`${model.modelName} · ${text}`),
+    fitsContext: (tokens: number) =>
+      needleFitsBudget(tokens, promptBudgetFor(model)),
+    deviceKey: run.deviceKey ?? deviceKeyOf(run.device, run.simulator === true),
+    catalogId: catalogIdOf(model.modelName),
+  };
+  if (!result.speedProtocol) {
+    result.speedProtocol = await runSpeedProtocol(context);
+    const repeats = result.speedProtocol.ladder[0]?.decodeTokPerS?.samples;
+    if (result.speed && repeats?.length) {
+      result.speed = { ...result.speed, tokPerSRepeats: repeats };
+    }
+    await publish(run);
+  }
+  const sustainedModels = REFERENCE_MODEL_IDS.slice(0, SUSTAINED_MODEL_COUNT);
+  if (
+    !result.sustained &&
+    !stopRequested &&
+    sustainedModels.includes(context.catalogId)
+  ) {
+    result.sustained = await runSustainedDecode(context);
     await publish(run);
   }
 };
@@ -842,6 +920,8 @@ const benchmarkModel = async (
   setActivity(`Loading ${model.modelName}`);
   await publish(run);
 
+  if (runsExtended(run.mode)) await coolDownBeforeModel(result);
+  const memoryBeforeLoad = getMemoryFootprintBytes();
   const loadStartedAt = performance.now();
   await useLLMStore.getState().loadModel(model, true);
   const loadMs = elapsedSince(loadStartedAt);
@@ -854,9 +934,17 @@ const benchmarkModel = async (
     return;
   }
   result.loadMs ??= loadMs;
+  if (runsExtended(run.mode)) {
+    result.memoryLedger ??= {
+      beforeLoadBytes: memoryBeforeLoad,
+      afterLoadBytes: getMemoryFootprintBytes(),
+      minAvailableBytes: null,
+    };
+    stampModel(result, 'after load');
+  }
   if (!runsBaseSet(run.mode)) result.baseSkipped = true;
   if (runsStandardSuites(run.mode)) {
-    result.standardTurnsPlanned ??= standardTurnsPerModel();
+    result.standardTurnsPlanned ??= standardTurnsFor(run.mode);
   }
   if (runsVariants(run.mode)) {
     result.variantTurnsPlanned ??= variantTurnCount(planVariants(model));
@@ -873,6 +961,10 @@ const benchmarkModel = async (
         }
       : null;
     await publish(run);
+  }
+
+  if (runsExtended(run.mode) && !stopRequested) {
+    await runExtendedMeasurements(run, model, result);
   }
 
   for (const scenario of runsBaseSet(run.mode) ? DEV_BENCHMARK_SCENARIOS : []) {
@@ -897,6 +989,16 @@ const benchmarkModel = async (
   }
   if (runsVariants(run.mode) && !stopRequested) {
     await runVariantPasses(db, run, model, result);
+  }
+  if (runsExtended(run.mode)) {
+    stampModel(result, 'model end');
+    result.memoryLedger = {
+      ...(result.memoryLedger ?? {
+        beforeLoadBytes: null,
+        afterLoadBytes: null,
+      }),
+      minAvailableBytes: lowestAvailableMemory(result.telemetry ?? []),
+    };
   }
   setQueueState(model, 'tested');
 };
@@ -983,7 +1085,7 @@ const startingRun = (
       suiteHash: suiteHashFor(mode),
       deviceKey: deviceKeyOf(device, simulator),
       webSource,
-      ...(runsStandardSuites(mode) ? { suites: standardSuiteStamps() } : {}),
+      ...(runsStandardSuites(mode) ? { suites: suiteStampsFor(mode) } : {}),
       startedAt: new Date().toISOString(),
       status: 'running',
       appVersion: DeviceInfo.getVersion(),

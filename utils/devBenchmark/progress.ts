@@ -7,8 +7,7 @@ import {
   TURNS_PER_MODEL,
   variantTurnsFinished,
 } from './report';
-import { findScenario, runsBaseSet, runsStandardSuites } from './modePlan';
-import { standardTurnsPerModel } from './standard/suites';
+import { findScenario, runsBaseSet, standardTurnsFor } from './modePlan';
 import type { BenchmarkRun, ModelResult, Verdict } from './types';
 import { variantLabel, variantPlanFor, variantTurnCount } from './variants';
 
@@ -178,7 +177,7 @@ export const runProgress = (
   const skipped = run.models.filter((model) => model.skippedReason).length;
   const turnsPerModel =
     (runsBaseSet(run.mode) ? TURNS_PER_MODEL : 0) +
-    (runsStandardSuites(run.mode) ? standardTurnsPerModel() : 0) +
+    standardTurnsFor(run.mode) +
     variantTurnsPerModel(run);
   const turnsTotal = Math.max(1, (modelCount - skipped) * turnsPerModel);
   const baseTurns = run.models.flatMap((model) =>

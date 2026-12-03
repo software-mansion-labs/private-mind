@@ -21,6 +21,7 @@ import {
   extractNumber,
   numbersMatch,
 } from './standard/extract';
+import { describeRules, failedRules } from './extended/rules';
 import { failedInstructions } from './standard/ifeval';
 import type {
   CheckFinding,
@@ -766,6 +767,26 @@ export const checkStandardAnswer: TurnCheck = ({ final, turn }) => {
       );
 };
 
+export const checkExtendedAnswer: TurnCheck = ({ final, turn }) => {
+  const expectation = turn.extended;
+  if (!expectation || !visibleText(final)) return null;
+  const failures = failedRules(final, expectation.rules);
+  return failures.length === 0
+    ? null
+    : finding(
+        'wrong-answer',
+        'fail',
+        describeRules(expectation.rules),
+        `${failures.join('; ')} in "${excerpt(visibleText(final))}"`
+      );
+};
+
+export const EXTENDED_TURN_CHECKS: TurnCheck[] = [
+  checkAnswered,
+  checkTurnTime,
+  checkExtendedAnswer,
+];
+
 export const STANDARD_TURN_CHECKS: TurnCheck[] = [
   checkAnswered,
   checkTurnTime,
@@ -810,8 +831,13 @@ const causeRank = (check: CheckId): number => {
   return at === -1 ? PRIMARY_CAUSE_ORDER.length : at;
 };
 
+const checksFor = (turn: TurnObservation['turn']): TurnCheck[] => {
+  if (turn.extended) return EXTENDED_TURN_CHECKS;
+  return turn.standard ? STANDARD_TURN_CHECKS : TURN_CHECKS;
+};
+
 export const runTurnChecks = (observation: TurnObservation): CheckFinding[] =>
-  (observation.turn.standard ? STANDARD_TURN_CHECKS : TURN_CHECKS)
+  checksFor(observation.turn)
     .map((check) => check(observation))
     .filter((result): result is CheckFinding => result !== null)
     .sort(

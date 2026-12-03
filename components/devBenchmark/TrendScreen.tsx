@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from '../../utils/devBenchmark/modePlan';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -37,7 +38,7 @@ export const TrendScreen = () => {
   const [picked, setPicked] = useState<{ from?: string; to?: string }>({});
 
   const points = run ? versionPoints(run, history) : [];
-  const isStandardTrend = run?.mode === 'standard';
+  const isStandardTrend = !!run && isSuiteOnlyMode(run.mode);
   if (points.length === 0) {
     return (
       <BenchmarkFrame

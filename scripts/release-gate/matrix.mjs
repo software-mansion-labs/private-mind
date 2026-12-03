@@ -12,6 +12,7 @@ const METRICS = [
   { id: 'headroomMB', title: 'Min free memory MB', digits: 0, higher: true },
   { id: 'quality', title: 'Quality v2', digits: 0, higher: true },
   { id: 'standardScore', title: 'Standard score', digits: 0, higher: true },
+  { id: 'extendedScore', title: 'Extended score', digits: 0, higher: true },
 ];
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -120,6 +121,7 @@ const cellOf = (run, model) => {
     headroomMB: mb(measures.minAvailableBytes),
     quality: measures.quality ?? null,
     standardScore: measures.standardScore ?? null,
+    extendedScore: measures.extendedScore ?? null,
   };
 };
 
@@ -131,6 +133,7 @@ const latestOf = (before, cell) => {
     ...newer,
     standardScore: newer.standardScore ?? older.standardScore,
     quality: newer.quality ?? older.quality,
+    extendedScore: newer.extendedScore ?? older.extendedScore,
   };
 };
 

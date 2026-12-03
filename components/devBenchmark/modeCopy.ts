@@ -6,6 +6,7 @@ export const MODE_LABELS: Record<BenchmarkMode, string> = {
   wide: 'Wide',
   standard: 'Standard',
   release: 'Release check',
+  extended: 'Extended',
 };
 
 export const MODE_DESCRIPTIONS: Record<BenchmarkMode, string> = {
@@ -16,4 +17,6 @@ export const MODE_DESCRIPTIONS: Record<BenchmarkMode, string> = {
     'Public-benchmark-style suites on every model: math, knowledge, reasoning, IFEval, needle. No PM Gate Score, no records.',
   release:
     'Reference models and read aloud on the frozen scenario set, then PASS or FAIL against the last run on this device. Never updates records.',
+  extended:
+    'Opt-in deep dive per model: speed protocol, sustained decode, multi-turn memory, document faithfulness, over-refusal, format, reading, long context. No PM Gate Score, no records.',
 };

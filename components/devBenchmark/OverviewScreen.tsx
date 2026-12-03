@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from '../../utils/devBenchmark/modePlan';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
@@ -166,6 +167,7 @@ export const OverviewScreen = () => {
   const handleOpenDetails = open('/dev-benchmark/details');
   const handleOpenTrend = open('/dev-benchmark/trend');
   const handleOpenRelease = open('/dev-benchmark/release');
+  const handleOpenExtended = open('/dev-benchmark/extended');
 
   const { run, loaded, status } = data;
   const stopping = status === 'stopping';
@@ -193,7 +195,7 @@ export const OverviewScreen = () => {
 
   const { score, standard, categories, comparison, reference, problems } =
     loaded;
-  const isStandard = run.mode === 'standard';
+  const isStandard = isSuiteOnlyMode(run.mode);
   const phase: RunPhase = runPhase(run, status, resumable);
   const handleDiscard = () => {
     discardPausedRun();
@@ -328,6 +330,14 @@ export const OverviewScreen = () => {
           problems={problems}
           compact
           limited
+        />
+      )}
+      {run.mode === 'extended' && (
+        <NavRow
+          testID="dev-benchmark-open-extended"
+          label="Extended results"
+          hint="Opens speed protocol, memory, reading, long context and the other extended suites"
+          onPress={handleOpenExtended}
         />
       )}
       {run.mode === 'release' && (

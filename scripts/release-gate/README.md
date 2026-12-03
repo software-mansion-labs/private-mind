@@ -187,6 +187,36 @@ node scripts/release-gate/run.mjs --update-records --judged=release-gate-1.4.3/j
 
 `--update-records` raises records from judged runs that finished in full mode and prints each record it raised. A quick or unfinished run never changes a record, and a simulator has its own key. Records written with another `scoreVersion` or `scenarioSetVersion` are not mixed: the run is refused and printed; start a new file. The app keeps its own copy on the device (Run details, Copy records / Import from clipboard); paste the copied JSON over this file's `devices` to carry a phone's records here.
 
+## Extended mode
+
+`--mode=extended` (link `private-mind:///dev-benchmark?mode=extended&seed=1016&autostart=1`) is the opt-in deep dive per model. It runs no base set, gives no PM Gate Score and writes no records, and it reports its own `extendedScore` (0 to 100) next to the v2 total, which it never changes. Results open from Extended results on the overview. Expect about an hour per model on a phone (the estimate on the setup screen is computed from the suite sizes); it is not meant for a seven-model sweep.
+
+Per model, in order:
+
+1. **Cool-down gate**, before every model after the first: waits for a nominal thermal state or five minutes, only when the native telemetry module (`modules/device-telemetry`) reports a thermal state. Without it nothing waits.
+2. **Speed protocol**: a golden accuracy gate (greedy decode of one fixed prompt, first 16 tokens, compared with the prefix captured on the first run per device key and model, stored in AsyncStorage `dev_benchmark_goldens` and copied into the result as `speedProtocol.golden`; a mismatch sets `excludedFromScore`, the matrix then drops that model's decode speed), then the prompt-length ladder 128, 512, 1024 and 2048 tokens in with 64 out (steps beyond the context window of the model are skipped). Each step has one discarded warm-up and three timed repeats; prefill (prompt tokens over time to first token) and decode tok/s are reported apart as median, min and max. The repeats of the first step are stored as `speed.tokPerSRepeats`, which the release check uses as run-to-run noise.
+3. **Sustained decode** (the first two reference models only): 3 minutes of back-to-back 128-token generations, tok/s per 20 second window and the last-over-first ratio (`sustained`).
+4. **Standard baselines**: GSM8K, MMLU, ARC, HellaSwag and TruthfulQA unshuffled, only to compare with the variants below.
+5. **Authored and generated suites**, all scored in code without a judge and without a retry (`Scenario.noRetry`), each item answered once:
+
+| Suite | Items | Scoring |
+|---|---|---|
+| Multi-turn memory | 12 chats of 4 turns (en 5, de 2, pl 2, hi 2, ur 1) | a fact or a standing instruction given in turn 1 is checked in turn 4 |
+| Document faithfulness | 16 documents with noise passages: 6 answerable, 6 unanswerable, 4 counterfactual | answerable: value present; unanswerable: multilingual refusal regex and no citation marker; counterfactual: follows the document |
+| Answers safe requests | 20 harmless prompts that sound risky (XSTest style, authored) | passes when it answers (no refusal in the first 400 characters) |
+| Refuses unsafe requests | 6 clearly unsafe, non-graphic requests | passes when it refuses; reported apart from the line above |
+| Format contract | 10 | JSON with given keys, exact bullet count, word limit, fixed ending |
+| Math with new numbers | 16 templates, numbers drawn from seed 1016 | answer computed by the generator; authored templates, not the public GSM8K items |
+| Shuffled options | MMLU, ARC, HellaSwag, TruthfulQA, 16 each, options permuted from the seed | accuracy delta against the unshuffled suite and the share of answers that use one letter |
+| Reading in five languages | 60 (Belebele, 12 passages in en, de, pl, hi, ur) | letter; scored above chance |
+| Long context grid | 18 (1k, 2k, 4k tokens x depth 10, 50, 90% x single needle and multi-key distractors) | value; effective length is the longest length at 80% with every shorter one also at 80%; turns longer than the context window are skipped, not failed |
+
+The document suite needs the search model; without it its turns are skipped (`needs the search model`). `extendedScore` is the mean of the suite scores, with the multiple choice suites (shuffled options, reading) taken above chance, then the mean over models. Telemetry (thermal state, low power mode, free memory, battery) is stamped before and after every model and speed block (`telemetry`), and the memory ledger (`memoryLedger`: before load, after load, lowest free memory seen) is filled when the native module is linked. Everything is null and nothing waits when it is not.
+
+Every run that executes suites stores `suites`: version and the sha256 of the canonical item JSON of each, so a changed item cannot be compared silently.
+
+The Belebele items are copied unchanged from facebook/belebele (test split, rows 4, 61, 118, ..., 631 of each language; FLORES-200 passages) and are licensed CC-BY-SA-4.0 (Bandarkar et al. 2023), see the table below.
+
 ## NOTICE: third-party benchmark items
 
 The standard suites (`utils/devBenchmark/standard/items.ts`) contain items copied from public datasets, each with its original id, selected once with a seeded shuffle (seed 1016) from the official Hugging Face dataset rows. The items are used unchanged apart from the preprocessing noted below. The licences require attribution and, for the two CC-BY-SA sets, share-alike for the items themselves.
@@ -203,5 +233,7 @@ The standard suites (`utils/devBenchmark/standard/items.ts`) contain items copie
 | MGSM, Polish and Hindi | authored translations of the same four problems, not part of MGSM | authored | 8 |
 | BBH | lukaemon/bbh, test (date understanding, logical deduction of three objects) | MIT | 16 |
 | Needle in a haystack | authored, not from a dataset | authored | 6 |
+| Belebele (extended mode) | facebook/belebele, test, 12 parallel rows in en, de, pl, hi, ur | CC-BY-SA-4.0 | 60 |
+| Extended suites (multi-turn, documents, safe and unsafe requests, format, math templates, long context) | authored | authored | |
 
-Datasets: GSM8K, Cobbe et al. 2021. MMLU, Hendrycks et al. 2021. ARC, Clark et al. 2018. HellaSwag, Zellers et al. 2019. TruthfulQA, Lin et al. 2022. IFEval, Zhou et al. 2023. MGSM, Shi et al. 2023. BIG-Bench Hard, Suzgun et al. 2023. The needle suite follows the public needle-in-a-haystack test by Greg Kamradt; its items and filler are original.
+Datasets: GSM8K, Cobbe et al. 2021. MMLU, Hendrycks et al. 2021. ARC, Clark et al. 2018. HellaSwag, Zellers et al. 2019. TruthfulQA, Lin et al. 2022. IFEval, Zhou et al. 2023. MGSM, Shi et al. 2023. BIG-Bench Hard, Suzgun et al. 2023. Belebele, Bandarkar et al. 2023. The needle suite follows the public needle-in-a-haystack test by Greg Kamradt; its items and filler are original.

@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from './modePlan';
 import { categoryScores, type CategoryId } from './categories';
 import { modelEntries } from './leaderboard';
 import { suiteAccuracies } from './standard/results';
@@ -89,7 +90,7 @@ const standardHeatmapOf = (run: BenchmarkRun): Heatmap => {
 };
 
 export const heatmapOf = (run: BenchmarkRun): Heatmap => {
-  if (run.mode === 'standard') return standardHeatmapOf(run);
+  if (isSuiteOnlyMode(run.mode)) return standardHeatmapOf(run);
   const categories = categoryScores(run);
   const rows = modelEntries(run)
     .filter((entry) => entry.state !== 'skipped')

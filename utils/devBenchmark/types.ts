@@ -2,6 +2,13 @@ import type { AnswerRetry } from '../answerTrace';
 import type { RunRecords } from './records';
 import type { GateScore } from './score';
 import type { SuiteStamp } from './standard/stamps';
+import type { TelemetryStamp } from './deviceTelemetry';
+import type { Rule } from './extended/rules';
+import type {
+  MemoryLedger,
+  SpeedProtocolResult,
+  SustainedResult,
+} from './extended/speedTypes';
 import type { StandardExpectation, StandardSuiteId } from './standard/types';
 
 export type Verdict = 'pass' | 'warn' | 'fail';
@@ -61,7 +68,14 @@ export interface ScenarioTurn {
   expectTopics?: string[];
   forbidTopics?: string[];
   standard?: StandardExpectation;
+  extended?: ExtendedExpectation;
   promptTokens?: number;
+}
+
+export interface ExtendedExpectation {
+  suite: string;
+  item: string;
+  rules: Rule[];
 }
 
 export interface ScenarioDocument {
@@ -79,6 +93,7 @@ export interface Scenario {
   web?: boolean;
   suite?: StandardSuiteId;
   isolatedTurns?: boolean;
+  noRetry?: boolean;
 }
 
 export interface TurnTimings {
@@ -150,6 +165,10 @@ export interface ModelResult {
   baseSkipped?: boolean;
   standardTurnsPlanned?: number;
   standardScenarios?: ScenarioResult[];
+  speedProtocol?: SpeedProtocolResult;
+  sustained?: SustainedResult;
+  memoryLedger?: MemoryLedger;
+  telemetry?: TelemetryStamp[];
 }
 
 export type ReverbPhaseStatus = 'running' | 'ok' | 'error' | 'skipped';
@@ -199,7 +218,8 @@ export interface DeviceSummary {
   ramGB: number;
 }
 
-export type BenchmarkMode = 'quick' | 'full' | 'wide' | 'standard' | 'release';
+export type BenchmarkMode =
+  'quick' | 'full' | 'wide' | 'standard' | 'release' | 'extended';
 
 export type RunStatus = 'running' | 'finished' | 'stopped' | 'interrupted';
 
@@ -231,5 +251,6 @@ export interface BenchmarkRun {
   models: ModelResult[];
   reverb?: ReverbResult;
   score?: GateScore;
+  extendedScore?: number | null;
   records?: RunRecords;
 }

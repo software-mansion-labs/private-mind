@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from '../../utils/devBenchmark/modePlan';
 import React, { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -49,7 +50,9 @@ export const ModelDetailScreen = () => {
     >
       {run && <VersionCaption run={run} />}
       {entry.score !== null && (
-        <Card title={run?.mode === 'standard' ? 'Standard score' : 'Score'}>
+        <Card
+          title={run && isSuiteOnlyMode(run.mode) ? 'Standard score' : 'Score'}
+        >
           <Text style={styles.score}>{entry.score}</Text>
           <Text style={styles.text}>
             {formatTokPerS(entry.tokPerS)} tok/s · TTFT{' '}

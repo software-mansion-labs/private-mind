@@ -180,7 +180,9 @@ export interface LLMStore {
   appLeftForeground: () => void;
   appWentToBackground: () => void;
   appReturnedToForeground: () => void;
-  runBenchmark: () => Promise<BenchmarkResultPerformanceNumbers | undefined>;
+  runBenchmark: (
+    options?: BenchmarkOptions
+  ) => Promise<BenchmarkRunNumbers | undefined>;
   generateUtility: (
     messages: ExecutorchMessage[],
     options?: UtilityOptions
@@ -189,6 +191,16 @@ export interface LLMStore {
   sendEventMessage: (chatId: number, message: string) => Promise<void>;
   refreshActiveChatMessages: () => Promise<void>;
 }
+
+export interface BenchmarkOptions {
+  prompt?: string;
+  tokenTarget?: number;
+}
+
+export type BenchmarkRunNumbers = BenchmarkResultPerformanceNumbers & {
+  promptTokens?: number;
+  text?: string;
+};
 
 let llmInstance: LLMEngine | null = null;
 let instanceRunsOnMlx = false;
@@ -2390,7 +2402,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     }));
   },
 
-  runBenchmark: async () => {
+  runBenchmark: async (options = {}) => {
     if (
       get().isGenerating ||
       get().isProcessingPrompt ||
@@ -2419,7 +2431,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       }
 
       memoryTracker.start();
-      benchmarkTokenBudget = BENCHMARK_TOKEN_TARGET;
+      benchmarkTokenBudget = options.tokenTarget ?? BENCHMARK_TOKEN_TARGET;
       benchmarkedModel = get().model;
       if (benchmarkedModel) {
         applyGenerationConfig(instance, {
@@ -2434,13 +2446,13 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       return await withExclusiveRunner(async (isCancelled) => {
         if (llmInstance !== instance || isCancelled()) return;
         const startTime = performance.now();
-        await instance.generate([
+        const text = await instance.generate([
           {
             role: 'system',
             content:
               "/no_think Copy the text provided by user, don't think, just copy.",
           },
-          { role: 'user', content: BENCHMARK_PROMPT },
+          { role: 'user', content: options.prompt ?? BENCHMARK_PROMPT },
         ]);
         const endTime = performance.now();
         memoryTracker.stop();
@@ -2461,6 +2473,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           tokensPerSecond,
           tokensGenerated: instance.getGeneratedTokenCount(),
           peakMemory: runPeakMemory,
+          promptTokens: instance.getPromptTokensCount?.(),
+          text,
         };
       });
     } catch {

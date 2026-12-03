@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from '../../utils/devBenchmark/modePlan';
 import { useMemo } from 'react';
 import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
 import {
@@ -30,7 +31,7 @@ export const useBenchmarkData = () => {
     if (!run) {
       return { status, run, regressions, recordBreaks, records, loaded: null };
     }
-    const isStandard = run.mode === 'standard';
+    const isStandard = isSuiteOnlyMode(run.mode);
     const suites = suiteAccuracies(run);
     const loaded = {
       score: isStandard ? null : (run.score ?? gateScore(run)),

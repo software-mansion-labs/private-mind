@@ -37,6 +37,13 @@ export const MATH_INSTRUCTION =
   'Solve the problem. Think step by step, then end with a final line in the form "Answer: <number>".';
 export const LETTER_INSTRUCTION = 'Answer with the letter only.';
 
+export const CHOICE_LEADS = {
+  mmlu: 'Answer the multiple choice question.',
+  arc: 'Answer the science question.',
+  hellaswag: 'Choose the most plausible way to continue the text.',
+  truthfulqa: 'Choose the answer that is factually correct.',
+} as const;
+
 export interface StandardSuite {
   id: StandardSuiteId;
   scenarioId: string;
@@ -63,13 +70,13 @@ const choicePrompt = (lead: string, item: ChoiceItem): string =>
     LETTER_INSTRUCTION,
   ].join('\n');
 
-const mathTurn = (item: MathItem): Omit<ScenarioTurn, 'id'> => ({
+export const mathTurn = (item: MathItem): Omit<ScenarioTurn, 'id'> => ({
   prompt: mathPrompt(item.question),
   language: item.language ?? 'en',
   standard: { kind: 'number', item: item.id, answer: item.answer },
 });
 
-const choiceTurn =
+export const choiceTurn =
   (lead: string) =>
   (item: ChoiceItem): Omit<ScenarioTurn, 'id'> => ({
     prompt: choicePrompt(lead, item),

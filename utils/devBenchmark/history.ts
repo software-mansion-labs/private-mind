@@ -1,3 +1,4 @@
+import { isSuiteOnlyMode } from './modePlan';
 import { categoryScores, type CategoryId } from './categories';
 import { runDeviceKey } from './deviceKey';
 import { modelEntries } from './leaderboard';
@@ -82,7 +83,7 @@ const scoreDeltaOf = (
   run: BenchmarkRun,
   previous: BenchmarkRun
 ): number | null => {
-  if (run.mode === 'standard') {
+  if (isSuiteOnlyMode(run.mode)) {
     const now = standardScore(run);
     const before = standardScore(previous);
     return now === null || before === null ? null : now - before;

@@ -23,6 +23,11 @@ import {
   retryTimeoutMs,
 } from '../../utils/devBenchmark/scenarios';
 import { modelMeasures } from '../../utils/devBenchmark/modelMeasures';
+import {
+  extendedScenarioById,
+  extendedSuiteOfScenario,
+  EXTENDED_SCENARIOS,
+} from '../../utils/devBenchmark/extended/suites';
 import { runsBaseSet } from '../../utils/devBenchmark/modePlan';
 import { runMeasures } from '../../utils/devBenchmark/records';
 import {
@@ -74,7 +79,11 @@ const scenarioCatalog = () => ({
   checkVersions: CHECK_VERSIONS,
   referenceModels: REFERENCE_MODEL_IDS,
   scenarios: Object.fromEntries(
-    [...DEV_BENCHMARK_SCENARIOS, ...STANDARD_SCENARIOS].map((scenario) => [
+    [
+      ...DEV_BENCHMARK_SCENARIOS,
+      ...STANDARD_SCENARIOS,
+      ...EXTENDED_SCENARIOS,
+    ].map((scenario) => [
       scenario.id,
       {
         version: scenario.version,
@@ -166,15 +175,21 @@ const standardSuitesMeta = () =>
 const judgeStandard = (model: any) => {
   const standardTurns: unknown[] = [];
   for (const result of model.standardScenarios ?? []) {
-    const scenario = standardScenarioById(result.scenarioId);
+    const scenario =
+      standardScenarioById(result.scenarioId) ??
+      extendedScenarioById(result.scenarioId);
     if (!scenario) continue;
     for (const saved of result.turns) {
       const turn = scenario.turns[saved.index];
-      if (!turn?.standard) continue;
+      const expectation = turn?.standard ?? turn?.extended;
+      if (!turn || !expectation) continue;
       const identity = {
-        suite: scenario.suite,
+        suite:
+          scenario.suite ??
+          turn.extended?.suite ??
+          extendedSuiteOfScenario(scenario.id)?.id,
         scenario: scenario.id,
-        item: turn.standard.item,
+        item: expectation.item,
         index: saved.index,
         turnId: turn.id,
       };

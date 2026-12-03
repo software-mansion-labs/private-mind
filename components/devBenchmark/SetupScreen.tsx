@@ -36,6 +36,7 @@ const BENCHMARK_MODES: BenchmarkMode[] = [
   'full',
   'standard',
   'wide',
+  'extended',
 ];
 const MODE_MIN_HEIGHT = 64;
 const SELECTED_BORDER = 2;

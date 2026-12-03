@@ -13,7 +13,8 @@ const isMode = (value: unknown): value is BenchmarkMode =>
   value === 'full' ||
   value === 'wide' ||
   value === 'standard' ||
-  value === 'release';
+  value === 'release' ||
+  value === 'extended';
 
 const asSeed = (value: unknown): number | undefined => {
   if (typeof value !== 'string' || !/^\d{1,9}$/.test(value)) return undefined;
@@ -42,7 +43,8 @@ export const benchmarkLaunch = (params: {
     (params.mode === 'full' ||
       params.mode === 'wide' ||
       params.mode === 'standard' ||
-      params.mode === 'release'),
+      params.mode === 'release' ||
+      params.mode === 'extended'),
   first: asModelPrefix(params.first),
   webSource: params.web === 'live' ? 'live' : 'fixture',
 });
