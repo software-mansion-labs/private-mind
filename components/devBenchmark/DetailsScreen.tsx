@@ -134,6 +134,16 @@ export const DetailsScreen = () => {
           {renderRow(['Stability', `${loaded.score.stability}`])}
         </Card>
       )}
+      {loaded && loaded.categories.length > 0 && (
+        <Card testID="dev-benchmark-turn-counts" title="Turns passed">
+          {loaded.categories.map((category) =>
+            renderRow([
+              category.title,
+              `${category.passed}/${category.judged} turns`,
+            ])
+          )}
+        </Card>
+      )}
       {run?.reverb && <ReverbResults reverb={run.reverb} />}
       <Card title="Modes">
         <Text style={styles.text}>
@@ -141,6 +151,9 @@ export const DetailsScreen = () => {
         </Text>
         <Text style={styles.text}>
           <Text style={styles.strong}>Full</Text> {MODE_DESCRIPTIONS.full}
+        </Text>
+        <Text style={styles.text}>
+          <Text style={styles.strong}>Wide</Text> {MODE_DESCRIPTIONS.wide}
         </Text>
       </Card>
       <Card title="Records">

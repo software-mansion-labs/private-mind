@@ -4,6 +4,11 @@ import { useLocalSearchParams } from 'expo-router';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
+import type { VariantScore } from '../../utils/devBenchmark/categories';
+import {
+  formatPeakMemory,
+  formatTtft,
+} from '../../utils/devBenchmark/progress';
 import { percentOfRecord } from '../../utils/devBenchmark/records';
 import type { FailedTurn } from '../../utils/devBenchmark/report';
 import { BarRow } from './BarRow';
@@ -15,6 +20,19 @@ import { TurnDetailModal } from './TurnDetailModal';
 import { shortDate, versionLabel } from '../../utils/devBenchmark/versionLabel';
 import { VersionCaption } from './VersionCaption';
 import { useBenchmarkData } from './useBenchmarkData';
+
+const variantCost = (variant: VariantScore): string =>
+  [
+    `TTFT ${formatTtft(variant.ttftMs)}`,
+    variant.peakMemoryBytes === null
+      ? 'peak memory not measured'
+      : `peak ${formatPeakMemory(variant.peakMemoryBytes)}`,
+  ].join(' · ');
+
+const fragileLine = (count: number): string =>
+  count === 0
+    ? 'No fragile turns: none passes at only one temperature.'
+    : `${count} fragile ${count === 1 ? 'turn passes' : 'turns pass'} at only one temperature.`;
 
 export const CategoryDetailScreen = () => {
   const { styles } = useThemedStyles(createStyles);
@@ -46,6 +64,18 @@ export const CategoryDetailScreen = () => {
     ? `record set in ${versionLabel(source.appVersion, source.build)} · ${shortDate(source.at)}`
     : null;
 
+  const renderVariant = (variant: VariantScore) => (
+    <BarRow
+      key={variant.id}
+      testID={`dev-benchmark-variant-${variant.id}`}
+      label={variant.label}
+      percent={variant.percent}
+      valueText={`${Math.round(variant.percent)}%`}
+      secondary={variantCost(variant)}
+      accessibilityLabel={`${variant.label}, ${Math.round(variant.percent)} percent. ${variantCost(variant)}`}
+    />
+  );
+
   return (
     <BenchmarkFrame
       title={category.title}
@@ -61,6 +91,21 @@ export const CategoryDetailScreen = () => {
         </Text>
         {recordSource && <Text style={styles.text}>{recordSource}</Text>}
       </Card>
+      {category.variants && category.variants.length > 0 && (
+        <Card
+          testID="dev-benchmark-category-variants"
+          title={
+            category.id === 'robustness' ? 'Temperatures' : 'Context sizes'
+          }
+        >
+          {category.variants.map(renderVariant)}
+          {category.fragileTurns !== undefined && (
+            <Text testID="dev-benchmark-fragile" style={styles.text}>
+              {fragileLine(category.fragileTurns)}
+            </Text>
+          )}
+        </Card>
+      )}
       {models.length > 0 && (
         <Card title="Models">
           {models.map((model) => (

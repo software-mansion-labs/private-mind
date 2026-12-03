@@ -7,7 +7,7 @@ export const MODE_LABELS: Record<BenchmarkMode, string> = {
 };
 
 export const MODE_DESCRIPTIONS: Record<BenchmarkMode, string> = {
-  quick: 'Tests one downloaded model on every scenario. Never updates records.',
-  full: 'Tests every built-in model this device can run and Reverb; missing models download one by one. Only finished full runs update records.',
-  wide: 'Everything Full does, then repeats web search, documents and chat with other context sizes and temperatures to find what breaks. Takes several times longer.',
+  quick: 'One downloaded model on every scenario. Never updates records.',
+  full: 'Every built-in model and read aloud. Finished runs update records.',
+  wide: 'Full, plus other context sizes and temperatures to find what breaks.',
 };

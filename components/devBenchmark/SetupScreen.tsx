@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -8,7 +8,16 @@ import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import type { Model } from '../../database/modelRepository';
+import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
+import { useModelStore } from '../../store/modelStore';
+import {
+  estimateRunMs,
+  formatEstimate,
+  medianTurnMs,
+} from '../../utils/devBenchmark/estimate';
+import { benchmarkableModels } from '../../utils/devBenchmark/inventory';
 import { isModelTested, runStatusOf } from '../../utils/devBenchmark/report';
+import { getDeviceMemoryGB } from '../../utils/modelCompatibility';
 import type { BenchmarkMode } from '../../utils/devBenchmark/types';
 import { ModelSelector } from '../benchmark/ModelSelector';
 import PrimaryButton from '../PrimaryButton';
@@ -19,7 +28,8 @@ import { MODE_DESCRIPTIONS, MODE_LABELS } from './modeCopy';
 import { useBenchmarkControls } from './useBenchmarkControls';
 
 const BENCHMARK_MODES: BenchmarkMode[] = ['quick', 'full', 'wide'];
-const MODE_HEIGHT = 40;
+const MODE_MIN_HEIGHT = 64;
+const SELECTED_BORDER = 2;
 
 export const SetupScreen = () => {
   const { styles } = useThemedStyles(createStyles);
@@ -28,6 +38,26 @@ export const SetupScreen = () => {
   const [mode, setMode] = useState<BenchmarkMode>('full');
   const [quickModel, setQuickModel] = useState<Model | undefined>();
   const { isBusy, resumable } = controls;
+  const history = useDevBenchmarkStore((state) => state.history);
+  const models = useModelStore((state) => state.models);
+  const deviceId = useDevBenchmarkStore((state) => state.run?.device.id);
+  const turnMs = useMemo(
+    () => (deviceId ? medianTurnMs(history, deviceId) : null),
+    [history, deviceId]
+  );
+  const modelCount = useMemo(
+    () => benchmarkableModels(models).length,
+    [models]
+  );
+  const durationOf = (option: BenchmarkMode): string =>
+    formatEstimate(
+      estimateRunMs({
+        mode: option,
+        modelCount,
+        ramGB: getDeviceMemoryGB(),
+        turnMs,
+      })
+    );
   const canStart = !isBusy && (mode !== 'quick' || !!quickModel);
 
   const handleStart = () => {
@@ -43,13 +73,14 @@ export const SetupScreen = () => {
   const renderModeOption = (option: BenchmarkMode) => {
     const handleSelect = () => setMode(option);
     const selected = mode === option;
+    const duration = durationOf(option);
     return (
       <Pressable
         key={option}
         testID={`dev-benchmark-mode-${option}`}
-        accessibilityRole="button"
+        accessibilityRole="radio"
         accessibilityState={{ selected, disabled: isBusy }}
-        accessibilityLabel={`${MODE_LABELS[option]} mode. ${MODE_DESCRIPTIONS[option]}`}
+        accessibilityLabel={`${MODE_LABELS[option]}. ${MODE_DESCRIPTIONS[option]} ${duration} on this device.`}
         disabled={isBusy}
         onPress={handleSelect}
         style={({ pressed }) => [
@@ -58,11 +89,26 @@ export const SetupScreen = () => {
           pressed && pressedOpacity,
         ]}
       >
+        <View style={styles.modeTop}>
+          <Text
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            style={styles.modeText}
+          >
+            {MODE_LABELS[option]}
+          </Text>
+          <Text
+            testID={`dev-benchmark-mode-${option}-duration`}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            style={styles.duration}
+          >
+            {duration}
+          </Text>
+        </View>
         <Text
           maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-          style={[styles.modeText, selected && styles.modeTextSelected]}
+          style={styles.caption}
         >
-          {MODE_LABELS[option]}
+          {MODE_DESCRIPTIONS[option]}
         </Text>
       </Pressable>
     );
@@ -71,10 +117,9 @@ export const SetupScreen = () => {
   return (
     <BenchmarkFrame title="New run" back testID="dev-benchmark-setup">
       <Card>
-        <View style={styles.modes}>
+        <View accessibilityRole="radiogroup" style={styles.modes}>
           {BENCHMARK_MODES.map(renderModeOption)}
         </View>
-        <Text style={styles.caption}>{MODE_DESCRIPTIONS[mode]}</Text>
         {mode === 'quick' && (
           <ModelSelector model={quickModel} onSelect={setQuickModel} />
         )}
@@ -90,13 +135,13 @@ export const SetupScreen = () => {
       {resumable && (
         <Card>
           <Text style={styles.caption}>
-            A full run from {resumable.run.startedAt} did not finish (
+            A run from {resumable.run.startedAt} did not finish (
             {runStatusOf(resumable.run)});{' '}
             {resumable.run.models.filter(isModelTested).length} models are done.
           </Text>
           <SecondaryButton
             testID="dev-benchmark-resume"
-            text="Resume full run"
+            text="Resume run"
             onPress={handleResume}
           />
         </Card>
@@ -108,27 +153,34 @@ export const SetupScreen = () => {
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     modes: {
-      flexDirection: 'row',
-      gap: space.two,
+      gap: space.three,
     },
     modeOption: {
-      flex: 1,
-      height: MODE_HEIGHT,
-      borderRadius: radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
+      minHeight: MODE_MIN_HEIGHT,
+      gap: space.one,
+      padding: space.three,
+      borderRadius: radius.twelve,
+      borderWidth: SELECTED_BORDER,
+      borderColor: 'transparent',
       backgroundColor: theme.bg.softSecondary,
     },
     modeOptionSelected: {
-      backgroundColor: theme.bg.main,
+      borderColor: theme.bg.main,
+    },
+    modeTop: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
     },
     modeText: {
-      fontFamily: fontFamily.medium,
+      fontFamily: fontFamily.bold,
       fontSize: fontSizes.md,
       color: theme.text.primary,
     },
-    modeTextSelected: {
-      color: theme.text.onBrand,
+    duration: {
+      fontFamily: fontFamily.medium,
+      fontSize: fontSizes.sm,
+      color: theme.text.defaultSecondary,
     },
     caption: {
       fontFamily: fontFamily.regular,

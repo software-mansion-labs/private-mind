@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import DeviceInfo from 'react-native-device-info';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
+import { pressedOpacity } from '../../styles/pressable';
+import { space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
 import type { CategoryScore } from '../../utils/devBenchmark/categories';
 import { formatDelta } from '../../utils/devBenchmark/delta';
@@ -26,35 +29,17 @@ import { shortDate, versionLabel } from '../../utils/devBenchmark/versionLabel';
 import type { DeviceRecord } from '../../utils/devBenchmark/records';
 import type { BenchmarkRun } from '../../utils/devBenchmark/types';
 import PrimaryButton from '../PrimaryButton';
-import { BarRow } from './BarRow';
+import { ActionBar } from './ActionBar';
 import { BenchmarkFrame } from './BenchmarkFrame';
-import { Card } from './Card';
-import { NavRow } from './NavRow';
+import { CategoryTile } from './CategoryTile';
+import { MODE_LABELS } from './modeCopy';
 import { ProblemsCard } from './ProblemsCard';
 import { RunProgress } from './RunProgress';
 import { RunStateCard } from './RunStateCard';
 import { ScoreHero } from './ScoreHero';
+import { TopModels } from './TopModels';
 import { useBenchmarkControls } from './useBenchmarkControls';
 import { useBenchmarkData } from './useBenchmarkData';
-
-const sameVersion = (a: BenchmarkRun, b: BenchmarkRun): boolean =>
-  a.appVersion === b.appVersion && a.build === b.build;
-
-const previousLabelOf = (run: BenchmarkRun, previous: BenchmarkRun): string =>
-  sameVersion(run, previous)
-    ? shortDate(previous.startedAt)
-    : versionLabel(previous.appVersion, previous.build);
-
-const versionLineOf = (
-  run: BenchmarkRun,
-  previous: BenchmarkRun | null
-): string => {
-  const current = `this run: ${versionLabel(run.appVersion, run.build)}`;
-  if (!previous) return current;
-  return sameVersion(run, previous)
-    ? `${current} · previous run: ${shortDate(previous.startedAt)}`
-    : `${current} · previous: ${versionLabel(previous.appVersion, previous.build)}`;
-};
 
 const recordSourceLineOf = (
   reference: DeviceRecord | null | undefined
@@ -64,14 +49,15 @@ const recordSourceLineOf = (
   return `record set in ${versionLabel(reference.appVersion, reference.build)}${date ? ` · ${date}` : ''}`;
 };
 
-const categorySecondary = (
-  category: CategoryScore,
-  record: number | null
-): string | undefined => {
-  if (category.models.length === 0) return undefined;
-  const turns = `${category.passed}/${category.judged} turns`;
-  return record === null ? turns : `${turns} · ${record}% of record`;
-};
+const versionLineOf = (run: BenchmarkRun, simulator: boolean): string =>
+  `this run ${versionLabel(run.appVersion, run.build)} · ${MODE_LABELS[run.mode]}${simulator ? ' · simulator' : ''}`;
+
+const TILE_COLUMNS = 2;
+
+const inRows = <T,>(items: T[]): T[][] =>
+  Array.from({ length: Math.ceil(items.length / TILE_COLUMNS) }, (_, row) =>
+    items.slice(row * TILE_COLUMNS, (row + 1) * TILE_COLUMNS)
+  );
 
 export const OverviewScreen = () => {
   const { styles } = useThemedStyles(createStyles);
@@ -111,7 +97,6 @@ export const OverviewScreen = () => {
 
   const open = (path: string) => () => router.push(path as Href);
   const handleOpenSetup = open('/dev-benchmark/setup');
-  const handleOpenModels = open('/dev-benchmark/models');
   const handleOpenProblems = open('/dev-benchmark/problems');
   const handleOpenDetails = open('/dev-benchmark/details');
 
@@ -147,58 +132,35 @@ export const OverviewScreen = () => {
   };
   const simulator = run.simulator === true || DeviceInfo.isEmulatorSync();
   const breaks = run.records?.broken ?? null;
-  const previousRun = comparison?.previous ?? null;
-  const previousLabel = previousRun ? previousLabelOf(run, previousRun) : null;
   const renderCategory = (category: CategoryScore) => {
     const handlePress = open(`/dev-benchmark/category?id=${category.id}`);
     const percent = Math.round(category.percent);
     const delta = comparison?.categoryDeltas[category.id];
-    const record = percentOfRecord(percent, reference?.categories[category.id]);
-    const secondary = categorySecondary(category, record);
     return (
-      <BarRow
+      <CategoryTile
         key={category.id}
         testID={`dev-benchmark-category-${category.id}`}
-        label={category.title}
+        title={category.title}
         percent={percent}
-        valueText={`${percent}%`}
-        secondary={secondary}
         delta={formatDelta(delta)}
         deltaPositive={delta === undefined ? undefined : delta >= 0}
         accessibilityLabel={`${category.title}, ${percent} percent${delta ? `, ${formatDelta(delta)} against the previous run` : ''}`}
-        accessibilityHint="Opens the category"
         onPress={handlePress}
       />
     );
   };
+  const renderTileRow = (row: CategoryScore[]) => (
+    <View key={row[0]!.id} style={styles.tileRow}>
+      {row.map(renderCategory)}
+      {row.length < TILE_COLUMNS && <View style={styles.tileSpacer} />}
+    </View>
+  );
+  const showResume = !isBusy && canResume(phase) && !!resumable;
+  const paused = !isBusy && (phase === 'paused' || phase === 'interrupted');
 
-  return (
-    <BenchmarkFrame title="Dev benchmark" testID="dev-benchmark-overview">
-      <ScoreHero
-        total={score.total}
-        statusLabel={PHASE_LABELS[phase]}
-        recordPercent={percentOfRecord(score.total, reference?.score)}
-        recordValue={reference?.score ?? null}
-        delta={comparison?.scoreDelta ?? null}
-        previousLabel={previousLabel}
-        comparisonPending={loaded.comparisonPending}
-        newRecord={!!breaks?.score}
-        firstReference={breaks?.firstReference ?? false}
-        deviceLine={run.device.name}
-        versionLine={versionLineOf(run, comparison?.previous ?? null)}
-        recordSourceLine={recordSourceLineOf(reference)}
-        simulator={simulator}
-      />
-      {!isBusy && (phase === 'paused' || phase === 'interrupted') && (
-        <RunStateCard
-          phase={phase}
-          detail={pausedAtText(run, queue)}
-          canResume={canResume(phase) && !!resumable}
-          onResume={controls.resumeRun}
-          onDiscard={handleDiscard}
-        />
-      )}
-      {isBusy && (
+  const renderAction = () => {
+    if (isBusy) {
+      return (
         <RunProgress
           run={run}
           queue={queue}
@@ -206,34 +168,75 @@ export const OverviewScreen = () => {
           stopping={stopping}
           onStop={stopDevBenchmark}
         />
-      )}
-      {categories.length > 0 && (
-        <Card testID="dev-benchmark-categories" title="Categories">
-          {categories.map(renderCategory)}
-        </Card>
-      )}
-      <ProblemsCard items={problems} onSeeAll={handleOpenProblems} />
-      {entries.length > 0 && (
-        <NavRow
-          testID="dev-benchmark-open-models"
-          label="Models"
-          detail={`${entries.length}`}
-          onPress={handleOpenModels}
+      );
+    }
+    if (paused) {
+      return (
+        <RunStateCard
+          phase={phase}
+          detail={pausedAtText(run, queue)}
+          canResume={showResume}
+          onResume={controls.resumeRun}
+          onDiscard={handleDiscard}
         />
-      )}
-      <NavRow
-        testID="dev-benchmark-open-details"
-        label="Run details"
-        onPress={handleOpenDetails}
+      );
+    }
+    return (
+      <PrimaryButton
+        testID="dev-benchmark-open-setup"
+        text="New run"
+        accessibilityRole="button"
+        accessibilityHint="Chooses the mode and starts a benchmark run"
+        onPress={handleOpenSetup}
       />
-      {!isBusy && (
-        <NavRow
-          testID="dev-benchmark-open-setup"
-          label="Start a new run"
-          detail={resumable ? 'resume available' : undefined}
-          onPress={handleOpenSetup}
-        />
+    );
+  };
+
+  return (
+    <BenchmarkFrame
+      title="Dev benchmark"
+      testID="dev-benchmark-overview"
+      headerAction={
+        <Pressable
+          testID="dev-benchmark-open-details"
+          accessibilityRole="button"
+          accessibilityLabel="Run details"
+          hitSlop={space.two}
+          onPress={handleOpenDetails}
+          style={({ pressed }) => pressed && pressedOpacity}
+        >
+          <Text
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            style={styles.details}
+          >
+            Details
+          </Text>
+        </Pressable>
+      }
+      footer={
+        <ActionBar testID="dev-benchmark-action-bar">
+          {renderAction()}
+        </ActionBar>
+      }
+    >
+      <ScoreHero
+        total={score.total}
+        statusLabel={PHASE_LABELS[phase]}
+        recordPercent={percentOfRecord(score.total, reference?.score)}
+        delta={comparison?.scoreDelta ?? null}
+        comparisonPending={loaded.comparisonPending}
+        newRecord={!!breaks?.score}
+        firstReference={breaks?.firstReference ?? false}
+        versionLine={versionLineOf(run, simulator)}
+        recordSourceLine={recordSourceLineOf(reference)}
+      />
+      {categories.length > 0 && (
+        <View testID="dev-benchmark-categories" style={styles.tiles}>
+          {inRows(categories).map(renderTileRow)}
+        </View>
       )}
+      <TopModels entries={entries} />
+      <ProblemsCard items={problems} onSeeAll={handleOpenProblems} />
     </BenchmarkFrame>
   );
 };
@@ -244,5 +247,20 @@ const createStyles = (theme: Theme) =>
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.md,
       color: theme.text.defaultSecondary,
+    },
+    details: {
+      fontFamily: fontFamily.medium,
+      fontSize: fontSizes.sm,
+      color: theme.text.accent,
+    },
+    tiles: {
+      gap: space.three,
+    },
+    tileRow: {
+      flexDirection: 'row',
+      gap: space.three,
+    },
+    tileSpacer: {
+      flex: 1,
     },
   });

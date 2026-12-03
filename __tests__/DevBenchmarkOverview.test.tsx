@@ -8,7 +8,11 @@ import {
   applyRunToRecords,
   emptyRecordBook,
 } from '../utils/devBenchmark/records';
-import { modelOf, runOf } from './helpers/benchmarkRuns';
+import {
+  CONTEXT_SCENARIO_IDS,
+  TEMPERATURE_SCENARIO_IDS,
+} from '../utils/devBenchmark/variants';
+import { modelOf, runOf, wideModelOf } from './helpers/benchmarkRuns';
 
 const mockPush = jest.fn();
 
@@ -126,7 +130,7 @@ describe('dev benchmark overview', () => {
     expect(screen.getByText('Reference set')).toBeTruthy();
   });
 
-  it('shows the change against the previous run', () => {
+  it('shows the change against the previous run beside the score and on the tiles', () => {
     const previous = runOf(
       { startedAt: '2026-11-01T10:00:00.000Z', appVersion: '1.4.2' },
       [
@@ -137,9 +141,15 @@ describe('dev benchmark overview', () => {
     show(cleanRun(), { history: [previous] });
     render(<OverviewScreen />);
 
-    expect(screen.getByText(/vs 1\.4\.2 \(5\)/)).toBeTruthy();
+    expect(screen.getByTestId('dev-benchmark-score')).toHaveProp(
+      'accessibilityLabel',
+      expect.stringMatching(/\+\d+ against the previous run/)
+    );
+    expect(screen.getByTestId('dev-benchmark-category-web')).toHaveTextContent(
+      /\+\d+/
+    );
     expect(screen.getByTestId('dev-benchmark-versions')).toHaveTextContent(
-      'this run: 1.4.3 (5) · previous: 1.4.2 (5)'
+      'this run 1.4.3 (5) · Full'
     );
   });
 
@@ -277,14 +287,103 @@ describe('dev benchmark overview', () => {
     expect(screen.queryByText(/ vs /)).toBeNull();
   });
 
-  it('names the date of the previous run when it has the same version', () => {
-    const previous = runOf({ startedAt: '2026-11-01T10:00:00.000Z' });
-    show(cleanRun(), { history: [previous] });
+  it('names the mode of the run and marks a simulator run', () => {
+    show(runOf({ mode: 'wide', simulator: true }, [modelOf('Model A')]));
     render(<OverviewScreen />);
 
     expect(screen.getByTestId('dev-benchmark-versions')).toHaveTextContent(
-      /^this run: 1\.4\.3 \(5\) · previous run: 1 Nov$/
+      'this run 1.4.3 (5) · Wide · simulator'
     );
-    expect(screen.getByText(/vs 1 Nov/)).toBeTruthy();
+  });
+
+  it('shows only the header, the category tiles, the top three models and the action bar', () => {
+    show(
+      runOf({}, [
+        modelOf('Alpha', [], 30),
+        modelOf('Bravo', ['base-chat'], 25),
+        modelOf('Charlie', [], 20),
+        modelOf('Delta', ['document-qa'], 15),
+        modelOf('Echo', [], 10),
+      ])
+    );
+    render(<OverviewScreen />);
+
+    expect(screen.getByTestId('dev-benchmark-score-total')).toBeTruthy();
+    expect(screen.getByTestId('dev-benchmark-categories')).toBeTruthy();
+    expect(screen.getAllByTestId(/^dev-benchmark-top-model-/)).toHaveLength(3);
+    expect(screen.getByTestId('dev-benchmark-top-models')).toHaveTextContent(
+      /^Top models/
+    );
+    expect(screen.getByTestId('dev-benchmark-action-bar')).toBeTruthy();
+    expect(screen.getByTestId('dev-benchmark-open-setup')).toBeTruthy();
+    expect(screen.queryByText(/turns/)).toBeNull();
+    expect(screen.queryByTestId('dev-benchmark-run-state')).toBeNull();
+  });
+
+  it('opens all models from the top models card', () => {
+    show(cleanRun());
+    render(<OverviewScreen />);
+
+    fireEvent.press(screen.getByTestId('dev-benchmark-open-models'));
+
+    expect(mockPush).toHaveBeenCalledWith('/dev-benchmark/models');
+  });
+
+  it('lays the category tiles out two to a row', () => {
+    show(cleanRun());
+    render(<OverviewScreen />);
+
+    const tiles = screen.getByTestId('dev-benchmark-categories');
+    expect(tiles.children).toHaveLength(
+      Math.ceil(screen.getAllByTestId(/^dev-benchmark-category-/).length / 2)
+    );
+  });
+
+  it('puts the progress and Pause in the action bar while running and no new run', () => {
+    show(
+      { ...cleanRun(), status: 'running', finishedAt: undefined },
+      { status: 'running', queue: [{ modelId: 1 }] }
+    );
+    render(<OverviewScreen />);
+
+    const bar = screen.getByTestId('dev-benchmark-action-bar');
+    expect(bar).toContainElement(screen.getByTestId('dev-benchmark-stop'));
+    expect(bar).toContainElement(screen.getByTestId('dev-benchmark-timing'));
+    expect(screen.queryByTestId('dev-benchmark-open-setup')).toBeNull();
+  });
+
+  it('puts Resume and Discard in the action bar when paused', () => {
+    const paused = {
+      ...brokenRun(),
+      status: 'stopped' as const,
+      finishedAt: undefined,
+    };
+    show(paused, { resumable: { path: '/r.json', run: paused } });
+    render(<OverviewScreen />);
+
+    const bar = screen.getByTestId('dev-benchmark-action-bar');
+    expect(bar).toContainElement(screen.getByTestId('dev-benchmark-resume'));
+    expect(bar).toContainElement(screen.getByTestId('dev-benchmark-discard'));
+    expect(screen.queryByTestId('dev-benchmark-open-setup')).toBeNull();
+  });
+
+  it('shows the Context window and Robustness tiles of a wide run', () => {
+    show(
+      runOf({ mode: 'wide' }, [
+        wideModelOf('Model A', [
+          { id: 'ctx:low', scenarios: CONTEXT_SCENARIO_IDS },
+          { id: 'temp:low', scenarios: TEMPERATURE_SCENARIO_IDS },
+        ]),
+      ])
+    );
+    render(<OverviewScreen />);
+
+    expect(
+      screen.getByTestId('dev-benchmark-category-contextWindow')
+    ).toHaveTextContent(/^Context window/);
+    fireEvent.press(screen.getByTestId('dev-benchmark-category-robustness'));
+    expect(mockPush).toHaveBeenCalledWith(
+      '/dev-benchmark/category?id=robustness'
+    );
   });
 });

@@ -8,7 +8,6 @@ import { radius, space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { formatDuration, runProgress } from '../../utils/devBenchmark/progress';
 import type { BenchmarkRun } from '../../utils/devBenchmark/types';
-import { Card } from './Card';
 import { ScoreBar } from './ScoreBar';
 
 interface Props {
@@ -66,7 +65,7 @@ export const RunProgress = ({
   const summary = `${progress.turnsDone} of ${progress.turnsTotal} tests · ${timeLeftText(progress.etaMs)}`;
 
   return (
-    <Card testID="dev-benchmark-progress">
+    <View testID="dev-benchmark-progress" style={styles.container}>
       <View
         accessible
         accessibilityRole="progressbar"
@@ -119,12 +118,15 @@ export const RunProgress = ({
           {stopping ? `${verb === 'Pause' ? 'Pausing' : 'Stopping'}…` : verb}
         </Text>
       </Pressable>
-    </Card>
+    </View>
   );
 };
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    container: {
+      gap: space.three,
+    },
     progress: {
       gap: space.two,
     },

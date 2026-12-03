@@ -1,13 +1,13 @@
 import React from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
+import { space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { PHASE_LABELS, type RunPhase } from '../../utils/devBenchmark/runPhase';
 import PrimaryButton from '../PrimaryButton';
 import SecondaryButton from '../SecondaryButton';
-import { Card } from './Card';
 
 interface Props {
   phase: RunPhase;
@@ -37,7 +37,7 @@ export const RunStateCard = ({
     );
 
   return (
-    <Card testID="dev-benchmark-run-state">
+    <View testID="dev-benchmark-run-state" style={styles.container}>
       <Text
         accessibilityRole="header"
         maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
@@ -45,28 +45,47 @@ export const RunStateCard = ({
       >
         {PHASE_LABELS[phase]} {detail}
       </Text>
-      {canResume && (
-        <PrimaryButton
-          testID="dev-benchmark-resume"
-          text="Resume"
+      <View style={styles.actions}>
+        {canResume && (
+          <PrimaryButton
+            testID="dev-benchmark-resume"
+            text="Resume"
+            accessibilityRole="button"
+            accessibilityHint="Continues the run from the first model that is not done"
+            style={styles.resume}
+            onPress={onResume}
+          />
+        )}
+        <SecondaryButton
+          testID="dev-benchmark-discard"
+          text="Discard"
           accessibilityRole="button"
-          accessibilityHint="Continues the run from the first model that is not done"
-          onPress={onResume}
+          accessibilityHint="Deletes the saved report of this run"
+          style={styles.discard}
+          onPress={handleDiscard}
         />
-      )}
-      <SecondaryButton
-        testID="dev-benchmark-discard"
-        text="Discard"
-        accessibilityRole="button"
-        accessibilityHint="Deletes the saved report of this run"
-        onPress={handleDiscard}
-      />
-    </Card>
+      </View>
+    </View>
   );
 };
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    container: {
+      gap: space.three,
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: space.three,
+    },
+    resume: {
+      flex: 2,
+      width: 'auto',
+    },
+    discard: {
+      flex: 1,
+      width: 'auto',
+    },
     title: {
       fontFamily: fontFamily.bold,
       fontSize: fontSizes.md,

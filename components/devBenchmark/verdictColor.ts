@@ -1,8 +1,6 @@
 import type { Theme } from '../../styles/colors';
+import { scaleBand, type ScaleBand } from '../../utils/devBenchmark/scale';
 import type { Verdict } from '../../utils/devBenchmark/types';
-
-const PASSING_SCORE = 80;
-const WARNING_SCORE = 60;
 
 export const verdictColor = (theme: Theme, verdict: Verdict): string => {
   switch (verdict) {
@@ -21,11 +19,14 @@ export const VERDICT_LABELS: Record<Verdict, string> = {
   fail: 'Red',
 };
 
-export const scoreVerdict = (total: number): Verdict => {
-  if (total >= PASSING_SCORE) return 'pass';
-  if (total >= WARNING_SCORE) return 'warn';
-  return 'fail';
+const BAND_VERDICTS: Record<ScaleBand, Verdict> = {
+  good: 'pass',
+  ok: 'warn',
+  poor: 'fail',
 };
 
-export const scoreColor = (theme: Theme, total: number): string =>
-  verdictColor(theme, scoreVerdict(total));
+export const scoreVerdict = (percent: number): Verdict =>
+  BAND_VERDICTS[scaleBand(percent)];
+
+export const scoreColor = (theme: Theme, percent: number): string =>
+  verdictColor(theme, scoreVerdict(percent));

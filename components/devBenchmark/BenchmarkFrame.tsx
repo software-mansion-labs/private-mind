@@ -14,6 +14,8 @@ interface Props {
   title: string;
   back?: boolean;
   testID?: string;
+  headerAction?: React.ReactNode;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -25,9 +27,11 @@ export const BenchmarkFrame = ({
   title,
   back = false,
   testID,
+  headerAction,
+  footer,
   children,
 }: Props) => {
-  const { styles, theme } = useThemedStyles(createStyles);
+  const { styles, theme } = useThemedStyles(createStyles, !!footer);
   const router = useRouter();
 
   const handleBack = () => router.back();
@@ -60,13 +64,15 @@ export const BenchmarkFrame = ({
         >
           {title}
         </Text>
+        {headerAction}
       </View>
       <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      {footer}
     </View>
   );
 };
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, hasFooter: boolean) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -95,6 +101,6 @@ const createStyles = (theme: Theme) =>
     content: {
       gap: space.four,
       padding: space.four,
-      paddingBottom: theme.insets.bottom + space.eight,
+      paddingBottom: hasFooter ? space.four : theme.insets.bottom + space.eight,
     },
   });
