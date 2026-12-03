@@ -165,6 +165,13 @@ describe('selectToolsForTurn', () => {
     );
   });
 
+  it('does not read "called" as a request to call', () => {
+    expect(cuedToolNames('What was it called?')).not.toContain('call_phone');
+    expect(cuedToolNames('Call Ania.')).toContain('call_phone');
+    expect(cuedToolNames('Can you call mom')).toContain('call_phone');
+    expect(cuedToolNames('Give Tomasz a call')).toContain('call_phone');
+  });
+
   it('reads a Hindi question word anywhere in the sentence', () => {
     expect(asksAboutRatherThanRequests('टाइमर का आविष्कार किसने किया?')).toBe(
       true

@@ -411,7 +411,9 @@ const CUES: Record<ToolName, string[]> = {
   ],
   send_email: ['email', 'e-mail', 'mail', 'maila', 'mejla', 'correo', 'ईमेल'],
   call_phone: [
-    'call',
+    'call ',
+    'call.',
+    'a call',
     'dial',
     'ring ',
     'zadzwon',
