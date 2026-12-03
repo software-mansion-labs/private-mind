@@ -15,6 +15,7 @@ export interface KnowledgeToolDeps {
 }
 
 const DOCUMENT_RESULT_MAX_CHARS = 2500;
+const POUND_STERLING = 'GBP';
 const CONVERSATION_RESULT_MAX_CHARS = 2000;
 
 const CURRENCY_CODES: ReadonlySet<string> = new Set(ECB_CURRENCY_CODES);
@@ -155,6 +156,17 @@ const convertUnitsTool = (deps: KnowledgeToolDeps): ChatTool => ({
         toCurrency,
         signal
       );
+    }
+    const poundWeight =
+      (fromCurrency ?? toCurrency) === POUND_STERLING
+        ? convertUnits(
+            value,
+            fromCurrency ? 'lb' : from,
+            toCurrency ? 'lb' : to
+          )
+        : undefined;
+    if (poundWeight?.ok) {
+      return `${value} ${poundWeight.from} = ${poundWeight.value} ${poundWeight.to}`;
     }
     if (fromCurrency || toCurrency) {
       return `Error: "${fromCurrency ? to : from}" is not a currency I know; use ISO codes such as EUR, USD or PLN.`;
