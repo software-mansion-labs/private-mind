@@ -4,11 +4,14 @@ import type {
   WebSearchResult,
 } from '../types';
 import { parseSerpMessage } from '../security/untrustedContent';
+import { fetchHtml } from '../url/extractArticle';
+import { uncloakResults } from './braveCloak';
 import {
   SCRAPE_CHALLENGE_TIMEOUT_MS,
   SCRAPE_ENGINES,
   SCRAPE_MIN_DELAY_MS,
   SCRAPE_PAGE_LOAD_TIMEOUT_MS,
+  WEB_CONTENT_FETCH_TIMEOUT_MS,
   WEB_SEARCH_MAX_RESULTS,
   type ScrapeEngine,
 } from '../../../constants/web';
@@ -29,6 +32,14 @@ export interface ScraperHost {
   onChallenge?(): void;
 }
 
+export type CloakNoticeFetcher = (
+  url: string,
+  signal?: AbortSignal
+) => Promise<string>;
+
+const fetchCloakNotice: CloakNoticeFetcher = (url, signal) =>
+  fetchHtml(url, WEB_CONTENT_FETCH_TIMEOUT_MS, signal);
+
 type Pending = {
   resolve: (results: WebSearchResult[]) => void;
   reject: (error: Error) => void;
@@ -46,6 +57,10 @@ export class WebViewScrapeProvider implements WebSearchProvider {
   private navigations = 0;
   private challengeActive = false;
   private cancelled = false;
+
+  constructor(
+    private readonly fetchNotice: CloakNoticeFetcher = fetchCloakNotice
+  ) {}
 
   cancelPending(): void {
     this.cancelled = true;
@@ -134,9 +149,12 @@ export class WebViewScrapeProvider implements WebSearchProvider {
 
       let results: WebSearchResult[] = [];
       try {
-        results = await this.navigateAndWait(
+        const scraped = await this.navigateAndWait(
           searchUrlFor(engine, query, options.region),
           options.signal
+        );
+        results = await uncloakResults(scraped.slice(0, max), (url) =>
+          this.fetchNotice(url, options.signal)
         );
       } catch (error) {
         lastError = error as Error;
