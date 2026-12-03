@@ -91,6 +91,31 @@ const isModelHealthy = (model: ModelResult): boolean =>
   model.scenarios.length >= DEV_BENCHMARK_SCENARIOS.length &&
   model.scenarios.every(isScenarioFinished);
 
+const isStillBeingTested = (model: ModelResult): boolean =>
+  !model.loadError && !isModelHealthy(model);
+
+const settledModels = (
+  run: BenchmarkRun,
+  attempted: ModelResult[]
+): ModelResult[] => {
+  const current = attempted.at(-1);
+  if (run.finishedAt || !current || !isStillBeingTested(current)) {
+    return attempted;
+  }
+  return attempted.slice(0, -1);
+};
+
+const stabilityOf = (
+  run: BenchmarkRun,
+  attempted: ModelResult[],
+  settled: ModelResult[],
+  healthy: number
+): number => {
+  if (settled.length) return (100 * healthy) / settled.length;
+  if (attempted.length && !run.finishedAt) return MAX_COMPONENT;
+  return 0;
+};
+
 const finalAttempt = (turn: TurnResult) => turn.attempts.at(-1);
 
 const generatedAttempts = (model: ModelResult) =>
@@ -178,11 +203,10 @@ export const gateScore = (
     )
   );
 
-  const healthy = attempted.filter(isModelHealthy).length;
+  const settled = settledModels(run, attempted);
+  const healthy = settled.filter(isModelHealthy).length;
   const failedReverb = reverbFailed(run);
-  const stabilityBase = attempted.length
-    ? (100 * healthy) / attempted.length
-    : 0;
+  const stabilityBase = stabilityOf(run, attempted, settled, healthy);
   const stability = failedReverb
     ? stabilityBase * REVERB_FAILURE_FACTOR
     : stabilityBase;

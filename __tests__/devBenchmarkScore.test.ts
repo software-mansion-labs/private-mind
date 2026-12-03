@@ -198,14 +198,30 @@ describe('gateScore', () => {
     expect(score.parts.reverbScore).toBeNull();
   });
 
-  it('counts a model that never finished as unstable', () => {
-    const score = gateScore(
-      runOf([modelOf({ name: 'A' }), modelOf({ name: 'B', unfinished: true })])
-    );
+  it('counts a model that never finished as unstable once the run is over', () => {
+    const score = gateScore({
+      ...runOf([
+        modelOf({ name: 'A' }),
+        modelOf({ name: 'B', unfinished: true }),
+      ]),
+      finishedAt: '2026-12-01T11:00:00.000Z',
+    });
 
     expect(score.stability).toBe(50);
     expect(score.parts.modelsHealthy).toBe(1);
     expect(score.parts.modelsAttempted).toBe(2);
+  });
+
+  it('leaves the model still being tested out of stability while the run goes on', () => {
+    const running = gateScore(
+      runOf([modelOf({ name: 'A' }), modelOf({ name: 'B', unfinished: true })])
+    );
+    const firstModel = gateScore(
+      runOf([modelOf({ name: 'A', unfinished: true })])
+    );
+
+    expect(running.stability).toBe(100);
+    expect(firstModel.stability).toBe(100);
   });
 
   it('counts a model that did not load as unstable and leaves it out of speed', () => {
