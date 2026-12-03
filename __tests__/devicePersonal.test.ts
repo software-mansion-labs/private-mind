@@ -27,4 +27,12 @@ describe('deviceContacts', () => {
     const found = await deviceContacts().findContacts('Tomka');
     expect(found).toEqual([expect.objectContaining({ name: 'Tomasz Nowak' })]);
   });
+
+  it('finds the contact saved as Mama when asked for mom', async () => {
+    (Contact.getAllDetails as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([MAMA, TOMASZ]);
+    const found = await deviceContacts().findContacts('mom');
+    expect(found).toEqual([expect.objectContaining({ name: 'Mama' })]);
+  });
 });

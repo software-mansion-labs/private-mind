@@ -137,8 +137,7 @@ const readCalendarTool = (deps: CalendarToolDeps): ChatTool => ({
       properties: {
         date: {
           type: 'string',
-          description:
-            "the user's day word (tomorrow, jutro, कल) or YYYY-MM-DD",
+          description: 'day word (tomorrow, day after tomorrow) or YYYY-MM-DD',
         },
         days: { type: 'string', description: '1 to 14' },
       },

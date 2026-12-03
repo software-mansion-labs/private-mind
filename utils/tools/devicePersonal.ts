@@ -18,6 +18,39 @@ const CONTACT_FIELDS = [
 const NAME_MATCH_LIMIT = 20;
 const FULL_SCAN_LIMIT = 2000;
 const MIN_PREFIX_CHARS = 3;
+const FAMILY_NAMES: string[][] = [
+  [
+    'mom',
+    'mum',
+    'mother',
+    'mommy',
+    'mama',
+    'mamy',
+    'mamie',
+    'mamo',
+    'mamusia',
+    'mutter',
+    'mamá',
+    'माँ',
+    'मम्मी',
+    'माता',
+  ],
+  [
+    'dad',
+    'father',
+    'daddy',
+    'tata',
+    'taty',
+    'tacie',
+    'tato',
+    'tatus',
+    'vater',
+    'papá',
+    'papa',
+    'पापा',
+    'पिता',
+  ],
+];
 
 const openWithSystem = async (url: string): Promise<boolean> => {
   try {
@@ -110,6 +143,19 @@ const nameMatches = (query: string) => {
   };
 };
 
+const familyWordsFor = (query: string): Set<string> | undefined => {
+  const folded = foldForMatching(query).trim();
+  const group = FAMILY_NAMES.find((words) =>
+    words.some((word) => foldForMatching(word) === folded)
+  );
+  return group ? new Set(group.map(foldForMatching)) : undefined;
+};
+
+const isNamedOneOf = (words: Set<string>) => (card: ContactCard) =>
+  foldForMatching(card.name)
+    .split(/\s+/)
+    .some((word) => words.has(word));
+
 const findContacts = async (
   name: string
 ): Promise<ContactCard[] | typeof ACCESS_DENIED> => {
@@ -122,10 +168,13 @@ const findContacts = async (
   const atWordStart = directCards.filter(nameMatches(name));
   if (atWordStart.length > 0) return atWordStart;
   if (directCards.length > 0) return directCards;
-  const everyone = await Contact.getAllDetails(CONTACT_FIELDS, {
-    limit: FULL_SCAN_LIMIT,
-  });
-  return everyone.map(toCard).filter(nameMatches(name));
+  const everyone = (
+    await Contact.getAllDetails(CONTACT_FIELDS, { limit: FULL_SCAN_LIMIT })
+  ).map(toCard);
+  const byName = everyone.filter(nameMatches(name));
+  if (byName.length > 0) return byName;
+  const family = familyWordsFor(name);
+  return family ? everyone.filter(isNamedOneOf(family)) : [];
 };
 
 const smsUrl = (number: string, text: string) =>
