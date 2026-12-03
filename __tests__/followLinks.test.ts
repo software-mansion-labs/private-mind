@@ -141,6 +141,7 @@ describe('linksWorthOpening', () => {
   it.each([
     ['https://facebook.com/verde', 'Menu on Facebook'],
     ['https://www.instagram.com/verde', 'Menu'],
+    ['https://www.tripadvisor.com/Restaurant_Review-verde', 'Verde menu'],
     ['https://verde.example/login', 'Log in'],
     ['https://verde.example/cart', 'Cart'],
     ['https://verde.example/terms', 'Terms and conditions'],

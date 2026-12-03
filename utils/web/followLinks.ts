@@ -84,7 +84,7 @@ const withoutLanguageVariant = (url: string): string => {
 };
 
 const DEAD_END_HOSTS =
-  /(?:^|\.)(?:facebook|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|whatsapp|apple|google|play\.google|tripadvisor\.[a-z.]+|yelp)\.[a-z.]+$/i;
+  /(?:^|\.)(?:facebook|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|whatsapp|apple|google|play\.google|tripadvisor|yelp)\.[a-z.]+$/i;
 const DEAD_END_TEXT = words(
   'log ?in|sign ?in|sign ?up|register|zaloguj\\p{L}*|konto|account|koszyk|cart|basket|warenkorb|privacy|prywatności|cookies?|regulamin|terms|impressum|datenschutz|newsletter|kariera|careers|jobs'
 );
