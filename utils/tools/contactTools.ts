@@ -105,8 +105,7 @@ const findContactTool = (deps: ContactToolDeps): ChatTool => ({
   preview: (args) => stringArgument(args, 'name') ?? undefined,
   schema: {
     name: 'find_contact',
-    description:
-      "Look up a person in the user's contacts and get their phone numbers and emails.",
+    description: "Find a person's numbers and emails in the contacts.",
     parameters: {
       type: 'object',
       properties: { name: { type: 'string' } },
@@ -140,12 +139,11 @@ const sendMessageTool = (deps: ContactToolDeps): ChatTool => ({
   preview: (args) => stringArgument(args, 'to') ?? undefined,
   schema: {
     name: 'send_message',
-    description:
-      'Write a text message (SMS). The Messages app opens with it and the user taps Send.',
+    description: 'Write a text message for the user to send.',
     parameters: {
       type: 'object',
       properties: {
-        to: { type: 'string', description: 'contact name or phone number' },
+        to: { type: 'string', description: 'name or number' },
         text: { type: 'string' },
       },
       required: ['to', 'text'],
@@ -193,12 +191,11 @@ const sendEmailTool = (deps: ContactToolDeps): ChatTool => ({
   preview: (args) => stringArgument(args, 'to') ?? undefined,
   schema: {
     name: 'send_email',
-    description:
-      'Write an email. The mail app opens with it and the user taps Send.',
+    description: 'Write an email for the user to send.',
     parameters: {
       type: 'object',
       properties: {
-        to: { type: 'string', description: 'contact name or email address' },
+        to: { type: 'string', description: 'name or email' },
         subject: { type: 'string' },
         body: { type: 'string' },
       },
@@ -247,12 +244,11 @@ const callTool = (deps: ContactToolDeps): ChatTool => ({
   preview: (args) => stringArgument(args, 'to') ?? undefined,
   schema: {
     name: 'call_phone',
-    description:
-      'Call someone. The phone app opens with the number and the user starts the call.',
+    description: 'Call someone; the user starts the call.',
     parameters: {
       type: 'object',
       properties: {
-        to: { type: 'string', description: 'contact name or phone number' },
+        to: { type: 'string', description: 'name or number' },
       },
       required: ['to'],
     },

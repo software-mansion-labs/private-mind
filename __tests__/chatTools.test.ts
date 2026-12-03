@@ -48,6 +48,13 @@ describe('chat tools', () => {
           openMap: async () => true,
           clock: { setTimer: async () => true, setAlarm: async () => true },
         },
+        calendar: { readEvents: async () => [], addEvent: async () => true },
+        contacts: {
+          findContacts: async () => [],
+          composeMessage: async () => true,
+          composeEmail: async () => true,
+          dial: async () => true,
+        },
       })
     )
       .map((schema) => JSON.stringify(schema).length)

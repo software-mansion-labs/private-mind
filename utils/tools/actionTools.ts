@@ -148,13 +148,12 @@ const reminderTool = (clock?: ClockActions): ChatTool => ({
   kind: 'action',
   schema: {
     name: 'set_reminder',
-    description:
-      'Set an alarm with a note in the Clock app for a time in the next 24 hours.',
+    description: 'Set an alarm with a note in the Clock app, within 24 hours.',
     parameters: {
       type: 'object',
       properties: {
-        time: { type: 'string', description: '24-hour HH:MM, e.g. 18:30' },
-        text: { type: 'string', description: 'what to remind about' },
+        time: { type: 'string', description: '24-hour HH:MM' },
+        text: { type: 'string', description: 'note' },
       },
       required: ['time', 'text'],
     },

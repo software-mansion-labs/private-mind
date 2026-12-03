@@ -132,7 +132,7 @@ const calculatorTool: ChatTool = {
   schema: {
     name: 'calculate',
     description:
-      'Evaluate an arithmetic expression exactly. Supports + - * / ^ % ( ) sqrt round.',
+      'Exact arithmetic: + - * / ^ % ( ) sqrt round. Use it for any multi-digit multiplication, division or percentage.',
     parameters: {
       type: 'object',
       properties: {
@@ -170,7 +170,8 @@ const webSearchTool = (
   maxResultChars: WEB_RESULT_MAX_CHARS,
   schema: {
     name: 'web_search',
-    description: 'Search the web for current facts. Returns page excerpts.',
+    description:
+      'Search the web for anything that changes: who holds an office now, prices, rates, news.',
     parameters: {
       type: 'object',
       properties: { query: { type: 'string', description: 'search query' } },

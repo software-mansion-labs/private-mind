@@ -129,9 +129,9 @@ const convertUnitsTool = (deps: KnowledgeToolDeps): ChatTool => ({
     parameters: {
       type: 'object',
       properties: {
-        value: { type: 'string', description: 'e.g. 12.5' },
-        from: { type: 'string', description: 'e.g. km, lb, °F, EUR' },
-        to: { type: 'string', description: 'e.g. mi, kg, °C, PLN' },
+        value: { type: 'string' },
+        from: { type: 'string', description: 'e.g. km, °F, EUR' },
+        to: { type: 'string', description: 'e.g. mi, °C, PLN' },
       },
       required: ['value', 'from', 'to'],
     },
