@@ -90,10 +90,13 @@ export const normalizeLink = (raw: string): string | null => {
   return WEB_ADDRESS.test(withScheme) ? withScheme : null;
 };
 
+const NO_CLOCK_APP =
+  'Error: this phone has no Clock app that takes timers or alarms, so nothing was set. Tell the user to set it in their own clock app.';
+
 const outcome = (done: boolean, success: string, failure: string) =>
   done ? `Done: ${success}` : `Failed: ${failure}`;
 
-const timerTool = (clock: ClockActions): ChatTool => ({
+const timerTool = (clock?: ClockActions): ChatTool => ({
   label: 'Timer',
   kind: 'action',
   schema: {
@@ -109,6 +112,7 @@ const timerTool = (clock: ClockActions): ChatTool => ({
     },
   },
   confirmation: (args): ToolConfirmation => {
+    if (!clock) return { error: NO_CLOCK_APP };
     const raw = stringArgument(args, 'minutes');
     if (!raw) return { error: missingArgument('set_timer', 'minutes') };
     const minutes = parseTimerMinutes(raw);
@@ -123,6 +127,7 @@ const timerTool = (clock: ClockActions): ChatTool => ({
     };
   },
   execute: async (args) => {
+    if (!clock) return NO_CLOCK_APP;
     const minutes = parseTimerMinutes(stringArgument(args, 'minutes') ?? '');
     if (minutes === null) return missingArgument('set_timer', 'minutes');
     const label = stringArgument(args, 'label') ?? DEFAULT_TIMER_LABEL;
@@ -138,7 +143,7 @@ const timerTool = (clock: ClockActions): ChatTool => ({
   },
 });
 
-const reminderTool = (clock: ClockActions): ChatTool => ({
+const reminderTool = (clock?: ClockActions): ChatTool => ({
   label: 'Reminder',
   kind: 'action',
   schema: {
@@ -155,6 +160,7 @@ const reminderTool = (clock: ClockActions): ChatTool => ({
     },
   },
   confirmation: (args): ToolConfirmation => {
+    if (!clock) return { error: NO_CLOCK_APP };
     const raw = stringArgument(args, 'time');
     if (!raw) return { error: missingArgument('set_reminder', 'time') };
     const time = parseClockTime(raw);
@@ -167,6 +173,7 @@ const reminderTool = (clock: ClockActions): ChatTool => ({
     };
   },
   execute: async (args) => {
+    if (!clock) return NO_CLOCK_APP;
     const time = parseClockTime(stringArgument(args, 'time') ?? '');
     if (!time) return missingArgument('set_reminder', 'time');
     const text = stringArgument(args, 'text') ?? DEFAULT_REMINDER_LABEL;
@@ -267,7 +274,8 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
 });
 
 export const createActionTools = (deps: ActionToolDeps): ChatTool[] => [
-  ...(deps.clock ? [timerTool(deps.clock), reminderTool(deps.clock)] : []),
+  timerTool(deps.clock),
+  reminderTool(deps.clock),
   copyTool(deps),
   openLinkTool(deps),
   openMapTool(deps),
