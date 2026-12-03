@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { RECORDS_FILE, updateRecords } from './records.mjs';
 import {
   KNOWN_FAILURES_FILE,
   generateKnownFailures,
@@ -53,6 +54,21 @@ if (args['tag-known-failures']) {
   process.exit(0);
 }
 
+const logRaised = (raised, file) => {
+  for (const item of raised) {
+    console.log(
+      `new record on ${item.device}: ${item.what} ${item.previous} -> ${item.current}`
+    );
+  }
+  console.log(`${raised.length} records raised, saved to ${file}`);
+};
+
+if (args['update-records'] && args.judged) {
+  const target = path.resolve(args.records ?? RECORDS_FILE);
+  logRaised(updateRecords(path.resolve(args.judged), target), target);
+  process.exit(0);
+}
+
 if (!args.out) {
   console.error(`usage: node scripts/release-gate/run.mjs --out=DIR
   [--seeds=1016,2016,3016] [--phone-seeds=1016]
@@ -61,7 +77,9 @@ if (!args.out) {
   [--android=SERIAL[,SERIAL]] [--apk=app-release.apk]
   [--bundle=com.swmansion.privatemind.gate]
   [--baseline=runs.json] [--known=known-failures.json] [--upload-tag=TAG]
-  [--skip-install] [--skip-start]`);
+  [--skip-install] [--skip-start] [--update-records [--records=records.json]]
+  (--update-records --judged=judged.json raises the records from an earlier
+  judged run without running anything)`);
   process.exit(2);
 }
 
@@ -306,6 +324,11 @@ const judge = judgeRuns;
 const judgeOutput = path.join(out, 'judged.json');
 log('judging with the current checks');
 judge(runsPath, judgeOutput);
+
+if (args['update-records']) {
+  const target = path.resolve(args.records ?? RECORDS_FILE);
+  logRaised(updateRecords(judgeOutput, target), target);
+}
 
 const baselineJudged = args.baseline
   ? path.join(out, 'baseline-judged.json')

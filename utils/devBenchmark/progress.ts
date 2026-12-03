@@ -138,16 +138,10 @@ export const runProgress = (
     model.scenarios.flatMap((scenario) => scenario.turns)
   );
   const turnsDone = Math.min(turns.length, turnsTotal);
-  const durations = turns.flatMap((turn) => {
-    const attempt = turn.attempts.at(-1);
-    return attempt ? [attempt.timings.turnMs] : [];
-  });
-  const averageTurnMs = durations.length
-    ? durations.reduce((sum, value) => sum + value, 0) / durations.length
-    : null;
+  const elapsedMs = Math.max(0, nowMs - Date.parse(run.startedAt));
   const etaMs =
-    averageTurnMs !== null && durations.length >= MIN_TURNS_FOR_ETA
-      ? averageTurnMs * Math.max(0, turnsTotal - turnsDone)
+    turnsDone >= MIN_TURNS_FOR_ETA
+      ? (elapsedMs / turnsDone) * Math.max(0, turnsTotal - turnsDone)
       : null;
   const current = run.models.at(-1);
   const peak = current?.speed?.peakMemoryBytes;
@@ -159,7 +153,7 @@ export const runProgress = (
     turnsDone,
     turnsTotal,
     fraction: turnsDone / turnsTotal,
-    elapsedMs: Math.max(0, nowMs - Date.parse(run.startedAt)),
+    elapsedMs,
     etaMs,
     peakMemoryBytes: peak && peak > 0 ? peak : null,
   };

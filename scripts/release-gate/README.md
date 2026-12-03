@@ -94,3 +94,14 @@ stability   = 100 * models that loaded and finished without error or kill
 Each part and the total are rounded to integers. With several seeds on one device the report shows the mean of the per-run scores. The report also shows `Quality on shared turns`, the pass rate over the turns the baseline ran too, when a baseline exists. A simulator score is labelled "simulator (speed not comparable)".
 
 Changing the formula, a weight, a constant or a rule means bumping `SCORE_VERSION` (`scoreVersion` in the output). Never compare scores across score versions: the report prints "different score version" instead of a delta.
+
+## Records
+
+`scripts/release-gate/records.json` holds the best results ever seen, per device key (the same key as in known failures): the best PM Gate Score, the best pass rate of each category (chat, languages, web search, documents, instructions, read aloud) and the best score of each model. The app shows every value as a percentage of its record, with the record itself equal to 100%.
+
+```sh
+node scripts/release-gate/run.mjs --out=release-gate-1.4.3 ... --update-records
+node scripts/release-gate/run.mjs --update-records --judged=release-gate-1.4.3/judged.json
+```
+
+`--update-records` raises records from judged runs that finished in full mode and prints each record it raised. A quick or unfinished run never changes a record, and a simulator has its own key. Records written with another `scoreVersion` are not mixed: bump the version and start a new file. The app keeps its own copy on the device (Run details, Copy records / Import from clipboard); paste the copied JSON over this file's `devices` to carry a phone's records here.

@@ -1,0 +1,98 @@
+import { categoryScores, type CategoryId } from './categories';
+import { modelEntries } from './leaderboard';
+import { runStatusOf } from './report';
+import { gateScore } from './score';
+import type { BenchmarkRun } from './types';
+
+export interface RunComparison {
+  previous: BenchmarkRun;
+  scoreDelta: number | null;
+  categoryDeltas: Partial<Record<CategoryId, number>>;
+  modelDeltas: Record<string, number>;
+}
+
+const isSimulator = (run: BenchmarkRun): boolean => run.simulator === true;
+
+const isComparable = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
+  runStatusOf(candidate) === 'finished' &&
+  candidate.mode === run.mode &&
+  candidate.device.id === run.device.id &&
+  isSimulator(candidate) === isSimulator(run) &&
+  candidate.startedAt < run.startedAt;
+
+const isOtherVersion = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
+  candidate.appVersion !== run.appVersion || candidate.build !== run.build;
+
+const latestFirst = (a: BenchmarkRun, b: BenchmarkRun): number =>
+  b.startedAt.localeCompare(a.startedAt);
+
+export const previousFinishedRun = (
+  run: BenchmarkRun,
+  history: BenchmarkRun[]
+): BenchmarkRun | null => {
+  const candidates = history
+    .filter((candidate) => isComparable(run, candidate))
+    .sort(latestFirst);
+  return (
+    candidates.find((candidate) => isOtherVersion(run, candidate)) ??
+    candidates[0] ??
+    null
+  );
+};
+
+const percentsOf = (run: BenchmarkRun): Partial<Record<CategoryId, number>> =>
+  Object.fromEntries(
+    categoryScores(run).map((category) => [
+      category.id,
+      Math.round(category.percent),
+    ])
+  );
+
+const modelScoresOf = (run: BenchmarkRun): Record<string, number> =>
+  Object.fromEntries(
+    modelEntries(run).flatMap((entry) =>
+      entry.state === 'tested' && entry.score !== null
+        ? [[entry.model.modelName, entry.score]]
+        : []
+    )
+  );
+
+const deltasOf = <Key extends string>(
+  current: Partial<Record<Key, number>>,
+  previous: Partial<Record<Key, number>>
+): Partial<Record<Key, number>> =>
+  Object.fromEntries(
+    (Object.keys(current) as Key[]).flatMap((key) => {
+      const before = previous[key];
+      const now = current[key];
+      return before === undefined || now === undefined
+        ? []
+        : [[key, now - before]];
+    })
+  ) as Partial<Record<Key, number>>;
+
+export const compareRuns = (
+  run: BenchmarkRun,
+  previous: BenchmarkRun
+): RunComparison => {
+  const now = run.score ?? gateScore(run);
+  const before = previous.score ?? gateScore(previous);
+  const sameFormula = now.scoreVersion === before.scoreVersion;
+  return {
+    previous,
+    scoreDelta: sameFormula ? now.total - before.total : null,
+    categoryDeltas: deltasOf(percentsOf(run), percentsOf(previous)),
+    modelDeltas: deltasOf(
+      modelScoresOf(run),
+      modelScoresOf(previous)
+    ) as Record<string, number>,
+  };
+};
+
+export const comparisonWithHistory = (
+  run: BenchmarkRun,
+  history: BenchmarkRun[]
+): RunComparison | null => {
+  const previous = previousFinishedRun(run, history);
+  return previous ? compareRuns(run, previous) : null;
+};

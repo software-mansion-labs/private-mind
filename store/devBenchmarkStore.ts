@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import type { Regression, SavedReport } from '../utils/devBenchmark/report';
+import {
+  emptyRecordBook,
+  type RecordBook,
+  type RecordBreaks,
+} from '../utils/devBenchmark/records';
 import type { BenchmarkRun } from '../utils/devBenchmark/types';
 
 export type DevBenchmarkStatus = 'idle' | 'running' | 'stopping' | 'finished';
@@ -21,6 +26,9 @@ interface DevBenchmarkStore {
   regressions: Regression[];
   reportPath: string | null;
   resumable: SavedReport | null;
+  history: BenchmarkRun[];
+  records: RecordBook;
+  recordBreaks: RecordBreaks | null;
 }
 
 export const useDevBenchmarkStore = create<DevBenchmarkStore>(() => ({
@@ -31,4 +39,7 @@ export const useDevBenchmarkStore = create<DevBenchmarkStore>(() => ({
   regressions: [],
   reportPath: null,
   resumable: null,
+  history: [],
+  records: emptyRecordBook(),
+  recordBreaks: null,
 }));

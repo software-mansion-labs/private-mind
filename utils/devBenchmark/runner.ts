@@ -1,3 +1,4 @@
+import { unlink } from '@dr.pogodin/react-native-fs';
 import { Platform } from 'react-native';
 import type { OPSQLiteVectorStore } from '@react-native-rag/op-sqlite';
 import DeviceInfo from 'react-native-device-info';
@@ -56,6 +57,8 @@ import {
   saveRunReport,
   type SavedReport,
 } from './report';
+import { applyRunToRecords } from './records';
+import { loadRecordBook, saveRecordBook } from './recordsStorage';
 import { runReverbPhase, startingReverbResult } from './reverbPhase';
 import { DEV_BENCHMARK_SCENARIOS, retryTimeoutMs } from './scenarios';
 import { gateScore } from './score';
@@ -624,6 +627,27 @@ export const stopDevBenchmark = (): void => {
   wakeModelQueue = null;
 };
 
+export const discardPausedRun = async (): Promise<void> => {
+  const { status, reportPath } = useDevBenchmarkStore.getState();
+  if (status === 'running' || status === 'stopping') return;
+  if (reportPath) {
+    try {
+      await unlink(reportPath);
+    } catch (error) {
+      console.warn(`Dev benchmark report not deleted ${String(error)}`);
+    }
+  }
+  useDevBenchmarkStore.setState({
+    run: null,
+    reportPath: null,
+    resumable: null,
+    regressions: [],
+    recordBreaks: null,
+    queue: [],
+    activity: '',
+  });
+};
+
 const sameModel = (result: ModelResult, model: Model): boolean =>
   result.modelId === model.id || result.modelName === model.modelName;
 
@@ -640,6 +664,7 @@ const startingRun = (
       build: DeviceInfo.getBuildNumber(),
       mode,
       device: describeDevice(),
+      simulator: DeviceInfo.isEmulatorSync(),
       models: [],
     };
   }
@@ -651,6 +676,11 @@ const startingRun = (
   return resumed;
 };
 
+const latestReport = (reports: SavedReport[]): SavedReport | undefined =>
+  [...reports].sort((a, b) =>
+    b.run.startedAt.localeCompare(a.run.startedAt)
+  )[0];
+
 export const refreshResumableReport = async (): Promise<void> => {
   const reports = await closeAbandonedReports();
   const resumable = resumableReport(
@@ -658,13 +688,33 @@ export const refreshResumableReport = async (): Promise<void> => {
     DeviceInfo.getUniqueIdSync(),
     DeviceInfo.getBuildNumber()
   );
+  const records = await loadRecordBook();
   const current = useDevBenchmarkStore.getState();
+  const shown = resumable ?? latestReport(reports);
   useDevBenchmarkStore.setState({
     resumable,
-    ...(resumable && !current.run
-      ? { run: resumable.run, reportPath: resumable.path }
+    records,
+    history: reports.map((report) => report.run),
+    ...(shown && !current.run
+      ? { run: shown.run, reportPath: shown.path }
       : {}),
   });
+};
+
+const settleRecords = async (run: BenchmarkRun): Promise<void> => {
+  try {
+    const stored = await loadRecordBook();
+    const settled = applyRunToRecords(stored, run);
+    if (!settled.records) return;
+    run.records = settled.records;
+    await saveRecordBook(settled.book);
+    useDevBenchmarkStore.setState({
+      records: settled.book,
+      recordBreaks: settled.breaks,
+    });
+  } catch (error) {
+    console.warn(`Dev benchmark records not saved ${String(error)}`);
+  }
 };
 
 export const runDevBenchmark = async ({
@@ -703,6 +753,7 @@ export const runDevBenchmark = async ({
     regressions: [],
     reportPath: resume?.path ?? null,
     resumable: null,
+    recordBreaks: null,
     queue: candidates.map((model) => ({
       modelId: model.id,
       modelName: model.modelName,
@@ -726,6 +777,7 @@ export const runDevBenchmark = async ({
     const previousRuns = (await closeAbandonedReports()).map(
       (report) => report.run
     );
+    useDevBenchmarkStore.setState({ history: previousRuns });
     const queue = createModelQueue(
       candidates.filter((model) => model.isDownloaded)
     );
@@ -746,6 +798,8 @@ export const runDevBenchmark = async ({
       await benchmarkReverb(run);
     }
     closeRun(run, stopRequested ? 'stopped' : 'finished');
+    run.score = gateScore(run);
+    await settleRecords(run);
     await publish(run);
     useDevBenchmarkStore.setState({
       regressions: compareWithPreviousRuns(run, previousRuns),

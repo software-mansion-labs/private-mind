@@ -2,6 +2,7 @@ import type { Message } from '../database/chatRepository';
 import type { Model } from '../database/modelRepository';
 import { recordAnswerTrace } from '../utils/answerTrace';
 import {
+  discardPausedRun,
   refreshResumableReport,
   DEV_BENCHMARK_SEED,
   runDevBenchmark,
@@ -14,7 +15,7 @@ import {
 } from '../utils/devBenchmark/scenarios';
 import type { Scenario } from '../utils/devBenchmark/types';
 import { useDevBenchmarkStore } from '../store/devBenchmarkStore';
-import { writtenFiles } from '../__mocks__/react-native-fs';
+import { unlink, writtenFiles } from '../__mocks__/react-native-fs';
 
 jest.mock('../utils/devBenchmark/scenarios', () => {
   const actual = jest.requireActual('../utils/devBenchmark/scenarios');
@@ -100,6 +101,7 @@ jest.mock('react-native-device-info', () => ({
   __esModule: true,
   default: {
     getUniqueIdSync: () => 'device-a',
+    isEmulatorSync: () => false,
     getModel: () => 'Pixel 9',
     getSystemVersion: () => '16',
     getVersion: () => '1.3.1',
@@ -723,6 +725,61 @@ describe('runDevBenchmark', () => {
     expect(JSON.parse(writtenFiles.get(resumable!.path)!).models).toHaveLength(
       2
     );
+  });
+
+  it('pauses in the middle of the second of three models and resumes with the rest of the queue', async () => {
+    mockModelState.models = [
+      baseModel({ id: 1, modelName: 'Small', modelSize: 0.5 }),
+      baseModel({ id: 2, modelName: 'Middle', modelSize: 1 }),
+      baseModel({ id: 3, modelName: 'Large', modelSize: 1.5 }),
+    ];
+    mockAnswerFor = (prompt) => {
+      if (prompt === 'a dlaczego?' && mockLlm.model?.modelName === 'Middle')
+        stopDevBenchmark();
+      return goodAnswer(prompt);
+    };
+    await runDevBenchmark({ db, mode: 'full' });
+    await refreshResumableReport();
+    const paused = useDevBenchmarkStore.getState();
+    expect(paused.run!.status).toBe('stopped');
+    expect(paused.run!.models.map((item) => item.modelName)).toEqual([
+      'Small',
+      'Middle',
+    ]);
+
+    mockAnswerFor = goodAnswer;
+    mockLlm.loadModel.mockClear();
+    await runDevBenchmark({ db, mode: 'full', resume: paused.resumable! });
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(run!.status).toBe('finished');
+    expect(run!.models.map((item) => item.modelName)).toEqual([
+      'Small',
+      'Middle',
+      'Large',
+    ]);
+    expect(
+      mockLlm.loadModel.mock.calls.map(([loaded]) => loaded.modelName)
+    ).toEqual(['Middle', 'Large', 'User model']);
+  });
+
+  it('discards a paused run and deletes its report', async () => {
+    mockModelState.models = [
+      baseModel({ id: 1, modelName: 'Small', modelSize: 0.5 }),
+    ];
+    mockAnswerFor = (prompt) => {
+      if (prompt === 'a dlaczego?') stopDevBenchmark();
+      return goodAnswer(prompt);
+    };
+    await runDevBenchmark({ db, mode: 'full' });
+    const { reportPath } = useDevBenchmarkStore.getState();
+
+    await discardPausedRun();
+
+    const after = useDevBenchmarkStore.getState();
+    expect(after.run).toBeNull();
+    expect(after.reportPath).toBeNull();
+    expect(unlink).toHaveBeenCalledWith(reportPath);
   });
 
   it('keeps the models a resumed run already tested and does not load them again', async () => {

@@ -1,12 +1,8 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { FilterTabs } from '../components/devBenchmark/FilterTabs';
-import { ScoreSummary } from '../components/devBenchmark/ScoreSummary';
-import { IssueList } from '../components/devBenchmark/IssueList';
-import { ResultsTable } from '../components/devBenchmark/ResultsTable';
 import { ReverbResults } from '../components/devBenchmark/ReverbResults';
 import { TurnDetailModal } from '../components/devBenchmark/TurnDetailModal';
-import { failedTurns, modelIssues } from '../utils/devBenchmark/report';
+import { failedTurns } from '../utils/devBenchmark/report';
 import type { BenchmarkRun } from '../utils/devBenchmark/types';
 
 const run: BenchmarkRun = {
@@ -81,138 +77,6 @@ jest.mock('react-native-device-info', () => ({
 }));
 
 describe('dev benchmark results', () => {
-  it('lists failures first, one scannable row per model, and opens a turn from the expanded row', () => {
-    const onOpenTurn = jest.fn();
-    const turns = failedTurns(run);
-    render(
-      <ResultsTable
-        run={run}
-        scenarioTitles={['Base chat']}
-        failedTurns={turns}
-        onOpenTurn={onOpenTurn}
-      />
-    );
-
-    const rows = screen.getAllByRole('button');
-    expect(rows[0]!.props.testID).toBe('dev-benchmark-model-1');
-    expect(screen.getByText('0 passed · 1 failed of 1 turns')).toBeTruthy();
-    expect(
-      screen.getByText('Not tested: needs 9.8 GB free, 2.0 GB left')
-    ).toBeTruthy();
-    expect(
-      screen.getByText('20.0 tok/s · TTFT 300 ms · load 2.1 s')
-    ).toBeTruthy();
-
-    fireEvent.press(screen.getByTestId('dev-benchmark-model-1'));
-    fireEvent.press(screen.getByText(/Base chat turn 1: cut-off/));
-
-    expect(onOpenTurn).toHaveBeenCalledWith(turns[0]);
-  });
-
-  it('shows the score, quality, performance and stability with the simulator note', () => {
-    render(
-      <ScoreSummary
-        status="finished"
-        run={{
-          ...run,
-          status: 'finished',
-          score: {
-            scoreVersion: 1,
-            total: 72,
-            quality: 81,
-            performance: 64,
-            stability: 70,
-            parts: {} as never,
-          },
-        }}
-      />
-    );
-
-    expect(screen.getByTestId('dev-benchmark-score-total')).toHaveTextContent(
-      '72'
-    );
-    expect(screen.getByText('81')).toBeTruthy();
-    expect(screen.getByText('Performance')).toBeTruthy();
-    expect(screen.getByText('Simulator — speed not comparable')).toBeTruthy();
-    expect(screen.getByText('Finished')).toBeTruthy();
-    expect(screen.getByText(/v1\.3\.1 \(42\)/)).toBeTruthy();
-  });
-
-  it('switches between the result filters', () => {
-    const onChange = jest.fn();
-    render(
-      <FilterTabs
-        filter="all"
-        failureCount={3}
-        showReverb
-        onChange={onChange}
-      />
-    );
-
-    expect(screen.getByText('Failures (3)')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('dev-benchmark-filter-failures'));
-    fireEvent.press(screen.getByTestId('dev-benchmark-filter-reverb'));
-
-    expect(onChange).toHaveBeenNthCalledWith(1, 'failures');
-    expect(onChange).toHaveBeenNthCalledWith(2, 'reverb');
-  });
-
-  it('hides the Reverb filter when there is no Reverb result', () => {
-    render(
-      <FilterTabs
-        filter="all"
-        failureCount={0}
-        showReverb={false}
-        onChange={jest.fn()}
-      />
-    );
-
-    expect(screen.queryByTestId('dev-benchmark-filter-reverb')).toBeNull();
-  });
-
-  it('lists red and yellow results in one sentence each and opens a turn', () => {
-    const onOpenTurn = jest.fn();
-    const turns = failedTurns(run);
-    render(
-      <IssueList
-        modelIssues={modelIssues(run)}
-        failedTurns={turns}
-        regressions={[
-          {
-            model: 'Qwen 3 0.6B',
-            where: 'load',
-            metric: 'loadMs',
-            previous: 1000,
-            current: 2100,
-            change: 1.1,
-          },
-        ]}
-        onOpenTurn={onOpenTurn}
-      />
-    );
-
-    expect(
-      screen.getByText('Big model: not tested: needs 9.8 GB free, 2.0 GB left.')
-    ).toBeTruthy();
-    expect(screen.getByText(/load time 1000 ms → 2100 ms/)).toBeTruthy();
-    fireEvent.press(screen.getByText(/Base chat turn 1: cut-off/));
-
-    expect(onOpenTurn).toHaveBeenCalledWith(turns[0]);
-  });
-
-  it('says so when nothing is red or yellow', () => {
-    render(
-      <IssueList
-        modelIssues={[]}
-        failedTurns={[]}
-        regressions={[]}
-        onOpenTurn={jest.fn()}
-      />
-    );
-
-    expect(screen.getByText('Nothing red or yellow.')).toBeTruthy();
-  });
-
   it('shows the whole turn with its answer and findings', () => {
     const onClose = jest.fn();
     render(

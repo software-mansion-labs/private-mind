@@ -8,6 +8,7 @@ import {
   DEV_BENCHMARK_SCENARIOS,
   retryTimeoutMs,
 } from '../../utils/devBenchmark/scenarios';
+import { runMeasures } from '../../utils/devBenchmark/records';
 import { gateScore, type JudgedTurn } from '../../utils/devBenchmark/score';
 import type { CheckFinding, Scenario } from '../../utils/devBenchmark/types';
 
@@ -114,10 +115,12 @@ const judgeReport = (report: any) => {
     device: report.device,
     seed: report.seed ?? null,
     status: report.status,
+    mode: report.mode,
     embeddingModel: report.embeddingModel ?? null,
     models,
     reverb: judgeReverb(report.reverb),
     score: gateScore(report, judgedTurns),
+    measures: runMeasures(report, judgedTurns),
   };
 };
 

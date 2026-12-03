@@ -1,6 +1,9 @@
 import type { Theme } from '../../styles/colors';
 import type { Verdict } from '../../utils/devBenchmark/types';
 
+const PASSING_SCORE = 80;
+const WARNING_SCORE = 60;
+
 export const verdictColor = (theme: Theme, verdict: Verdict): string => {
   switch (verdict) {
     case 'pass':
@@ -17,3 +20,12 @@ export const VERDICT_LABELS: Record<Verdict, string> = {
   warn: 'Yellow',
   fail: 'Red',
 };
+
+export const scoreVerdict = (total: number): Verdict => {
+  if (total >= PASSING_SCORE) return 'pass';
+  if (total >= WARNING_SCORE) return 'warn';
+  return 'fail';
+};
+
+export const scoreColor = (theme: Theme, total: number): string =>
+  verdictColor(theme, scoreVerdict(total));

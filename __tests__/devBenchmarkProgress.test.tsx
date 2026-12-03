@@ -99,8 +99,46 @@ describe('dev benchmark progress', () => {
     expect(progress.elapsedMs).toBe(125000);
     expect(progress.turnsDone).toBe(TURNS_DONE * 2);
     expect(progress.etaMs).toBe(
-      TURN_MS * (progress.turnsTotal - progress.turnsDone)
+      (125000 / progress.turnsDone) * (progress.turnsTotal - progress.turnsDone)
     );
+  });
+
+  it('projects the whole remaining run from wall-clock time, not turn time alone', () => {
+    const MODELS = 15;
+    const DONE = 27;
+    const ELAPSED_MS = 637000;
+    const slow = {
+      ...run,
+      models: [
+        model(1, 'pass', {
+          scenarios: [
+            {
+              scenarioId: firstScenario.id,
+              title: firstScenario.title,
+              verdict: 'pass',
+              turns: Array.from({ length: DONE }, (_, index) =>
+                turn(index, 'pass')
+              ),
+            },
+          ],
+        }),
+      ],
+    };
+    const fifteen = Array.from({ length: MODELS }, (_, index) => ({
+      modelId: index + 1,
+    }));
+
+    const progress = runProgress(
+      slow,
+      fifteen,
+      Date.parse(STARTED_AT) + ELAPSED_MS
+    );
+
+    expect(progress.turnsTotal).toBe(330);
+    expect(progress.turnsDone).toBe(DONE);
+    const hoursLeft = progress.etaMs! / 3_600_000;
+    expect(hoursLeft).toBeGreaterThan(1.8);
+    expect(hoursLeft).toBeLessThan(2.2);
   });
 
   it('gives no ETA before enough turns have finished', () => {
@@ -151,17 +189,16 @@ describe('RunProgress', () => {
       />
     );
 
-    expect(screen.getByText('Model 2 · Base chat')).toBeTruthy();
-    expect(screen.getByText(/Model 2\/3 · Model 2/)).toBeTruthy();
     expect(screen.getByTestId('dev-benchmark-timing').props.children).toMatch(
-      /Elapsed 2 min 5 s · ETA ~/
+      /^8 of 66 tests · ~\d+ min left$/
     );
+    expect(
+      screen.getByText(/Model 2 · Base chat · elapsed 2 min 5 s/)
+    ).toBeTruthy();
     act(() => {
       jest.advanceTimersByTime(1000);
     });
-    expect(screen.getByTestId('dev-benchmark-timing').props.children).toMatch(
-      /Elapsed 2 min 6 s/
-    );
+    expect(screen.getByText(/elapsed 2 min 6 s/)).toBeTruthy();
   });
 
   it('asks for confirmation before stopping', () => {
@@ -181,7 +218,7 @@ describe('RunProgress', () => {
 
     expect(onStop).not.toHaveBeenCalled();
     const buttons = alert.mock.calls[0]![2]!;
-    buttons.find((button) => button.text === 'Stop')!.onPress!();
+    buttons.find((button) => button.text === 'Pause')!.onPress!();
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 });

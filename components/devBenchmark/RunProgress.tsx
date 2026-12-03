@@ -5,12 +5,11 @@ import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
-import {
-  formatDuration,
-  formatPeakMemory,
-  runProgress,
-} from '../../utils/devBenchmark/progress';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import { formatDuration, runProgress } from '../../utils/devBenchmark/progress';
 import type { BenchmarkRun } from '../../utils/devBenchmark/types';
+import { Card } from './Card';
+import { ScoreBar } from './ScoreBar';
 
 interface Props {
   run: BenchmarkRun;
@@ -21,7 +20,9 @@ interface Props {
 }
 
 const TICK_MS = 1000;
-const BAR_HEIGHT = 8;
+const FULL_PERCENT = 100;
+const MS_PER_MINUTE = 60_000;
+const PROGRESS_BAR_HEIGHT = 10;
 
 const useNow = (): number => {
   const [now, setNow] = useState(Date.now());
@@ -32,6 +33,12 @@ const useNow = (): number => {
   return now;
 };
 
+export const timeLeftText = (etaMs: number | null): string => {
+  if (etaMs === null) return 'estimating time left';
+  const minutes = Math.max(1, Math.round(etaMs / MS_PER_MINUTE));
+  return `~${minutes} min left`;
+};
+
 export const RunProgress = ({
   run,
   queue,
@@ -39,74 +46,63 @@ export const RunProgress = ({
   stopping,
   onStop,
 }: Props) => {
-  const { styles } = useThemedStyles(createStyles);
+  const { styles, theme } = useThemedStyles(createStyles);
   const now = useNow();
   const progress = runProgress(run, queue, now);
 
+  const pausable = run.mode === 'full';
+  const verb = pausable ? 'Pause' : 'Stop';
+
   const handleStop = () =>
     Alert.alert(
-      'Stop the benchmark?',
+      `${verb} the benchmark?`,
       'The results so far are kept in the report. Your model is restored afterwards.',
       [
         { text: 'Keep running', style: 'cancel' },
-        { text: 'Stop', style: 'destructive', onPress: onStop },
+        { text: verb, style: 'destructive', onPress: onStop },
       ]
     );
 
-  const where = [
-    progress.modelName &&
-      `Model ${progress.modelNumber}/${progress.modelCount} · ${progress.modelName}`,
-    progress.scenarioTitle && progress.turnNumber && progress.turnCount
-      ? `${progress.scenarioTitle} · turn ${progress.turnNumber}/${progress.turnCount}`
-      : null,
-  ].filter(Boolean);
-
-  const timing = [
-    `Elapsed ${formatDuration(progress.elapsedMs)}`,
-    progress.etaMs === null
-      ? 'ETA estimating…'
-      : `ETA ~${formatDuration(progress.etaMs)}`,
-    progress.peakMemoryBytes === null
-      ? null
-      : `Peak memory ${formatPeakMemory(progress.peakMemoryBytes)}`,
-  ].filter(Boolean);
+  const summary = `${progress.turnsDone} of ${progress.turnsTotal} tests · ${timeLeftText(progress.etaMs)}`;
 
   return (
-    <View
-      testID="dev-benchmark-progress"
-      style={styles.container}
-      accessibilityRole="progressbar"
-      accessibilityLabel={`Benchmark progress, ${progress.turnsDone} of ${progress.turnsTotal} turns`}
-      accessibilityValue={{
-        min: 0,
-        max: progress.turnsTotal,
-        now: progress.turnsDone,
-      }}
-    >
-      <Text style={styles.activity}>{activity || 'Working…'}</Text>
-      <View style={styles.track}>
-        <View
-          style={[
-            styles.fill,
-            { width: `${Math.round(progress.fraction * 100)}%` },
-          ]}
+    <Card testID="dev-benchmark-progress">
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={`Benchmark progress, ${summary}`}
+        accessibilityValue={{
+          min: 0,
+          max: progress.turnsTotal,
+          now: progress.turnsDone,
+        }}
+        style={styles.progress}
+      >
+        <ScoreBar
+          percent={progress.fraction * FULL_PERCENT}
+          color={theme.bg.main}
+          height={PROGRESS_BAR_HEIGHT}
         />
-      </View>
-      <Text style={styles.line}>
-        {progress.turnsDone} of ~{progress.turnsTotal} turns
-      </Text>
-      {where.map((line) => (
-        <Text key={String(line)} style={styles.line}>
-          {line}
+        <Text
+          testID="dev-benchmark-timing"
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          style={styles.summary}
+        >
+          {summary}
         </Text>
-      ))}
-      <Text testID="dev-benchmark-timing" style={styles.line}>
-        {timing.join(' · ')}
-      </Text>
+        <Text
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          numberOfLines={1}
+          style={styles.activity}
+        >
+          {activity || progress.modelName || 'Working…'} · elapsed{' '}
+          {formatDuration(progress.elapsedMs)}
+        </Text>
+      </View>
       <Pressable
         testID="dev-benchmark-stop"
         accessibilityRole="button"
-        accessibilityLabel="Stop the benchmark"
+        accessibilityLabel={`${verb} the benchmark`}
         accessibilityHint="Asks for confirmation first"
         disabled={stopping}
         onPress={handleStop}
@@ -116,43 +112,33 @@ export const RunProgress = ({
           pressed && pressedOpacity,
         ]}
       >
-        <Text style={styles.stopText}>{stopping ? 'Stopping…' : 'Stop'}</Text>
+        <Text
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          style={styles.stopText}
+        >
+          {stopping ? `${verb === 'Pause' ? 'Pausing' : 'Stopping'}…` : verb}
+        </Text>
       </Pressable>
-    </View>
+    </Card>
   );
 };
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    container: {
+    progress: {
       gap: space.two,
-      padding: space.four,
-      borderRadius: radius.eighteen,
-      backgroundColor: theme.bg.group,
     },
-    activity: {
-      fontFamily: fontFamily.medium,
+    summary: {
+      fontFamily: fontFamily.bold,
       fontSize: fontSizes.md,
       color: theme.text.primary,
     },
-    track: {
-      height: BAR_HEIGHT,
-      borderRadius: radius.full,
-      overflow: 'hidden',
-      backgroundColor: theme.border.soft,
-    },
-    fill: {
-      height: BAR_HEIGHT,
-      borderRadius: radius.full,
-      backgroundColor: theme.bg.main,
-    },
-    line: {
+    activity: {
       fontFamily: fontFamily.regular,
-      fontSize: fontSizes.sm,
-      color: theme.text.defaultSecondary,
+      fontSize: fontSizes.xs,
+      color: theme.text.defaultTertiary,
     },
     stop: {
-      marginTop: space.two,
       height: space.twelve,
       borderRadius: radius.full,
       alignItems: 'center',

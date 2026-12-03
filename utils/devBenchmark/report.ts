@@ -11,6 +11,10 @@ import {
   specialTokensIn,
   worstVerdict,
 } from './checks';
+import { categoryScores } from './categories';
+import { formatDelta } from './delta';
+import type { RunComparison } from './history';
+import type { RecordBook } from './records';
 import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
 import type {
   BenchmarkRun,
@@ -546,9 +550,55 @@ const reverbMarkdown = (reverb: ReverbResult): string[] => {
   ];
 };
 
+export interface CopyContext {
+  comparison?: RunComparison | null;
+  records?: RecordBook | null;
+}
+
+const categoryLines = (
+  run: BenchmarkRun,
+  comparison: RunComparison | null | undefined
+): string[] => {
+  const categories = categoryScores(run);
+  if (categories.length === 0) return [];
+  return [
+    '',
+    '## Categories',
+    '',
+    ...categories.map((category) => {
+      const delta = formatDelta(comparison?.categoryDeltas[category.id]);
+      return `- ${category.title}: ${Math.round(category.percent)}%${delta ? ` (${delta} vs previous run)` : ''}`;
+    }),
+  ];
+};
+
+const comparisonLines = (comparison: RunComparison | null | undefined) =>
+  comparison
+    ? [
+        '',
+        `Previous finished run on this device: ${comparison.previous.appVersion} (${comparison.previous.build}), ${comparison.previous.startedAt}, score change ${formatDelta(comparison.scoreDelta) || 'not comparable'}.`,
+      ]
+    : [];
+
+const recordLines = (
+  run: BenchmarkRun,
+  records: RecordBook | null | undefined
+): string[] =>
+  run.records || records
+    ? [
+        '',
+        '## Records',
+        '',
+        '```json',
+        JSON.stringify(run.records ?? records, null, 2),
+        '```',
+      ]
+    : [];
+
 export const copyForAiMarkdown = (
   run: BenchmarkRun,
-  regressions: Regression[]
+  regressions: Regression[],
+  context: CopyContext = {}
 ): string => {
   const records = failedTurnRecords(run);
   const issues = modelIssues(run);
@@ -558,6 +608,8 @@ export const copyForAiMarkdown = (
     `${run.device.name}, ${run.device.platform} ${run.device.osVersion}, ${run.device.ramGB} GB RAM. Mode ${run.mode}, started ${run.startedAt}, status ${runStatusOf(run)}${run.finishedAt ? ` at ${run.finishedAt}` : ''}.`,
     '',
     ...summaryTable(run),
+    ...comparisonLines(context.comparison),
+    ...categoryLines(run, context.comparison),
   ];
   if (issues.length > 0) {
     lines.push('', '## Models not tested or stopped', '');
@@ -584,6 +636,7 @@ export const copyForAiMarkdown = (
     lines.push('', '## Slower than the previous run on this device', '');
     lines.push(...regressions.map((item) => `- ${regressionSentence(item)}`));
   }
+  lines.push(...recordLines(run, context.records));
   return `${lines.join('\n')}\n`;
 };
 

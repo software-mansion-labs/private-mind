@@ -145,6 +145,7 @@ const DrawerLayout = () => {
             name="dev-benchmark"
             options={{
               title: 'Dev benchmark',
+              headerShown: false,
             }}
           />
         )}
