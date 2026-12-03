@@ -1,10 +1,20 @@
 import type { SourceDocument } from '../../database/chatRepository';
 
+export interface StructuredProductItem {
+  name?: string;
+  price?: string;
+  currency?: string;
+  availability?: string;
+  url?: string;
+}
+
 export interface StructuredProduct {
   name?: string;
   price?: string;
   currency?: string;
   availability?: string;
+  items?: StructuredProductItem[];
+  variants?: string[];
 }
 
 export interface PageLink {

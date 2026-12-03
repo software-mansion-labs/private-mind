@@ -78,6 +78,11 @@ export const URL_FETCH_TIMEOUT_MS = 12000;
 export const URL_FETCH_MAX_BYTES = 2_000_000;
 export const URL_PARSE_MAX_CHARS = 600_000;
 export const WEB_PAGE_LINKS_MAX = 200;
+export const WEB_PRODUCT_LIST_MAX_ITEMS = 10;
+export const WEB_PRODUCT_VARIANTS_MAX = 30;
+export const WEB_PRODUCT_LINE_MAX_CHARS = 1200;
+export const WEB_PRODUCT_ITEM_NAME_MAX_CHARS = 80;
+export const WEB_PRODUCT_ITEM_URL_MAX_CHARS = 100;
 export const WEB_PAGE_LINK_TEXT_MAX_CHARS = 80;
 export const URL_FETCH_USER_AGENT =
   'Mozilla/5.0 (compatible; PrivateMind/1.0; +on-device)';
