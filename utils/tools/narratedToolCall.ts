@@ -3,6 +3,8 @@ import type { ChatTool, ChatToolSet } from './chatTools';
 
 const FENCED_BLOCK = /```([\w-]*)[ \t]*\n([\s\S]*?)```/g;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
+const THINKING_BLOCK = /<think>[\s\S]*?<\/think>/g;
+const PYTHON_TAG = '<|python_tag|>';
 
 type JsonObject = Record<string, unknown>;
 
@@ -91,5 +93,12 @@ export const recoverNarratedCall = (
       return { calls: [call], text: response.slice(0, block.index).trim() };
     }
   }
-  return null;
+  const whole = response
+    .replace(THINKING_BLOCK, '')
+    .replace(PYTHON_TAG, '')
+    .trim();
+  const call = whole.startsWith('{')
+    ? callNamedInBlock('', whole, names)
+    : null;
+  return call ? { calls: [call], text: '' } : null;
 };

@@ -156,6 +156,35 @@ describe('runToolLoop', () => {
     });
   });
 
+  it('runs a call the model wrote as its whole answer in bare JSON', async () => {
+    const { generate } = scripted([
+      '<think>\n\n</think>\n\n{"name": "calculate", "arguments": {"expression": "17*23"}}',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({ name: 'calculate', status: 'ok' });
+    expect(result.result.response).toBe('391.');
+  });
+
+  it('reads the parameters key and python tag Llama writes its calls with', async () => {
+    const { generate } = scripted([
+      '<|python_tag|>{"name": "calculate", "parameters": {"expression": "17*23"}}',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '17*23',
+    });
+  });
+
+  it('leaves a JSON answer alone when it names no offered tool', async () => {
+    const { generate } = scripted(['{"name": "Ania", "age": 30}']);
+    const result = await loop(generate);
+    expect(result.uses).toHaveLength(0);
+    expect(result.result.response).toBe('{"name": "Ania", "age": 30}');
+  });
+
   it('asks once for the call when the model only names a tool', async () => {
     const { generate, calls } = scripted([
       "I'll use the `calculate` tool to work it out.",
