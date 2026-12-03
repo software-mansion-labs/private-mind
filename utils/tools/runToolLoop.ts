@@ -172,7 +172,11 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     const response = result.response ?? '';
     const parsed = parsedOrRecovered(response, toolSet);
     if (parsed.kind === 'none') {
-      if (nudgedAt < 0 && mentionedToolNames(response, toolSet).size > 0) {
+      if (
+        nudgedAt < 0 &&
+        uses.length === 0 &&
+        mentionedToolNames(response, toolSet).size > 0
+      ) {
         nudgedAt = exchange.length;
         exchange.push(
           { role: 'assistant', content: response },

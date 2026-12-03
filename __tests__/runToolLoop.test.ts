@@ -168,6 +168,19 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('391.');
   });
 
+  it('takes an answer that names a tool after it already ran, without asking again', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      'The `calculate` tool says 391.',
+    ]);
+    const result = await loop(generate);
+    expect(calls).toHaveLength(2);
+    expect(result).toMatchObject({
+      outcome: 'answered',
+      result: { response: 'The `calculate` tool says 391.' },
+    });
+  });
+
   it('drops the ask again when the model still makes no call', async () => {
     const { generate } = scripted([
       "I'll use the `calculate` tool.",
