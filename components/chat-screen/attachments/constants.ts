@@ -108,6 +108,7 @@ export const DURATION = {
   panel: SPRING.panel.duration,
   attach: 340,
   crossfade: 150,
+  close: 220,
   blur: 160,
   pill: 160,
   plusLead: 30,

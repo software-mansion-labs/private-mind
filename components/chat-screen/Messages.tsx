@@ -142,6 +142,7 @@ interface Props {
    * is dismissed to make room for the sheet.
    */
   freeze?: boolean;
+  frozenWhile?: SharedValue<boolean>;
   /**
    * Height of the chat bar overlaying the bottom of the list. The scroll view
    * runs full-screen so messages slide under the bar; this keeps the last
@@ -236,6 +237,7 @@ const Messages = ({
   bottomOffset,
   barHeight,
   freeze = false,
+  frozenWhile,
   chatBarInset,
   topInset,
   fadeBottom,
@@ -370,8 +372,8 @@ const Messages = ({
     release: releaseSendFreeze,
   } = useSendKeyboardFreeze(keyboardLift, extraContentPadding);
   const scrollFreeze = useDerivedValue(
-    () => freeze || sendFrozen.value,
-    [freeze]
+    () => freeze || !!frozenWhile?.value || sendFrozen.value,
+    [freeze, frozenWhile]
   );
   const scrollButtonAnimatedStyle = useAnimatedStyle(() => ({
     transform: [

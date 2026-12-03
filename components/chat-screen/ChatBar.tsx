@@ -827,7 +827,7 @@ const ChatBar = ({
         >
           <PromptSuggestions
             onSelectPrompt={onSelectPrompt}
-            paused={promptsPaused}
+            paused={promptsPaused || panel.mode !== 'closed'}
           />
         </Animated.View>
       )}

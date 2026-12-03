@@ -1,7 +1,6 @@
 import type { CameraType, FlashMode } from 'expo-camera';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { OverKeyboardView } from 'react-native-keyboard-controller';
 import Animated, {
   useAnimatedStyle,
   type SharedValue,
@@ -21,7 +20,17 @@ import CameraBar from './CameraBar';
 import CameraSheet, { type CameraSheetHandle } from './CameraSheet';
 import PhotoGrid, { type PhotoGridHandle } from './PhotoGrid';
 import PhotoGridBar from './PhotoGridBar';
-import { BOTTOM_BAR, DURATION, GRID, GUTTER, panelPalette } from './constants';
+import { RetainedOverKeyboardView } from './RetainedOverKeyboardView';
+import {
+  BOTTOM_BAR,
+  COMPOSER,
+  DURATION,
+  GRID,
+  GUTTER,
+  PLUS_CENTER_ABOVE_BOTTOM,
+  PLUS_CENTER_X,
+  panelPalette,
+} from './constants';
 import type { useAttachmentPanel } from './useAttachmentPanel';
 import { usePhotoLibrary, type LibraryPhoto } from './usePhotoLibrary';
 
@@ -99,6 +108,12 @@ const AttachmentOverlay = ({
   }, [panel.mode]);
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: panel.open.get() }));
+  const plusTargetStyle = useAnimatedStyle(() => ({
+    top:
+      composerBottom.get() - PLUS_CENTER_ABOVE_BOTTOM - COMPOSER.plusWell / 2,
+  }));
+  const showsSheet = panel.mode === 'photos' || panel.mode === 'camera';
+  const openedOnPressIn = useRef(false);
 
   const togglePhoto = useCallback(
     (photo: LibraryPhoto) => {
@@ -208,25 +223,33 @@ const AttachmentOverlay = ({
   }, [panel]);
 
   const overlayMounted = panel.mode !== 'closed' || panel.overlayWarm;
+  const [contentMounted, setContentMounted] = useState(overlayMounted);
+  if (overlayMounted && !contentMounted) setContentMounted(true);
 
-  useBackToDismiss(panel.mode !== 'closed', () => {
+  useBackToDismiss(overlayMounted, () => {
     if (panel.closing || isFlying) return;
-    if (panel.mode === 'menu') panel.dismiss();
-    else panel.backToMenu();
+    if (showsSheet) panel.backToMenu();
+    else panel.dismiss();
   });
 
   return (
-    <OverKeyboardView visible={overlayMounted}>
-      {overlayMounted ? (
+    <RetainedOverKeyboardView visible={overlayMounted}>
+      {contentMounted ? (
         <View
           key={resumeKey}
-          pointerEvents={isFlying || panel.closing ? 'none' : 'box-none'}
+          pointerEvents={isFlying ? 'none' : 'box-none'}
           style={StyleSheet.absoluteFill}
           onLayout={(event) => {
-            onWindowHeight?.(event.nativeEvent.layout.height);
-            panel.onOverlayLayout();
+            const { height } = event.nativeEvent.layout;
+            if (height > 0) onWindowHeight?.(height);
           }}
         >
+          {overlayMounted && (
+            <ShownMarker
+              key={panel.openCount}
+              onShown={panel.onOverlayLayout}
+            />
+          )}
           <Animated.View
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
@@ -235,7 +258,20 @@ const AttachmentOverlay = ({
             accessibilityLabel="Close attachment menu"
             testID="attachment-backdrop"
             onPress={dismissFromBackdrop}
+            disabled={panel.closing}
             style={StyleSheet.absoluteFill}
+          />
+          <AnimatedPressable
+            accessible={false}
+            testID="attachment-plus-target"
+            onPressIn={() => {
+              openedOnPressIn.current = panel.openFromPlusTarget();
+            }}
+            onPress={() => {
+              if (!openedOnPressIn.current) panel.onPlusPress();
+            }}
+            hitSlop={PLUS_TARGET_SLOP}
+            style={[styles.plusTarget, plusTargetStyle]}
           />
           <AttachmentPanel
             gridWidth={gridWidth}
@@ -245,7 +281,7 @@ const AttachmentOverlay = ({
             sheetTop={sheetTop}
             sheetHeight={gridHeight}
             interactive={
-              isFlying ? 'none' : panel.mode === 'menu' ? 'menu' : 'grid'
+              isFlying || panel.closing ? 'none' : showsSheet ? 'grid' : 'menu'
             }
             glass={!panel.closing}
             open={panel.open}
@@ -327,14 +363,29 @@ const AttachmentOverlay = ({
           />
         </View>
       ) : null}
-    </OverKeyboardView>
+    </RetainedOverKeyboardView>
   );
 };
+
+const ShownMarker = ({ onShown }: { onShown: () => void }) => (
+  <View pointerEvents="none" style={markerStyle} onLayout={onShown} />
+);
+
+const markerStyle = { position: 'absolute', width: 1, height: 1 } as const;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const PLUS_TARGET_SLOP = 8;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     backdrop: {
       backgroundColor: panelPalette(theme).backdrop,
+    },
+    plusTarget: {
+      position: 'absolute',
+      left: PLUS_CENTER_X - COMPOSER.plusWell / 2,
+      width: COMPOSER.plusWell,
+      height: COMPOSER.plusWell,
     },
   });
 
