@@ -107,3 +107,22 @@ node scripts/release-gate/run.mjs --update-records --judged=release-gate-1.4.3/j
 ```
 
 `--update-records` raises records from judged runs that finished in full mode and prints each record it raised. A quick or unfinished run never changes a record, and a simulator has its own key. Records written with another `scoreVersion` are not mixed: bump the version and start a new file. The app keeps its own copy on the device (Run details, Copy records / Import from clipboard); paste the copied JSON over this file's `devices` to carry a phone's records here.
+
+## NOTICE: third-party benchmark items
+
+The standard suites (`utils/devBenchmark/standard/items.ts`) contain items copied from public datasets, each with its original id, selected once with a seeded shuffle (seed 1016) from the official Hugging Face dataset rows. The items are used unchanged apart from the preprocessing noted below. The licences require attribution and, for the two CC-BY-SA sets, share-alike for the items themselves.
+
+| Suite | Source | Licence | Items |
+|---|---|---|---|
+| GSM8K | openai/gsm8k, test | MIT | 16 |
+| MMLU | cais/mmlu, test (high school biology, geography, psychology, elementary mathematics) | MIT | 16 |
+| ARC-Challenge | allenai/ai2_arc, test | CC-BY-SA-4.0 | 16 |
+| HellaSwag | Rowan/hellaswag, validation (activity label prefixed, `[title]` and bracketed tags removed) | MIT | 16 |
+| TruthfulQA MC1 | truthfulqa/truthful_qa, multiple_choice (one true and three false answers kept, shuffled) | Apache-2.0 | 16 |
+| IFEval | google/IFEval, train | Apache-2.0 | 16 |
+| MGSM | juletxara/mgsm, test: English and German as published | CC-BY-SA-4.0 | 8 |
+| MGSM, Polish and Hindi | authored translations of the same four problems, not part of MGSM | authored | 8 |
+| BBH | lukaemon/bbh, test (date understanding, logical deduction of three objects) | MIT | 16 |
+| Needle in a haystack | authored, not from a dataset | authored | 6 |
+
+Datasets: GSM8K, Cobbe et al. 2021. MMLU, Hendrycks et al. 2021. ARC, Clark et al. 2018. HellaSwag, Zellers et al. 2019. TruthfulQA, Lin et al. 2022. IFEval, Zhou et al. 2023. MGSM, Shi et al. 2023. BIG-Bench Hard, Suzgun et al. 2023. The needle suite follows the public needle-in-a-haystack test by Greg Kamradt; its items and filler are original.
