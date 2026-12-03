@@ -11,7 +11,10 @@ export const runsStandardSuites = (mode: BenchmarkMode): boolean =>
 export const runsVariants = (mode: BenchmarkMode): boolean => mode === 'wide';
 
 export const runsReadAloud = (mode: BenchmarkMode): boolean =>
-  mode === 'full' || mode === 'wide';
+  mode === 'full' || mode === 'wide' || mode === 'release';
+
+export const runsReferenceModelsOnly = (mode: BenchmarkMode): boolean =>
+  mode === 'release';
 
 export const fixesConversationMemory = (mode: BenchmarkMode): boolean =>
   mode === 'wide' || mode === 'standard';

@@ -165,6 +165,7 @@ export const OverviewScreen = () => {
   const handleOpenProblems = open('/dev-benchmark/problems');
   const handleOpenDetails = open('/dev-benchmark/details');
   const handleOpenTrend = open('/dev-benchmark/trend');
+  const handleOpenRelease = open('/dev-benchmark/release');
 
   const { run, loaded, status } = data;
   const stopping = status === 'stopping';
@@ -327,6 +328,14 @@ export const OverviewScreen = () => {
           problems={problems}
           compact
           limited
+        />
+      )}
+      {run.mode === 'release' && (
+        <NavRow
+          testID="dev-benchmark-open-release"
+          label="Release check"
+          hint="Opens the PASS or FAIL verdict against the previous run"
+          onPress={handleOpenRelease}
         />
       )}
       <NavRow

@@ -69,6 +69,19 @@ The report also has a "Read aloud (Reverb)" table per device: load time, median 
 
 Keep `runs.json` (every raw report of the run, attached to the GitHub release next to the report): it is the baseline for the next release. The baseline is judged again with the current checks, and pass rates count only the turns both builds ran, so a new check or a new scenario never makes one build look worse than the other.
 
+## Release check
+
+`--mode=release` (link `private-mind:///dev-benchmark?mode=release&seed=1016&autostart=1`) is the regression gate before a release: the reference models only (`REFERENCE_MODEL_IDS`), the frozen full scenario set (same `suiteHash` as `full`, web fixtures) and Reverb once. A run takes about 20 to 30 minutes on a phone. It never updates records.
+
+The app compares the run with the latest finished `release`, `full` or `wide` run on the same device key, `scenarioSetVersion`, `suiteHash` and web source (`utils/devBenchmark/releaseCheck.ts`, pure, tested in `__tests__/devBenchmarkReleaseCheck.test.ts`) and shows PASS or FAIL under Release check on the overview:
+
+- Paired flips per turn id: pass to fail is a regression unless `known-failures.json` lists it (device, catalog id, turn id, check); fail to pass is an improvement. Pass means pass after retry; first-try and after-retry rates over the shared turns are shown side by side.
+- Speed: a model's median decode speed must not fall more than the run-to-run noise: the relative spread of `speed.tokPerSRepeats` of either run (floored at 5%) when present, otherwise 15%. Simulators are exempt.
+- Also FAIL: a model that loaded in the baseline and no longer does, a model that did not finish, Reverb that errors or whose real-time factor is more than 15% worse.
+- No baseline: the verdict is `NO BASELINE`; run it once on the release you ship and compare the next one with it.
+
+The Mac side keeps its own classification in `known.mjs` and `report.mjs` on judged runs; the rules above are the same, the app version works on raw reports.
+
 ## Standard suites
 
 `--mode=standard` (link `mode=standard`) runs only the standard suites on every runnable model: small fixed subsets of widely cited public benchmarks, adapted to short on-device answers and scored without a judge model. `--mode=wide` runs them too, after the base set and before the variants. `full` and `quick` never run them, so the PM Gate Score and the duration of a full run do not change.

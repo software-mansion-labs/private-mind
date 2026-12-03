@@ -129,6 +129,7 @@ export interface SpeedReading {
   tokPerS: number;
   ttftMs: number;
   peakMemoryBytes: number;
+  tokPerSRepeats?: number[];
 }
 
 export interface ModelResult {
@@ -197,7 +198,7 @@ export interface DeviceSummary {
   ramGB: number;
 }
 
-export type BenchmarkMode = 'quick' | 'full' | 'wide' | 'standard';
+export type BenchmarkMode = 'quick' | 'full' | 'wide' | 'standard' | 'release';
 
 export type RunStatus = 'running' | 'finished' | 'stopped' | 'interrupted';
 

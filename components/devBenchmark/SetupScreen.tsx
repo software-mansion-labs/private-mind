@@ -15,7 +15,10 @@ import {
   formatEstimate,
   medianTurnMs,
 } from '../../utils/devBenchmark/estimate';
-import { benchmarkableModels } from '../../utils/devBenchmark/inventory';
+import {
+  benchmarkableModels,
+  modelsForMode,
+} from '../../utils/devBenchmark/inventory';
 import { isModelTested, runStatusOf } from '../../utils/devBenchmark/report';
 import { getDeviceMemoryGB } from '../../utils/modelCompatibility';
 import type { BenchmarkMode } from '../../utils/devBenchmark/types';
@@ -27,7 +30,13 @@ import { Card } from './Card';
 import { MODE_DESCRIPTIONS, MODE_LABELS } from './modeCopy';
 import { useBenchmarkControls } from './useBenchmarkControls';
 
-const BENCHMARK_MODES: BenchmarkMode[] = ['quick', 'full', 'standard', 'wide'];
+const BENCHMARK_MODES: BenchmarkMode[] = [
+  'quick',
+  'release',
+  'full',
+  'standard',
+  'wide',
+];
 const MODE_MIN_HEIGHT = 64;
 const SELECTED_BORDER = 2;
 
@@ -45,15 +54,12 @@ export const SetupScreen = () => {
     () => (deviceId ? medianTurnMs(history, deviceId) : null),
     [history, deviceId]
   );
-  const modelCount = useMemo(
-    () => benchmarkableModels(models).length,
-    [models]
-  );
+  const benchmarkable = useMemo(() => benchmarkableModels(models), [models]);
   const durationOf = (option: BenchmarkMode): string =>
     formatEstimate(
       estimateRunMs({
         mode: option,
-        modelCount,
+        modelCount: modelsForMode(option, benchmarkable).length,
         ramGB: getDeviceMemoryGB(),
         turnMs,
       })

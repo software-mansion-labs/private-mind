@@ -1,5 +1,8 @@
 import type { Model } from '../../database/modelRepository';
 import { isModelCompatible } from '../modelCompatibility';
+import { runsReferenceModelsOnly } from './modePlan';
+import { catalogIdOf, REFERENCE_MODEL_IDS } from './modelKeys';
+import type { BenchmarkMode } from './types';
 
 const BYTES_PER_GB = 1024 ** 3;
 const DOWNLOAD_SIZE_MARGIN = 1.1;
@@ -36,3 +39,10 @@ export const noRoomToDownload = (
   const toGB = (bytes: number) => (bytes / BYTES_PER_GB).toFixed(1);
   return `needs ${toGB(needed)} GB free, ${toGB(freeBytes)} GB left`;
 };
+
+export const modelsForMode = (mode: BenchmarkMode, models: Model[]): Model[] =>
+  runsReferenceModelsOnly(mode)
+    ? models.filter((model) =>
+        REFERENCE_MODEL_IDS.includes(catalogIdOf(model.modelName))
+      )
+    : models;

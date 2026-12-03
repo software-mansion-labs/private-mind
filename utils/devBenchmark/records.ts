@@ -73,6 +73,7 @@ export const isRecordEligible = (run: BenchmarkRun): boolean =>
   runScenarioSetVersion(run) === SCENARIO_SET_VERSION &&
   run.mode !== 'quick' &&
   run.mode !== 'standard' &&
+  run.mode !== 'release' &&
   runStatusOf(run) === 'finished';
 
 const variantPercents = (

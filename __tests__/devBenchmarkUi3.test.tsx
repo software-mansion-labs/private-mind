@@ -77,6 +77,7 @@ jest.mock('../store/modelStore', () => ({
 
 jest.mock('../utils/devBenchmark/inventory', () => ({
   benchmarkableModels: (models: unknown[]) => models,
+  modelsForMode: (_mode: string, models: unknown[]) => models,
 }));
 
 jest.mock('../utils/modelCompatibility', () => ({
@@ -166,7 +167,7 @@ describe('the new run screen', () => {
   it('offers Quick, Full and Wide, each with a one-line description and an estimate', () => {
     render(<SetupScreen />);
 
-    for (const mode of ['quick', 'full', 'wide']) {
+    for (const mode of ['quick', 'release', 'full', 'wide']) {
       expect(screen.getByTestId(`dev-benchmark-mode-${mode}`)).toBeTruthy();
       expect(
         screen.getByTestId(`dev-benchmark-mode-${mode}-duration`)

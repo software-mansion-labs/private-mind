@@ -52,6 +52,7 @@ import {
 } from './checks';
 import {
   benchmarkableModels,
+  modelsForMode,
   noRoomToDownload,
   smallestFirst,
 } from './inventory';
@@ -902,7 +903,7 @@ const benchmarkModel = async (
 const modelsToBenchmark = (mode: BenchmarkMode, quickModel?: Model): Model[] =>
   mode === 'quick' && quickModel
     ? [quickModel]
-    : benchmarkableModels(useModelStore.getState().models);
+    : modelsForMode(mode, benchmarkableModels(useModelStore.getState().models));
 
 export const withPrefixedFirst = (
   models: Model[],
@@ -1003,9 +1004,10 @@ const startingRun = (
 
 export const plannedModelCount = (run: BenchmarkRun): number => {
   if (run.plannedModels) return run.plannedModels;
-  const waiting = benchmarkableModels(useModelStore.getState().models).filter(
-    (model) => !run.models.some((result) => sameModel(result, model))
-  );
+  const waiting = modelsForMode(
+    run.mode,
+    benchmarkableModels(useModelStore.getState().models)
+  ).filter((model) => !run.models.some((result) => sameModel(result, model)));
   return run.models.length + waiting.length;
 };
 
