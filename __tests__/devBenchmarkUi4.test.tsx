@@ -11,6 +11,7 @@ import { DetailsScreen } from '../components/devBenchmark/DetailsScreen';
 import { TrendScreen } from '../components/devBenchmark/TrendScreen';
 import { useDevBenchmarkStore } from '../store/devBenchmarkStore';
 import { heatmapOf } from '../utils/devBenchmark/heatmap';
+import { modelEntries } from '../utils/devBenchmark/leaderboard';
 import {
   problemCounts,
   problemCountsText,
@@ -347,6 +348,89 @@ describe('model map', () => {
       screen.getByTestId('dev-benchmark-heatmap-cell-Model A-web')
     );
     expect(screen.getByText('No failed answers here.')).toBeTruthy();
+  });
+
+  it('sorts the rows by overall score and puts a model that did not load last', () => {
+    const failed = { ...modelOf('Broken'), loadError: 'oom', scenarios: [] };
+    const run = runOf({}, [
+      failed,
+      modelOf('Weak', ['base-chat', 'document-qa'], 10),
+      modelOf('Strong', [], 30),
+      modelOf('Middle', ['base-chat'], 20),
+    ]);
+    const names = heatmapOf(run).rows.map((row) => row.modelName);
+
+    expect(names[names.length - 1]).toBe('Broken');
+    const scores = heatmapOf(run)
+      .rows.slice(0, -1)
+      .map((row) => row.score!);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    expect(heatmapOf(run).rows.at(-1)!.score).toBeNull();
+  });
+
+  it('shows the leaderboard score in the overall column', () => {
+    const run = runOf({}, [
+      modelOf('Strong', [], 30),
+      modelOf('Weak', ['base-chat'], 10),
+    ]);
+    show(run);
+    render(<HeatmapScreen />);
+
+    modelEntries(run).forEach((entry) => {
+      expect(
+        screen.getByTestId(`dev-benchmark-map-overall-${entry.model.modelName}`)
+      ).toHaveTextContent(`${entry.score}`);
+    });
+  });
+
+  it('opens the model from its name and from its overall cell, not from a category cell', () => {
+    mockPush.mockClear();
+    show(cleanRun());
+    render(<HeatmapScreen />);
+
+    fireEvent.press(screen.getByTestId('dev-benchmark-map-model-Model A'));
+    fireEvent.press(screen.getByTestId('dev-benchmark-map-overall-Model B'));
+    fireEvent.press(
+      screen.getByTestId('dev-benchmark-heatmap-cell-Model A-web')
+    );
+
+    expect(mockPush.mock.calls).toEqual([
+      ['/dev-benchmark/model?name=Model%20A'],
+      ['/dev-benchmark/model?name=Model%20B'],
+    ]);
+  });
+
+  it('shows the map instead of top models on the overview', () => {
+    show(cleanRun());
+    render(<OverviewScreen />);
+
+    expect(screen.getByTestId('dev-benchmark-model-map')).toBeTruthy();
+    expect(
+      screen.getByTestId('dev-benchmark-map-overall-Model A')
+    ).toBeTruthy();
+    expect(screen.queryByTestId('dev-benchmark-open-models')).toBeNull();
+  });
+
+  it('cuts the overview map at eight rows and links to all models above that', () => {
+    const nine = Array.from({ length: 9 }, (_, index) => modelOf(`M${index}`));
+    show(runOf({}, nine));
+    render(<OverviewScreen />);
+
+    expect(screen.getAllByTestId(/^dev-benchmark-map-overall-/)).toHaveLength(
+      8
+    );
+    expect(screen.getByText('All models (9) ›')).toBeTruthy();
+  });
+
+  it('keeps every row on the full map screen', () => {
+    const nine = Array.from({ length: 9 }, (_, index) => modelOf(`M${index}`));
+    show(runOf({}, nine));
+    render(<HeatmapScreen />);
+
+    expect(screen.getAllByTestId(/^dev-benchmark-map-overall-/)).toHaveLength(
+      9
+    );
+    expect(screen.queryByTestId('dev-benchmark-open-models')).toBeNull();
   });
 
   it('is reachable from the run details', () => {

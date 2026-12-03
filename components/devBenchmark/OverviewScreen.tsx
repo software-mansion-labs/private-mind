@@ -10,6 +10,7 @@ import { space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
 import type { CategoryScore } from '../../utils/devBenchmark/categories';
+import { heatmapOf } from '../../utils/devBenchmark/heatmap';
 import { formatDelta } from '../../utils/devBenchmark/delta';
 import { benchmarkLaunch } from '../../utils/devBenchmark/launchParams';
 import { percentOfRecord } from '../../utils/devBenchmark/records';
@@ -34,12 +35,12 @@ import { ActionBar } from './ActionBar';
 import { BenchmarkFrame } from './BenchmarkFrame';
 import { CategoryTile } from './CategoryTile';
 import { MODE_LABELS } from './modeCopy';
+import { ModelMapPanel } from './ModelMapPanel';
 import { ProblemsSummary } from './ProblemsSummary';
 import { RunProgress } from './RunProgress';
 import { RunStateCard } from './RunStateCard';
 import { ScoreHero } from './ScoreHero';
 import { TileLegend } from './TileLegend';
-import { TopModels } from './TopModels';
 import { useBenchmarkControls } from './useBenchmarkControls';
 import { useBenchmarkData } from './useBenchmarkData';
 
@@ -126,12 +127,12 @@ export const OverviewScreen = () => {
     );
   }
 
-  const { score, categories, comparison, reference, problems, entries } =
-    loaded;
+  const { score, categories, comparison, reference, problems } = loaded;
   const phase: RunPhase = runPhase(run, status, resumable);
   const handleDiscard = () => {
     discardPausedRun();
   };
+  const map = heatmapOf(run);
   const simulator = run.simulator === true || DeviceInfo.isEmulatorSync();
   const breaks = run.records?.broken ?? null;
   const renderCategory = (category: CategoryScore) => {
@@ -249,7 +250,15 @@ export const OverviewScreen = () => {
         </>
       )}
       <ProblemsSummary items={problems} onOpen={handleOpenProblems} />
-      <TopModels entries={entries} />
+      {map.rows.length > 0 && (
+        <ModelMapPanel
+          title="Models"
+          heatmap={map}
+          problems={problems}
+          compact
+          limited
+        />
+      )}
       <NavRow
         testID="dev-benchmark-open-trend"
         label="Compare versions"

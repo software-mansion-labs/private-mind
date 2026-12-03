@@ -29,6 +29,7 @@ export interface HeatmapCell {
 export interface HeatmapRow {
   modelName: string;
   loaded: boolean;
+  score: number | null;
   cells: HeatmapCell[];
 }
 
@@ -46,6 +47,7 @@ export const heatmapOf = (run: BenchmarkRun): Heatmap => {
       return {
         modelName: name,
         loaded: entry.state !== 'loadFailed',
+        score: entry.score,
         cells: categories.map((category) => {
           const own = category.models.find((item) => item.modelName === name);
           return {

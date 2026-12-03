@@ -84,6 +84,9 @@ const show = (run: ReturnType<typeof runOf> | null, extra = {}) =>
     ...extra,
   });
 
+const manyModels = (count: number) =>
+  Array.from({ length: count }, (_, index) => modelOf(`Model ${index}`));
+
 describe('dev benchmark overview', () => {
   beforeEach(() => {
     mockPush.mockClear();
@@ -298,7 +301,7 @@ describe('dev benchmark overview', () => {
     );
   });
 
-  it('shows only the header, the category tiles, the top three models and the action bar', () => {
+  it('shows only the header, the category tiles, the model map and the action bar', () => {
     show(
       runOf({}, [
         modelOf('Alpha', [], 30),
@@ -312,20 +315,21 @@ describe('dev benchmark overview', () => {
 
     expect(screen.getByTestId('dev-benchmark-score-total')).toBeTruthy();
     expect(screen.getByTestId('dev-benchmark-categories')).toBeTruthy();
-    expect(screen.getAllByTestId(/^dev-benchmark-top-model-/)).toHaveLength(3);
-    expect(screen.getByTestId('dev-benchmark-top-models')).toHaveTextContent(
-      /^Top models/
+    expect(screen.getByTestId('dev-benchmark-model-map')).toHaveTextContent(
+      /^Models/
     );
+    expect(screen.queryByText('Top models')).toBeNull();
     expect(screen.getByTestId('dev-benchmark-action-bar')).toBeTruthy();
     expect(screen.getByTestId('dev-benchmark-open-setup')).toBeTruthy();
     expect(screen.queryByText(/turns/)).toBeNull();
     expect(screen.queryByTestId('dev-benchmark-run-state')).toBeNull();
   });
 
-  it('opens all models from the top models card', () => {
-    show(cleanRun());
+  it('opens all models from the map once it is cut at the row limit', () => {
+    show(runOf({}, manyModels(9)));
     render(<OverviewScreen />);
 
+    expect(screen.getByText('All models (9) ›')).toBeTruthy();
     fireEvent.press(screen.getByTestId('dev-benchmark-open-models'));
 
     expect(mockPush).toHaveBeenCalledWith('/dev-benchmark/models');

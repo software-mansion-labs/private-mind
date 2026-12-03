@@ -70,6 +70,7 @@ export const DetailsScreen = () => {
   const reportPath = useDevBenchmarkStore((state) => state.reportPath);
 
   const handleOpenHeatmap = () => router.push('/dev-benchmark/heatmap' as Href);
+  const handleOpenModels = () => router.push('/dev-benchmark/models' as Href);
 
   const handleCopy = async () => {
     if (!run) return;
@@ -131,6 +132,15 @@ export const DetailsScreen = () => {
 
   return (
     <BenchmarkFrame title="Run details" back testID="dev-benchmark-details">
+      {run && (
+        <NavRow
+          testID="dev-benchmark-open-models"
+          label="Models"
+          detail="ranked by score"
+          hint="Opens the model leaderboard"
+          onPress={handleOpenModels}
+        />
+      )}
       {run && (
         <NavRow
           testID="dev-benchmark-open-heatmap"
