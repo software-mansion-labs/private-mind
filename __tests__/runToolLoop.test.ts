@@ -178,6 +178,24 @@ describe('runToolLoop', () => {
     });
   });
 
+  it('runs a call Gemma 4 wrote in its keyed syntax once its markers were decoded away', async () => {
+    const { generate } = scripted([
+      'call:calculate{expression:<|"|>12, 5 * 2<|"|>}',
+      '24.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '12, 5 * 2',
+    });
+  });
+
+  it('leaves keyed syntax alone when it names a tool that was not offered', async () => {
+    const { generate } = scripted(['call:send_email{to:Ania}']);
+    const result = await loop(generate);
+    expect(result.uses).toHaveLength(0);
+  });
+
   it('leaves a JSON answer alone when it names no offered tool', async () => {
     const { generate } = scripted(['{"name": "Ania", "age": 30}']);
     const result = await loop(generate);

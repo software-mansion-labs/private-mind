@@ -5,6 +5,9 @@ const FENCED_BLOCK = /```([\w-]*)[ \t]*\n([\s\S]*?)```/g;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const THINKING_BLOCK = /<think>[\s\S]*?<\/think>/g;
 const PYTHON_TAG = '<|python_tag|>';
+const KEYED_CALL = /^call:([A-Za-z_][\w.-]*)\{([\s\S]*)\}$/;
+const STRING_DELIMITER = /<\|"\|>/g;
+const WRAPPING_QUOTES = /^(["'])([\s\S]*)\1$/;
 
 type JsonObject = Record<string, unknown>;
 
@@ -79,6 +82,35 @@ const callFromBareArguments = (
     : null;
 };
 
+const unquoted = (value: string): string =>
+  value.trim().replace(WRAPPING_QUOTES, '$2').trim();
+
+const callInKeyedSyntax = (
+  text: string,
+  toolSet: ChatToolSet
+): LLMToolCall | null => {
+  const match = KEYED_CALL.exec(text.replace(STRING_DELIMITER, ''));
+  const tool = match
+    ? toolSet.tools.find((candidate) => candidate.schema.name === match[1])
+    : undefined;
+  if (!match || !tool) return null;
+  const keys = Object.keys(tool.schema.parameters.properties);
+  if (keys.length === 0) return { name: match[1], arguments: {} };
+  const nextKey = new RegExp(
+    `,(?=\\s*(?:${keys.map((key) => key.replace(ESCAPE, '\\$&')).join('|')})\\s*:)`
+  );
+  const args: JsonObject = {};
+  for (const pair of match[2].split(nextKey)) {
+    const colon = pair.indexOf(':');
+    const key = pair.slice(0, colon).trim();
+    if (colon === -1 || !keys.includes(key)) return null;
+    args[key] = unquoted(pair.slice(colon + 1));
+  }
+  return fitsSchema(tool, Object.keys(args))
+    ? { name: match[1], arguments: args }
+    : null;
+};
+
 export const recoverNarratedCall = (
   response: string,
   toolSet: ChatToolSet
@@ -99,6 +131,6 @@ export const recoverNarratedCall = (
     .trim();
   const call = whole.startsWith('{')
     ? callNamedInBlock('', whole, names)
-    : null;
+    : callInKeyedSyntax(whole, toolSet);
   return call ? { calls: [call], text: '' } : null;
 };
