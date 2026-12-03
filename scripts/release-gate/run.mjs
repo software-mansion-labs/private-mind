@@ -77,7 +77,7 @@ if (!args.out) {
   [--android=SERIAL[,SERIAL]] [--apk=app-release.apk]
   [--bundle=com.swmansion.privatemind.gate]
   [--baseline=runs.json] [--known=known-failures.json] [--upload-tag=TAG]
-  [--skip-install] [--skip-start] [--update-records [--records=records.json]]
+  [--skip-install] [--skip-start] [--mode=wide] [--update-records [--records=records.json]]
   (--update-records --judged=judged.json raises the records from an earlier
   judged run without running anything)`);
   process.exit(2);
@@ -100,8 +100,9 @@ const run = (cmd, cmdArgs, options = {}) =>
 const log = (message) =>
   console.log(`${new Date().toISOString().slice(11, 19)} ${message}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const mode = args.mode === 'wide' ? 'wide' : 'full';
 const linkFor = (seed) =>
-  `private-mind:///dev-benchmark?mode=full&seed=${seed}&autostart=1`;
+  `private-mind:///dev-benchmark?mode=${mode}&seed=${seed}&autostart=1`;
 
 const targets = [
   ...list(args['ios-sim']).map((id) => ({
@@ -245,7 +246,7 @@ const waitForRun = async (target, seed, startedAfter) => {
     const match = reportsOf(target)
       .filter(
         ({ report }) =>
-          report.mode === 'full' &&
+          report.mode === mode &&
           report.seed === seed &&
           report.startedAt >= startedAfter
       )

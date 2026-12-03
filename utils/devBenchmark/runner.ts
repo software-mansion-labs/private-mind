@@ -22,8 +22,13 @@ import {
 import {
   isModelBusy,
   setGenerationSeed,
+  setGenerationTemperature,
   useLLMStore,
 } from '../../store/llmStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import { getGenerationConfigForModel } from '../../constants/default-models';
+import { createMemoryTracker } from '../memoryTracker';
+import { modelContextCapacity } from '../modelContextCapacity';
 import { useModelStore } from '../../store/modelStore';
 import { useSourceStore } from '../../store/sourceStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
@@ -65,6 +70,12 @@ import { loadRecordBook, saveRecordBook } from './recordsStorage';
 import { runReverbPhase, startingReverbResult } from './reverbPhase';
 import { DEV_BENCHMARK_SCENARIOS, retryTimeoutMs } from './scenarios';
 import { gateScore } from './score';
+import {
+  variantPlanFor,
+  variantTurnCount,
+  WIDE_BASE_MEMORY,
+  type Variant,
+} from './variants';
 import {
   REPORT_SCHEMA_VERSION,
   type BenchmarkMode,
@@ -460,11 +471,15 @@ const runScenario = async (
   run: BenchmarkRun,
   model: Model,
   scenario: Scenario,
-  result: ScenarioResult
+  result: ScenarioResult,
+  variantLabel?: string
 ): Promise<void> => {
+  const shownTitle = variantLabel
+    ? `${scenario.title} (${variantLabel})`
+    : scenario.title;
   const chatId = await createChat(
     db,
-    `${CHAT_TITLE_PREFIX}: ${scenario.title}`,
+    `${CHAT_TITLE_PREFIX}: ${shownTitle}`,
     model.id,
     model.systemPrompt
   );
@@ -484,9 +499,7 @@ const runScenario = async (
       useWebSearchStore.getState().updateChallengePolicy('skip');
     }
     if (scenario.document) {
-      setActivity(
-        `${model.modelName} · ${scenario.title} · reading the document`
-      );
+      setActivity(`${model.modelName} · ${shownTitle} · reading the document`);
       documentSourceId = await indexScenarioDocument(scenario);
       if (documentSourceId === null) {
         result.error = 'the scenario document could not be read';
@@ -510,7 +523,7 @@ const runScenario = async (
       if (index < result.turns.length) continue;
       if (stopRequested) break;
       setActivity(
-        `${model.modelName} · ${scenario.title} · turn ${index + 1} of ${scenario.turns.length}`
+        `${model.modelName} · ${shownTitle} · turn ${index + 1} of ${scenario.turns.length}`
       );
       const keptId = await lastMessageId(db, chatId);
       digestBeforeLastTurn = await getChatDigest(db, chatId);
@@ -533,7 +546,7 @@ const runScenario = async (
       if (firstVerdict === 'fail' && !stopRequested) {
         await deleteMessagesAfter(db, chatId, keptId);
         setActivity(
-          `${model.modelName} · ${scenario.title} · retrying turn ${index + 1}`
+          `${model.modelName} · ${shownTitle} · retrying turn ${index + 1}`
         );
         setGenerationSeed(retrySeedOf(runSeed));
         const retry = await observeTurn(
@@ -591,6 +604,94 @@ const takeUnfinishedResult = (
   return run.models.splice(index, 1)[0] ?? null;
 };
 
+const productionTemperatureOf = (model: Model): number =>
+  getGenerationConfigForModel(model).temperature;
+
+const withVariantSettings = async <T>(
+  variant: Variant,
+  work: () => Promise<T>
+): Promise<T> => {
+  const settings = useSettingsStore.getState();
+  const memoryBefore = settings.conversationMemory;
+  try {
+    if (variant.memory) settings.setConversationMemory(variant.memory);
+    if (variant.temperature !== undefined) {
+      setGenerationTemperature(variant.temperature);
+    }
+    return await work();
+  } finally {
+    setGenerationTemperature();
+    useSettingsStore.getState().setConversationMemory(memoryBefore);
+  }
+};
+
+const planVariants = (model: Model) =>
+  variantPlanFor(
+    getDeviceMemoryGB(),
+    modelContextCapacity(model.id),
+    productionTemperatureOf(model)
+  );
+
+const runVariantPasses = async (
+  db: SQLiteDatabase,
+  run: BenchmarkRun,
+  model: Model,
+  result: ModelResult
+): Promise<void> => {
+  result.variantScenarios ??= [];
+  result.variantPeakMemory ??= {};
+  for (const { variant, scenarioIds } of planVariants(model)) {
+    if (stopRequested) break;
+    let peak = 0;
+    const tracker = createMemoryTracker((bytes) => {
+      if (bytes > peak) peak = bytes;
+    });
+    tracker.start();
+    try {
+      await withVariantSettings(variant, async () => {
+        for (const scenarioId of scenarioIds) {
+          if (stopRequested) break;
+          const scenario = DEV_BENCHMARK_SCENARIOS.find(
+            (item) => item.id === scenarioId
+          );
+          if (!scenario) continue;
+          const known = result.variantScenarios!.find(
+            (item) =>
+              item.variant === variant.id && item.scenarioId === scenarioId
+          );
+          if (known && isScenarioDone(known)) continue;
+          const scenarioResult: ScenarioResult = known ?? {
+            scenarioId,
+            title: scenario.title,
+            variant: variant.id,
+            verdict: 'pass',
+            turns: [],
+          };
+          if (!known) result.variantScenarios!.push(scenarioResult);
+          await runScenario(
+            db,
+            run,
+            model,
+            scenario,
+            scenarioResult,
+            variant.label
+          );
+          await publish(run);
+        }
+      });
+    } finally {
+      tracker.stop();
+    }
+    if (peak > 0) {
+      result.variantPeakMemory[variant.id] = Math.max(
+        result.variantPeakMemory[variant.id] ?? 0,
+        peak
+      );
+    }
+    await publish(run);
+  }
+};
+
 const benchmarkModel = async (
   db: SQLiteDatabase,
   run: BenchmarkRun,
@@ -614,6 +715,9 @@ const benchmarkModel = async (
     return;
   }
   result.loadMs ??= loadMs;
+  if (run.mode === 'wide') {
+    result.variantTurnsPlanned ??= variantTurnCount(planVariants(model));
+  }
 
   if (result.speed === undefined) {
     setActivity(`${model.modelName} · speed test`);
@@ -644,6 +748,9 @@ const benchmarkModel = async (
     await runScenario(db, run, model, scenario, scenarioResult);
     result.verdict = worstVerdict(result.scenarios.map((item) => item.verdict));
     await publish(run);
+  }
+  if (run.mode === 'wide' && !stopRequested) {
+    await runVariantPasses(db, run, model, result);
   }
   setQueueState(model, 'tested');
 };
@@ -849,12 +956,16 @@ export const runDevBenchmark = async ({
 
   const userModel = useLLMStore.getState().model;
   const userChatId = useLLMStore.getState().activeChatId;
+  const userMemory = useSettingsStore.getState().conversationMemory;
   await activateKeepAwakeAsync(KEEP_AWAKE_TAG);
   runSeed = resume?.run.seed ?? seed;
   documentTools = vectorStore ? { vectorStore, embeddings } : null;
   setGenerationSeed(runSeed);
   run.seed = runSeed;
   try {
+    if (run.mode === 'wide') {
+      useSettingsStore.getState().setConversationMemory(WIDE_BASE_MEMORY);
+    }
     setActivity('Preparing the search model');
     run.embeddingModel = (await prepareEmbeddingModel?.())
       ? 'ready'
@@ -880,7 +991,7 @@ export const runDevBenchmark = async ({
       await benchmarkModel(db, run, model);
     }
     if (!stopRequested) await downloads;
-    if (run.mode === 'full' && !stopRequested && !run.reverb) {
+    if (run.mode !== 'quick' && !stopRequested && !run.reverb) {
       await benchmarkReverb(run);
     }
     closeRun(run, stopRequested ? 'stopped' : 'finished');
@@ -896,6 +1007,8 @@ export const runDevBenchmark = async ({
     await publish(run);
   } finally {
     setGenerationSeed();
+    setGenerationTemperature();
+    useSettingsStore.getState().setConversationMemory(userMemory);
     deactivateKeepAwake(KEEP_AWAKE_TAG);
     setActivity('Restoring your model');
     await restoreUserState(userModel, userChatId).catch((error) =>

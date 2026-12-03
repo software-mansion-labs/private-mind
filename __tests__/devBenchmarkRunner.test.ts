@@ -14,6 +14,7 @@ import {
   retryTimeoutMs,
 } from '../utils/devBenchmark/scenarios';
 import type { Scenario } from '../utils/devBenchmark/types';
+import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
 import { useDevBenchmarkStore } from '../store/devBenchmarkStore';
 import { unlink, writtenFiles } from '../__mocks__/react-native-fs';
 
@@ -262,6 +263,8 @@ const mockLlm = {
       mockLlm.generationError = null;
       mockBusyAtSend.push(mockModelBusy());
       mockSeedsAtSend.push(mockSeed);
+      mockTemperaturesAtSend.push(mockTemperature);
+      mockMemoriesAtSend.push(mockSettings.conversationMemory);
       mockInterrupted = false;
       const key = `${mockLlm.model?.modelName}:${prompt}`;
       const attempt = (mockAttempts.get(key) ?? 0) + 1;
@@ -315,12 +318,30 @@ const mockLlm = {
   ),
 };
 
+let mockTemperature: number | undefined;
+const mockTemperaturesAtSend: Array<number | undefined> = [];
+const mockMemoriesAtSend: string[] = [];
+
 jest.mock('../store/llmStore', () => ({
   useLLMStore: { getState: () => mockLlm },
   isModelBusy: () => mockModelBusy(),
   setGenerationSeed: (seed = 0) => {
     mockSeed = seed;
   },
+  setGenerationTemperature: (temperature?: number) => {
+    mockTemperature = temperature;
+  },
+}));
+
+const mockSettings = {
+  conversationMemory: 'medium',
+  setConversationMemory: jest.fn((memory: string) => {
+    mockSettings.conversationMemory = memory;
+  }),
+};
+
+jest.mock('../store/settingsStore', () => ({
+  useSettingsStore: { getState: () => mockSettings },
 }));
 
 const baseModel = (overrides: Partial<Model>): Model => ({
@@ -377,6 +398,10 @@ beforeEach(() => {
   mockOnHang = null;
   mockSeed = 0;
   mockSeedsAtSend.length = 0;
+  mockTemperaturesAtSend.length = 0;
+  mockMemoriesAtSend.length = 0;
+  mockTemperature = undefined;
+  mockSettings.conversationMemory = 'medium';
   mockSourcesAtSend.length = 0;
   mockSources.length = 0;
   runScenarios([BASE_CHAT_SCENARIO]);
@@ -1156,5 +1181,137 @@ describe('runDevBenchmark', () => {
     await runDevBenchmark({ db, mode: 'full' });
 
     expect(mockLlm.loadModel).not.toHaveBeenCalled();
+  });
+
+  describe('in wide mode', () => {
+    const WEB_PROBE: Scenario = {
+      id: 'web-topic-switch',
+      title: 'Web probe',
+      turnTimeoutMs: 90_000,
+      web: true,
+      turns: [
+        { prompt: 'cześć', language: 'pl', greeting: true },
+        { prompt: 'a dlaczego?', language: 'pl' },
+      ],
+    };
+
+    const wideModel = () => {
+      mockModelState.models = [baseModel({ id: 1, modelName: 'Small' })];
+      rememberModelContextCapacity(1, 8192);
+      runScenarios([BASE_CHAT_SCENARIO, WEB_PROBE]);
+    };
+
+    it('runs the base set once, then the context and temperature passes with their own variant ids', async () => {
+      wideModel();
+
+      await runDevBenchmark({ db, mode: 'wide' });
+
+      const { run } = useDevBenchmarkStore.getState();
+      const model = run!.models[0]!;
+      expect(run!.mode).toBe('wide');
+      expect(run!.status).toBe('finished');
+      expect(model.scenarios.map((item) => item.scenarioId)).toEqual([
+        'base-chat',
+        'web-topic-switch',
+      ]);
+      expect(model.scenarios.every((item) => item.variant === undefined)).toBe(
+        true
+      );
+      expect(
+        model.variantScenarios!.map(
+          (item) => `${item.variant}:${item.scenarioId}`
+        )
+      ).toEqual([
+        'ctx:low:web-topic-switch',
+        'ctx:high:web-topic-switch',
+        'ctx:max:web-topic-switch',
+        'temp:low:web-topic-switch',
+        'temp:low:base-chat',
+        'temp:high:web-topic-switch',
+        'temp:high:base-chat',
+      ]);
+      expect(model.variantTurnsPlanned).toBe(3 * 2 + 2 * 8);
+      expect(run!.score!.parts.turnsJudged).toBe(8);
+    });
+
+    it('applies each variant setting while it runs and gives the user setting back', async () => {
+      wideModel();
+
+      await runDevBenchmark({ db, mode: 'wide' });
+
+      const sent = mockLlm.sendChatMessage.mock.calls.map(
+        ([prompt], index) => ({
+          prompt,
+          memory: mockMemoriesAtSend[index],
+          temperature: mockTemperaturesAtSend[index],
+        })
+      );
+      const baseTurns = sent.slice(0, 8);
+      expect(baseTurns.every((turn) => turn.memory === 'auto')).toBe(true);
+      expect(baseTurns.every((turn) => turn.temperature === undefined)).toBe(
+        true
+      );
+      expect(sent.slice(8, 10).map((turn) => turn.memory)).toEqual([
+        'low',
+        'low',
+      ]);
+      const memories = [...new Set(sent.map((turn) => turn.memory))];
+      expect(memories).toEqual(['auto', 'low', 'medium', 'high']);
+      const temperatures = [...new Set(sent.map((turn) => turn.temperature))];
+      expect(temperatures).toEqual([undefined, 0.01, 1.2]);
+      expect(mockSettings.conversationMemory).toBe('medium');
+      expect(mockTemperature).toBeUndefined();
+    });
+
+    it('gives the settings back when the run is stopped inside a variant', async () => {
+      wideModel();
+      let sends = 0;
+      mockAnswerFor = (prompt) => {
+        sends += 1;
+        if (sends === 10) stopDevBenchmark();
+        return goodAnswer(prompt);
+      };
+
+      await runDevBenchmark({ db, mode: 'wide' });
+
+      const { run } = useDevBenchmarkStore.getState();
+      expect(run!.status).toBe('stopped');
+      expect(mockSettings.conversationMemory).toBe('medium');
+      expect(mockTemperature).toBeUndefined();
+      expect(run!.models[0]!.variantScenarios!.length).toBeGreaterThan(0);
+    });
+
+    it('resumes inside the variants without running a finished variant turn again', async () => {
+      wideModel();
+      let sends = 0;
+      mockAnswerFor = (prompt) => {
+        sends += 1;
+        if (sends === 10) stopDevBenchmark();
+        return goodAnswer(prompt);
+      };
+      await runDevBenchmark({ db, mode: 'wide' });
+      mockAnswerFor = goodAnswer;
+      await refreshResumableReport();
+      const { resumable } = useDevBenchmarkStore.getState();
+      const finishedBefore = resumable!.run.models[0]!.variantScenarios!.reduce(
+        (total, item) => total + item.turns.length,
+        0
+      );
+      mockLlm.sendChatMessage.mockClear();
+
+      await runDevBenchmark({ db, mode: 'full', resume: resumable! });
+
+      const { run } = useDevBenchmarkStore.getState();
+      expect(run!.mode).toBe('wide');
+      expect(run!.status).toBe('finished');
+      const done = run!.models[0]!.variantScenarios!.reduce(
+        (total, item) => total + item.turns.length,
+        0
+      );
+      expect(done).toBe(22);
+      expect(mockLlm.sendChatMessage).toHaveBeenCalledTimes(
+        22 - finishedBefore
+      );
+    });
   });
 });

@@ -297,3 +297,101 @@ describe('tagging known failures from a baseline', () => {
     expect(tags).toEqual([]);
   });
 });
+
+describe('wide variants in the release gate', () => {
+  const variantTurn = (
+    variant: string,
+    after: 'pass' | 'fail',
+    ttftMs = 200
+  ) => ({
+    variant,
+    scenario: 'chat',
+    index: 0,
+    after,
+    afterChecks: after === 'fail' ? ['answers-question'] : [],
+    ttftMs,
+  });
+
+  const wideRun = (variantTurns: ReturnType<typeof variantTurn>[]) => {
+    const run = runOf([turn({})]);
+    return {
+      ...run,
+      models: [
+        {
+          ...run.models[0]!,
+          turns: [turn({ scenario: 'web-topic-switch' })],
+          variantTurns,
+          variantPeakMemory: { 'ctx:max': 3 * 1024 ** 3 },
+        },
+      ],
+    };
+  };
+
+  it('prints a table of variants with pass rate, TTFT and peak memory and leaves the verdict alone', () => {
+    const current = wideRun([
+      variantTurn('ctx:low', 'pass', 100),
+      variantTurn('ctx:max', 'fail', 900),
+      variantTurn('ctx:max', 'pass', 700),
+    ]);
+
+    const { status, markdown } = gate([current], [runOf([turn({})])], []);
+
+    expect(status).toBe(0);
+    expect(markdown).toContain('## Wide variants');
+    expect(markdown).toContain(
+      '| Pixel 8 · 8 GB (android) | ctx:low | 100.0% (1/1) | 100 ms |'
+    );
+    expect(markdown).toContain(
+      '| Pixel 8 · 8 GB (android) | ctx:max | 50.0% (1/2) | 800 ms | 3.00 GB |'
+    );
+  });
+
+  it('leaves the section out of a report without variants', () => {
+    const { markdown } = gate([runOf([turn({})])], [runOf([turn({})])], []);
+
+    expect(markdown).not.toContain('Wide variants');
+  });
+
+  it('keeps a failing variant turn from fixing or breaking the base tags', () => {
+    const { status, markdown } = gate(
+      [wideRun([variantTurn('ctx:low', 'fail')])],
+      [runOf([turn({})])],
+      []
+    );
+
+    expect(status).toBe(0);
+    expect(markdown).toContain('| Pixel 8 · 8 GB (android) | 0 | 0 | 0 | 0 |');
+  });
+
+  it('writes a variant failure as its own tag, apart from the same turn in the base set', () => {
+    const target = path.join(workDir, 'variant-tags.json');
+    fs.rmSync(target, { force: true });
+    const baseline = {
+      ...wideRun([variantTurn('ctx:max', 'fail')]),
+      models: [
+        {
+          ...wideRun([variantTurn('ctx:max', 'fail')]).models[0]!,
+          turns: [failing()],
+        },
+      ],
+    };
+
+    spawnSync(
+      'node',
+      [
+        path.join(GATE_DIR, 'run.mjs'),
+        '--tag-known-failures',
+        `--baseline-judged=${write('wide-baseline.json', { runs: [baseline] })}`,
+        '--since=1.4.3',
+        `--known=${target}`,
+      ],
+      { encoding: 'utf8' }
+    );
+
+    const tags = JSON.parse(fs.readFileSync(target, 'utf8'));
+    expect(tags.map((entry: { variant?: string }) => entry.variant)).toEqual([
+      undefined,
+      'ctx:max',
+    ]);
+  });
+});

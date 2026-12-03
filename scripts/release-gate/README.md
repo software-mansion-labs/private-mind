@@ -30,6 +30,8 @@ Simulators share the seeds between them and run in parallel; a phone runs every 
 
 `--skip-install --skip-start` only collects the reports already on the devices.
 
+`--mode=wide` starts the link with `mode=wide` instead: the Full set once, then web search, documents and chat again under other context sizes and temperatures. A wide run takes several times as long as a full one and is meant for pre-release stress checks. `release-gate.md` gets a "Wide variants" table (pass rate, TTFT and peak memory per variant); it is informational and never changes the verdict, and the PM Gate Score counts only the base set.
+
 ### Known failures
 
 `scripts/release-gate/known-failures.json` is the reference point: every check that already fails on the previous release. Each entry is one failing check of one turn:

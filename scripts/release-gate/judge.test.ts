@@ -50,6 +50,61 @@ const judgeReverb = (reverb: any) =>
       }
     : null;
 
+const judgeAttempts = (
+  scenario: Scenario,
+  turn: Scenario['turns'][number],
+  saved: any
+) => {
+  const findings: CheckFinding[][] = saved.attempts.map(
+    (attempt: any, index: number) =>
+      runTurnChecks({
+        traceFinal: attempt.final,
+        canned: false,
+        ...attempt,
+        turn,
+        turnTimeoutMs:
+          index === 0 ? scenario.turnTimeoutMs : retryTimeoutMs(scenario),
+      })
+  );
+  const verdicts = findings.map(verdictOf);
+  return {
+    findings,
+    verdicts,
+    after: verdictAfterRetry(verdicts[0]!, verdicts[1] ?? null),
+  };
+};
+
+const judgeVariants = (model: any, judgedTurns: JudgedTurn[]) => {
+  const variantTurns: unknown[] = [];
+  for (const result of model.variantScenarios ?? []) {
+    const scenario = scenarioById(result.scenarioId);
+    if (!scenario || !result.variant) continue;
+    for (const saved of result.turns) {
+      const turn = scenario.turns[saved.index];
+      if (!turn) continue;
+      const { after, findings } = judgeAttempts(scenario, turn, saved);
+      judgedTurns.push({
+        model: model.modelName,
+        scenario: scenario.id,
+        index: saved.index,
+        passed: after !== 'fail',
+        variant: result.variant,
+      });
+      variantTurns.push({
+        variant: result.variant,
+        scenario: scenario.id,
+        index: saved.index,
+        after,
+        afterChecks: (findings[1] ?? findings[0]!)
+          .filter((finding) => finding.severity === 'fail')
+          .map((finding) => finding.check),
+        ttftMs: saved.attempts.at(-1)?.timings?.ttftMs ?? null,
+      });
+    }
+  }
+  return variantTurns;
+};
+
 const judgeReport = (report: any) => {
   const judgedTurns: JudgedTurn[] = [];
   const models = report.models.map((model: any) => {
@@ -61,18 +116,7 @@ const judgeReport = (report: any) => {
       for (const saved of result.turns) {
         const turn = scenario.turns[saved.index];
         if (!turn) continue;
-        const findings: CheckFinding[][] = saved.attempts.map(
-          (attempt: any, index: number) =>
-            runTurnChecks({
-              traceFinal: attempt.final,
-              canned: false,
-              ...attempt,
-              turn,
-              turnTimeoutMs:
-                index === 0 ? scenario.turnTimeoutMs : retryTimeoutMs(scenario),
-            })
-        );
-        const verdicts = findings.map(verdictOf);
+        const { findings, verdicts } = judgeAttempts(scenario, turn, saved);
         const tokPerS = saved.attempts[0]?.timings?.tokPerS;
         if (typeof tokPerS === 'number') chatTokPerS.push(tokPerS);
         judgedTurns.push({
@@ -107,6 +151,8 @@ const judgeReport = (report: any) => {
       peakMemoryBytes: model.speed?.peakMemoryBytes ?? null,
       chatTokPerS: median(chatTokPerS),
       turns,
+      variantTurns: judgeVariants(model, judgedTurns),
+      variantPeakMemory: model.variantPeakMemory ?? {},
     };
   });
   return {

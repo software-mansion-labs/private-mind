@@ -106,7 +106,7 @@ export const OverviewScreen = () => {
   useEffect(() => {
     if (!launch.autostart || autostarted.current || isBusy || !ready) return;
     autostarted.current = true;
-    startRun({ mode: 'full', seed: launch.seed, first: launch.first });
+    startRun({ mode: launch.mode, seed: launch.seed, first: launch.first });
   }, [launch, isBusy, ready, startRun]);
 
   const open = (path: string) => () => router.push(path as Href);

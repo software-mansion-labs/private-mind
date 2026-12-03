@@ -50,7 +50,7 @@ export const RunProgress = ({
   const now = useNow();
   const progress = runProgress(run, queue, now);
 
-  const pausable = run.mode === 'full';
+  const pausable = run.mode !== 'quick';
   const verb = pausable ? 'Pause' : 'Stop';
 
   const handleStop = () =>

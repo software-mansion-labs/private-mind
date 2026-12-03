@@ -1,6 +1,14 @@
 import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
 import { gateScore, type JudgedTurn } from './score';
-import type { BenchmarkRun } from './types';
+import type { BenchmarkRun, ModelResult } from './types';
+import {
+  BASE_VARIANT_IDS,
+  variantIdsOf,
+  variantKindOf,
+  variantLabel,
+  variantScenariosOf,
+  type VariantKind,
+} from './variants';
 
 export type CategoryId =
   | 'chat'
@@ -9,6 +17,8 @@ export type CategoryId =
   | 'web'
   | 'documents'
   | 'context'
+  | 'contextWindow'
+  | 'robustness'
   | 'readAloud'
   | 'toolCalling';
 
@@ -24,6 +34,8 @@ export const CATEGORY_DEFINITIONS: CategoryDefinition[] = [
   { id: 'documents', title: 'Documents (RAG)' },
   { id: 'context', title: 'Long chats' },
   { id: 'instructions', title: 'Instructions & format' },
+  { id: 'contextWindow', title: 'Context window' },
+  { id: 'robustness', title: 'Robustness' },
   { id: 'readAloud', title: 'Read aloud' },
   { id: 'toolCalling', title: 'Tool calling' },
 ];
@@ -76,6 +88,16 @@ export interface CategoryModelScore {
   percent: number;
 }
 
+export interface VariantScore {
+  id: string;
+  label: string;
+  passed: number;
+  judged: number;
+  percent: number;
+  peakMemoryBytes: number | null;
+  ttftMs: number | null;
+}
+
 export interface CategoryScore {
   id: CategoryId;
   title: string;
@@ -83,6 +105,8 @@ export interface CategoryScore {
   judged: number;
   percent: number;
   models: CategoryModelScore[];
+  variants?: VariantScore[];
+  fragileTurns?: number;
 }
 
 interface Tally {
@@ -93,19 +117,198 @@ interface Tally {
 const percentOf = ({ passed, judged }: Tally): number =>
   (FULL_PERCENT * passed) / judged;
 
+const judgedTurnsOfScenarios = (
+  model: ModelResult,
+  scenarios: ModelResult['scenarios']
+): JudgedTurn[] =>
+  scenarios.flatMap((scenario) =>
+    scenario.turns.map((turn) => ({
+      model: model.modelName,
+      scenario: scenario.scenarioId,
+      index: turn.index,
+      passed: turn.verdict !== 'fail',
+      ...(scenario.variant ? { variant: scenario.variant } : {}),
+    }))
+  );
+
 export const judgedTurnsOf = (run: BenchmarkRun): JudgedTurn[] =>
   run.models
     .filter((model) => !model.skippedReason)
+    .flatMap((model) => [
+      ...judgedTurnsOfScenarios(model, model.scenarios),
+      ...judgedTurnsOfScenarios(model, model.variantScenarios ?? []),
+    ]);
+
+interface VariantTurn {
+  model: string;
+  scenario: string;
+  index: number;
+  variant: string;
+  passed: boolean;
+  ttftMs: number | null;
+}
+
+const median = (values: number[]): number | null => {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[middle]!
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
+};
+
+const KINDS: VariantKind[] = ['context', 'temperature'];
+
+const KIND_CATEGORY: Record<VariantKind, CategoryId> = {
+  context: 'contextWindow',
+  temperature: 'robustness',
+};
+
+const turnKey = (
+  model: string,
+  scenario: string,
+  index: number,
+  variant: string
+): string => `${model}|${scenario}|${index}|${variant}`;
+
+const variantTurnsOf = (
+  run: BenchmarkRun,
+  kind: VariantKind,
+  judged?: JudgedTurn[]
+): VariantTurn[] => {
+  const verdicts = judged
+    ? new Map(
+        judged.map((turn) => [
+          turnKey(turn.model, turn.scenario, turn.index, turn.variant ?? ''),
+          turn.passed,
+        ])
+      )
+    : null;
+  const ids = variantIdsOf(run.models).filter(
+    (id) => variantKindOf(id) === kind
+  );
+  if (ids.length === 0) return [];
+  const all = [BASE_VARIANT_IDS[kind], ...ids];
+  return run.models
+    .filter((model) => !model.skippedReason && !model.loadError)
     .flatMap((model) =>
-      model.scenarios.flatMap((scenario) =>
-        scenario.turns.map((turn) => ({
-          model: model.modelName,
-          scenario: scenario.scenarioId,
-          index: turn.index,
-          passed: turn.verdict !== 'fail',
-        }))
+      all.flatMap((variant) =>
+        variantScenariosOf(model, variant).flatMap((scenario) =>
+          scenario.turns.flatMap((turn): VariantTurn[] => {
+            const baseKey = variant === BASE_VARIANT_IDS[kind];
+            const passed = verdicts
+              ? verdicts.get(
+                  turnKey(
+                    model.modelName,
+                    scenario.scenarioId,
+                    turn.index,
+                    baseKey ? '' : variant
+                  )
+                )
+              : turn.verdict !== 'fail';
+            if (passed === undefined) return [];
+            const ttft = turn.attempts.at(-1)?.timings.ttftMs ?? null;
+            return [
+              {
+                model: model.modelName,
+                scenario: scenario.scenarioId,
+                index: turn.index,
+                variant,
+                passed,
+                ttftMs: ttft && ttft > 0 ? ttft : null,
+              },
+            ];
+          })
+        )
       )
     );
+};
+
+const memoryOf = (run: BenchmarkRun, variant: string): number | null =>
+  median(
+    run.models.flatMap((model) => {
+      const bytes =
+        variant === BASE_VARIANT_IDS.context ||
+        variant === BASE_VARIANT_IDS.temperature
+          ? model.speed?.peakMemoryBytes
+          : model.variantPeakMemory?.[variant];
+      return bytes && bytes > 0 ? [bytes] : [];
+    })
+  );
+
+const tallyOf = (turns: VariantTurn[]): Tally => ({
+  passed: turns.filter((turn) => turn.passed).length,
+  judged: turns.length,
+});
+
+const variantScoresOf = (
+  run: BenchmarkRun,
+  turns: VariantTurn[],
+  kind: VariantKind
+): VariantScore[] => {
+  const ids = [
+    BASE_VARIANT_IDS[kind],
+    ...variantIdsOf(run.models).filter((id) => variantKindOf(id) === kind),
+  ];
+  return ids.flatMap((id) => {
+    const own = turns.filter((turn) => turn.variant === id);
+    if (own.length === 0) return [];
+    const tally = tallyOf(own);
+    return [
+      {
+        id,
+        label: variantLabel(id),
+        ...tally,
+        percent: percentOf(tally),
+        peakMemoryBytes: memoryOf(run, id),
+        ttftMs: median(
+          own.flatMap((turn) => (turn.ttftMs ? [turn.ttftMs] : []))
+        ),
+      },
+    ];
+  });
+};
+
+const fragileCount = (turns: VariantTurn[]): number => {
+  const byTurn = new Map<string, boolean[]>();
+  for (const turn of turns) {
+    const key = `${turn.model}|${turn.scenario}|${turn.index}`;
+    byTurn.set(key, [...(byTurn.get(key) ?? []), turn.passed]);
+  }
+  return [...byTurn.values()].filter(
+    (results) => results.length > 1 && results.filter(Boolean).length === 1
+  ).length;
+};
+
+const variantCategories = (
+  run: BenchmarkRun,
+  judged?: JudgedTurn[]
+): CategoryScore[] =>
+  KINDS.flatMap((kind) => {
+    const turns = variantTurnsOf(run, kind, judged);
+    if (turns.length === 0) return [];
+    const id = KIND_CATEGORY[kind];
+    const total = tallyOf(turns);
+    const names = [...new Set(turns.map((turn) => turn.model))];
+    return [
+      {
+        id,
+        title: categoryTitle(id),
+        ...total,
+        percent: percentOf(total),
+        models: names.map((modelName) => {
+          const tally = tallyOf(
+            turns.filter((turn) => turn.model === modelName)
+          );
+          return { modelName, ...tally, percent: percentOf(tally) };
+        }),
+        variants: variantScoresOf(run, turns, kind),
+        ...(kind === 'temperature'
+          ? { fragileTurns: fragileCount(turns) }
+          : {}),
+      },
+    ];
+  });
 
 const readAloudScore = (
   run: BenchmarkRun,
@@ -143,6 +346,7 @@ export const categoryScores = (
 ): CategoryScore[] => {
   const tallies = new Map<CategoryId, Map<string, Tally>>();
   for (const turn of judged) {
+    if (turn.variant) continue;
     for (const id of categoriesOfTurn(turn.scenario, turn.index)) {
       const byModel = tallies.get(id) ?? new Map<string, Tally>();
       const tally = byModel.get(turn.model) ?? { passed: 0, judged: 0 };
@@ -169,10 +373,12 @@ export const categoryScores = (
     );
     return [{ id, title, ...total, percent: percentOf(total), models }];
   });
-  const readAloud = readAloudScore(run, judged);
-  if (!readAloud) return scored;
+  const extras = [
+    readAloudScore(run, judged),
+    ...variantCategories(run, judged),
+  ].filter((category): category is CategoryScore => category !== null);
   const order = CATEGORY_DEFINITIONS.map((definition) => definition.id);
-  return [...scored, readAloud].sort(
+  return [...scored, ...extras].sort(
     (a, b) => order.indexOf(a.id) - order.indexOf(b.id)
   );
 };

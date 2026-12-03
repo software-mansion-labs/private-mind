@@ -102,3 +102,72 @@ export const runOf = (
   reverb: reverbOk,
   ...overrides,
 });
+
+export const variantResultsOf = (
+  variant: string,
+  scenarioIds: string[],
+  failing: Array<{ scenario: string; index: number }> = [],
+  ttftMs = 400
+) =>
+  scenarioIds.flatMap((scenarioId) => {
+    const definition = DEV_BENCHMARK_SCENARIOS.find(
+      (scenario) => scenario.id === scenarioId
+    );
+    if (!definition) return [];
+    const turns: TurnResult[] = definition.turns.map((turn, index) => {
+      const verdict: Verdict = failing.some(
+        (item) => item.scenario === scenarioId && item.index === index
+      )
+        ? 'fail'
+        : 'pass';
+      return {
+        index,
+        prompt: turn.prompt,
+        verdict,
+        attempts: [attemptOf(verdict, 20, ttftMs)],
+      };
+    });
+    return [
+      {
+        scenarioId,
+        title: definition.title,
+        variant,
+        verdict: 'pass' as Verdict,
+        turns,
+      },
+    ];
+  });
+
+export const wideModelOf = (
+  name: string,
+  variants: Array<{
+    id: string;
+    scenarios: string[];
+    failing?: Array<{ scenario: string; index: number }>;
+    peakMemoryBytes?: number;
+    ttftMs?: number;
+  }>
+): ModelResult => {
+  const base = modelOf(name);
+  const variantScenarios = variants.flatMap((variant) =>
+    variantResultsOf(
+      variant.id,
+      variant.scenarios,
+      variant.failing,
+      variant.ttftMs
+    )
+  );
+  return {
+    ...base,
+    variantScenarios,
+    variantTurnsPlanned: variantScenarios.reduce(
+      (total, scenario) => total + scenario.turns.length,
+      0
+    ),
+    variantPeakMemory: Object.fromEntries(
+      variants.flatMap((variant) =>
+        variant.peakMemoryBytes ? [[variant.id, variant.peakMemoryBytes]] : []
+      )
+    ),
+  };
+};

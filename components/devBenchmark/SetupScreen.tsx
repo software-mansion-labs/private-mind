@@ -18,7 +18,7 @@ import { Card } from './Card';
 import { MODE_DESCRIPTIONS, MODE_LABELS } from './modeCopy';
 import { useBenchmarkControls } from './useBenchmarkControls';
 
-const BENCHMARK_MODES: BenchmarkMode[] = ['quick', 'full'];
+const BENCHMARK_MODES: BenchmarkMode[] = ['quick', 'full', 'wide'];
 const MODE_HEIGHT = 40;
 
 export const SetupScreen = () => {
@@ -28,7 +28,7 @@ export const SetupScreen = () => {
   const [mode, setMode] = useState<BenchmarkMode>('full');
   const [quickModel, setQuickModel] = useState<Model | undefined>();
   const { isBusy, resumable } = controls;
-  const canStart = !isBusy && (mode === 'full' || !!quickModel);
+  const canStart = !isBusy && (mode !== 'quick' || !!quickModel);
 
   const handleStart = () => {
     controls.startRun({ mode, quickModel });

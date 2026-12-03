@@ -8,7 +8,7 @@ export interface BenchmarkLaunch {
 }
 
 const isMode = (value: unknown): value is BenchmarkMode =>
-  value === 'quick' || value === 'full';
+  value === 'quick' || value === 'full' || value === 'wide';
 
 const asSeed = (value: unknown): number | undefined => {
   if (typeof value !== 'string' || !/^\d{1,9}$/.test(value)) return undefined;
@@ -31,6 +31,8 @@ export const benchmarkLaunch = (params: {
 }): BenchmarkLaunch => ({
   mode: isMode(params.mode) ? params.mode : 'quick',
   seed: asSeed(params.seed),
-  autostart: params.autostart === '1' && params.mode === 'full',
+  autostart:
+    params.autostart === '1' &&
+    (params.mode === 'full' || params.mode === 'wide'),
   first: asModelPrefix(params.first),
 });

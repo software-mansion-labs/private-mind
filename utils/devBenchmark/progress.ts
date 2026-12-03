@@ -1,7 +1,14 @@
 import { isCannedAnswer } from './checks';
-import { chatTokPerSMedian, isModelTested, TURNS_PER_MODEL } from './report';
+import {
+  chatTokPerSMedian,
+  isBaseTested,
+  isModelTested,
+  TURNS_PER_MODEL,
+  variantTurnsFinished,
+} from './report';
 import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
 import type { BenchmarkRun, ModelResult, Verdict } from './types';
+import { variantLabel, variantPlanFor, variantTurnCount } from './variants';
 
 export const MIN_TURNS_FOR_ETA = 3;
 const MS_PER_SECOND = 1000;
@@ -106,18 +113,47 @@ export const formatDuration = (ms: number): string => {
 export const formatTtft = (ms: number | null): string =>
   ms === null ? '–' : `${Math.round(ms)} ms`;
 
+const ESTIMATED_CONTEXT_CAPACITY = 8192;
+const ESTIMATED_PRODUCTION_TEMPERATURE = 0.6;
+
+export const estimatedVariantTurns = (ramGB: number): number =>
+  variantTurnCount(
+    variantPlanFor(
+      ramGB,
+      ESTIMATED_CONTEXT_CAPACITY,
+      ESTIMATED_PRODUCTION_TEMPERATURE
+    )
+  );
+
+const variantTurnsPerModel = (run: BenchmarkRun): number => {
+  if (run.mode !== 'wide') return 0;
+  const planned = run.models.flatMap((model) =>
+    model.variantTurnsPlanned === undefined ? [] : [model.variantTurnsPlanned]
+  );
+  return planned.length
+    ? Math.round(
+        planned.reduce((sum, count) => sum + count, 0) / planned.length
+      )
+    : estimatedVariantTurns(run.device.ramGB);
+};
+
 const currentPosition = (
   model: ModelResult | undefined
 ): Pick<RunProgress, 'scenarioTitle' | 'turnNumber' | 'turnCount'> => {
   const empty = { scenarioTitle: null, turnNumber: null, turnCount: null };
   if (!model || model.loadError || isModelTested(model)) return empty;
-  const active = model.scenarios.at(-1);
+  const inVariants = isBaseTested(model) && !!model.variantScenarios?.length;
+  const active = inVariants
+    ? model.variantScenarios!.at(-1)
+    : model.scenarios.at(-1);
   const definition = DEV_BENCHMARK_SCENARIOS.find(
     (scenario) => scenario.id === active?.scenarioId
   );
   if (!active || !definition) return empty;
   return {
-    scenarioTitle: active.title,
+    scenarioTitle: active.variant
+      ? `${active.title} · ${variantLabel(active.variant)}`
+      : active.title,
     turnNumber: Math.min(active.turns.length + 1, definition.turns.length),
     turnCount: definition.turns.length,
   };
@@ -136,11 +172,18 @@ export const runProgress = (
       ? run.plannedModels
       : queue.length + resumedModels;
   const skipped = run.models.filter((model) => model.skippedReason).length;
-  const turnsTotal = Math.max(1, (modelCount - skipped) * TURNS_PER_MODEL);
-  const turns = run.models.flatMap((model) =>
+  const turnsTotal = Math.max(
+    1,
+    (modelCount - skipped) * (TURNS_PER_MODEL + variantTurnsPerModel(run))
+  );
+  const baseTurns = run.models.flatMap((model) =>
     model.scenarios.flatMap((scenario) => scenario.turns)
   );
-  const turnsDone = Math.min(turns.length, turnsTotal);
+  const variantTurns = run.models.reduce(
+    (total, model) => total + variantTurnsFinished(model),
+    0
+  );
+  const turnsDone = Math.min(baseTurns.length + variantTurns, turnsTotal);
   const elapsedMs = Math.max(0, nowMs - Date.parse(run.startedAt));
   const etaMs =
     turnsDone >= MIN_TURNS_FOR_ETA

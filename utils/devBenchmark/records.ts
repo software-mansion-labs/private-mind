@@ -10,6 +10,7 @@ export interface RunMeasures {
   score: number;
   categories: CategoryPercents;
   models: Record<string, number>;
+  variants?: Record<string, number>;
 }
 
 export interface RecordSource {
@@ -67,25 +68,39 @@ export const runDeviceKey = (run: BenchmarkRun): string =>
   deviceKeyOf(run.device, run.simulator === true);
 
 export const isRecordEligible = (run: BenchmarkRun): boolean =>
-  run.mode === 'full' && runStatusOf(run) === 'finished';
+  run.mode !== 'quick' && runStatusOf(run) === 'finished';
+
+const variantPercents = (
+  categories: ReturnType<typeof categoryScores>
+): Record<string, number> =>
+  Object.fromEntries(
+    categories.flatMap((category) =>
+      (category.variants ?? []).map((variant) => [
+        variant.id,
+        Math.round(variant.percent),
+      ])
+    )
+  );
 
 export const runMeasures = (
   run: BenchmarkRun,
   judged?: JudgedTurn[]
-): RunMeasures => ({
-  score: gateScore(run, judged).total,
-  categories: Object.fromEntries(
-    categoryScores(run, judged).map((category) => [
-      category.id,
-      Math.round(category.percent),
-    ])
-  ),
-  models: Object.fromEntries(
-    run.models
-      .filter((model) => isModelTested(model) && !model.loadError)
-      .map((model) => [model.modelName, modelScore(run, model, judged)])
-  ),
-});
+): RunMeasures => {
+  const categories = categoryScores(run, judged);
+  const variants = variantPercents(categories);
+  return {
+    score: gateScore(run, judged).total,
+    categories: Object.fromEntries(
+      categories.map((category) => [category.id, Math.round(category.percent)])
+    ),
+    models: Object.fromEntries(
+      run.models
+        .filter((model) => isModelTested(model) && !model.loadError)
+        .map((model) => [model.modelName, modelScore(run, model, judged)])
+    ),
+    ...(Object.keys(variants).length > 0 ? { variants } : {}),
+  };
+};
 
 const sourceOf = (run: BenchmarkRun): RecordSource => ({
   appVersion: run.appVersion,
@@ -183,6 +198,14 @@ export const applyRunToRecords = (
       string,
       number
     >,
+    ...(previous?.variants || measures.variants
+      ? {
+          variants: mergeValues(
+            previous?.variants ?? {},
+            measures.variants ?? {}
+          ) as Record<string, number>,
+        }
+      : {}),
     appVersion: raised ? source.appVersion : (previous?.appVersion ?? ''),
     build: raised ? source.build : (previous?.build ?? ''),
     updatedAt: raised ? source.at : (previous?.updatedAt ?? ''),
@@ -271,6 +294,14 @@ export const mergeRecordBooks = (a: RecordBook, b: RecordBook): RecordBook => {
         string,
         number
       >,
+      ...(existing.variants || incoming.variants
+        ? {
+            variants: mergeValues(
+              existing.variants ?? {},
+              incoming.variants ?? {}
+            ) as Record<string, number>,
+          }
+        : {}),
       appVersion: newer.appVersion,
       build: newer.build,
       updatedAt: newer.updatedAt,

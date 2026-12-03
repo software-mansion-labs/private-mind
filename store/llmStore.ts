@@ -229,15 +229,23 @@ export const setGenerationSeed = (seed?: number): void => {
   generationSeed = seed;
 };
 
+let generationTemperature: number | undefined;
+
+export const setGenerationTemperature = (temperature?: number): void => {
+  generationTemperature = temperature;
+};
+
 const applyGenerationConfig = (
   instance: LLMEngine,
   generationConfig: LLMGenerationConfig | undefined
 ) => {
   if (!generationConfig) return;
-  const seeded =
-    generationSeed === undefined
+  const warmed =
+    generationTemperature === undefined
       ? generationConfig
-      : { ...generationConfig, seed: generationSeed };
+      : { ...generationConfig, temperature: generationTemperature };
+  const seeded =
+    generationSeed === undefined ? warmed : { ...warmed, seed: generationSeed };
   const requested = JSON.stringify(seeded);
   if (requested === appliedGenerationConfig) return;
   instance.configure({ generationConfig: seeded });

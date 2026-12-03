@@ -41,6 +41,68 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
+const CONTEXT_SCENARIOS = [
+  'web-topic-switch',
+  'web-topic-switch-answered',
+  'web-topic-switch-de',
+  'document-qa',
+];
+const TEMPERATURE_SCENARIOS = [...CONTEXT_SCENARIOS, 'base-chat'];
+const VARIANT_ORDER = [
+  'ctx:low',
+  'ctx:auto',
+  'ctx:high',
+  'ctx:max',
+  'temp:low',
+  'temp:prod',
+  'temp:high',
+];
+const BASE_VARIANTS = {
+  'ctx:auto': CONTEXT_SCENARIOS,
+  'temp:prod': TEMPERATURE_SCENARIOS,
+};
+
+const wideVariants = (runs) => {
+  const byDevice = new Map();
+  for (const run of runs) {
+    const key = deviceKey(run);
+    const entry = byDevice.get(key) ?? new Map();
+    for (const model of run.models) {
+      if (!(model.variantTurns ?? []).length) continue;
+      const ids = new Set(model.variantTurns.map((turn) => turn.variant));
+      for (const [base, scenarios] of Object.entries(BASE_VARIANTS)) {
+        if ([...ids].some((id) => id.startsWith(base.split(':')[0] + ':'))) {
+          ids.add(base);
+        }
+      }
+      for (const id of ids) {
+        const turns = BASE_VARIANTS[id]
+          ? model.turns.filter((turn) =>
+              BASE_VARIANTS[id].includes(turn.scenario)
+            )
+          : model.variantTurns.filter((turn) => turn.variant === id);
+        const bucket = entry.get(id) ?? {
+          turns: 0,
+          passed: 0,
+          ttft: [],
+          memory: [],
+        };
+        bucket.turns += turns.length;
+        bucket.passed += turns.filter((turn) => turn.after !== 'fail').length;
+        bucket.ttft.push(...turns.map((turn) => turn.ttftMs));
+        bucket.memory.push(
+          BASE_VARIANTS[id]
+            ? model.peakMemoryBytes
+            : model.variantPeakMemory?.[id]
+        );
+        entry.set(id, bucket);
+      }
+    }
+    if (entry.size) byDevice.set(key, entry);
+  }
+  return byDevice;
+};
+
 const turnKey = (model, turn) => `${model.name}|${turn.scenario}|${turn.index}`;
 
 const turnKeysByDevice = (runs) => {
@@ -313,6 +375,28 @@ for (const [key, s] of nowSpeed) {
   lines.push(
     `| ${key} | ${s.chat?.toFixed(1) ?? '–'}${change === null ? '' : ` (${change >= 0 ? '+' : ''}${(change * 100).toFixed(0)}%)`} | ${s.test?.toFixed(1) ?? '–'} | ${s.load ? `${(s.load / 1000).toFixed(1)} s${base?.load ? ` (${s.load >= base.load ? '+' : ''}${((s.load - base.load) / 1000).toFixed(1)} s)` : ''}` : '–'} | ${mem} |`
   );
+}
+const wide = wideVariants(current.runs);
+if (wide.size) {
+  lines.push('');
+  lines.push('## Wide variants');
+  lines.push('');
+  lines.push(
+    'Informational: the same scenarios under other context sizes and temperatures. Pass rate counts turns that pass after retry; TTFT and peak memory are medians across models. Does not change the verdict.'
+  );
+  lines.push('');
+  lines.push('| Device | Variant | Pass | TTFT | Peak memory |');
+  lines.push('|---|---|---|---|---|');
+  for (const [device, variants] of wide) {
+    for (const id of VARIANT_ORDER.filter((item) => variants.has(item))) {
+      const v = variants.get(id);
+      const ttft = median(v.ttft);
+      const memory = median(v.memory.filter((value) => value > 0));
+      lines.push(
+        `| ${device} | ${id} | ${fmtPct(pct(v.passed, v.turns))} (${v.passed}/${v.turns}) | ${ttft === null ? '–' : `${Math.round(ttft)} ms`} | ${memory === null ? '–' : `${(memory / 2 ** 30).toFixed(2)} GB`} |`
+      );
+    }
+  }
 }
 lines.push('');
 const reverbNow = summarizeReverb(current.runs);

@@ -35,15 +35,23 @@ export const failingChecks = (turn) => {
   return checks.length ? checks : [UNNAMED_CHECK];
 };
 
-const entryKey = (device, model, scenario, turn, check) =>
-  [device, model, scenario, turn, check].join('|');
+const entryKey = (device, model, scenario, turn, check, variant) =>
+  [device, model, scenario, turn, check, ...(variant ? [variant] : [])].join(
+    '|'
+  );
 
-const matchesTag = (tag, device, model, scenario, turn, check) =>
+const matchesTag = (tag, device, model, scenario, turn, check, variant) =>
   (tag.device === undefined || tag.device === device) &&
   tag.model === model &&
   tag.scenario === scenario &&
   String(tag.turn) === String(turn) &&
-  tag.check === check;
+  tag.check === check &&
+  (tag.variant ?? undefined) === (variant ?? undefined);
+
+const turnsWithVariants = (model) => [
+  ...model.turns,
+  ...(model.variantTurns ?? []),
+];
 
 export const loadKnownFailures = (file = KNOWN_FAILURES_FILE) => {
   const tags = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -55,7 +63,7 @@ export const generateKnownFailures = (runs, since, previous = []) => {
   const found = new Map();
   for (const run of runs) {
     for (const model of run.models) {
-      for (const turn of model.turns) {
+      for (const turn of turnsWithVariants(model)) {
         for (const check of failingChecks(turn)) {
           const entry = {
             device: deviceKey(run),
@@ -63,13 +71,15 @@ export const generateKnownFailures = (runs, since, previous = []) => {
             scenario: turn.scenario,
             turn: turn.index + 1,
             check,
+            ...(turn.variant ? { variant: turn.variant } : {}),
           };
           const key = entryKey(
             entry.device,
             entry.model,
             entry.scenario,
             entry.turn,
-            entry.check
+            entry.check,
+            entry.variant
           );
           if (found.has(key)) continue;
           const before = previous.find((tag) =>
@@ -79,7 +89,8 @@ export const generateKnownFailures = (runs, since, previous = []) => {
               entry.model,
               entry.scenario,
               entry.turn,
-              entry.check
+              entry.check,
+              entry.variant
             )
           );
           found.set(key, {
@@ -97,7 +108,8 @@ export const generateKnownFailures = (runs, since, previous = []) => {
       a.model,
       a.scenario,
       String(a.turn).padStart(4, '0'),
-      a.check
+      a.check,
+      a.variant
     ).localeCompare(
       entryKey(
         b.device,
@@ -174,6 +186,7 @@ export const classify = ({ current, baseline, tags }) => {
     for (const [turnId, turn] of ran) {
       if (
         (tag.device !== undefined && tag.device !== turn.name) ||
+        tag.variant !== undefined ||
         tag.model !== turn.model ||
         tag.scenario !== turn.scenario ||
         String(tag.turn) !== String(turn.number)

@@ -26,6 +26,7 @@ export interface JudgedTurn {
   scenario: string;
   index: number;
   passed: boolean;
+  variant?: string;
 }
 
 export interface GateScoreParts {
@@ -148,9 +149,10 @@ const qualityTurns = (
   judged?: JudgedTurn[]
 ): { judged: number; passed: number } => {
   if (judged) {
+    const base = judged.filter((turn) => !turn.variant);
     return {
-      judged: judged.length,
-      passed: judged.filter((turn) => turn.passed).length,
+      judged: base.length,
+      passed: base.filter((turn) => turn.passed).length,
     };
   }
   const turns = attemptedModels(run).flatMap((model) =>

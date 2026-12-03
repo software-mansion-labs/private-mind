@@ -99,6 +99,7 @@ export interface TurnResult {
 export interface ScenarioResult {
   scenarioId: string;
   title: string;
+  variant?: string;
   verdict: Verdict;
   turns: TurnResult[];
   error?: string;
@@ -120,6 +121,9 @@ export interface ModelResult {
   loadError?: string;
   speed?: SpeedReading | null;
   scenarios: ScenarioResult[];
+  variantTurnsPlanned?: number;
+  variantScenarios?: ScenarioResult[];
+  variantPeakMemory?: Record<string, number>;
 }
 
 export type ReverbPhaseStatus = 'running' | 'ok' | 'error' | 'skipped';
@@ -168,7 +172,7 @@ export interface DeviceSummary {
   ramGB: number;
 }
 
-export type BenchmarkMode = 'quick' | 'full';
+export type BenchmarkMode = 'quick' | 'full' | 'wide';
 
 export type RunStatus = 'running' | 'finished' | 'stopped' | 'interrupted';
 

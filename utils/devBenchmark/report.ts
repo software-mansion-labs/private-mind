@@ -100,11 +100,23 @@ export const isScenarioDone = (result: ScenarioResult): boolean => {
   return !definition || result.turns.length >= definition.turns.length;
 };
 
+export const variantTurnsFinished = (model: ModelResult): number =>
+  (model.variantScenarios ?? []).reduce(
+    (total, scenario) => total + scenario.turns.length,
+    0
+  );
+
+const variantsFinished = (model: ModelResult): boolean =>
+  model.variantTurnsPlanned === undefined ||
+  variantTurnsFinished(model) >= model.variantTurnsPlanned;
+
+export const isBaseTested = (model: ModelResult): boolean =>
+  model.scenarios.length >= DEV_BENCHMARK_SCENARIOS.length &&
+  model.scenarios.every(isScenarioDone);
+
 export const isModelTested = (model: ModelResult): boolean =>
   !model.skippedReason &&
-  (!!model.loadError ||
-    (model.scenarios.length >= DEV_BENCHMARK_SCENARIOS.length &&
-      model.scenarios.every(isScenarioDone)));
+  (!!model.loadError || (isBaseTested(model) && variantsFinished(model)));
 
 export const hasFinishedTurns = (model: ModelResult): boolean =>
   !model.skippedReason &&
@@ -285,7 +297,7 @@ const modelIssuesOfChat = (run: BenchmarkRun): ModelIssue[] =>
             {
               model: model.modelName,
               severity: 'warn' as const,
-              summary: `not finished: ${turnsDone(model)} of ${TURNS_PER_MODEL} turns tested`,
+              summary: `not finished: ${turnsDone(model) + variantTurnsFinished(model)} of ${TURNS_PER_MODEL + (model.variantTurnsPlanned ?? 0)} turns tested`,
             },
           ]
         : [];
