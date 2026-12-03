@@ -25,29 +25,30 @@ import {
   runPhase,
   type RunPhase,
 } from '../../utils/devBenchmark/runPhase';
-import { shortDate, versionLabel } from '../../utils/devBenchmark/versionLabel';
+import { versionLabel } from '../../utils/devBenchmark/versionLabel';
 import type { DeviceRecord } from '../../utils/devBenchmark/records';
 import type { BenchmarkRun } from '../../utils/devBenchmark/types';
 import PrimaryButton from '../PrimaryButton';
+import { NavRow } from './NavRow';
 import { ActionBar } from './ActionBar';
 import { BenchmarkFrame } from './BenchmarkFrame';
 import { CategoryTile } from './CategoryTile';
 import { MODE_LABELS } from './modeCopy';
-import { ProblemsCard } from './ProblemsCard';
+import { ProblemsSummary } from './ProblemsSummary';
 import { RunProgress } from './RunProgress';
 import { RunStateCard } from './RunStateCard';
 import { ScoreHero } from './ScoreHero';
+import { TileLegend } from './TileLegend';
 import { TopModels } from './TopModels';
 import { useBenchmarkControls } from './useBenchmarkControls';
 import { useBenchmarkData } from './useBenchmarkData';
 
-const recordSourceLineOf = (
+const recordLineOf = (
   reference: DeviceRecord | null | undefined
-): string | null => {
-  if (!reference?.appVersion) return null;
-  const date = shortDate(reference.updatedAt);
-  return `record set in ${versionLabel(reference.appVersion, reference.build)}${date ? ` · ${date}` : ''}`;
-};
+): string | null =>
+  reference?.appVersion
+    ? `record ${reference.score} in ${versionLabel(reference.appVersion, reference.build)}`
+    : null;
 
 const versionLineOf = (run: BenchmarkRun, simulator: boolean): string =>
   `this run ${versionLabel(run.appVersion, run.build)} · ${MODE_LABELS[run.mode]}${simulator ? ' · simulator' : ''}`;
@@ -99,6 +100,7 @@ export const OverviewScreen = () => {
   const handleOpenSetup = open('/dev-benchmark/setup');
   const handleOpenProblems = open('/dev-benchmark/problems');
   const handleOpenDetails = open('/dev-benchmark/details');
+  const handleOpenTrend = open('/dev-benchmark/trend');
 
   const { run, loaded, status } = data;
   const stopping = status === 'stopping';
@@ -136,6 +138,7 @@ export const OverviewScreen = () => {
     const handlePress = open(`/dev-benchmark/category?id=${category.id}`);
     const percent = Math.round(category.percent);
     const delta = comparison?.categoryDeltas[category.id];
+    const previousPercent = delta === undefined ? null : percent - delta;
     return (
       <CategoryTile
         key={category.id}
@@ -144,6 +147,8 @@ export const OverviewScreen = () => {
         percent={percent}
         delta={formatDelta(delta)}
         deltaPositive={delta === undefined ? undefined : delta >= 0}
+        recordPercent={reference?.categories[category.id] ?? null}
+        previousPercent={previousPercent}
         accessibilityLabel={`${category.title}, ${percent} percent${delta ? `, ${formatDelta(delta)} against the previous run` : ''}`}
         onPress={handlePress}
       />
@@ -228,15 +233,29 @@ export const OverviewScreen = () => {
         newRecord={!!breaks?.score}
         firstReference={breaks?.firstReference ?? false}
         versionLine={versionLineOf(run, simulator)}
-        recordSourceLine={recordSourceLineOf(reference)}
+        recordLine={recordLineOf(reference)}
+        subScores={{
+          quality: score.quality,
+          speed: score.performance,
+          stability: score.stability,
+        }}
       />
       {categories.length > 0 && (
-        <View testID="dev-benchmark-categories" style={styles.tiles}>
-          {inRows(categories).map(renderTileRow)}
-        </View>
+        <>
+          <TileLegend />
+          <View testID="dev-benchmark-categories" style={styles.tiles}>
+            {inRows(categories).map(renderTileRow)}
+          </View>
+        </>
       )}
+      <ProblemsSummary items={problems} onOpen={handleOpenProblems} />
       <TopModels entries={entries} />
-      <ProblemsCard items={problems} onSeeAll={handleOpenProblems} />
+      <NavRow
+        testID="dev-benchmark-open-trend"
+        label="Compare versions"
+        hint="Opens the score of each app version"
+        onPress={handleOpenTrend}
+      />
     </BenchmarkFrame>
   );
 };

@@ -30,3 +30,15 @@ export const scoreVerdict = (percent: number): Verdict =>
 
 export const scoreColor = (theme: Theme, percent: number): string =>
   verdictColor(theme, scoreVerdict(percent));
+
+const HEX_COLOR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
+const HEX_RADIX = 16;
+
+export const withAlpha = (color: string, alpha: number): string => {
+  const match = HEX_COLOR.exec(color);
+  if (!match) return color;
+  const [red, green, blue] = match
+    .slice(1)
+    .map((part) => parseInt(part, HEX_RADIX));
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+};

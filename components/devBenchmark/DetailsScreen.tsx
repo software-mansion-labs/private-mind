@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
+import { useRouter, type Href } from 'expo-router';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
@@ -28,6 +29,7 @@ import { shortDate, versionLabel } from '../../utils/devBenchmark/versionLabel';
 import SecondaryButton from '../SecondaryButton';
 import { BenchmarkFrame } from './BenchmarkFrame';
 import { Card } from './Card';
+import { NavRow } from './NavRow';
 import { MODE_DESCRIPTIONS, MODE_LABELS } from './modeCopy';
 import { ReverbResults } from './ReverbResults';
 import { useBenchmarkData } from './useBenchmarkData';
@@ -61,10 +63,13 @@ const detailRows = (run: BenchmarkRun): Array<[string, string]> => {
 
 export const DetailsScreen = () => {
   const { styles } = useThemedStyles(createStyles);
+  const router = useRouter();
   const { run, loaded, regressions } = useBenchmarkData();
   const history = useDevBenchmarkStore((state) => state.history);
   const records = useDevBenchmarkStore((state) => state.records);
   const reportPath = useDevBenchmarkStore((state) => state.reportPath);
+
+  const handleOpenHeatmap = () => router.push('/dev-benchmark/heatmap' as Href);
 
   const handleCopy = async () => {
     if (!run) return;
@@ -126,6 +131,15 @@ export const DetailsScreen = () => {
 
   return (
     <BenchmarkFrame title="Run details" back testID="dev-benchmark-details">
+      {run && (
+        <NavRow
+          testID="dev-benchmark-open-heatmap"
+          label="Model map"
+          detail="models by category"
+          hint="Opens the grid of models and categories"
+          onPress={handleOpenHeatmap}
+        />
+      )}
       {run && <Card title="Run">{detailRows(run).map(renderRow)}</Card>}
       {loaded && (
         <Card title="Score parts">

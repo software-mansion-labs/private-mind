@@ -95,3 +95,30 @@ export const groupedProblems = (
       ? [{ heading: GROUP_HEADINGS[group], items: inGroup }]
       : [];
   });
+
+export interface ProblemCounts {
+  errors: number;
+  warnings: number;
+}
+
+const isError = (item: ProblemItem): boolean =>
+  item.severity === 'fail' || item.group === 'regressions';
+
+export const problemCounts = (items: ProblemItem[]): ProblemCounts => {
+  const errors = items.filter(isError).length;
+  return { errors, warnings: items.length - errors };
+};
+
+const plural = (count: number, noun: string): string =>
+  `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+export const problemCountsText = ({
+  errors,
+  warnings,
+}: ProblemCounts): string =>
+  [
+    errors > 0 ? plural(errors, 'error') : null,
+    warnings > 0 ? plural(warnings, 'warning') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');

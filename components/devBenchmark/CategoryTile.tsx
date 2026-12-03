@@ -6,7 +6,7 @@ import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
-import { ScoreBar } from './ScoreBar';
+import { RecordBar } from './RecordBar';
 import { scoreColor } from './verdictColor';
 
 interface Props {
@@ -14,13 +14,14 @@ interface Props {
   percent: number;
   delta?: string;
   deltaPositive?: boolean;
+  recordPercent?: number | null;
+  previousPercent?: number | null;
   testID?: string;
   accessibilityLabel: string;
   onPress: () => void;
 }
 
-const TILE_BAR_HEIGHT = 6;
-const TILE_MIN_HEIGHT = 112;
+const TILE_MIN_HEIGHT = 116;
 const TILE_TITLE_LINES = 2;
 
 export const CategoryTile = ({
@@ -28,6 +29,8 @@ export const CategoryTile = ({
   percent,
   delta,
   deltaPositive,
+  recordPercent,
+  previousPercent,
   testID,
   accessibilityLabel,
   onPress,
@@ -69,7 +72,12 @@ export const CategoryTile = ({
           </Text>
         ) : null}
       </View>
-      <ScoreBar percent={percent} color={color} height={TILE_BAR_HEIGHT} />
+      <RecordBar
+        percent={percent}
+        color={color}
+        recordPercent={recordPercent}
+        previousPercent={previousPercent}
+      />
     </Pressable>
   );
 };

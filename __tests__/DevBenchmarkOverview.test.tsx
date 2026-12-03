@@ -109,13 +109,15 @@ describe('dev benchmark overview', () => {
     expect(screen.queryByTestId('dev-benchmark-problems')).toBeNull();
   });
 
-  it('shows at most three problems and a link to all of them', () => {
+  it('shows only the problem counts and opens the problems screen', () => {
     show(brokenRun());
     render(<OverviewScreen />);
 
-    expect(screen.getByTestId('dev-benchmark-problems')).toBeTruthy();
-    expect(screen.getByText(/See all \(\d+\)/)).toBeTruthy();
-    fireEvent.press(screen.getByTestId('dev-benchmark-problems-all'));
+    expect(screen.getByTestId('dev-benchmark-problems-text')).toHaveTextContent(
+      /^\d+ errors?( · \d+ warnings?)?$|^\d+ warnings?$/
+    );
+    expect(screen.queryByText(/web-topic-switch/)).toBeNull();
+    fireEvent.press(screen.getByTestId('dev-benchmark-problems'));
 
     expect(mockPush).toHaveBeenCalledWith('/dev-benchmark/problems');
   });
@@ -249,7 +251,7 @@ describe('dev benchmark overview', () => {
     show({ ...run, records: first.records! }, { records: first.book });
     render(<OverviewScreen />);
 
-    expect(screen.getByText(/record set in 1\.4\.3 \(5\)/)).toBeTruthy();
+    expect(screen.getByText(/record \d+ in 1\.4\.3 \(5\)/)).toBeTruthy();
   });
 
   it('counts models and tests of a paused run restored from disk against the planned models', () => {
