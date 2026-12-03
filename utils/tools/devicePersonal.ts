@@ -118,7 +118,10 @@ const findContacts = async (
     name,
     limit: NAME_MATCH_LIMIT,
   });
-  if (direct.length > 0) return direct.map(toCard);
+  const directCards = direct.map(toCard);
+  const atWordStart = directCards.filter(nameMatches(name));
+  if (atWordStart.length > 0) return atWordStart;
+  if (directCards.length > 0) return directCards;
   const everyone = await Contact.getAllDetails(CONTACT_FIELDS, {
     limit: FULL_SCAN_LIMIT,
   });
