@@ -133,6 +133,7 @@ import {
 } from '../utils/tools/toolCallFormat';
 import { runToolLoop, type ToolUse } from '../utils/tools/runToolLoop';
 import { declinedReplyIn } from '../utils/tools/declinedReply';
+import { deviceLanguage } from '../utils/deviceLanguage';
 import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
@@ -1905,7 +1906,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
               ),
           answerDeclined: () => {
             const reply = declinedReplyIn(
-              answerLanguageOf(get().activeChatMessages)?.code
+              (answerLanguageOf(get().activeChatMessages) ?? deviceLanguage())
+                ?.code
             );
             return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
           },
