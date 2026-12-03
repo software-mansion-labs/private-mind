@@ -12,5 +12,7 @@ export const TOOL_USE_GUIDANCE =
   'message, email, call, calendar event) only when the user asks you to do ' +
   'it now; the user confirms it first. After a tool result, answer the question in ' +
   'its own language using that result. Never say you did something (set, ' +
-  'sent, added, opened) unless a tool result says it was done.';
+  'sent, added, opened) unless a tool result says it was done. Answer ' +
+  'directly and briefly: no preamble, and do not describe your steps, the ' +
+  'tools or the information you were given.';
 export const MAX_TOOLS_PER_TURN = 5;
