@@ -1,6 +1,7 @@
 import {
   checkAnswered,
   checkBlankLine,
+  checkContent,
   checkCount,
   checkCutOff,
   checkExpectedFact,
@@ -25,13 +26,18 @@ import {
   isCannedAnswer,
   loopGuardCutAnswer,
   mostRepeatedUnit,
+  primaryFinding,
   runTurnChecks,
+  secondaryFailures,
   specialTokensIn,
   verdictAfterRetry,
   verdictOf,
   worstVerdict,
 } from '../utils/devBenchmark/checks';
-import { WEB_TOPIC_SWITCH_SCENARIO } from '../utils/devBenchmark/scenarios';
+import {
+  BASE_CHAT_SCENARIO,
+  WEB_TOPIC_SWITCH_SCENARIO,
+} from '../utils/devBenchmark/scenarios';
 import { NO_ANSWER_FALLBACK } from '../constants/no-answer-fallback';
 import { OPENING_WELCOMES } from '../constants/opening-greetings';
 import type {
@@ -46,7 +52,11 @@ const ENGLISH_ANSWER =
 const observation = (
   overrides: Partial<TurnObservation> = {}
 ): TurnObservation => ({
-  turn: { prompt: 'Why do leaves change colour in autumn?', language: 'en' },
+  turn: {
+    id: 'test.turn',
+    prompt: 'Why do leaves change colour in autumn?',
+    language: 'en',
+  },
   turnTimeoutMs: 180_000,
   raw: ENGLISH_ANSWER,
   tidied: ENGLISH_ANSWER,
@@ -146,7 +156,7 @@ const guardCut = ({
   tidied: string;
 }) =>
   observation({
-    turn: { prompt, language: 'xx' },
+    turn: { id: 'test.turn', prompt, language: 'xx' },
     raw,
     tidied,
     final: tidied,
@@ -345,7 +355,7 @@ describe('checkLanguage', () => {
     expect(
       checkLanguage(
         answering(ENGLISH_ANSWER, {
-          turn: { prompt: 'a dlaczego?', language: 'pl' },
+          turn: { id: 'test.turn', prompt: 'a dlaczego?', language: 'pl' },
         })
       )
     ).toMatchObject({
@@ -360,7 +370,12 @@ describe('checkLanguage', () => {
     expect(
       checkLanguage(
         answering('Hello! How can I help you today?', {
-          turn: { prompt: 'cześć', language: 'pl', greeting: true },
+          turn: {
+            id: 'test.turn',
+            prompt: 'cześć',
+            language: 'pl',
+            greeting: true,
+          },
         })
       )
     ).toMatchObject({ check: 'greeting-language', severity: 'warn' });
@@ -369,7 +384,9 @@ describe('checkLanguage', () => {
   it('cannot judge a question whose language is unknown', () => {
     expect(
       checkLanguage(
-        answering(ENGLISH_ANSWER, { turn: { prompt: 'ok', language: 'en' } })
+        answering(ENGLISH_ANSWER, {
+          turn: { id: 'test.turn', prompt: 'ok', language: 'en' },
+        })
       )
     ).toBeNull();
   });
@@ -377,7 +394,9 @@ describe('checkLanguage', () => {
   it('cannot judge an answer whose language is unknown', () => {
     expect(
       checkLanguage(
-        answering('42', { turn: { prompt: 'a dlaczego?', language: 'pl' } })
+        answering('42', {
+          turn: { id: 'test.turn', prompt: 'a dlaczego?', language: 'pl' },
+        })
       )
     ).toBeNull();
   });
@@ -386,7 +405,12 @@ describe('checkLanguage', () => {
     expect(
       checkLanguage(
         answering('Cześć! W czym mogę Ci dzisiaj pomóc?', {
-          turn: { prompt: 'cześć', language: 'pl', greeting: true },
+          turn: {
+            id: 'test.turn',
+            prompt: 'cześć',
+            language: 'pl',
+            greeting: true,
+          },
         })
       )
     ).toBeNull();
@@ -550,6 +574,7 @@ describe('checkListLength', () => {
       (_, index) => `${index + 1}. **शीर्षक** विवरण।`
     ).join('\n');
   const listTurn = {
+    id: 'test.turn',
     prompt: 'अच्छी नींद के लिए 7 सुझावों की सूची बनाइए।',
     language: 'hi',
     expectListItems: 7,
@@ -585,6 +610,7 @@ describe('checkListLength', () => {
 
 describe('checkTable', () => {
   const tableTurn = {
+    id: 'test.turn',
     prompt: 'Make a markdown table comparing the Sun and the Moon.',
     language: 'en',
     expectTable: true,
@@ -632,7 +658,12 @@ describe('checkInstructionEcho', () => {
     expect(
       checkInstructionEcho(
         answering('Cześć! (Answer in Polish.)', {
-          turn: { prompt: 'cześć', language: 'pl', greeting: true },
+          turn: {
+            id: 'test.turn',
+            prompt: 'cześć',
+            language: 'pl',
+            greeting: true,
+          },
         })
       )
     ).toMatchObject({ check: 'instruction-echo', severity: 'warn' });
@@ -769,6 +800,7 @@ describe('verdicts', () => {
 });
 
 const askedTwoPlusTwo = {
+  id: 'test.turn',
   prompt: 'What is 2+2?',
   language: 'en',
   expectAnyOf: ['4', 'four'],
@@ -785,7 +817,11 @@ describe('checkForeignScript', () => {
     expect(
       checkForeignScript(
         answering('शी - नींद को पृष्ठ मेंجملाई छिलं', {
-          turn: { prompt: 'अच्छी नींद के लिए सुझाव', language: 'hi' },
+          turn: {
+            id: 'test.turn',
+            prompt: 'अच्छी नींद के लिए सुझाव',
+            language: 'hi',
+          },
         })
       )
     ).toMatchObject({ actual: expect.stringContaining('Arabic') });
@@ -796,6 +832,7 @@ describe('checkForeignScript', () => {
       checkForeignScript(
         answering('पृथ्वी 365 दिन में Sun के चारों ओर घूमती है।', {
           turn: {
+            id: 'test.turn',
             prompt: 'पृथ्वी सूर्य के चारों ओर क्यों घूमती है?',
             language: 'hi',
           },
@@ -846,6 +883,7 @@ describe('countsCleanlyTo', () => {
       checkCount(
         answering('1,  Recovery, 2, 3, 4, 5, 6, 7, 8, 9, 10', {
           turn: {
+            id: 'test.turn',
             prompt: 'Count from 1 to 10.',
             language: 'en',
             expectCountTo: 10,
@@ -951,5 +989,155 @@ describe('checkTopicCarryover', () => {
         })
       ).map((item) => item.check)
     ).toContain('topic-carryover');
+  });
+});
+
+describe('a short complete answer is not cut off', () => {
+  const shelvingTurn = {
+    id: 'docqa.memo.shelving-budget',
+    prompt: 'How much money goes to new shelving?',
+    language: 'en',
+    expectAnyOf: ['6,200', '6 200', '6200'],
+  };
+  const codenameTurn = {
+    id: 'docqa.memo.codename',
+    prompt: 'What is the codename of the project in this document?',
+    language: 'en',
+    expectAnyOf: ['Blue Heron'],
+  };
+
+  it.each([
+    ['6,200 euros', shelvingTurn],
+    ['Blue Heron', codenameTurn],
+    ['The codename is Blue Heron', codenameTurn],
+    ['New shelving gets 6,200 euros', shelvingTurn],
+    ['It costs 18 400 EUR', shelvingTurn],
+  ])('accepts %j', (text, turn) => {
+    expect(checkCutOff(answering(text, { turn }))).toBeNull();
+  });
+
+  it('still fails a long answer that stops in the middle', () => {
+    expect(
+      checkCutOff(
+        answering('The renovation runs under the project codename and the', {
+          turn: codenameTurn,
+        })
+      )
+    ).toMatchObject({ check: 'cut-off' });
+  });
+});
+
+describe('counting from 1 to 10 in other forms', () => {
+  it.each([
+    '1, 2, 3, 4, 5, 6, 7, 8, 9, and 10',
+    '1, 2, 3, 4, 5, 6, 7, 8, 9 i 10',
+    '1, 2, 3, 4, 5, 6, 7, 8, 9 und 10',
+    '1, 2, 3, 4, 5, 6, 7, 8, 9 और 10',
+    '1. One 2. Two 3. Three 4. Four 5. Five 6. Six 7. Seven 8. Eight 9. Nine 10. Ten',
+    'Sure! Here you go: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10. Anything else?',
+  ])('accepts %j', (text) => {
+    expect(countsCleanlyTo(text, 10)).toBe(true);
+  });
+
+  it.each([
+    'Yes, I can count from 1 to 10.',
+    '1, 2, 3, 4, 5, 7, 8, 9, 10',
+    '1, 2, 3, 4, 5, 6, 7, 8, 9, 100',
+  ])('rejects %j', (text) => {
+    expect(countsCleanlyTo(text, 10)).toBe(false);
+  });
+});
+
+describe('one primary cause per turn', () => {
+  const degenerate = `${'I cannot stop repeating this sentence over and over. '.repeat(
+    5
+  )}and then the`;
+
+  it('puts a loop before the timeout and the cut-off it comes with', () => {
+    const findings = runTurnChecks(
+      answering(degenerate, {
+        timings: { ttftMs: 400, tokPerS: 18, turnMs: 400_000 },
+      })
+    );
+
+    expect(findings.map((item) => item.check)).toEqual(
+      expect.arrayContaining(['loop', 'turn-timeout', 'cut-off'])
+    );
+    expect(primaryFinding(findings)?.check).toBe('loop');
+    expect(secondaryFailures(findings).map((item) => item.check)).toEqual(
+      expect.arrayContaining(['turn-timeout', 'cut-off'])
+    );
+  });
+
+  it('puts a missing answer before everything else', () => {
+    const findings = runTurnChecks(
+      answering('', {
+        generationError: 'empty response',
+        timings: { ttftMs: 400, tokPerS: 18, turnMs: 400_000 },
+      })
+    );
+
+    expect(primaryFinding(findings)?.check).toBe('no-answer');
+  });
+
+  it('puts a timeout before a cut-off', () => {
+    const findings = runTurnChecks(
+      answering('The green fades and the yellow pigments', {
+        timings: { ttftMs: 400, tokPerS: 18, turnMs: 400_000 },
+      })
+    );
+
+    expect(primaryFinding(findings)?.check).toBe('turn-timeout');
+  });
+});
+
+describe('checkContent', () => {
+  const [, , , hindiTurn, , urduTurn] = BASE_CHAT_SCENARIO.turns;
+  const hindiLine = (at: number) =>
+    `${at}. **नींद का समय ${at}** रोज़ एक ही समय पर सोइए`;
+  const hindiList = (count: number) =>
+    Array.from({ length: count }, (_, at) => hindiLine(at + 1)).join('\n');
+
+  it('fails a Hindi list whose items are not Devanagari', () => {
+    const gibberish = Array.from(
+      { length: 7 },
+      (_, at) => `${at + 1}. asdf qwer zxcv`
+    ).join('\n');
+
+    expect(
+      checkContent(answering(gibberish, { turn: hindiTurn! }))
+    ).toMatchObject({ check: 'content-missing' });
+    expect(
+      checkContent(answering(hindiList(7), { turn: hindiTurn! }))
+    ).toBeNull();
+  });
+
+  it('fails an Urdu answer that echoes the question or talks about something else', () => {
+    expect(
+      checkContent(
+        answering('زمین سورج کے گرد کیوں گھومتی ہے؟', { turn: urduTurn! })
+      )
+    ).toMatchObject({ check: 'content-missing' });
+    expect(
+      checkContent(
+        answering(
+          'یہ بہت اچھا سوال ہے لیکن میں آج موسم کے بارے میں بات کروں گا',
+          {
+            turn: urduTurn!,
+          }
+        )
+      )
+    ).toMatchObject({ check: 'content-missing' });
+  });
+
+  it('passes an Urdu answer that explains the orbit', () => {
+    const answer =
+      'زمین سورج کے گرد اس لیے گھومتی ہے کہ سورج کی کشش ثقل اسے اپنے مدار میں رکھتی ہے اور زمین کی رفتار اسے سیدھا جانے سے روکتی ہے';
+
+    expect(checkContent(answering(answer, { turn: urduTurn! }))).toBeNull();
+  });
+
+  it('ignores a turn that sets no content expectation', () => {
+    expect(checkContent(answering('anything'))).toBeNull();
   });
 });

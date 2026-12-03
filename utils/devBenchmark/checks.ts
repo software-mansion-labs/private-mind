@@ -31,6 +31,32 @@ import type {
   Verdict,
 } from './types';
 
+export const CHECK_VERSIONS: Record<CheckId, number> = {
+  'no-answer': 1,
+  'turn-timeout': 1,
+  'loop-guard-cut': 1,
+  'loop': 1,
+  'wrong-language': 1,
+  'greeting-language': 1,
+  'question-echo': 1,
+  'special-tokens': 1,
+  'thinking-leak': 1,
+  'blank-line': 1,
+  'cut-off': 2,
+  'list-short': 1,
+  'table-missing': 1,
+  'instruction-echo': 1,
+  'guard-retry': 1,
+  'unreal-speed': 1,
+  'foreign-script': 1,
+  'wrong-fact': 1,
+  'count-broken': 2,
+  'content-missing': 1,
+  'topic-carryover': 1,
+  'wrong-answer': 1,
+  'instruction-broken': 1,
+};
+
 export type TurnCheck = (observation: TurnObservation) => CheckFinding | null;
 
 const finding = (
@@ -310,7 +336,45 @@ const TABLE_ROW_END = /\|\s*$/;
 const STRUCTURAL_LINE = /^\s*(?:#{1,6}\s|[-*•]\s|\p{Nd}+[.)]\s|```|>)/u;
 const ENDS_MID_SENTENCE = /[\p{L}\p{M},]$/u;
 
-const cutOffReason = (visible: string): string | null => {
+const TERSE_ANSWER_MAX_WORDS = 3;
+const QUANTITY_UNITS =
+  'euros?|eur|dollars?|usd|pln|zł|złot(?:y|ych|e)|pounds?|gbp|km|kg|cm|mm|m|g|l|ml|°c|percent|procent|prozent|%';
+const ENDS_ON_QUANTITY = new RegExp(
+  `(?:\\p{Nd}|[%€$£])(?:[\\p{Nd},.\\s]*\\s(?:${QUANTITY_UNITS}))?$`,
+  'iu'
+);
+
+const wordCountOf = (text: string): number =>
+  text.split(/\s+/).filter(Boolean).length;
+
+const isTerseAnswer = (visible: string): boolean =>
+  !visible.includes('\n') &&
+  !visible.endsWith(',') &&
+  wordCountOf(visible) <= TERSE_ANSWER_MAX_WORDS;
+
+const withoutTrailingUnit = (text: string): string =>
+  text.replace(new RegExp(`\\s+(?:${QUANTITY_UNITS})$`, 'iu'), '');
+
+const endsOnExpectedFact = (visible: string, expected: string[]): boolean => {
+  const closing = visible.trim().toLowerCase();
+  return expected.some((fact) => {
+    const wanted = fact.trim().toLowerCase();
+    return (
+      closing.endsWith(wanted) || withoutTrailingUnit(closing).endsWith(wanted)
+    );
+  });
+};
+
+const isCompleteWithoutPunctuation = (
+  visible: string,
+  lastLine: string,
+  expected: string[]
+): boolean =>
+  isTerseAnswer(visible) ||
+  ENDS_ON_QUANTITY.test(lastLine.trim()) ||
+  endsOnExpectedFact(visible, expected);
+
+const cutOffReason = (visible: string, expected: string[]): string | null => {
   if (isDanglingListAnswer(visible)) {
     return 'ends on a list introduction or a bare list marker';
   }
@@ -319,15 +383,16 @@ const cutOffReason = (visible: string): string | null => {
     return TABLE_ROW_END.test(lastLine) ? null : 'ends inside a table row';
   }
   if (STRUCTURAL_LINE.test(lastLine)) return null;
+  if (isCompleteWithoutPunctuation(visible, lastLine, expected)) return null;
   return ENDS_MID_SENTENCE.test(lastLine.trimEnd())
     ? `ends mid-sentence: "…${lastLine.trim().slice(-60)}"`
     : null;
 };
 
-export const checkCutOff: TurnCheck = ({ final }) => {
+export const checkCutOff: TurnCheck = ({ final, turn }) => {
   const visible = visibleText(final);
   if (!visible) return null;
-  const reason = cutOffReason(visible);
+  const reason = cutOffReason(visible, turn.expectAnyOf ?? []);
   return reason
     ? finding('cut-off', 'fail', 'a finished answer', reason)
     : null;
@@ -505,13 +570,42 @@ export const checkExpectedFact: TurnCheck = ({ final, turn }) => {
       );
 };
 
-const COUNT_SEPARATOR = '[\\s,.;:)\\-–—*•]+';
+const COUNT_CONNECTORS = ['and', 'i', 'und', 'oraz', 'y', 'et', 'और'];
+const COUNT_PUNCTUATION = '[\\s,.;:)\\-–—*•]';
+const NOT_A_LETTER_BEFORE = '(?<![\\p{L}\\p{M}])';
+const NOT_A_LETTER_AFTER = '(?![\\p{L}\\p{M}])';
+
+const NUMBER_WORDS: Record<number, string[]> = {
+  1: ['one', 'eins', 'ein', 'jeden', 'raz'],
+  2: ['two', 'zwei', 'dwa'],
+  3: ['three', 'drei', 'trzy'],
+  4: ['four', 'vier', 'cztery'],
+  5: ['five', 'fünf', 'pięć'],
+  6: ['six', 'sechs', 'sześć'],
+  7: ['seven', 'sieben', 'siedem'],
+  8: ['eight', 'acht', 'osiem'],
+  9: ['nine', 'neun', 'dziewięć'],
+  10: ['ten', 'zehn', 'dziesięć'],
+};
+
+const countSeparator = `(?:${COUNT_PUNCTUATION}|${NOT_A_LETTER_BEFORE}(?:${COUNT_CONNECTORS.join('|')})${NOT_A_LETTER_AFTER})+`;
+
+const countedNumber = (at: number): string => {
+  const words = NUMBER_WORDS[at];
+  const spelled = words
+    ? `(?:${COUNT_PUNCTUATION}*${NOT_A_LETTER_BEFORE}(?:${words.join('|')})${NOT_A_LETTER_AFTER})?`
+    : '';
+  return `${at}${spelled}`;
+};
 
 export const countsCleanlyTo = (text: string, last: number): boolean => {
-  const numbers = Array.from({ length: last }, (_, at) => String(at + 1));
-  return new RegExp(`(^|\\D)${numbers.join(COUNT_SEPARATOR)}(\\D|$)`).test(
-    text
+  const numbers = Array.from({ length: last }, (_, at) =>
+    countedNumber(at + 1)
   );
+  return new RegExp(
+    `(^|\\D)${numbers.join(countSeparator)}(?!\\p{Nd})`,
+    'iu'
+  ).test(text);
 };
 
 export const checkCount: TurnCheck = ({ final, turn }) => {
@@ -558,6 +652,70 @@ export const checkTopicCarryover: TurnCheck = ({ final, turn }) => {
       `the new topic: ${expected.join(' or ')}`,
       excerpt(visible)
     );
+  }
+  return null;
+};
+
+const SCRIPT_LETTERS_PER_ITEM = 3;
+
+const scriptItemCount = (text: string, script: string): number => {
+  const pattern = STRAY_SCRIPTS[script];
+  if (!pattern) return 0;
+  return visibleText(text)
+    .split('\n')
+    .filter(
+      (line) =>
+        (NUMBERED_ITEM.test(line) ||
+          BULLET_ITEM.test(line) ||
+          HEADING.test(line)) &&
+        [...line].filter((char) => pattern.test(char)).length >=
+          SCRIPT_LETTERS_PER_ITEM
+    ).length;
+};
+
+const novelWordsIn = (answer: string, prompt: string): string[] => {
+  const asked = new Set(wordsOf(prompt));
+  return [...new Set(wordsOf(answer))].filter((word) => !asked.has(word));
+};
+
+export const checkContent: TurnCheck = ({ final, turn }) => {
+  const expectation = turn.expectContent;
+  const visible = visibleText(final);
+  if (!expectation || !visible) return null;
+  const lowered = visible.toLowerCase();
+  if (
+    expectation.anyOf &&
+    !expectation.anyOf.some((term) => lowered.includes(term.toLowerCase()))
+  ) {
+    return finding(
+      'content-missing',
+      'fail',
+      `one of: ${expectation.anyOf.slice(0, 4).join(', ')}`,
+      excerpt(visible)
+    );
+  }
+  if (expectation.minNovelWords !== undefined) {
+    const novel = novelWordsIn(visible, turn.prompt).length;
+    if (novel < expectation.minNovelWords) {
+      return finding(
+        'content-missing',
+        'fail',
+        `at least ${expectation.minNovelWords} words beyond the question`,
+        `${novel} new words: "${excerpt(visible)}"`
+      );
+    }
+  }
+  const list = expectation.scriptListItems;
+  if (list) {
+    const items = scriptItemCount(visible, list.script);
+    if (items < list.count) {
+      return finding(
+        'content-missing',
+        'fail',
+        `${list.count} ${list.script} list items`,
+        `${items} ${list.script} list items`
+      );
+    }
   }
   return null;
 };
@@ -633,16 +791,44 @@ export const TURN_CHECKS: TurnCheck[] = [
   checkForeignScript,
   checkExpectedFact,
   checkCount,
+  checkContent,
   checkTopicCarryover,
 ];
 
 const SEVERITY_RANK: Record<FindingSeverity, number> = { fail: 0, warn: 1 };
 
+export const PRIMARY_CAUSE_ORDER: CheckId[] = [
+  'no-answer',
+  'loop',
+  'loop-guard-cut',
+  'turn-timeout',
+  'cut-off',
+];
+
+const causeRank = (check: CheckId): number => {
+  const at = PRIMARY_CAUSE_ORDER.indexOf(check);
+  return at === -1 ? PRIMARY_CAUSE_ORDER.length : at;
+};
+
 export const runTurnChecks = (observation: TurnObservation): CheckFinding[] =>
   (observation.turn.standard ? STANDARD_TURN_CHECKS : TURN_CHECKS)
     .map((check) => check(observation))
     .filter((result): result is CheckFinding => result !== null)
-    .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+    .sort(
+      (a, b) =>
+        SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+        causeRank(a.check) - causeRank(b.check)
+    );
+
+export const primaryFinding = (findings: CheckFinding[]): CheckFinding | null =>
+  findings.find((item) => item.severity === 'fail') ?? null;
+
+export const secondaryFailures = (findings: CheckFinding[]): CheckFinding[] => {
+  const primary = primaryFinding(findings);
+  return findings.filter(
+    (item) => item.severity === 'fail' && item !== primary
+  );
+};
 
 export const verdictOf = (findings: CheckFinding[]): Verdict => {
   if (findings.some((item) => item.severity === 'fail')) return 'fail';
