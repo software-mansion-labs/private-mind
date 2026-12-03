@@ -40,6 +40,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useToolConfirmationStore } from '../../store/toolConfirmationStore';
 import { useMessageReadAloudPlan } from '../../hooks/read-aloud/useMessageReadAloudPlan';
 import { Theme } from '../../styles/colors';
 import ImageLightbox from './ImageLightbox';
@@ -250,6 +251,12 @@ const MessageItem = memo(
       Linking.openURL(url).catch(() => {});
     }, []);
 
+    const awaitsConfirmation = useToolConfirmationStore(
+      (state) =>
+        message.localId !== undefined &&
+        state.pending?.messageLocalId === message.localId
+    );
+
     const normalContent = contentParts.normalContent;
     const normalAfterThink = contentParts.normalAfterThink ?? '';
 
@@ -435,7 +442,7 @@ const MessageItem = memo(
               )}
               <ToolUseRows uses={message.retrievalStats?.tools} />
               <ToolConfirmationCard messageLocalId={message.localId} />
-              {isAwaitingFirstToken ? (
+              {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
                   label={isModelStarting ? MODEL_STARTING_LABEL : 'Generating…'}
                 />

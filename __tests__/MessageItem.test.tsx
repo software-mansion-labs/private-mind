@@ -1,7 +1,7 @@
 import React from 'react';
 import { PixelRatio, StyleSheet } from 'react-native';
 import type { ViewProps } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 type MockLLMState = {
   isGenerating: boolean;
@@ -132,6 +132,7 @@ import MessageItem, {
 import { useLLMStore } from '../store/llmStore';
 import { useWebSearchStore } from '../store/webSearchStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useToolConfirmationStore } from '../store/toolConfirmationStore';
 
 const mockUseLLMStore = useLLMStore as unknown as jest.Mock;
 const mockUseWebSearchStore = useWebSearchStore as unknown as jest.Mock;
@@ -258,6 +259,26 @@ describe('assistant messages', () => {
     expect(screen.getByTestId('chat-loading').props.children).toBe(
       'Generating…'
     );
+  });
+
+  it('drops the thinking label while an action waits for the user to confirm it', () => {
+    setLLMState({ isGenerating: false, isProcessingPrompt: true });
+    act(() => {
+      useToolConfirmationStore.getState().ask(9, {
+        title: 'Copy to clipboard?',
+        detail: 'ZIMA2026',
+        confirmLabel: 'Copy',
+      });
+    });
+    renderItem({
+      message: { ...baseMessage, localId: 9 },
+      content: '',
+      isLastMessage: true,
+    });
+
+    expect(screen.getByTestId('tool-confirmation-card')).toBeTruthy();
+    expect(screen.queryByTestId('chat-loading')).toBeNull();
+    act(() => useToolConfirmationStore.getState().respond(false));
   });
 
   it('renders the model name', () => {
