@@ -144,7 +144,8 @@ const searchWeb = async ({
         : undefined,
       isOnline: isDeviceOnline,
       answersFromDocument,
-      generate: (messages) => useLLMStore.getState().generateUtility(messages),
+      generate: (messages, options) =>
+        useLLMStore.getState().generateUtility(messages, options),
       onProgress: (event) =>
         useWebSearchStore.getState().pushWebSearchEvent(event),
     });

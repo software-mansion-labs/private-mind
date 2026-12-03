@@ -58,6 +58,13 @@ import { pageCache, serpCache } from './cache/webCache';
 import { extractArticle } from './url/extractArticle';
 import type { FetchFailure, FetchFailureReason } from './fetchFailure';
 import { isForeignScript } from './resultScript';
+import {
+  expectedAnswerShape,
+  pagesHoldAnswerShape,
+  refinedKeywordQuery,
+  type AnswerShape,
+} from './answerShape';
+import { englishQueryFor } from './englishQuery';
 import { topKForBudget } from './retrievalBudget';
 import { demoteUnaskedVariants } from './variantMatch';
 import {
@@ -81,6 +88,8 @@ import {
   WEB_SEARCH_MAX_RESULTS,
   WEB_PAGE_CACHE_MIN_COST,
   SEARCH_REGION_BY_LANGUAGE,
+  WEB_ANSWER_SHAPE_MAX_PAGES,
+  WEB_REFINED_QUERY_MAX_TERMS,
 } from '../../constants/web';
 import { detectQuestionLanguage } from '../questionLanguage';
 import { sourceBlock } from '../contextUtils';
@@ -170,6 +179,9 @@ export interface WebSearchTelemetry {
   recovery: RecoveryStrategy[];
   timings?: WebTimings;
   droppedByCap?: number;
+  englishQuery?: string;
+  answerShape?: AnswerShape;
+  answerMissingAfterRound1?: boolean;
 }
 
 export interface RunWebSearchResult {
@@ -399,6 +411,21 @@ const searchWithCleanup = async (
     return empty('provider-not-ready');
   }
 
+  const englishQuery = plannerRewrites
+    ? await englishQueryFor(query, generate)
+    : null;
+  if (englishQuery) {
+    baseQueries = dedupeQueries([...baseQueries, englishQuery]);
+    telemetry.plannedQueries = baseQueries;
+    telemetry.englishQuery = englishQuery;
+  }
+  const answerShape = expectedAnswerShape(query);
+  if (answerShape) telemetry.answerShape = answerShape;
+  const shapeQuestions = englishQuery ? [query, englishQuery] : [query];
+  const lacksExpectedAnswer = (results: WebSearchResult[]): boolean =>
+    answerShape !== null &&
+    !pagesHoldAnswerShape(results, answerShape, shapeQuestions);
+
   const run = new AbortController();
   const signal = run.signal;
   const abortRun = (reason: NonNullable<WebSearchTelemetry['aborted']>) => {
@@ -485,7 +512,10 @@ const searchWithCleanup = async (
 
   const maxEnrich = useEmbeddings
     ? (input.profile?.webRetrievalFetchTopN ?? WEB_RETRIEVAL_FETCH_TOP_N)
-    : (input.profile?.webFetchTopNContent ?? WEB_FETCH_TOP_N_CONTENT);
+    : Math.max(
+        input.profile?.webFetchTopNContent ?? WEB_FETCH_TOP_N_CONTENT,
+        answerShape ? WEB_ANSWER_SHAPE_MAX_PAGES : 0
+      );
   const embeddingCache = createWebEmbeddingCache();
 
   const onPage = (page: EnrichPageEvent): void => {
@@ -623,7 +653,7 @@ const searchWithCleanup = async (
     const shouldWiden = (): boolean =>
       WEB_ADAPTIVE_ENRICH &&
       !singleWave &&
-      outcome.evaluation.shouldCorrect &&
+      (outcome.evaluation.shouldCorrect || lacksExpectedAnswer(enriched)) &&
       target < maxEnrich &&
       !signal?.aborted &&
       hasUntriedPageInReach();
@@ -648,8 +678,14 @@ const searchWithCleanup = async (
       ? sameScript
       : [...sameScript, ...foreign];
   };
+  const keepEnglishResults =
+    (queries: string[]) =>
+    (group: WebSearchResult[], index: number): WebSearchResult[] =>
+      englishQuery && queries[index] === englishQuery
+        ? group
+        : dropForeignScript(group);
   let foundGroups = (await runQueries(baseQueries, 1, seen)).map(
-    dropForeignScript
+    keepEnglishResults(baseQueries)
   );
   const verbatim = verbatimQueryFor(query, baseQueries);
   if (
@@ -707,13 +743,28 @@ const searchWithCleanup = async (
     corroboratedClaims: outcome.agreement.corroborated.length,
   });
 
+  const answerMissing = lacksExpectedAnswer([
+    ...found,
+    ...enrichedByUrl.values(),
+  ]);
+  if (answerShape) telemetry.answerMissingAfterRound1 = answerMissing;
+
   if (WEB_RECOVERY_ENABLED && !signal?.aborted) {
     const recovery = planFetchRecovery({
       query,
       ...(plan.intent ? { intent: plan.intent } : {}),
       failures: telemetry.fetchFailures,
       triedQueries: baseQueries,
-      needsMore: outcome.contentCount === 0 || evaluation.shouldCorrect,
+      needsMore:
+        outcome.contentCount === 0 || evaluation.shouldCorrect || answerMissing,
+      ...(answerMissing
+        ? {
+            refinedQuery: refinedKeywordQuery(
+              englishQuery ?? query,
+              WEB_REFINED_QUERY_MAX_TERMS
+            ),
+          }
+        : {}),
     });
     telemetry.recovery = recovery.strategies;
     if (recovery.strategies.length > 0) {
@@ -722,10 +773,17 @@ const searchWithCleanup = async (
       );
       emit({ type: 'recovering', round: 2 });
       const deadHosts = new Set(recovery.deadHosts);
+      const keepRecovered = keepEnglishResults(
+        recovery.strategies.map((strategy) =>
+          strategy.kind === 'refine' && englishQuery
+            ? englishQuery
+            : strategy.query
+        )
+      );
       const recoveryGroups = (await runQueries(recoveryQueries, 2, seen)).map(
-        (group) =>
+        (group, index) =>
           promotePrimarySources(
-            dropForeignScript(group).filter(
+            keepRecovered(group, index).filter(
               (item) => !deadHosts.has(hostname(item.url))
             ),
             recovery.subject

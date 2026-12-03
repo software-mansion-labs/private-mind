@@ -38,7 +38,11 @@ import { retrieveWebPassages } from '../utils/web/transientRetrieval';
 import type { WebSearchProgressEvent } from '../utils/web/runWebSearch';
 import { extractArticle } from '../utils/web/url/extractArticle';
 import { clearWebCaches } from '../utils/web/cache/webCache';
-import { WEB_SEARCH_MAX_RESULTS } from '../constants/web';
+import {
+  WEB_REFINED_QUERY_MAX_TERMS,
+  WEB_SEARCH_MAX_RESULTS,
+} from '../constants/web';
+import { refinedKeywordQuery } from '../utils/web/answerShape';
 import { sourcesPresentInContext } from '../utils/contextUtils';
 import { DEFAULT_PROFILE } from '../constants/model-profiles';
 
@@ -1260,5 +1264,148 @@ describe('search region follows the question language', () => {
       today: '2026-07-20',
     });
     expect(provider.regions[0]).toBeUndefined();
+  });
+});
+
+describe('runWebSearch — looking for the kind of answer the question asks for', () => {
+  const question =
+    'In which year did Julia Rucklidge earn a Bachelor of Science from McGill University?';
+  const withoutYear =
+    'Julia Rucklidge is a professor of psychology who studies nutrition and mental health. '.repeat(
+      4
+    );
+  const withYear =
+    'Julia Rucklidge completed a Bachelor of Science at McGill University in 1992. '.repeat(
+      4
+    );
+  const urls = [1, 2, 3, 4].map((n) => `https://site${n}.example/rucklidge`);
+  const readerOf = (texts: Record<string, string>) => async (url: string) => ({
+    url,
+    title: 'Julia Rucklidge',
+    text: texts[url] ?? '',
+  });
+
+  it('reads past the first two pages on the lean path when none of them holds a year', async () => {
+    const fetchArticle = jest.fn(
+      readerOf({
+        [urls[0]!]: withoutYear,
+        [urls[1]!]: withoutYear,
+        [urls[2]!]: withYear,
+        [urls[3]!]: withoutYear,
+      })
+    );
+    const out = await runWebSearch({
+      query: question,
+      history: [],
+      provider: new MockProvider({
+        [question]: urls.map(bareResult),
+      }),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: noGen,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+
+    expect(fetchArticle.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(out.context.join('\n')).toContain('1992');
+    expect(out.telemetry.answerShape).toBe('year');
+    expect(out.telemetry.answerMissingAfterRound1).toBe(false);
+  });
+
+  it('stops after two pages when they already hold the year', async () => {
+    const fetchArticle = jest.fn(
+      readerOf({
+        [urls[0]!]: withYear,
+        [urls[1]!]: withoutYear,
+        [urls[2]!]: withoutYear,
+        [urls[3]!]: withoutYear,
+      })
+    );
+    await runWebSearch({
+      query: question,
+      history: [],
+      provider: new MockProvider({ [question]: urls.map(bareResult) }),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: noGen,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+
+    expect(fetchArticle).toHaveBeenCalledTimes(2);
+  });
+
+  it('searches again with the question’s keywords when no page holds the year', async () => {
+    const refined = refinedKeywordQuery(question, WEB_REFINED_QUERY_MAX_TERMS);
+    const refinedUrl = 'https://refined.example/rucklidge';
+    const provider = new MockProvider({
+      [question]: urls.slice(0, 2).map(bareResult),
+      [refined]: [bareResult(refinedUrl)],
+    });
+    const out = await runWebSearch({
+      query: question,
+      history: [],
+      provider,
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: noGen,
+      today: '2026-07-20',
+      fetchArticle: readerOf({
+        [urls[0]!]: withoutYear,
+        [urls[1]!]: withoutYear,
+        [refinedUrl]: withYear,
+      }),
+    });
+
+    expect(provider.calls).toEqual([question, refined]);
+    expect(out.telemetry.recovery).toEqual([
+      { kind: 'refine', query: refined },
+    ]);
+    expect(out.context.join('\n')).toContain('1992');
+  });
+
+  it('adds an English search for a question in another script and keeps its results', async () => {
+    const hindi = 'डोरिस सालसेडो को रॉल्फ़ शॉक पुरस्कार पहली बार किस साल मिला?';
+    const english = 'Doris Salcedo Rolf Schock Prize year';
+    const provider = new MockProvider({
+      [hindi]: [
+        {
+          title: 'डोरिस सालसेडो',
+          url: 'https://hi.example/salcedo',
+          snippet: 'डोरिस सालसेडो एक कलाकार हैं',
+        },
+      ],
+      [english]: [
+        {
+          title: 'Doris Salcedo',
+          url: 'https://en.example/salcedo',
+          snippet: 'Doris Salcedo received the Rolf Schock Prize in 2017.',
+        },
+      ],
+    });
+    const out = await runWebSearch({
+      query: hindi,
+      history: [],
+      provider,
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: async (messages) =>
+        messages[0]?.content.includes('English web search query')
+          ? `${english}\n`
+          : '',
+      today: '2026-07-20',
+      fetchArticle: readerOf({
+        'https://en.example/salcedo':
+          'Doris Salcedo received the Rolf Schock Prize in Visual Arts in 2017. '.repeat(
+            4
+          ),
+      }),
+    });
+
+    expect(provider.calls.slice(0, 2)).toEqual([hindi, english]);
+    expect(out.telemetry.englishQuery).toBe(english);
+    expect(out.telemetry.answerMissingAfterRound1).toBe(false);
+    expect(out.context.join('\n')).toContain('2017');
   });
 });

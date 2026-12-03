@@ -61,6 +61,9 @@ export const WEB_QUERY_INTENT_MAX_CHARS = 80;
 
 export const WEB_FAST_PLAN_MIN_TERMS = 2;
 
+export const WEB_ANSWER_SHAPE_MAX_PAGES = 4;
+export const WEB_REFINED_QUERY_MAX_TERMS = 8;
+
 export const URL_FETCH_TIMEOUT_MS = 12000;
 export const URL_FETCH_MAX_BYTES = 2_000_000;
 export const URL_PARSE_MAX_CHARS = 600_000;
