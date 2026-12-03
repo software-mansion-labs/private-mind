@@ -6,13 +6,14 @@ import { useEmbeddingModelStore } from '../../store/embeddingModelStore';
 import { useLLMStore } from '../../store/llmStore';
 import { useDevBenchmarkStore } from '../../store/devBenchmarkStore';
 import { runDevBenchmark } from '../../utils/devBenchmark/runner';
-import type { BenchmarkMode } from '../../utils/devBenchmark/types';
+import type { BenchmarkMode, WebSource } from '../../utils/devBenchmark/types';
 
 interface StartOptions {
   mode: BenchmarkMode;
   quickModel?: Model;
   seed?: number;
   first?: string;
+  webSource?: WebSource;
 }
 
 export const useBenchmarkControls = () => {
@@ -42,7 +43,13 @@ export const useBenchmarkControls = () => {
         .ensureReady(vectorStore, loadEmbeddingModelOnce)
   );
 
-  const startRun = ({ mode, quickModel, seed, first }: StartOptions) =>
+  const startRun = ({
+    mode,
+    quickModel,
+    seed,
+    first,
+    webSource,
+  }: StartOptions) =>
     runDevBenchmark({
       db,
       mode,
@@ -52,6 +59,7 @@ export const useBenchmarkControls = () => {
       embeddings,
       seed,
       first,
+      webSource,
     });
 
   const resumeRun = () => {

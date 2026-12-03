@@ -27,6 +27,7 @@ export type CheckId =
   | 'foreign-script'
   | 'wrong-fact'
   | 'count-broken'
+  | 'content-missing'
   | 'topic-carryover'
   | 'wrong-answer'
   | 'instruction-broken';
@@ -38,12 +39,22 @@ export interface CheckFinding {
   actual: string;
 }
 
+export interface ContentExpectation {
+  anyOf?: string[];
+  minNovelWords?: number;
+  scriptListItems?: { script: string; count: number };
+}
+
 export interface ScenarioTurn {
+  id: string;
+  version?: number;
+  smoke?: boolean;
   prompt: string;
   language: string;
   greeting?: boolean;
   expectListItems?: number;
   expectTable?: boolean;
+  expectContent?: ContentExpectation;
   expectAnyOf?: string[];
   expectCountTo?: number;
   expectTopics?: string[];
@@ -59,6 +70,7 @@ export interface ScenarioDocument {
 
 export interface Scenario {
   id: string;
+  version: number;
   title: string;
   turnTimeoutMs: number;
   turns: ScenarioTurn[];
@@ -121,6 +133,7 @@ export interface SpeedReading {
 
 export interface ModelResult {
   modelId: number;
+  catalogId?: string;
   modelName: string;
   modelSizeGB: number | null;
   verdict: Verdict;
@@ -178,6 +191,7 @@ export interface ReverbResult {
 export interface DeviceSummary {
   id: string;
   name: string;
+  hardwareModel?: string;
   platform: string;
   osVersion: string;
   ramGB: number;
@@ -189,10 +203,17 @@ export type RunStatus = 'running' | 'finished' | 'stopped' | 'interrupted';
 
 export type EmbeddingModelReadiness = 'ready' | 'unavailable';
 
-export const REPORT_SCHEMA_VERSION = 2;
+export const REPORT_SCHEMA_VERSION = 3;
+
+export type WebSource = 'fixture' | 'live';
 
 export interface BenchmarkRun {
   schemaVersion?: number;
+  scoreVersion?: number;
+  scenarioSetVersion?: number;
+  suiteHash?: string;
+  deviceKey?: string;
+  webSource?: WebSource;
   startedAt: string;
   finishedAt?: string;
   status?: RunStatus;

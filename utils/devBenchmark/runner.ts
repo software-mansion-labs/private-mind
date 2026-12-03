@@ -77,7 +77,12 @@ import {
   runsVariants,
 } from './modePlan';
 import { DEV_BENCHMARK_SCENARIOS, retryTimeoutMs } from './scenarios';
-import { gateScore } from './score';
+import { setWebSearchOverride } from '../web/searchOverride';
+import { deviceKeyOf } from './deviceKey';
+import { WebFixtureSearchProvider } from './webFixtureProvider';
+import { catalogIdOf } from './modelKeys';
+import { gateScore, SCORE_VERSION } from './score';
+import { SCENARIO_SET_VERSION, suiteHashFor } from './suite';
 import { needleFitsBudget } from './standard/needle';
 import { STANDARD_SUITES, standardTurnsPerModel } from './standard/suites';
 import {
@@ -89,6 +94,7 @@ import {
 import {
   REPORT_SCHEMA_VERSION,
   type BenchmarkMode,
+  type WebSource,
   type BenchmarkRun,
   type DeviceSummary,
   type ModelResult,
@@ -121,9 +127,13 @@ const sleep = (ms: number) =>
 const elapsedSince = (startedAt: number): number =>
   Math.round(performance.now() - startedAt);
 
+const hardwareModelNow = (): string =>
+  Platform.OS === 'ios' ? DeviceInfo.getDeviceId() : DeviceInfo.getModel();
+
 const describeDevice = (): DeviceSummary => ({
   id: DeviceInfo.getUniqueIdSync(),
   name: DeviceInfo.getModel(),
+  hardwareModel: hardwareModelNow(),
   platform: Platform.OS,
   osVersion: DeviceInfo.getSystemVersion(),
   ramGB: Math.round(getDeviceMemoryGB() * 10) / 10,
@@ -259,6 +269,7 @@ const turnSources = async (
 
 const newModelResult = (model: Model): ModelResult => ({
   modelId: model.id,
+  catalogId: catalogIdOf(model.modelName),
   modelName: model.modelName,
   modelSizeGB: model.modelSize ?? null,
   verdict: 'pass',
@@ -509,6 +520,9 @@ const runScenario = async (
   try {
     const settings = await getChatSettings(db, chatId);
     if (scenario.web) {
+      setWebSearchOverride(
+        run.webSource === 'fixture' ? new WebFixtureSearchProvider() : null
+      );
       useWebSearchStore.getState().setEnabled(chatId, true);
       useWebSearchStore.getState().updateChallengePolicy('skip');
     }
@@ -597,6 +611,7 @@ const runScenario = async (
     result.verdict = 'fail';
   } finally {
     useWebSearchStore.getState().updateChallengePolicy(challengePolicyBefore);
+    setWebSearchOverride(null);
     if (lastTurnAnswered) {
       await waitForDigestUpdate(db, chatId, digestBeforeLastTurn);
     }
@@ -953,18 +968,26 @@ export const discardPausedRun = async (): Promise<void> => {
 
 const startingRun = (
   mode: BenchmarkMode,
-  resume: SavedReport | undefined
+  resume: SavedReport | undefined,
+  webSource: WebSource
 ): BenchmarkRun => {
   if (!resume) {
+    const device = describeDevice();
+    const simulator = DeviceInfo.isEmulatorSync();
     return {
       schemaVersion: REPORT_SCHEMA_VERSION,
+      scoreVersion: SCORE_VERSION,
+      scenarioSetVersion: SCENARIO_SET_VERSION,
+      suiteHash: suiteHashFor(mode),
+      deviceKey: deviceKeyOf(device, simulator),
+      webSource,
       startedAt: new Date().toISOString(),
       status: 'running',
       appVersion: DeviceInfo.getVersion(),
       build: DeviceInfo.getBuildNumber(),
       mode,
-      device: describeDevice(),
-      simulator: DeviceInfo.isEmulatorSync(),
+      device,
+      simulator,
       models: [],
     };
   }
@@ -1040,6 +1063,7 @@ export const runDevBenchmark = async ({
   prepareEmbeddingModel,
   seed = DEV_BENCHMARK_SEED,
   first,
+  webSource = 'fixture',
   vectorStore,
   embeddings = null,
 }: {
@@ -1050,13 +1074,14 @@ export const runDevBenchmark = async ({
   prepareEmbeddingModel?: () => Promise<boolean>;
   seed?: number;
   first?: string;
+  webSource?: WebSource;
   vectorStore?: OPSQLiteVectorStore | null;
   embeddings?: LFMEmbeddings | null;
 }): Promise<void> => {
   if (useDevBenchmarkStore.getState().status === 'running') return;
   stopRequested = false;
 
-  const run = startingRun(resume ? resume.run.mode : mode, resume);
+  const run = startingRun(resume ? resume.run.mode : mode, resume, webSource);
   const candidates = withPrefixedFirst(
     modelsToBenchmark(run.mode, quickModel),
     first

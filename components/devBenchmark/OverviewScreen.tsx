@@ -67,7 +67,33 @@ const gateParts = (score: GateScore): HeroPart[] => [
   { key: 'quality', title: 'Quality', value: score.quality },
   { key: 'speed', title: 'Speed', value: score.performance },
   { key: 'stability', title: 'Stability', value: score.stability },
+  ...(score.firstTryPassRate === undefined
+    ? []
+    : [
+        {
+          key: 'firstTry',
+          title: 'First try',
+          value: score.firstTryPassRate,
+          unit: '%',
+          note: 'turns passed without a retry',
+        },
+      ]),
+  ...(score.allModels
+    ? [
+        {
+          key: 'allModels',
+          title: 'All models',
+          value: score.allModels.total,
+          note: `informational · score v${score.scoreVersion}, ${basisLabelOf(score)}`,
+        },
+      ]
+    : []),
 ];
+
+const basisLabelOf = (score: GateScore): string =>
+  score.basis === 'reference'
+    ? `${score.referenceModels?.length ?? 0} reference models`
+    : 'all models, no reference model ran';
 
 const suiteParts = (suites: SuiteAccuracy[]): HeroPart[] =>
   suites.flatMap((suite) =>
@@ -103,6 +129,7 @@ export const OverviewScreen = () => {
     seed?: string;
     autostart?: string;
     first?: string;
+    web?: string;
   }>();
   const launch = useMemo(
     () =>
@@ -111,8 +138,9 @@ export const OverviewScreen = () => {
         seed: params.seed,
         autostart: params.autostart,
         first: params.first,
+        web: params.web,
       }),
-    [params.mode, params.seed, params.autostart, params.first]
+    [params.mode, params.seed, params.autostart, params.first, params.web]
   );
   const autostarted = useRef(false);
   const { isBusy, ready, startRun } = controls;
@@ -124,7 +152,12 @@ export const OverviewScreen = () => {
   useEffect(() => {
     if (!launch.autostart || autostarted.current || isBusy || !ready) return;
     autostarted.current = true;
-    startRun({ mode: launch.mode, seed: launch.seed, first: launch.first });
+    startRun({
+      mode: launch.mode,
+      seed: launch.seed,
+      first: launch.first,
+      webSource: launch.webSource,
+    });
   }, [launch, isBusy, ready, startRun]);
 
   const open = (path: string) => () => router.push(path as Href);

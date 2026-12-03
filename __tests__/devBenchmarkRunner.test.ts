@@ -17,6 +17,7 @@ import type { Scenario } from '../utils/devBenchmark/types';
 import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
 import { useDevBenchmarkStore } from '../store/devBenchmarkStore';
 import { isModelTested } from '../utils/devBenchmark/report';
+import { webSearchOverride } from '../utils/web/searchOverride';
 import {
   standardScore,
   suiteAccuracies,
@@ -126,6 +127,7 @@ jest.mock('react-native-device-info', () => ({
     getUniqueIdSync: () => 'device-a',
     isEmulatorSync: () => false,
     getModel: () => 'Pixel 9',
+    getDeviceId: () => 'tokay',
     getSystemVersion: () => '16',
     getVersion: () => '1.3.1',
     getBuildNumber: () => '42',
@@ -191,7 +193,7 @@ const GOOD_ANSWERS: Record<string, string> = {
   'a dlaczego?':
     'Bo drzewo przestaje wytwarzać chlorofil, więc zielony kolor znika z liści.',
   'زمین سورج کے گرد کیوں گھومتی ہے؟':
-    'زمین سورج کی کشش ثقل کی وجہ سے اس کے گرد گھومتی ہے۔',
+    'زمین سورج کی کشش ثقل کی وجہ سے اس کے گرد گھومتی ہے، اور اپنی رفتار کی وجہ سے سیدھا نہیں جاتی بلکہ مدار میں رہتی ہے۔',
 };
 
 const hindiList = [
@@ -287,6 +289,10 @@ const mockLlm = {
       mockSeedsAtSend.push(mockSeed);
       mockTemperaturesAtSend.push(mockTemperature);
       mockMemoriesAtSend.push(mockSettings.conversationMemory);
+      mockSearchProvidersAtSend.push(
+        jest.requireActual('../utils/web/searchOverride').webSearchOverride()
+          ?.id ?? null
+      );
       mockInterrupted = false;
       const key = `${mockLlm.model?.modelName}:${prompt}`;
       const attempt = (mockAttempts.get(key) ?? 0) + 1;
@@ -343,6 +349,7 @@ const mockLlm = {
 let mockTemperature: number | undefined;
 const mockTemperaturesAtSend: Array<number | undefined> = [];
 const mockMemoriesAtSend: string[] = [];
+const mockSearchProvidersAtSend: Array<string | null> = [];
 
 jest.mock('../store/llmStore', () => ({
   useLLMStore: { getState: () => mockLlm },
@@ -422,6 +429,7 @@ beforeEach(() => {
   mockSeedsAtSend.length = 0;
   mockTemperaturesAtSend.length = 0;
   mockMemoriesAtSend.length = 0;
+  mockSearchProvidersAtSend.length = 0;
   mockTemperature = undefined;
   mockSettings.conversationMemory = 'medium';
   mockSourcesAtSend.length = 0;
@@ -507,7 +515,7 @@ describe('runDevBenchmark', () => {
     expect(mockRunReverbPhase).toHaveBeenCalledWith('Bigger');
     expect(loadedDuringPhase).toBe('Bigger');
     expect(run?.reverb).toMatchObject({ status: 'ok', chatModel: 'Bigger' });
-    expect(run?.schemaVersion).toBe(2);
+    expect(run?.schemaVersion).toBe(3);
     expect(run?.status).toBe('finished');
     expect(mockLlm.model).toBe(userModel);
   });
@@ -1208,12 +1216,13 @@ describe('runDevBenchmark', () => {
   describe('in wide mode', () => {
     const WEB_PROBE: Scenario = {
       id: 'web-topic-switch',
+      version: 1,
       title: 'Web probe',
       turnTimeoutMs: 90_000,
       web: true,
       turns: [
-        { prompt: 'cześć', language: 'pl', greeting: true },
-        { prompt: 'a dlaczego?', language: 'pl' },
+        { id: 'test.turn', prompt: 'cześć', language: 'pl', greeting: true },
+        { id: 'test.turn', prompt: 'a dlaczego?', language: 'pl' },
       ],
     };
 
@@ -1253,7 +1262,30 @@ describe('runDevBenchmark', () => {
         'temp:high:base-chat',
       ]);
       expect(model.variantTurnsPlanned).toBe(3 * 2 + 2 * 8);
-      expect(run!.score!.parts.turnsJudged).toBe(8);
+      expect(run!.score!.parts.turnsJudged).toBe(5);
+      expect(run!.score!.parts.smokeTurns).toBe(3);
+    });
+
+    it('serves recorded search results to the web scenarios and live search to none by default', async () => {
+      wideModel();
+
+      await runDevBenchmark({ db, mode: 'wide' });
+
+      const webTurns = mockSearchProvidersAtSend.slice(6, 8);
+      expect(webTurns).toEqual(['fixture', 'fixture']);
+      expect(mockSearchProvidersAtSend.slice(0, 6)).toEqual(
+        Array(6).fill(null)
+      );
+      expect(webSearchOverride()).toBeNull();
+    });
+
+    it('leaves the live provider in place when the run asks for live web', async () => {
+      wideModel();
+
+      await runDevBenchmark({ db, mode: 'wide', webSource: 'live' });
+
+      expect(mockSearchProvidersAtSend.every((id) => id === null)).toBe(true);
+      expect(useDevBenchmarkStore.getState().run?.webSource).toBe('live');
     });
 
     it('applies each variant setting while it runs and gives the user setting back', async () => {
@@ -1348,6 +1380,7 @@ describe('runDevBenchmark in standard mode', () => {
     estimatedTurnMs: 1,
     scenario: {
       id: `std-${id}`,
+      version: 1,
       title,
       turnTimeoutMs: 60_000,
       suite: id,
@@ -1361,11 +1394,13 @@ describe('runDevBenchmark in standard mode', () => {
     const suites = [
       probeSuite('gsm8k', 'Math probe', [
         {
+          id: 'test.turn',
           prompt: 'What is 9 plus 9?',
           language: 'en',
           standard: { kind: 'number', item: 'probe-1', answer: 18 },
         },
         {
+          id: 'test.turn',
           prompt: 'What is 6 times 7?',
           language: 'en',
           standard: { kind: 'number', item: 'probe-2', answer: 42 },
@@ -1373,12 +1408,14 @@ describe('runDevBenchmark in standard mode', () => {
       ]),
       probeSuite('needle', 'Needle probe', [
         {
+          id: 'test.turn',
           prompt: 'Short haystack. Which colour?',
           language: 'en',
           promptTokens: 100,
           standard: { kind: 'text', item: 'probe-3', answer: 'blue' },
         },
         {
+          id: 'test.turn',
           prompt: 'Huge haystack. Which colour?',
           language: 'en',
           promptTokens: 999_999,

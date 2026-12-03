@@ -83,7 +83,10 @@ export const runOf = (
     modelOf('Model B', ['web-topic-switch']),
   ]
 ): BenchmarkRun => ({
-  schemaVersion: 2,
+  schemaVersion: 3,
+  scoreVersion: 2,
+  scenarioSetVersion: 2,
+  webSource: 'fixture',
   startedAt: '2026-12-02T10:00:00.000Z',
   finishedAt: '2026-12-02T11:00:00.000Z',
   status: 'finished',

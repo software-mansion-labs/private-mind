@@ -30,6 +30,7 @@ import { isDeviceOnline } from '../../../utils/network';
 import { webContextCharBudget } from '../../../utils/web/contextBudget';
 import type { WebIntentKind } from '../../../utils/web/intentKind';
 import { runWebSearch } from '../../../utils/web/runWebSearch';
+import { webSearchOverride } from '../../../utils/web/searchOverride';
 import { webViewScrapeProvider } from '../../../utils/web/scrape/webViewScrapeProvider';
 import { isStalledOnPlanning } from '../webSearchTrace';
 
@@ -102,6 +103,7 @@ const searchWeb = async ({
   useWebSearchStore.getState().setSearchingWeb(true);
   const slowDeviceNoteTimer = noteSlowDeviceLater();
   const found: WebSources = { context: [], sourceDocuments: [] };
+  const override = webSearchOverride();
   try {
     const embeddingModelReady =
       !lowMemory && useEmbeddingModelStore.getState().status === 'ready';
@@ -115,7 +117,7 @@ const searchWeb = async ({
       query: trimmedInput,
       history,
       digest: readDigest(),
-      provider: webViewScrapeProvider,
+      provider: override ?? webViewScrapeProvider,
       embeddings,
       embeddingModelReady,
       profile: modelProfile,
@@ -129,7 +131,7 @@ const searchWeb = async ({
       signal,
       searchTimeoutMs: WEB_SEARCH_OVERALL_TIMEOUT_MS,
       lowMemory,
-      useCache: true,
+      useCache: !override,
       isolateEmbeddings: WEB_OFFLOAD_LLM_FOR_EMBEDDINGS
         ? async (operation) => {
             const startedAt = Date.now();
@@ -142,7 +144,8 @@ const searchWeb = async ({
             }
           }
         : undefined,
-      isOnline: isDeviceOnline,
+      isOnline: override ? async () => true : isDeviceOnline,
+      resolveQuote: override ? async () => undefined : undefined,
       answersFromDocument,
       generate: (messages) => useLLMStore.getState().generateUtility(messages),
       onProgress: (event) =>

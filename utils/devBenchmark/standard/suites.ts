@@ -24,6 +24,7 @@ import type {
 import { estimatePromptTokens } from '../../../constants/context-window';
 
 export const STANDARD_SCENARIO_PREFIX = 'std-';
+export const STANDARD_SCENARIO_VERSION = 1;
 
 const SHORT_TURN_TIMEOUT_MS = 60_000;
 const LONG_TURN_TIMEOUT_MS = 120_000;
@@ -62,7 +63,7 @@ const choicePrompt = (lead: string, item: ChoiceItem): string =>
     LETTER_INSTRUCTION,
   ].join('\n');
 
-const mathTurn = (item: MathItem): ScenarioTurn => ({
+const mathTurn = (item: MathItem): Omit<ScenarioTurn, 'id'> => ({
   prompt: mathPrompt(item.question),
   language: item.language ?? 'en',
   standard: { kind: 'number', item: item.id, answer: item.answer },
@@ -70,7 +71,7 @@ const mathTurn = (item: MathItem): ScenarioTurn => ({
 
 const choiceTurn =
   (lead: string) =>
-  (item: ChoiceItem): ScenarioTurn => ({
+  (item: ChoiceItem): Omit<ScenarioTurn, 'id'> => ({
     prompt: choicePrompt(lead, item),
     language: 'en',
     standard: {
@@ -82,7 +83,7 @@ const choiceTurn =
     },
   });
 
-const bbhTurn = (item: BbhItem): ScenarioTurn => ({
+const bbhTurn = (item: BbhItem): Omit<ScenarioTurn, 'id'> => ({
   prompt: `${item.question}\n\n${LETTER_INSTRUCTION}`,
   language: 'en',
   standard: {
@@ -93,7 +94,7 @@ const bbhTurn = (item: BbhItem): ScenarioTurn => ({
   },
 });
 
-const ifevalTurn = (item: IfevalItem): ScenarioTurn => ({
+const ifevalTurn = (item: IfevalItem): Omit<ScenarioTurn, 'id'> => ({
   prompt: item.prompt,
   language: 'en',
   standard: {
@@ -103,7 +104,7 @@ const ifevalTurn = (item: IfevalItem): ScenarioTurn => ({
   },
 });
 
-const needleTurn = (item: NeedleItem): ScenarioTurn => {
+const needleTurn = (item: NeedleItem): Omit<ScenarioTurn, 'id'> => {
   const prompt = buildNeedlePrompt(item);
   return {
     prompt,
@@ -123,7 +124,7 @@ interface SuiteDefinition {
   chance: number;
   turnTimeoutMs: number;
   estimatedTurnMs: number;
-  turns: ScenarioTurn[];
+  turns: Array<Omit<ScenarioTurn, 'id'>>;
 }
 
 const definitions: SuiteDefinition[] = [
@@ -220,9 +221,13 @@ export const STANDARD_SUITES: StandardSuite[] = definitions.map(
     scenarioId: `${STANDARD_SCENARIO_PREFIX}${suite.id}`,
     scenario: {
       id: `${STANDARD_SCENARIO_PREFIX}${suite.id}`,
+      version: STANDARD_SCENARIO_VERSION,
       title: suite.title,
       turnTimeoutMs,
-      turns,
+      turns: turns.map((turn) => ({
+        ...turn,
+        id: `std.${suite.id}.${turn.standard?.item}`,
+      })),
       suite: suite.id,
       isolatedTurns: true,
     },

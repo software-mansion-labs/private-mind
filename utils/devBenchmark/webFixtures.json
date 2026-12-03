@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "gold-price-de",
+      "anyOf": ["goldpreis", "feinunze", "unze"],
+      "results": [
+        {
+          "title": "Goldpreis aktuell: Anleger warten auf Zinsentscheidung",
+          "url": "https://fixtures.example/markt/goldpreis-aktuell",
+          "snippet": "Der Goldpreis bewegt sich seit Tagen in einer engen Spanne, Anleger warten auf Signale der Notenbanken.",
+          "content": "Der Goldpreis bewegt sich seit Tagen in einer engen Spanne. Marktbeobachter verweisen auf die anstehende Zinsentscheidung der Notenbanken und auf einen schwankenden Dollar. Eine verbindliche Tagesnotierung nennt der Bericht nicht, weil sich die Kurse im Handelsverlauf laufend ändern. Analysten erwarten, dass die Nachfrage von Schmuckkäufern und Zentralbanken den Markt weiter stützt."
+        },
+        {
+          "title": "Gold: Was den Preis der Feinunze beeinflusst",
+          "url": "https://fixtures.example/ratgeber/gold-feinunze",
+          "snippet": "Zinsen, Dollarkurs und geopolitische Spannungen gelten als wichtigste Treiber des Goldpreises.",
+          "content": "Zinsen, der Dollarkurs und geopolitische Spannungen gelten als die wichtigsten Treiber des Goldpreises. Gold wird in Feinunzen gehandelt, eine Feinunze entspricht etwa 31,1 Gramm. Wer den aktuellen Kurs wissen möchte, sollte eine Handelsplattform oder die Seite einer Börse prüfen, da Ratgeberartikel keine Echtzeitpreise enthalten."
+        }
+      ]
+    },
+    {
+      "id": "paris-trip-de",
+      "allOf": ["paris"],
+      "anyOf": ["reise", "tage", "tag ", "dreitägig", "sehenswürdigkeiten", "urlaub"],
+      "results": [
+        {
+          "title": "Paris in drei Tagen: Der Reiseplan für Erstbesucher",
+          "url": "https://fixtures.example/reisen/paris-drei-tage",
+          "snippet": "Tag 1 Eiffelturm und Seine, Tag 2 Louvre und Notre-Dame, Tag 3 Montmartre.",
+          "content": "Tag 1: Am Morgen zum Eiffelturm, danach ein Spaziergang entlang der Seine und eine Bootsfahrt am Abend. Tag 2: Der Louvre am Vormittag, mittags die Île de la Cité mit Notre-Dame, nachmittags ein Café im Marais. Tag 3: Montmartre mit Sacré-Cœur, danach Zeit für Souvenirs. Ein Museumspass lohnt sich, wenn zwei oder mehr Museen auf dem Plan stehen."
+        },
+        {
+          "title": "Paris Tipps: Metro, Essen und Unterkunft",
+          "url": "https://fixtures.example/reisen/paris-tipps",
+          "snippet": "Die Metro erreicht fast alle Sehenswürdigkeiten, ein Tagesticket spart Zeit.",
+          "content": "Die Metro erreicht fast alle Sehenswürdigkeiten von Paris, ein Mehrtagesticket spart Zeit und Geld. Für das Frühstück eignen sich Bäckereien im Viertel, für das Abendessen sollte man in beliebten Bistros reservieren. Wer günstig übernachten will, findet Hotels in der Nähe der Gare du Nord."
+        }
+      ]
+    },
+    {
+      "id": "capital-of-australia",
+      "anyOf": ["australia", "canberra"],
+      "results": [
+        {
+          "title": "Canberra - capital city of Australia",
+          "url": "https://fixtures.example/wiki/canberra",
+          "snippet": "Canberra is the capital of Australia, located between Sydney and Melbourne.",
+          "content": "Canberra is the capital city of Australia. It was chosen as a compromise between the rival cities of Sydney and Melbourne and was purpose built in the early twentieth century. The Parliament of Australia and the High Court of Australia are located in Canberra, which has a population of around 450,000 people."
+        },
+        {
+          "title": "Why is Canberra the capital and not Sydney?",
+          "url": "https://fixtures.example/explainers/why-canberra",
+          "snippet": "Neither Sydney nor Melbourne would accept the other as capital, so a new city was built.",
+          "content": "When the Australian colonies federated in 1901, neither Sydney nor Melbourne would accept the other as the national capital. The compromise was a new capital in its own territory between the two cities. Canberra, designed by Walter Burley Griffin, became the seat of government in 1927."
+        }
+      ]
+    },
+    {
+      "id": "paris-trip",
+      "allOf": ["paris"],
+      "results": [
+        {
+          "title": "Three days in Paris: an itinerary for first-time visitors",
+          "url": "https://fixtures.example/travel/paris-three-days",
+          "snippet": "Day 1 Eiffel Tower and the Seine, day 2 the Louvre and Notre-Dame, day 3 Montmartre.",
+          "content": "Day 1: start at the Eiffel Tower, walk along the Seine and take an evening boat ride. Day 2: spend the morning in the Louvre, have lunch on the Île de la Cité near Notre-Dame and finish with a coffee in the Marais. Day 3: climb Montmartre to Sacré-Cœur and leave time for shopping. A museum pass pays off when you visit two or more museums."
+        },
+        {
+          "title": "Paris travel tips: metro, food and where to stay",
+          "url": "https://fixtures.example/travel/paris-tips",
+          "snippet": "The metro reaches almost every sight and a multi-day ticket saves time.",
+          "content": "The Paris metro reaches almost every major sight and a multi-day ticket saves time and money. Bakeries serve breakfast in every neighbourhood, and popular bistros should be booked for dinner. Budget travellers find hotels close to Gare du Nord, while the Latin Quarter suits those who want to walk everywhere."
+        }
+      ]
+    },
+    {
+      "id": "gold-price-en",
+      "anyOf": ["gold"],
+      "results": [
+        {
+          "title": "Gold holds in a narrow range as traders wait for central banks",
+          "url": "https://fixtures.example/markets/gold-narrow-range",
+          "snippet": "Gold moved sideways this week while traders waited for signals from central banks.",
+          "content": "Gold moved sideways this week while traders waited for signals from central banks and watched a swinging dollar. The report does not quote a current spot price because quotes change throughout the trading day. Analysts expect demand from jewellery buyers and central banks to keep supporting the market."
+        },
+        {
+          "title": "What moves the price of gold per ounce",
+          "url": "https://fixtures.example/guides/gold-price-drivers",
+          "snippet": "Interest rates, the dollar and geopolitical tension are the main drivers of gold.",
+          "content": "Interest rates, the dollar and geopolitical tension are the main drivers of the gold price. Gold is quoted per troy ounce, which is about 31.1 grams. Readers who need the live quote should check an exchange or a trading platform, because guides like this one do not carry real-time prices."
+        }
+      ]
+    },
+    {
+      "id": "boil-an-egg",
+      "anyOf": ["egg", "boil"],
+      "results": [
+        {
+          "title": "How to boil an egg: soft, medium and hard",
+          "url": "https://fixtures.example/cooking/boil-an-egg",
+          "snippet": "Lower the egg into boiling water and cook for six to twelve minutes depending on the yolk.",
+          "content": "Lower the eggs gently into boiling water. Six minutes gives a runny yolk, eight minutes a soft set yolk and ten to twelve minutes a fully hard yolk. Move the eggs to cold water straight away to stop the cooking and make them easier to peel."
+        }
+      ]
+    }
+  ]
+}

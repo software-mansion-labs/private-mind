@@ -1,10 +1,11 @@
-import type { BenchmarkMode } from './types';
+import type { BenchmarkMode, WebSource } from './types';
 
 export interface BenchmarkLaunch {
   mode: BenchmarkMode;
   seed?: number;
   autostart: boolean;
   first?: string;
+  webSource: WebSource;
 }
 
 const isMode = (value: unknown): value is BenchmarkMode =>
@@ -31,6 +32,7 @@ export const benchmarkLaunch = (params: {
   seed?: unknown;
   autostart?: unknown;
   first?: unknown;
+  web?: unknown;
 }): BenchmarkLaunch => ({
   mode: isMode(params.mode) ? params.mode : 'quick',
   seed: asSeed(params.seed),
@@ -40,4 +42,5 @@ export const benchmarkLaunch = (params: {
       params.mode === 'wide' ||
       params.mode === 'standard'),
   first: asModelPrefix(params.first),
+  webSource: params.web === 'live' ? 'live' : 'fixture',
 });

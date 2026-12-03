@@ -4,15 +4,21 @@ describe('a dev benchmark opened from a link', () => {
   it('starts a full run on the seed the link names', () => {
     expect(
       benchmarkLaunch({ mode: 'full', seed: '2016', autostart: '1' })
-    ).toEqual({ mode: 'full', seed: 2016, autostart: true });
+    ).toMatchObject({ mode: 'full', seed: 2016, autostart: true });
   });
 
   it('opens on the quick mode without starting when the link says nothing', () => {
-    expect(benchmarkLaunch({})).toEqual({
+    expect(benchmarkLaunch({})).toMatchObject({
       mode: 'quick',
       seed: undefined,
       autostart: false,
+      webSource: 'fixture',
     });
+  });
+
+  it('serves live web results only when the link asks for them', () => {
+    expect(benchmarkLaunch({ web: 'live' }).webSource).toBe('live');
+    expect(benchmarkLaunch({ web: 'anything' }).webSource).toBe('fixture');
   });
 
   it('never starts a quick run by itself, since it needs a model picked by hand', () => {
