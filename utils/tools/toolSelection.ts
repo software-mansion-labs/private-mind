@@ -505,6 +505,55 @@ const CUES: Record<ToolName, string[]> = {
   ],
 };
 
+const QUESTION_OPENERS = [
+  'how',
+  'what',
+  'why',
+  'who',
+  'which',
+  'whose',
+  'is it',
+  'is there',
+  'are there',
+  'does',
+  'jak',
+  'co to',
+  'co oznacza',
+  'czym',
+  'dlaczego',
+  'czemu',
+  'kto',
+  'po co',
+  'wie',
+  'was',
+  'warum',
+  'wer',
+  'como',
+  'que',
+  'por que',
+  'quien',
+];
+const QUESTION_WORDS_ANYWHERE = [
+  'कैसे',
+  'क्यों',
+  'किसने',
+  'किसका',
+  'किसकी',
+  'किसके',
+  'कौन',
+];
+const DIRECTIONS_REQUESTS = [
+  'how do i get to',
+  'how can i get to',
+  'how to get to',
+  'jak dojechac',
+  'jak dojsc',
+  'jak trafic',
+  'wie komme ich',
+  'como llego',
+  'como llegar',
+];
+
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -519,6 +568,23 @@ const cuePattern = (cues: string[]): RegExp =>
 const CUE_PATTERNS = Object.fromEntries(
   Object.entries(CUES).map(([name, cues]) => [name, cuePattern(cues)])
 ) as Record<ToolName, RegExp>;
+
+const OPENS_WITH_QUESTION_WORD = new RegExp(
+  `^[\\s\\p{P}]*(?:${QUESTION_OPENERS.map((word) =>
+    foldForMatching(word).replace(ESCAPE, '\\$&')
+  ).join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
+  'u'
+);
+const HAS_QUESTION_WORD = cuePattern(QUESTION_WORDS_ANYWHERE);
+const ASKS_FOR_DIRECTIONS = cuePattern(DIRECTIONS_REQUESTS);
+
+export const asksAboutRatherThanRequests = (question: string): boolean => {
+  const folded = foldForMatching(question);
+  if (ASKS_FOR_DIRECTIONS.test(folded)) return false;
+  return (
+    OPENS_WITH_QUESTION_WORD.test(folded) || HAS_QUESTION_WORD.test(folded)
+  );
+};
 
 export const cuedToolNames = (question: string): Set<string> => {
   const folded = foldForMatching(question);
@@ -536,9 +602,11 @@ const stateOffers = (name: string, state: ToolTurnState): boolean =>
 const scoreOf = (
   tool: ChatTool,
   cued: Set<string>,
-  state: ToolTurnState
+  state: ToolTurnState,
+  isQuestion: boolean
 ): number => {
   const name = tool.schema.name;
+  if (tool.kind === 'action' && isQuestion) return 0;
   if (STATE_GATED.has(name as ToolName) && !stateOffers(name, state)) return 0;
   if (cued.has(name)) {
     return tool.kind === 'action' ? SCORE.actionCue : SCORE.infoCue;
@@ -558,8 +626,9 @@ export const selectToolsForTurn = (
   available: ChatTool[]
 ): ChatTool[] => {
   const cued = cuedToolNames(question);
+  const isQuestion = asksAboutRatherThanRequests(question);
   return available
-    .map((tool) => ({ tool, score: scoreOf(tool, cued, state) }))
+    .map((tool) => ({ tool, score: scoreOf(tool, cued, state, isQuestion) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || orderOf(a.tool) - orderOf(b.tool))
     .slice(0, MAX_TOOLS_PER_TURN)

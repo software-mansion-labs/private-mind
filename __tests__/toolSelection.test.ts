@@ -1,6 +1,7 @@
 import prompts from './fixtures/toolPrompts.json';
 import { createChatTools, type ChatTool } from '../utils/tools/chatTools';
 import {
+  asksAboutRatherThanRequests,
   cuedToolNames,
   selectToolsForTurn,
 } from '../utils/tools/toolSelection';
@@ -124,23 +125,51 @@ describe('selectToolsForTurn', () => {
     expect(misses).toEqual([]);
   });
 
-  it('keeps actions away from most questions that only talk about them', () => {
+  it('keeps actions away from questions that only talk about them', () => {
     const offeredAnAction = (prompts as Prompt[])
       .filter((prompt) => prompt.cat === 'no-action' || prompt.cat === 'none')
       .filter((prompt) =>
         offeredFor(prompt).some((name) => ACTIONS.includes(name))
       )
       .map((prompt) => prompt.id);
-    expect(offeredAnAction).toEqual([
-      'na-en-1',
-      'na-en-2',
-      'na-en-3',
-      'na-pl-1',
-      'na-pl-2',
-      'na-hi-1',
-      'none-en-5',
-      'none-hi-2',
-    ]);
+    expect(offeredAnAction).toEqual([]);
+  });
+
+  it('still offers an action for a request phrased as a polite question', () => {
+    expect(
+      offeredFor({ text: 'Can you set a timer for 5 minutes?' })
+    ).toContain('set_timer');
+    expect(
+      offeredFor({ text: 'Could you text Ania that I am late?' })
+    ).toContain('send_message');
+    expect(offeredFor({ text: 'Czy możesz zadzwonić do mamy?' })).toContain(
+      'call_phone'
+    );
+  });
+
+  it('treats asking the way somewhere as a request for the map', () => {
+    expect(
+      offeredFor({ text: 'How do I get to the nearest train station?' })
+    ).toContain('open_map');
+    expect(offeredFor({ text: 'Jak dojechać na dworzec?' })).toContain(
+      'open_map'
+    );
+  });
+
+  it('keeps the information tools a question needs', () => {
+    expect(
+      offeredFor({ text: 'What time is my dentist appointment?' })
+    ).toContain('read_calendar');
+    expect(offeredFor({ text: "What is Tomasz's phone number?" })).toContain(
+      'find_contact'
+    );
+  });
+
+  it('reads a Hindi question word anywhere in the sentence', () => {
+    expect(asksAboutRatherThanRequests('टाइमर का आविष्कार किसने किया?')).toBe(
+      true
+    );
+    expect(asksAboutRatherThanRequests('किसी को मैसेज भेजो')).toBe(false);
   });
 });
 
