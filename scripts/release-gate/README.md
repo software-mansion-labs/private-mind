@@ -62,4 +62,6 @@ Only turns that still fail after the retry are written. A refresh keeps `note` a
 
 The gate also fails when a model's chat speed drops more than 15% (phones only) or a model that loaded in the baseline no longer loads. Without `--baseline` nothing is classified and no threshold is checked. A passing report on a baseline whose `known-failures.json` is stale is meaningless: refresh the file first.
 
+The report also has a "Read aloud (Reverb)" table per device: load time, median time to first audio, median real-time factor (synthesis time over audio time, below 1 is faster than real time) and peak memory, measured by the last phase of a full run with the largest tested chat model still loaded. The gate fails when the median real-time factor is more than 15% worse than the baseline on the same device (phones only), or when Reverb loaded on the baseline and now errors or the app is killed during the phase. A baseline without Reverb, or a skipped phase (files missing and offline, too little RAM), is informational.
+
 Keep `runs.json` (every raw report of the run, attached to the GitHub release next to the report): it is the baseline for the next release. The baseline is judged again with the current checks, and pass rates count only the turns both builds ran, so a new check or a new scenario never makes one build look worse than the other.

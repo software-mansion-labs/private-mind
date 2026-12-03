@@ -32,6 +32,22 @@ const median = (values: number[]): number | null => {
     : (sorted[middle - 1]! + sorted[middle]!) / 2;
 };
 
+const judgeReverb = (reverb: any) =>
+  reverb
+    ? {
+        status: reverb.status,
+        error: reverb.error ?? null,
+        skipped: reverb.skippedReason ?? null,
+        chatModel: reverb.chatModel ?? null,
+        modelLoadMs: reverb.modelLoadMs ?? null,
+        peakMemoryBytes: reverb.peakMemoryBytes ?? null,
+        realTimeFactor: reverb.aggregate?.realTimeFactor ?? null,
+        medianRealTimeFactor: reverb.aggregate?.medianRealTimeFactor ?? null,
+        medianTimeToFirstAudioMs:
+          reverb.aggregate?.medianTimeToFirstAudioMs ?? null,
+      }
+    : null;
+
 const judgeReport = (report: any) => {
   const models = report.models.map((model: any) => {
     const turns: unknown[] = [];
@@ -91,6 +107,7 @@ const judgeReport = (report: any) => {
     status: report.status,
     embeddingModel: report.embeddingModel ?? null,
     models,
+    reverb: judgeReverb(report.reverb),
   };
 };
 

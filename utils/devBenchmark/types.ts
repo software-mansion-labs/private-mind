@@ -120,6 +120,44 @@ export interface ModelResult {
   scenarios: ScenarioResult[];
 }
 
+export type ReverbPhaseStatus = 'running' | 'ok' | 'error' | 'skipped';
+
+export interface ReverbTextResult {
+  id: string;
+  language: string;
+  voice: string;
+  characters: number;
+  chunks: number;
+  timeToFirstAudioMs: number | null;
+  synthesisMs: number | null;
+  audioSeconds: number | null;
+  realTimeFactor: number | null;
+  error?: string;
+}
+
+export interface ReverbAggregate {
+  synthesisMs: number;
+  audioSeconds: number;
+  realTimeFactor: number | null;
+  medianRealTimeFactor: number | null;
+  medianTimeToFirstAudioMs: number | null;
+}
+
+export interface ReverbResult {
+  status: ReverbPhaseStatus;
+  skippedReason?: string;
+  error?: string;
+  chatModel: string | null;
+  quality: string;
+  speed: number;
+  memoryMetric: string | null;
+  modelLoadMs?: number;
+  memoryBeforeBytes?: number | null;
+  peakMemoryBytes?: number | null;
+  texts: ReverbTextResult[];
+  aggregate?: ReverbAggregate;
+}
+
 export interface DeviceSummary {
   id: string;
   name: string;
@@ -134,7 +172,10 @@ export type RunStatus = 'running' | 'finished' | 'stopped' | 'interrupted';
 
 export type EmbeddingModelReadiness = 'ready' | 'unavailable';
 
+export const REPORT_SCHEMA_VERSION = 2;
+
 export interface BenchmarkRun {
+  schemaVersion?: number;
   startedAt: string;
   finishedAt?: string;
   status?: RunStatus;
@@ -145,4 +186,5 @@ export interface BenchmarkRun {
   seed?: number;
   embeddingModel?: EmbeddingModelReadiness;
   models: ModelResult[];
+  reverb?: ReverbResult;
 }

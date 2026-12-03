@@ -3,6 +3,7 @@ import { ScrollView } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { IssueList } from '../components/devBenchmark/IssueList';
 import { ResultsTable } from '../components/devBenchmark/ResultsTable';
+import { ReverbResults } from '../components/devBenchmark/ReverbResults';
 import { TurnDetailModal } from '../components/devBenchmark/TurnDetailModal';
 import { failedTurns, modelIssues } from '../utils/devBenchmark/report';
 import type { BenchmarkRun } from '../utils/devBenchmark/types';
@@ -150,5 +151,52 @@ describe('dev benchmark results', () => {
     fireEvent.press(screen.getByText('Close'));
 
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows the Reverb numbers and the failure of a text', () => {
+    render(
+      <ReverbResults
+        reverb={{
+          status: 'error',
+          error: 'en-long: timed out',
+          chatModel: 'Qwen 3 4B',
+          quality: 'balanced',
+          speed: 1,
+          memoryMetric: 'phys_footprint',
+          modelLoadMs: 2500,
+          peakMemoryBytes: 2 * 1024 ** 3,
+          texts: [
+            {
+              id: 'en-short',
+              language: 'en',
+              voice: 'en_female_narrator',
+              characters: 60,
+              chunks: 1,
+              timeToFirstAudioMs: 900,
+              synthesisMs: 3000,
+              audioSeconds: 4,
+              realTimeFactor: 0.75,
+            },
+            {
+              id: 'en-long',
+              language: 'en',
+              voice: 'en_female_narrator',
+              characters: 600,
+              chunks: 0,
+              timeToFirstAudioMs: null,
+              synthesisMs: null,
+              audioSeconds: null,
+              realTimeFactor: null,
+              error: 'timed out',
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(screen.getByText('Read aloud (Reverb)')).toBeTruthy();
+    expect(screen.getByText('With Qwen 3 4B loaded')).toBeTruthy();
+    expect(screen.getByText('en-short: RTF 0.75')).toBeTruthy();
+    expect(screen.getByText('en-long: timed out')).toBeTruthy();
   });
 });

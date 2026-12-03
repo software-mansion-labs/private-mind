@@ -5,6 +5,7 @@ import {
   deviceKey,
   loadKnownFailures,
 } from './known.mjs';
+import { reverbLines, reverbVerdict, summarizeReverb } from './reverb.mjs';
 
 const REPORTED_APART = new Set(['hi', 'ur']);
 const SPEED_DROP = 0.15;
@@ -205,6 +206,11 @@ for (const [key, s] of nowSpeed) {
   );
 }
 lines.push('');
+const reverbNow = summarizeReverb(current.runs);
+const reverbBaseline = summarizeReverb(baseline?.runs ?? []);
+const reverb = reverbVerdict(reverbNow, reverbBaseline);
+lines.push(...reverbLines(reverbNow, reverbBaseline, reverb.changes));
+problems.push(...reverb.problems);
 const failures = [];
 for (const run of current.runs) {
   for (const model of run.models) {

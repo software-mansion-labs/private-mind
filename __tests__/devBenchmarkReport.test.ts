@@ -863,3 +863,100 @@ describe('resumableReport', () => {
     expect((await loadSavedReports()).map((item) => item.path)).toEqual([path]);
   });
 });
+
+describe('Reverb results in a report', () => {
+  const reverb = {
+    status: 'ok' as const,
+    chatModel: 'Qwen 3 4B',
+    quality: 'balanced',
+    speed: 1,
+    memoryMetric: 'phys_footprint',
+    modelLoadMs: 2500,
+    peakMemoryBytes: 2 * 1024 ** 3,
+    texts: [
+      {
+        id: 'en-short',
+        language: 'en',
+        voice: 'en_female_narrator',
+        characters: 60,
+        chunks: 1,
+        timeToFirstAudioMs: 900,
+        synthesisMs: 3000,
+        audioSeconds: 4,
+        realTimeFactor: 0.75,
+      },
+    ],
+    aggregate: {
+      synthesisMs: 3000,
+      audioSeconds: 4,
+      realTimeFactor: 0.75,
+      medianRealTimeFactor: 0.75,
+      medianTimeToFirstAudioMs: 900,
+    },
+  };
+
+  const baseRun: BenchmarkRun = {
+    startedAt: '2026-12-03T10:00:00.000Z',
+    appVersion: '1.4.3',
+    build: '1',
+    mode: 'full',
+    device: {
+      id: 'device-a',
+      name: 'Pixel 9',
+      platform: 'android',
+      osVersion: '16',
+      ramGB: 12,
+    },
+    models: [],
+  };
+
+  it('reads a report written before the Reverb phase existed', () => {
+    const markdown = copyForAiMarkdown(baseRun, []);
+
+    expect(markdown).not.toContain('Read aloud');
+    expect(modelIssues(baseRun)).toEqual([]);
+  });
+
+  it('lists the Reverb table in the markdown for the AI', () => {
+    const markdown = copyForAiMarkdown({ ...baseRun, reverb }, []);
+
+    expect(markdown).toContain('## Read aloud (Reverb)');
+    expect(markdown).toContain('With Qwen 3 4B loaded');
+    expect(markdown).toContain(
+      '| en-short | en_female_narrator | 0.9 s | 3.0 s | 4.0 s | 0.75 |'
+    );
+  });
+
+  it('turns a failed or skipped phase into an issue', () => {
+    const failed = {
+      ...baseRun,
+      reverb: { ...reverb, status: 'error' as const, error: 'boom' },
+    };
+    const skipped = {
+      ...baseRun,
+      reverb: {
+        ...reverb,
+        status: 'skipped' as const,
+        skippedReason: 'offline',
+      },
+    };
+
+    expect(modelIssues(failed)).toEqual([
+      { model: 'Read aloud (Reverb)', severity: 'fail', summary: 'boom' },
+    ]);
+    expect(modelIssues(skipped)[0]).toMatchObject({ severity: 'warn' });
+  });
+
+  it('records a phase the app was killed in as an error when closing the run', () => {
+    const killed: BenchmarkRun = {
+      ...baseRun,
+      status: 'running',
+      reverb: { ...reverb, status: 'running' as const, texts: [] },
+    };
+
+    closeRun(killed, 'interrupted');
+
+    expect(killed.reverb?.status).toBe('error');
+    expect(killed.reverb?.error).toContain('killed for memory');
+  });
+});

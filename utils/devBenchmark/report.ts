@@ -17,6 +17,7 @@ import type {
   CheckId,
   FindingSeverity,
   ModelResult,
+  ReverbResult,
   RunStatus,
   ScenarioResult,
   TurnAttempt,
@@ -104,11 +105,21 @@ export const isModelTested = (model: ModelResult): boolean =>
 const turnsDone = (model: ModelResult): number =>
   model.scenarios.reduce((total, scenario) => total + scenario.turns.length, 0);
 
+const REVERB_INTERRUPTED_MESSAGE =
+  'the app stopped during the Reverb phase, most likely killed for memory';
+
 export const closeRun = (
   run: BenchmarkRun,
   status: Exclude<RunStatus, 'running'>
 ): void => {
   run.status = status;
+  if (run.reverb?.status === 'running') {
+    run.reverb = {
+      ...run.reverb,
+      status: 'error',
+      error: REVERB_INTERRUPTED_MESSAGE,
+    };
+  }
   if (status === 'finished') {
     run.finishedAt = new Date().toISOString();
     return;
@@ -197,7 +208,36 @@ export const failedTurns = (run: BenchmarkRun): FailedTurn[] =>
 export const failedTurnRecords = (run: BenchmarkRun): FailedTurnRecord[] =>
   failedTurns(run).map((item) => item.record);
 
-export const modelIssues = (run: BenchmarkRun): ModelIssue[] =>
+const REVERB_ISSUE_NAME = 'Read aloud (Reverb)';
+
+const reverbIssues = (reverb: ReverbResult | undefined): ModelIssue[] => {
+  if (reverb?.status === 'error') {
+    return [
+      {
+        model: REVERB_ISSUE_NAME,
+        severity: 'fail',
+        summary: reverb.error ?? 'failed',
+      },
+    ];
+  }
+  if (reverb?.status === 'skipped') {
+    return [
+      {
+        model: REVERB_ISSUE_NAME,
+        severity: 'warn',
+        summary: `not tested: ${reverb.skippedReason ?? 'skipped'}`,
+      },
+    ];
+  }
+  return [];
+};
+
+export const modelIssues = (run: BenchmarkRun): ModelIssue[] => [
+  ...modelIssuesOfChat(run),
+  ...reverbIssues(run.reverb),
+];
+
+const modelIssuesOfChat = (run: BenchmarkRun): ModelIssue[] =>
   run.models.flatMap((model): ModelIssue[] => {
     if (model.skippedReason) {
       return [
@@ -387,7 +427,7 @@ const VERDICT_WORDS: Record<Verdict, string> = {
   fail: 'red',
 };
 
-const median = (values: number[]): number | null => {
+export const median = (values: number[]): number | null => {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -455,6 +495,57 @@ const summaryTable = (run: BenchmarkRun): string[] => {
   );
 };
 
+const formatSeconds = (ms: number | null | undefined): string =>
+  ms === null || ms === undefined ? '–' : `${(ms / 1000).toFixed(1)} s`;
+
+const formatGB = (bytes: number | null | undefined): string =>
+  bytes === null || bytes === undefined ? '–' : (bytes / 1024 ** 3).toFixed(2);
+
+export const formatRealTimeFactor = (
+  value: number | null | undefined
+): string => (value === null || value === undefined ? '–' : value.toFixed(2));
+
+export const reverbSummaryLine = (reverb: ReverbResult): string => {
+  if (reverb.status === 'skipped') {
+    return `skipped: ${reverb.skippedReason ?? 'no reason given'}`;
+  }
+  if (reverb.status === 'running') return 'running';
+  const { aggregate } = reverb;
+  const parts = [
+    `load ${formatSeconds(reverb.modelLoadMs)}`,
+    `first audio ${formatSeconds(aggregate?.medianTimeToFirstAudioMs)}`,
+    `RTF ${formatRealTimeFactor(aggregate?.medianRealTimeFactor)}`,
+    `peak ${formatGB(reverb.peakMemoryBytes)} GB`,
+  ];
+  return reverb.status === 'error'
+    ? `failed: ${reverb.error ?? 'unknown error'} (${parts.join(', ')})`
+    : parts.join(', ');
+};
+
+const reverbMarkdown = (reverb: ReverbResult): string[] => {
+  const header = ['Text', 'Voice', 'First audio', 'Synthesis', 'Audio', 'RTF'];
+  const rows = reverb.texts.map((text) => [
+    text.id,
+    text.voice,
+    formatSeconds(text.timeToFirstAudioMs),
+    formatSeconds(text.synthesisMs),
+    text.audioSeconds === null ? '–' : `${text.audioSeconds.toFixed(1)} s`,
+    text.error
+      ? `error: ${text.error}`
+      : formatRealTimeFactor(text.realTimeFactor),
+  ]);
+  const table = [header, header.map(() => '---'), ...rows].map(
+    (cells) => `| ${cells.join(' | ')} |`
+  );
+  return [
+    '',
+    '## Read aloud (Reverb)',
+    '',
+    `With ${reverb.chatModel ?? 'no chat model'} loaded, quality ${reverb.quality}, speed ${reverb.speed}×: ${reverbSummaryLine(reverb)}.`,
+    ...(reverb.texts.length > 0 ? ['', ...table] : []),
+  ];
+};
+
 export const copyForAiMarkdown = (
   run: BenchmarkRun,
   regressions: Regression[]
@@ -477,6 +568,7 @@ export const copyForAiMarkdown = (
       )
     );
   }
+  if (run.reverb) lines.push(...reverbMarkdown(run.reverb));
   lines.push('', `## Failed turns (${records.length})`);
   for (const record of records) {
     lines.push(

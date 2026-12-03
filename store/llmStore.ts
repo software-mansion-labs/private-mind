@@ -97,12 +97,8 @@ import { NO_ANSWER_FALLBACK } from '../constants/no-answer-fallback';
 import type { WebIntentKind } from '../utils/web/intentKind';
 import { useSettingsStore } from './settingsStore';
 import { openingWelcomeFor } from '../utils/openingGreeting';
-import {
-  getMemoryFootprintBytes,
-  isMemoryMetricAvailable,
-  memorySampleIntervalMs,
-  releaseMlxCache,
-} from '../modules/memory-probe';
+import { releaseMlxCache } from '../modules/memory-probe';
+import { createMemoryTracker } from '../utils/memoryTracker';
 import { useWebSearchStore } from './webSearchStore';
 import {
   getGenerationConfigForModel,
@@ -392,32 +388,6 @@ const withNoThink = (messages: ExecutorchMessage[]): ExecutorchMessage[] => {
       ? { ...message, content: `${message.content} /no_think` }
       : message
   );
-};
-
-const createMemoryTracker = (onUpdate: (footprintBytes: number) => void) => {
-  if (!isMemoryMetricAvailable()) {
-    return { start: () => {}, stop: () => {} };
-  }
-
-  let trackerId: ReturnType<typeof setInterval> | undefined;
-
-  const sample = () => {
-    const footprint = getMemoryFootprintBytes();
-    if (footprint !== null) onUpdate(footprint);
-  };
-
-  return {
-    start: () => {
-      sample();
-      trackerId = setInterval(sample, memorySampleIntervalMs());
-    },
-    stop: () => {
-      if (trackerId === undefined) return;
-      clearInterval(trackerId);
-      trackerId = undefined;
-      sample();
-    },
-  };
 };
 
 const withoutMemoryStall = (

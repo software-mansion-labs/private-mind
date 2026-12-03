@@ -56,18 +56,20 @@ import {
   saveRunReport,
   type SavedReport,
 } from './report';
+import { runReverbPhase, startingReverbResult } from './reverbPhase';
 import { DEV_BENCHMARK_SCENARIOS, retryTimeoutMs } from './scenarios';
-import type {
-  BenchmarkMode,
-  BenchmarkRun,
-  DeviceSummary,
-  ModelResult,
-  Scenario,
-  ScenarioResult,
-  ScenarioTurn,
-  TurnAttempt,
-  TurnObservation,
-  Verdict,
+import {
+  REPORT_SCHEMA_VERSION,
+  type BenchmarkMode,
+  type BenchmarkRun,
+  type DeviceSummary,
+  type ModelResult,
+  type Scenario,
+  type ScenarioResult,
+  type ScenarioTurn,
+  type TurnAttempt,
+  type TurnObservation,
+  type Verdict,
 } from './types';
 
 const KEEP_AWAKE_TAG = 'dev-benchmark';
@@ -590,6 +592,18 @@ export const withPrefixedFirst = (
   return [...models.filter(matches), ...models.filter((m) => !matches(m))];
 };
 
+const benchmarkReverb = async (run: BenchmarkRun): Promise<void> => {
+  const chatModel = useLLMStore.getState().model?.modelName ?? null;
+  run.reverb = startingReverbResult(chatModel);
+  setActivity(
+    chatModel ? `Read aloud · with ${chatModel} loaded` : 'Read aloud'
+  );
+  await publish(run);
+  await settleModel(DIGEST_SETTLE_TIMEOUT_MS);
+  run.reverb = await runReverbPhase(chatModel);
+  await publish(run);
+};
+
 const restoreUserState = async (
   model: Model | null,
   chatId: number | null
@@ -617,6 +631,7 @@ const startingRun = (
 ): BenchmarkRun => {
   if (!resume) {
     return {
+      schemaVersion: REPORT_SCHEMA_VERSION,
       startedAt: new Date().toISOString(),
       status: 'running',
       appVersion: DeviceInfo.getVersion(),
@@ -629,6 +644,7 @@ const startingRun = (
   const resumed = snapshotOf(resume.run);
   delete resumed.finishedAt;
   resumed.status = 'running';
+  resumed.schemaVersion = REPORT_SCHEMA_VERSION;
   resumed.models = resumed.models.filter(isModelTested);
   return resumed;
 };
@@ -724,6 +740,9 @@ export const runDevBenchmark = async ({
       await benchmarkModel(db, run, model);
     }
     if (!stopRequested) await downloads;
+    if (run.mode === 'full' && !stopRequested && !run.reverb) {
+      await benchmarkReverb(run);
+    }
     closeRun(run, stopRequested ? 'stopped' : 'finished');
     await publish(run);
     useDevBenchmarkStore.setState({

@@ -45,6 +45,7 @@ const MODULE_CREATING_FILES = [
   'store/customVoiceStore.ts',
   'store/readAloudStore.ts',
   'store/sttStore.ts',
+  'utils/devBenchmark/reverbPhase.ts',
   'utils/lfmEmbeddings.ts',
   'utils/llmEngine.ts',
 ];

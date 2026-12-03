@@ -24,6 +24,13 @@ jest.mock('../utils/devBenchmark/scenarios', () => {
   };
 });
 
+const mockRunReverbPhase = jest.fn();
+
+jest.mock('../utils/devBenchmark/reverbPhase', () => ({
+  ...jest.requireActual('../utils/devBenchmark/reverbPhase'),
+  runReverbPhase: (...args: unknown[]) => mockRunReverbPhase(...args),
+}));
+
 const runScenarios = (scenarios: Scenario[]) => {
   const list: Scenario[] = jest.requireMock(
     '../utils/devBenchmark/scenarios'
@@ -331,6 +338,14 @@ const userModel = baseModel({ id: 99, modelName: 'User model', modelSize: 1 });
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRunReverbPhase.mockImplementation(async (chatModel: string | null) => ({
+    status: 'ok',
+    chatModel,
+    quality: 'balanced',
+    speed: 1,
+    memoryMetric: null,
+    texts: [],
+  }));
   mockMessages.clear();
   mockDigests.clear();
   mockAttempts.clear();
@@ -408,6 +423,55 @@ describe('runDevBenchmark', () => {
       'dev-benchmark'
     );
     expect(keepAwake.deactivateKeepAwake).toHaveBeenCalledWith('dev-benchmark');
+  });
+
+  it('runs the Reverb phase after the last model with that chat model still loaded', async () => {
+    mockModelState.models = [
+      baseModel({ id: 2, modelName: 'Bigger', modelSize: 1.5 }),
+      baseModel({ id: 1, modelName: 'Small', modelSize: 0.5 }),
+    ];
+    let loadedDuringPhase: string | undefined;
+    mockRunReverbPhase.mockImplementation(async (chatModel: string | null) => {
+      loadedDuringPhase = mockLlm.model?.modelName;
+      return { status: 'ok', chatModel, texts: [] };
+    });
+
+    await runDevBenchmark({ db, mode: 'full' });
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(mockRunReverbPhase).toHaveBeenCalledWith('Bigger');
+    expect(loadedDuringPhase).toBe('Bigger');
+    expect(run?.reverb).toMatchObject({ status: 'ok', chatModel: 'Bigger' });
+    expect(run?.schemaVersion).toBe(2);
+    expect(run?.status).toBe('finished');
+    expect(mockLlm.model).toBe(userModel);
+  });
+
+  it('keeps the run finished when the Reverb phase reports an error', async () => {
+    mockModelState.models = [baseModel({ id: 1, modelName: 'Small' })];
+    mockRunReverbPhase.mockResolvedValue({
+      status: 'error',
+      error: 'Error: load failed',
+      chatModel: 'Small',
+      texts: [],
+    });
+
+    await runDevBenchmark({ db, mode: 'full' });
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(run?.status).toBe('finished');
+    expect(run?.reverb?.status).toBe('error');
+    expect(run?.models[0]?.verdict).toBe('pass');
+  });
+
+  it('skips the Reverb phase in a quick run', async () => {
+    const quick = baseModel({ id: 1, modelName: 'Small' });
+    mockModelState.models = [quick];
+
+    await runDevBenchmark({ db, mode: 'quick', quickModel: quick });
+
+    expect(mockRunReverbPhase).not.toHaveBeenCalled();
+    expect(useDevBenchmarkStore.getState().run?.reverb).toBeUndefined();
   });
 
   it('retries a failed turn once on a clean history and turns it yellow when it passes', async () => {
