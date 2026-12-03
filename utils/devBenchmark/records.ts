@@ -2,7 +2,16 @@ import { categoryScores, type CategoryId } from './categories';
 import { modelScore } from './leaderboard';
 import { isModelTested, runStatusOf } from './report';
 import { gateScore, SCORE_VERSION, type JudgedTurn } from './score';
-import type { BenchmarkRun, DeviceSummary } from './types';
+import { migrateDeviceKey, runDeviceKey } from './deviceKey';
+import { catalogIdOf, MODEL_CATALOG_IDS, modelCatalogId } from './modelKeys';
+
+export { deviceKeyOf, runDeviceKey } from './deviceKey';
+import {
+  LEGACY_SCENARIO_SET_VERSION,
+  runScenarioSetVersion,
+  SCENARIO_SET_VERSION,
+} from './suite';
+import type { BenchmarkRun } from './types';
 
 export type CategoryPercents = Partial<Record<CategoryId, number>>;
 
@@ -33,6 +42,7 @@ export interface DeviceRecord extends RunMeasures {
 
 export interface RecordBook {
   scoreVersion: number;
+  scenarioSetVersion: number;
   devices: Record<string, DeviceRecord>;
 }
 
@@ -55,19 +65,12 @@ const FULL_PERCENT = 100;
 
 export const emptyRecordBook = (): RecordBook => ({
   scoreVersion: SCORE_VERSION,
+  scenarioSetVersion: SCENARIO_SET_VERSION,
   devices: {},
 });
 
-export const deviceKeyOf = (
-  device: Pick<DeviceSummary, 'name' | 'ramGB' | 'platform'>,
-  simulator: boolean
-): string =>
-  `${device.name} · ${device.ramGB} GB (${device.platform}${simulator ? ', simulator' : ''})`;
-
-export const runDeviceKey = (run: BenchmarkRun): string =>
-  deviceKeyOf(run.device, run.simulator === true);
-
 export const isRecordEligible = (run: BenchmarkRun): boolean =>
+  runScenarioSetVersion(run) === SCENARIO_SET_VERSION &&
   run.mode !== 'quick' &&
   run.mode !== 'standard' &&
   runStatusOf(run) === 'finished';
@@ -98,7 +101,7 @@ export const runMeasures = (
     models: Object.fromEntries(
       run.models
         .filter((model) => isModelTested(model) && !model.loadError)
-        .map((model) => [model.modelName, modelScore(run, model, judged)])
+        .map((model) => [modelCatalogId(model), modelScore(run, model, judged)])
     ),
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
   };
@@ -127,7 +130,10 @@ const mergeSources = <Key extends string>(
 };
 
 const usableBook = (book: RecordBook): RecordBook =>
-  book.scoreVersion === SCORE_VERSION ? book : emptyRecordBook();
+  book.scoreVersion === SCORE_VERSION &&
+  book.scenarioSetVersion === SCENARIO_SET_VERSION
+    ? book
+    : emptyRecordBook();
 
 export const recordFor = (
   book: RecordBook,
@@ -316,7 +322,11 @@ export const mergeRecordBooks = (a: RecordBook, b: RecordBook): RecordBook => {
       },
     };
   }
-  return { scoreVersion: SCORE_VERSION, devices };
+  return {
+    scoreVersion: SCORE_VERSION,
+    scenarioSetVersion: SCENARIO_SET_VERSION,
+    devices,
+  };
 };
 
 export const bookFromRuns = (runs: BenchmarkRun[]): RecordBook =>
@@ -342,6 +352,43 @@ const isDeviceRecord = (value: unknown): value is DeviceRecord => {
   );
 };
 
+const migrateModelKey = (key: string): string =>
+  key in MODEL_CATALOG_IDS ? catalogIdOf(key) : key;
+
+const rekeyNumbers = (values: Record<string, number>): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [migrateModelKey(key), value])
+  );
+
+const rekeySources = (
+  sources: Record<string, RecordSource> | undefined
+): Record<string, RecordSource> =>
+  Object.fromEntries(
+    Object.entries(sources ?? {}).map(([key, value]) => [
+      migrateModelKey(key),
+      value,
+    ])
+  );
+
+const rekeyDeviceRecord = (record: DeviceRecord): DeviceRecord => ({
+  ...record,
+  models: rekeyNumbers(record.models),
+  sources: {
+    categories: record.sources?.categories ?? {},
+    models: rekeySources(record.sources?.models),
+  },
+});
+
+export const migrateRecordBook = (book: RecordBook): RecordBook => ({
+  ...book,
+  devices: Object.fromEntries(
+    Object.entries(book.devices).map(([key, record]) => [
+      migrateDeviceKey(key),
+      rekeyDeviceRecord(record),
+    ])
+  ),
+});
+
 export const parseRecordBook = (text: string): RecordBook | null => {
   try {
     const parsed: unknown = JSON.parse(text);
@@ -357,10 +404,14 @@ export const parseRecordBook = (text: string): RecordBook | null => {
     ) {
       return null;
     }
-    return {
+    return migrateRecordBook({
       scoreVersion: candidate.scoreVersion,
+      scenarioSetVersion:
+        typeof candidate.scenarioSetVersion === 'number'
+          ? candidate.scenarioSetVersion
+          : LEGACY_SCENARIO_SET_VERSION,
       devices: devices as Record<string, DeviceRecord>,
-    };
+    });
   } catch {
     return null;
   }

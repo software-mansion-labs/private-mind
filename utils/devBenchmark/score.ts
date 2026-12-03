@@ -1,4 +1,5 @@
 import { isCannedAnswer } from './checks';
+import { isReferenceModel, modelCatalogId } from './modelKeys';
 import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
 import type {
   BenchmarkRun,
@@ -7,7 +8,8 @@ import type {
   TurnResult,
 } from './types';
 
-export const SCORE_VERSION = 1;
+export const SCORE_VERSION = 2;
+export const RETRY_PASS_CREDIT = 0.5;
 export const REFERENCE_DECODE_TPS = 20;
 export const REFERENCE_TTFT_MS = 1500;
 export const REFERENCE_RTF = 0.5;
@@ -26,12 +28,27 @@ export interface JudgedTurn {
   scenario: string;
   index: number;
   passed: boolean;
+  firstTry?: boolean;
+  smoke?: boolean;
   variant?: string;
+}
+
+export type ScoreBasis = 'reference' | 'all';
+
+export interface ScoreSet {
+  total: number;
+  quality: number;
+  performance: number;
+  stability: number;
+  firstTryPassRate: number;
 }
 
 export interface GateScoreParts {
   turnsJudged: number;
   turnsPassed: number;
+  turnsFirstTry: number;
+  smokeTurns: number;
+  smokeFailed: number;
   modelsAttempted: number;
   modelsHealthy: number;
   decodeTokPerS: number | null;
@@ -49,6 +66,10 @@ export interface GateScore {
   quality: number;
   performance: number;
   stability: number;
+  firstTryPassRate?: number;
+  basis?: ScoreBasis;
+  referenceModels?: string[];
+  allModels?: ScoreSet;
   parts: GateScoreParts;
 }
 
@@ -70,8 +91,8 @@ const median = (values: number[]): number | null => {
 const clamp = (value: number): number =>
   Math.min(MAX_COMPONENT, Math.max(0, value));
 
-const componentScore = (ratio: number): number =>
-  clamp(NEUTRAL_COMPONENT + POINTS_PER_DOUBLING * Math.log2(ratio));
+export const componentScore = (ratio: number): number =>
+  Math.max(0, NEUTRAL_COMPONENT + POINTS_PER_DOUBLING * Math.log2(ratio));
 
 const isPositive = (value: number | null | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -144,23 +165,74 @@ const modelTtftMs = (model: ModelResult): number | null =>
 const medianAcross = (values: Array<number | null>): number | null =>
   median(values.filter(isPositive));
 
+const scenarioDefinition = (scenarioId: string) =>
+  DEV_BENCHMARK_SCENARIOS.find((scenario) => scenario.id === scenarioId);
+
+export const isSmokeTurn = (scenarioId: string, index: number): boolean =>
+  scenarioDefinition(scenarioId)?.turns[index]?.smoke === true;
+
+const isFirstTryPass = (turn: TurnResult): boolean =>
+  turn.verdict !== 'fail' && turn.attempts.length < 2;
+
+export const judgedTurnOf = (
+  model: ModelResult,
+  scenario: ScenarioResult,
+  turn: TurnResult
+): JudgedTurn => ({
+  model: model.modelName,
+  scenario: scenario.scenarioId,
+  index: turn.index,
+  passed: turn.verdict !== 'fail',
+  firstTry: isFirstTryPass(turn),
+  smoke: isSmokeTurn(scenario.scenarioId, turn.index),
+  ...(scenario.variant ? { variant: scenario.variant } : {}),
+});
+
+const judgedTurnsOfModels = (models: ModelResult[]): JudgedTurn[] =>
+  models.flatMap((model) =>
+    model.scenarios.flatMap((scenario) =>
+      scenario.turns.map((turn) => judgedTurnOf(model, scenario, turn))
+    )
+  );
+
+const countsInScore = (run: BenchmarkRun, scenarioId: string): boolean =>
+  !scenarioDefinition(scenarioId)?.web || run.webSource === 'fixture';
+
+export const turnCredit = (turn: JudgedTurn): number => {
+  if (turn.firstTry ?? turn.passed) return 1;
+  return turn.passed ? RETRY_PASS_CREDIT : 0;
+};
+
+interface QualityTally {
+  judged: number;
+  passed: number;
+  firstTry: number;
+  credit: number;
+  smokeTurns: number;
+  smokeFailed: number;
+}
+
 const qualityTurns = (
   run: BenchmarkRun,
+  models: ModelResult[],
   judged?: JudgedTurn[]
-): { judged: number; passed: number } => {
-  if (judged) {
-    const base = judged.filter((turn) => !turn.variant);
-    return {
-      judged: base.length,
-      passed: base.filter((turn) => turn.passed).length,
-    };
-  }
-  const turns = attemptedModels(run).flatMap((model) =>
-    model.scenarios.flatMap((scenario) => scenario.turns)
+): QualityTally => {
+  const names = new Set(models.map((model) => model.modelName));
+  const base = (judged ?? judgedTurnsOfModels(models)).filter(
+    (turn) =>
+      !turn.variant &&
+      names.has(turn.model) &&
+      countsInScore(run, turn.scenario)
   );
+  const smoke = base.filter((turn) => turn.smoke);
+  const weighted = base.filter((turn) => !turn.smoke);
   return {
-    judged: turns.length,
-    passed: turns.filter((turn) => turn.verdict !== 'fail').length,
+    judged: weighted.length,
+    passed: weighted.filter((turn) => turn.passed).length,
+    firstTry: weighted.filter((turn) => turn.firstTry ?? turn.passed).length,
+    credit: weighted.reduce((sum, turn) => sum + turnCredit(turn), 0),
+    smokeTurns: smoke.length,
+    smokeFailed: smoke.filter((turn) => !turn.passed).length,
   };
 };
 
@@ -180,14 +252,22 @@ const average = (values: number[]): number =>
 
 const round = (value: number): number => Math.round(value);
 
-export const gateScore = (
-  run: BenchmarkRun,
-  judged?: JudgedTurn[]
-): GateScore => {
-  const turns = qualityTurns(run, judged);
-  const quality = turns.judged ? (100 * turns.passed) / turns.judged : 0;
+interface ScoredSet extends ScoreSet {
+  parts: GateScoreParts;
+}
 
-  const attempted = attemptedModels(run);
+const scoreModels = (
+  run: BenchmarkRun,
+  models: ModelResult[],
+  judged?: JudgedTurn[]
+): ScoredSet => {
+  const turns = qualityTurns(run, models, judged);
+  const quality = turns.judged ? (100 * turns.credit) / turns.judged : 0;
+  const firstTryPassRate = turns.judged
+    ? (100 * turns.firstTry) / turns.judged
+    : 0;
+
+  const attempted = models.filter((model) => !model.skippedReason);
   const loaded = attempted.filter((model) => !model.loadError);
   const decodeTokPerS = medianAcross(loaded.map(modelDecodeTokPerS));
   const ttftMs = medianAcross(loaded.map(modelTtftMs));
@@ -199,9 +279,11 @@ export const gateScore = (
   const reverbScore = realTimeFactor
     ? componentScore(REFERENCE_RTF / realTimeFactor)
     : null;
-  const performance = average(
-    [decodeScore, ttftScore, reverbScore].filter(
-      (value): value is number => value !== null
+  const performance = clamp(
+    average(
+      [decodeScore, ttftScore, reverbScore].filter(
+        (value): value is number => value !== null
+      )
     )
   );
 
@@ -219,14 +301,17 @@ export const gateScore = (
     STABILITY_WEIGHT * stability;
 
   return {
-    scoreVersion: SCORE_VERSION,
     total: round(total),
     quality: round(quality),
     performance: round(performance),
     stability: round(stability),
+    firstTryPassRate: round(firstTryPassRate),
     parts: {
       turnsJudged: turns.judged,
       turnsPassed: turns.passed,
+      turnsFirstTry: turns.firstTry,
+      smokeTurns: turns.smokeTurns,
+      smokeFailed: turns.smokeFailed,
       modelsAttempted: attempted.length,
       modelsHealthy: healthy,
       decodeTokPerS,
@@ -237,6 +322,52 @@ export const gateScore = (
       reverbScore: reverbScore === null ? null : round(reverbScore),
       reverbFailed: failedReverb,
     },
+  };
+};
+
+const scoreSetOf = (set: ScoredSet): ScoreSet => ({
+  total: set.total,
+  quality: set.quality,
+  performance: set.performance,
+  stability: set.stability,
+  firstTryPassRate: set.firstTryPassRate,
+});
+
+export const modelGateScore = (
+  run: BenchmarkRun,
+  model: ModelResult,
+  judged?: JudgedTurn[]
+): ScoreSet =>
+  scoreSetOf(
+    scoreModels(
+      { ...run, reverb: undefined, score: undefined },
+      [model],
+      judged
+    )
+  );
+
+export const gateScore = (
+  run: BenchmarkRun,
+  judged?: JudgedTurn[]
+): GateScore => {
+  const everyModel = scoreModels(run, run.models, judged);
+  const reference = run.models.filter(
+    (model) => !model.skippedReason && isReferenceModel(model)
+  );
+  const basis: ScoreBasis = reference.length > 0 ? 'reference' : 'all';
+  const device =
+    basis === 'reference' ? scoreModels(run, reference, judged) : everyModel;
+  return {
+    scoreVersion: SCORE_VERSION,
+    total: device.total,
+    quality: device.quality,
+    performance: device.performance,
+    stability: device.stability,
+    firstTryPassRate: device.firstTryPassRate,
+    basis,
+    referenceModels: reference.map(modelCatalogId),
+    allModels: scoreSetOf(everyModel),
+    parts: device.parts,
   };
 };
 

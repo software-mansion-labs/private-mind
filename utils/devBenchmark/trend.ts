@@ -4,9 +4,11 @@ import {
   type CategoryId,
   type CategoryScore,
 } from './categories';
+import { runDeviceKey } from './deviceKey';
 import { isCompleteRun } from './history';
 import { gateScore } from './score';
 import { standardScore } from './standard/results';
+import { runScenarioSetVersion } from './suite';
 import type { BenchmarkRun } from './types';
 import { versionLabel } from './versionLabel';
 
@@ -47,8 +49,8 @@ const sameModeFamily = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
 
 const sameSetup = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
   sameModeFamily(run, candidate) &&
-  candidate.device.id === run.device.id &&
-  (candidate.simulator === true) === (run.simulator === true);
+  runDeviceKey(candidate) === runDeviceKey(run) &&
+  runScenarioSetVersion(candidate) === runScenarioSetVersion(run);
 
 const percentsOfCategories = (
   scores: CategoryScore[]

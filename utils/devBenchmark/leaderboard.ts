@@ -1,7 +1,7 @@
 import { modelSummary } from './progress';
 import { isModelTested } from './report';
 import { modelStandardScore } from './standard/results';
-import { gateScore, type JudgedTurn } from './score';
+import { modelGateScore, type JudgedTurn } from './score';
 import type { BenchmarkRun, ModelResult } from './types';
 
 export type ModelEntryState = 'tested' | 'testing' | 'loadFailed' | 'skipped';
@@ -27,11 +27,7 @@ export const modelScore = (
   run: BenchmarkRun,
   model: ModelResult,
   judged?: JudgedTurn[]
-): number =>
-  gateScore(
-    { ...run, models: [model], reverb: undefined, score: undefined },
-    judged?.filter((turn) => turn.model === model.modelName)
-  ).total;
+): number => modelGateScore(run, model, judged).total;
 
 const entryScore = (run: BenchmarkRun, model: ModelResult): number | null => {
   if (run.mode !== 'standard') return modelScore(run, model);

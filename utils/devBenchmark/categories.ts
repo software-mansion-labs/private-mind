@@ -1,6 +1,6 @@
 import { findScenario } from './modePlan';
 import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
-import { gateScore, type JudgedTurn } from './score';
+import { gateScore, judgedTurnOf, type JudgedTurn } from './score';
 import { tallyOfScenario } from './standard/results';
 import { STANDARD_SUITES } from './standard/suites';
 import type { BenchmarkRun, ModelResult } from './types';
@@ -138,13 +138,7 @@ const judgedTurnsOfScenarios = (
   scenarios: ModelResult['scenarios']
 ): JudgedTurn[] =>
   scenarios.flatMap((scenario) =>
-    scenario.turns.map((turn) => ({
-      model: model.modelName,
-      scenario: scenario.scenarioId,
-      index: turn.index,
-      passed: turn.verdict !== 'fail',
-      ...(scenario.variant ? { variant: scenario.variant } : {}),
-    }))
+    scenario.turns.map((turn) => judgedTurnOf(model, scenario, turn))
   );
 
 export const judgedTurnsOf = (run: BenchmarkRun): JudgedTurn[] =>
@@ -351,7 +345,7 @@ const readAloudScore = (
     title: categoryTitle('readAloud'),
     passed,
     judged: texts,
-    percent: score,
+    percent: Math.min(FULL_PERCENT, score),
     models: [],
   };
 };

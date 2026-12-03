@@ -98,6 +98,7 @@ const reverbWithRtf = (rtf: number): ReverbResult => {
 };
 
 const runOf = (models: ModelResult[], reverb?: ReverbResult): BenchmarkRun => ({
+  webSource: 'fixture',
   startedAt: '2026-12-01T10:00:00.000Z',
   appVersion: '1.4.3',
   build: '1',
@@ -116,7 +117,7 @@ const runOf = (models: ModelResult[], reverb?: ReverbResult): BenchmarkRun => ({
 describe('gateScore', () => {
   it('carries the score version', () => {
     expect(gateScore(runOf([modelOf()])).scoreVersion).toBe(SCORE_VERSION);
-    expect(SCORE_VERSION).toBe(1);
+    expect(SCORE_VERSION).toBe(2);
   });
 
   it('scores the reference device at 50 for performance', () => {
@@ -129,14 +130,14 @@ describe('gateScore', () => {
     expect(score.total).toBe(Math.round(0.5 * 100 + 0.3 * 50 + 0.2 * 100));
   });
 
-  it('adds 25 points per doubling of decode speed and clamps at 0 and 100', () => {
+  it('adds 25 points per doubling of decode speed, floors the metric at 0 and leaves it unclamped above 100', () => {
     const decode = (tokPerS: number) =>
       gateScore(runOf([modelOf({ tokPerS })])).parts.decodeScore;
 
     expect(decode(40)).toBe(75);
     expect(decode(10)).toBe(25);
     expect(decode(1)).toBe(0);
-    expect(decode(1000)).toBe(100);
+    expect(decode(1000)).toBe(191);
   });
 
   it('rewards a lower time to first token', () => {
@@ -145,7 +146,7 @@ describe('gateScore', () => {
 
     expect(ttft(750)).toBe(75);
     expect(ttft(3000)).toBe(25);
-    expect(ttft(1)).toBe(100);
+    expect(ttft(1)).toBe(314);
     expect(ttft(1e7)).toBe(0);
   });
 
@@ -155,7 +156,7 @@ describe('gateScore', () => {
 
     expect(reverb(0.25)).toBe(75);
     expect(reverb(1)).toBe(25);
-    expect(reverb(0.0001)).toBe(100);
+    expect(reverb(0.0001)).toBe(357);
     expect(reverb(100)).toBe(0);
   });
 
@@ -323,5 +324,146 @@ describe('gateScore', () => {
     expect(gateScoreLabel(score, true)).toBe(
       `${score.total} · ${SIMULATOR_SCORE_LABEL}`
     );
+  });
+});
+
+describe('PM Gate Score v2', () => {
+  const REFERENCE_NAMES = [
+    'Qwen 2.5 - 0.5B',
+    'LFM 2.5 - 1.2B',
+    'Bielik - v3.0',
+  ];
+
+  const withVerdicts = (
+    model: ModelResult,
+    decide: (scenarioId: string, index: number) => Verdict | 'rescued'
+  ): ModelResult => ({
+    ...model,
+    scenarios: model.scenarios.map((scenario) => ({
+      ...scenario,
+      turns: scenario.turns.map((turn) => {
+        const outcome = decide(scenario.scenarioId, turn.index);
+        if (outcome === 'rescued') {
+          return {
+            ...turn,
+            verdict: 'warn' as Verdict,
+            attempts: [turn.attempts[0]!, turn.attempts[0]!],
+          };
+        }
+        return { ...turn, verdict: outcome };
+      }),
+    })),
+  });
+
+  const WEIGHTED_TURNS = DEV_BENCHMARK_SCENARIOS.flatMap((scenario) =>
+    scenario.turns.filter((turn) => !turn.smoke)
+  ).length;
+
+  it('counts a pass after the retry as half a pass and reports the first-try rate apart', () => {
+    const rescuedEverywhere = withVerdicts(modelOf(), () => 'rescued');
+
+    const score = gateScore(runOf([rescuedEverywhere]));
+
+    expect(score.quality).toBe(50);
+    expect(score.firstTryPassRate).toBe(0);
+    expect(score.parts.turnsPassed).toBe(WEIGHTED_TURNS);
+    expect(score.parts.turnsFirstTry).toBe(0);
+  });
+
+  it('leaves the smoke turns out of the quality and still counts their failures', () => {
+    const smokeFails = withVerdicts(modelOf(), (scenarioId, index) =>
+      DEV_BENCHMARK_SCENARIOS.find((scenario) => scenario.id === scenarioId)
+        ?.turns[index]?.smoke
+        ? 'fail'
+        : 'pass'
+    );
+
+    const score = gateScore(runOf([smokeFails]));
+
+    expect(score.quality).toBe(100);
+    expect(score.parts.smokeTurns).toBeGreaterThan(0);
+    expect(score.parts.smokeFailed).toBe(score.parts.smokeTurns);
+  });
+
+  it('marks the saturated turns of the first audit as smoke', () => {
+    const smoke = DEV_BENCHMARK_SCENARIOS.flatMap((scenario) =>
+      scenario.turns.filter((turn) => turn.smoke).map((turn) => turn.id)
+    );
+
+    expect(smoke).toEqual([
+      'chat.greeting.pl',
+      'chat.autumn-leaves.en',
+      'chat.planets-table.en',
+      'facts.two-plus-two.en',
+      'facts.seven-times-eight.pl',
+      'facts.ww2-end.en',
+      'facts.twelve-plus-thirty.de',
+      'docqa.memo.returns',
+    ]);
+  });
+
+  it('scores the reference models only and keeps the all-models score as a second number', () => {
+    const references = REFERENCE_NAMES.map((name) => modelOf({ name }));
+    const weakExtra = withVerdicts(modelOf({ name: 'Other' }), () => 'fail');
+
+    const score = gateScore(runOf([...references, weakExtra]));
+
+    expect(score.basis).toBe('reference');
+    expect(score.referenceModels).toEqual([
+      'qwen2.5-0.5b',
+      'lfm2.5-1.2b',
+      'bielik-v3.0',
+    ]);
+    expect(score.quality).toBe(100);
+    expect(score.allModels!.quality).toBeLessThan(score.quality);
+    expect(score.total).toBeGreaterThan(score.allModels!.total);
+  });
+
+  it('gives the same device score whatever other models ran', () => {
+    const references = REFERENCE_NAMES.map((name) => modelOf({ name }));
+    const extra = modelOf({ name: 'Another model', tokPerS: 90 });
+
+    expect(gateScore(runOf([...references, extra])).total).toBe(
+      gateScore(runOf(references)).total
+    );
+  });
+
+  it('falls back to every model, and says so, when no reference model ran', () => {
+    const score = gateScore(runOf([modelOf({ name: 'Model A' })]));
+
+    expect(score.basis).toBe('all');
+    expect(score.referenceModels).toEqual([]);
+  });
+
+  it('counts the web scenarios from recorded results and leaves live web out', () => {
+    const failsWeb = withVerdicts(modelOf(), (scenarioId) =>
+      scenarioId.startsWith('web-') ? 'fail' : 'pass'
+    );
+
+    const fixture = gateScore({ ...runOf([failsWeb]), webSource: 'fixture' });
+    const live = gateScore({ ...runOf([failsWeb]), webSource: 'live' });
+    const legacy = gateScore({ ...runOf([failsWeb]), webSource: undefined });
+
+    expect(fixture.quality).toBeLessThan(100);
+    expect(live.quality).toBe(100);
+    expect(legacy.quality).toBe(100);
+    expect(live.parts.turnsJudged).toBeLessThan(fixture.parts.turnsJudged);
+  });
+
+  it('lets a fast metric offset a slow one and clamps only the combined speed', () => {
+    const fastDecodeSlowStart = gateScore(
+      runOf([modelOf({ tokPerS: 640, ttftMs: 12_000 })])
+    );
+
+    expect(fastDecodeSlowStart.parts.decodeScore).toBe(175);
+    expect(fastDecodeSlowStart.parts.ttftScore).toBe(0);
+    expect(fastDecodeSlowStart.performance).toBe(88);
+
+    const fastEverywhere = gateScore(
+      runOf([modelOf({ tokPerS: 640, ttftMs: 50 })])
+    );
+
+    expect(fastEverywhere.parts.decodeScore).toBeGreaterThan(100);
+    expect(fastEverywhere.performance).toBe(100);
   });
 });

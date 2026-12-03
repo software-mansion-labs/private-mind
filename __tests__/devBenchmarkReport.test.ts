@@ -336,7 +336,7 @@ describe('compareWithPreviousRuns', () => {
     });
     const otherDevice = run({
       startedAt: '2026-10-01T12:00:00.000Z',
-      device: { ...previous.device, id: 'device-b' },
+      device: { ...previous.device, id: 'device-b', name: 'Pixel 8' },
       models: [model({ loadMs: 100 })],
     });
     const later = run({

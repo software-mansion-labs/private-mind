@@ -12,6 +12,7 @@ import {
   worstVerdict,
 } from './checks';
 import { categoryScores } from './categories';
+import { runDeviceKey } from './deviceKey';
 import { formatDelta } from './delta';
 import type { RunComparison } from './history';
 import type { RecordBook } from './records';
@@ -339,7 +340,7 @@ const previousModelResult = (
   const candidates = previousRuns
     .filter(
       (previous) =>
-        previous.device.id === run.device.id &&
+        runDeviceKey(previous) === runDeviceKey(run) &&
         previous.startedAt < run.startedAt
     )
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));

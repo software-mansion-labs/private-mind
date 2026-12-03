@@ -130,7 +130,7 @@ export const DetailsScreen = () => {
         .filter(
           (item) =>
             runStatusOf(item) === 'finished' &&
-            item.device.id === run.device.id &&
+            runDeviceKey(item) === runDeviceKey(run) &&
             item.startedAt < run.startedAt
         )
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -173,6 +173,17 @@ export const DetailsScreen = () => {
           {renderRow(['Quality', `${loaded.score.quality}`])}
           {renderRow(['Performance', `${loaded.score.performance}`])}
           {renderRow(['Stability', `${loaded.score.stability}`])}
+          {loaded.score.firstTryPassRate !== undefined &&
+            renderRow([
+              'First try pass rate',
+              `${loaded.score.firstTryPassRate}%`,
+            ])}
+          {loaded.score.allModels &&
+            renderRow(['All models score', `${loaded.score.allModels.total}`])}
+          {renderRow([
+            'Score version',
+            `${loaded.score.scoreVersion} · ${loaded.score.basis ?? 'all'} models`,
+          ])}
         </Card>
       )}
       {loaded && loaded.categories.length > 0 && (

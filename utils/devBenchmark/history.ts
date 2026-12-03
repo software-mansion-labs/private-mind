@@ -1,8 +1,11 @@
 import { categoryScores, type CategoryId } from './categories';
+import { runDeviceKey } from './deviceKey';
 import { modelEntries } from './leaderboard';
+import { modelCatalogId } from './modelKeys';
 import { isModelTested, runStatusOf } from './report';
 import { gateScore } from './score';
 import { standardScore } from './standard/results';
+import { runScenarioSetVersion } from './suite';
 import type { BenchmarkRun } from './types';
 
 export interface RunComparison {
@@ -12,8 +15,6 @@ export interface RunComparison {
   modelDeltas: Record<string, number>;
 }
 
-const isSimulator = (run: BenchmarkRun): boolean => run.simulator === true;
-
 export const isCompleteRun = (run: BenchmarkRun): boolean =>
   runStatusOf(run) === 'finished' &&
   run.models.length > 0 &&
@@ -22,8 +23,8 @@ export const isCompleteRun = (run: BenchmarkRun): boolean =>
 const isComparable = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
   isCompleteRun(candidate) &&
   candidate.mode === run.mode &&
-  candidate.device.id === run.device.id &&
-  isSimulator(candidate) === isSimulator(run) &&
+  runDeviceKey(candidate) === runDeviceKey(run) &&
+  runScenarioSetVersion(candidate) === runScenarioSetVersion(run) &&
   candidate.startedAt < run.startedAt;
 
 const isOtherVersion = (run: BenchmarkRun, candidate: BenchmarkRun): boolean =>
@@ -58,7 +59,7 @@ const modelScoresOf = (run: BenchmarkRun): Record<string, number> =>
   Object.fromEntries(
     modelEntries(run).flatMap((entry) =>
       entry.state === 'tested' && entry.score !== null
-        ? [[entry.model.modelName, entry.score]]
+        ? [[modelCatalogId(entry.model), entry.score]]
         : []
     )
   );
@@ -88,7 +89,7 @@ const scoreDeltaOf = (
   }
   const now = run.score ?? gateScore(run);
   const before = previous.score ?? gateScore(previous);
-  return now.scoreVersion === before.scoreVersion
+  return now.scoreVersion === before.scoreVersion && now.basis === before.basis
     ? now.total - before.total
     : null;
 };

@@ -32,13 +32,37 @@ describe('benchmark history', () => {
   it('ignores other devices, simulators and quick runs', () => {
     const current = at(20);
     const history = [
-      at(10, { device: { ...current.device, id: 'other' } }),
+      at(10, { device: { ...current.device, name: 'Pixel 8' } }),
       at(11, { simulator: true }),
       at(12, { mode: 'quick' }),
     ];
 
     expect(previousFinishedRun(current, history)).toBeNull();
     expect(comparisonWithHistory(current, history)).toBeNull();
+  });
+
+  it('chains runs of one device across a reinstall that changed the device id and name', () => {
+    const current = at(20);
+    const reinstalled = at(15, {
+      device: { ...current.device, id: 'new-uuid', name: 'My phone' },
+    });
+    const withHardware = (run: ReturnType<typeof at>) => ({
+      ...run,
+      device: { ...run.device, hardwareModel: 'tokay' },
+      deviceKey: undefined,
+    });
+
+    expect(
+      previousFinishedRun(withHardware(current), [withHardware(reinstalled)])
+        ?.startedAt
+    ).toBe(reinstalled.startedAt);
+  });
+
+  it('does not chain runs of another scenario set version', () => {
+    const current = at(20);
+    const legacy = at(15, { scenarioSetVersion: undefined });
+
+    expect(previousFinishedRun(current, [legacy])).toBeNull();
   });
 
   it('shows the change of the score and of each category', () => {
@@ -53,7 +77,7 @@ describe('benchmark history', () => {
     expect(comparison.scoreDelta).toBeGreaterThan(0);
     expect(comparison.categoryDeltas.web).toBeGreaterThan(0);
     expect(comparison.categoryDeltas.documents).toBe(0);
-    expect(comparison.modelDeltas['Model A']).toBeGreaterThan(0);
+    expect(comparison.modelDeltas['model-a']).toBeGreaterThan(0);
   });
 
   it('formats a delta with its sign', () => {

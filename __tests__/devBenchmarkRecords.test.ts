@@ -38,7 +38,7 @@ describe('benchmark records', () => {
       current: second.book.devices[runDeviceKey(good())]!.score,
     });
     expect(second.breaks?.categories).toContain('web');
-    expect(second.breaks?.models).toContain('Model A');
+    expect(second.breaks?.models).toContain('model-a');
   });
 
   it('keeps the best result and reports nothing when a run is worse', () => {
@@ -76,12 +76,12 @@ describe('benchmark records', () => {
     const book = bookFromRuns([phone, simulator, otherPhone]);
 
     expect(Object.keys(book.devices)).toEqual([
-      'Pixel 9 · 12 GB (android)',
-      'Pixel 9 · 12 GB (android, simulator)',
-      'Pixel 8 · 12 GB (android)',
+      'Pixel 9 · 12 GB · android',
+      'Pixel 9 · 12 GB · android · simulator',
+      'Pixel 8 · 12 GB · android',
     ]);
     expect(deviceKeyOf(phone.device, true)).toBe(
-      'Pixel 9 · 12 GB (android, simulator)'
+      'Pixel 9 · 12 GB · android · simulator'
     );
   });
 
@@ -146,6 +146,63 @@ describe('benchmark records', () => {
       appVersion: '1.4.2',
       build: '4',
     });
-    expect(record.sources.models['Model A']!.build).toBe('9');
+    expect(record.sources.models['model-a']!.build).toBe('9');
+  });
+});
+
+describe('records across score and scenario versions', () => {
+  const legacyText = JSON.stringify({
+    scoreVersion: 1,
+    devices: {
+      'Pixel 9 · 12 GB (android)': {
+        score: 70,
+        categories: { web: 80 },
+        models: { 'Qwen 2.5 - 0.5B': 70 },
+        sources: {
+          categories: {},
+          models: {
+            'Qwen 2.5 - 0.5B': { appVersion: '1.4.1', build: '4', at: 'x' },
+          },
+        },
+        appVersion: '1.4.1',
+        build: '4',
+        updatedAt: 'x',
+      },
+    },
+  });
+
+  it('re-keys a stored book by device key and catalog model id when it loads', () => {
+    const book = parseRecordBook(legacyText)!;
+
+    expect(Object.keys(book.devices)).toEqual(['Pixel 9 · 12 GB · android']);
+    const record = book.devices['Pixel 9 · 12 GB · android']!;
+    expect(record.models).toEqual({ 'qwen2.5-0.5b': 70 });
+    expect(record.sources.models['qwen2.5-0.5b']?.build).toBe('4');
+    expect(book.scenarioSetVersion).toBe(1);
+  });
+
+  it('never mixes a score v1 book into a score v2 record', () => {
+    const legacy = parseRecordBook(legacyText)!;
+
+    const { book } = applyRunToRecords(legacy, good());
+
+    expect(book.scoreVersion).toBe(2);
+    expect(Object.keys(book.devices)).toEqual([runDeviceKey(good())]);
+    expect(book.devices[runDeviceKey(good())]!.score).toBeGreaterThan(0);
+  });
+
+  it('does not let a run of another scenario set version set a record', () => {
+    const old = { ...good(), scenarioSetVersion: 1 };
+
+    expect(applyRunToRecords(emptyRecordBook(), old).book.devices).toEqual({});
+  });
+
+  it('keys the models of a record by catalog id', () => {
+    const { book } = applyRunToRecords(emptyRecordBook(), good());
+
+    expect(Object.keys(book.devices[runDeviceKey(good())]!.models)).toEqual([
+      'model-a',
+      'model-b',
+    ]);
   });
 });

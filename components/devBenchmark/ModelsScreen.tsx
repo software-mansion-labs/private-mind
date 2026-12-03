@@ -8,6 +8,7 @@ import { formatDelta } from '../../utils/devBenchmark/delta';
 import type { ModelEntry } from '../../utils/devBenchmark/leaderboard';
 import { formatTtft } from '../../utils/devBenchmark/progress';
 import { formatTokPerS } from '../../utils/devBenchmark/report';
+import { modelCatalogId } from '../../utils/devBenchmark/modelKeys';
 import { percentOfRecord } from '../../utils/devBenchmark/records';
 import { versionLabel } from '../../utils/devBenchmark/versionLabel';
 import { BarRow } from './BarRow';
@@ -45,9 +46,10 @@ export const ModelsScreen = () => {
   const renderScored = (entry: ModelEntry) => {
     const name = entry.model.modelName;
     const score = entry.score ?? 0;
-    const delta = loaded?.comparison?.modelDeltas[name];
-    const record = percentOfRecord(score, loaded?.reference?.models[name]);
-    const source = loaded?.reference?.sources?.models[name];
+    const key = modelCatalogId(entry.model);
+    const delta = loaded?.comparison?.modelDeltas[key];
+    const record = percentOfRecord(score, loaded?.reference?.models[key]);
+    const source = loaded?.reference?.sources?.models[key];
     const recordSource = source
       ? versionLabel(source.appVersion, source.build)
       : null;
