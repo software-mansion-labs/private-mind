@@ -1,4 +1,4 @@
-import { runToolLoop } from '../utils/tools/runToolLoop';
+import { CALL_NOW_NUDGE, runToolLoop } from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import type { LLMMessage } from '../types/llmMessage';
 
@@ -111,7 +111,7 @@ describe('runToolLoop', () => {
   it('answers without tools after the round cap, so a model that keeps calling still answers', async () => {
     const { generate, calls } = scripted([
       CALCULATE_CALL,
-      CALCULATE_CALL,
+      DATE_CALL,
       'Final answer.',
     ]);
     const result = await loop(generate, { maxRounds: 2 });
@@ -119,6 +119,66 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('Final answer.');
     expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
     expect(calls[2].messages).toHaveLength(QUESTION.length + 4);
+  });
+
+  it('answers instead of running the same call again', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      CALCULATE_CALL,
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('repeated');
+    expect(result.uses).toHaveLength(1);
+    expect(result.result.response).toBe('It is 391.');
+    expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
+  });
+
+  it('runs a call the model wrote as a JSON block naming the tool', async () => {
+    const { generate } = scripted([
+      'I will use it.\n```json\n{"tool": "calculate", "arguments": {"expression": "17*23"}}\n```',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({ name: 'calculate', status: 'ok' });
+    expect(result.outcome).toBe('answered');
+  });
+
+  it('runs bare arguments in a JSON block when the text names the one tool they fit', async () => {
+    const { generate } = scripted([
+      'I used the `calculate` tool:\n```json\n{"expression": "12345 / 0.37"}\n```',
+      'About 33364.86.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '12345 / 0.37',
+    });
+  });
+
+  it('asks once for the call when the model only names a tool', async () => {
+    const { generate, calls } = scripted([
+      "I'll use the `calculate` tool to work it out.",
+      CALCULATE_CALL,
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(calls[1].messages.at(-1)?.content).toBe(CALL_NOW_NUDGE);
+    expect(result.uses).toHaveLength(1);
+    expect(result.result.response).toBe('391.');
+  });
+
+  it('drops the ask again when the model still makes no call', async () => {
+    const { generate } = scripted([
+      "I'll use the `calculate` tool.",
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result).toMatchObject({
+      outcome: 'no-call',
+      exchange: [],
+      result: { response: 'It is 391.' },
+    });
   });
 
   it('strips a call the model still writes in its last answer', async () => {
