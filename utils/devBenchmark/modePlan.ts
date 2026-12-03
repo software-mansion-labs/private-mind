@@ -29,7 +29,7 @@ export const runsReadAloud = (mode: BenchmarkMode): boolean =>
   mode === 'full' || mode === 'wide' || mode === 'release';
 
 export const runsReferenceModelsOnly = (mode: BenchmarkMode): boolean =>
-  mode === 'release';
+  mode === 'release' || mode === 'extended';
 
 export const fixesConversationMemory = (mode: BenchmarkMode): boolean =>
   mode === 'wide' || mode === 'standard' || mode === 'extended';

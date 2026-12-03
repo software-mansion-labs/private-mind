@@ -1562,6 +1562,7 @@ jest.mock('../utils/devBenchmark/goldenStorage', () => {
     saveGolden: async (device: string, model: string, prefix: string) => {
       stored.set(`${device}|${model}`, prefix);
     },
+    forgetGoldens: () => stored.clear(),
   };
 });
 
@@ -1626,6 +1627,7 @@ describe('runDevBenchmark in extended mode', () => {
   };
 
   beforeEach(() => {
+    jest.requireMock('../utils/devBenchmark/goldenStorage').forgetGoldens();
     const suites = [
       {
         id: 'multiturn',
@@ -1651,7 +1653,10 @@ describe('runDevBenchmark in extended mode', () => {
     standard.STANDARD_SUITES.splice(0);
     standard.STANDARD_SCENARIOS.splice(0);
     mockAnswerFor = answers;
-    mockModelState.models = [baseModel({ id: 1, modelName: 'Small' })];
+    mockModelState.models = [
+      baseModel({ id: 1, modelName: 'Bielik - v3.0' }),
+      baseModel({ id: 2, modelName: 'Small' }),
+    ];
     rememberModelContextCapacity(1, 8192);
     mockLlm.runBenchmark.mockClear();
     mockLlm.runBenchmark.mockImplementation((async () => ({
@@ -1668,6 +1673,16 @@ describe('runDevBenchmark in extended mode', () => {
   afterAll(() => {
     extendedModule.EXTENDED_SUITES.splice(0, Infinity, ...originalSuites);
     extendedModule.EXTENDED_SCENARIOS.splice(0, Infinity, ...originalScenarios);
+  });
+
+  it('runs only the reference models, since a model costs about an hour in this mode', async () => {
+    await runDevBenchmark({ db, mode: 'extended' });
+
+    expect(
+      useDevBenchmarkStore
+        .getState()
+        .run!.models.map((model) => model.modelName)
+    ).toEqual(['Bielik - v3.0']);
   });
 
   it('runs the speed protocol with a discarded warm-up and three timed repeats per step', async () => {
