@@ -82,6 +82,16 @@ The app compares the run with the latest finished `release`, `full` or `wide` ru
 
 The Mac side keeps its own classification in `known.mjs` and `report.mjs` on judged runs; the rules above are the same, the app version works on raw reports.
 
+## Device by model matrix
+
+```sh
+node scripts/release-gate/matrix.mjs reports-dir other-report.json --out=matrix-out [--score-version=2] [--scenario-set=2]
+```
+
+Takes any number of report files or directories (raw app reports, or the `runs.json` the gate writes), judges raw reports with the current checks and writes `matrix.json` and a self-contained `matrix.html`. Rows are devices (device key), columns are models (catalog id); the latest run per device and model wins and each cell keeps its app version and build. A cell holds decode tok/s, TTFT, load ms, peak memory, minimum free memory when the run recorded it, quality v2 (per model, same formula as the PM Gate Score without Reverb) and the standard score (taken from an older run of the pair when the newest one has none). In the page, pick one metric or all, and click a header to sort rows by that model or by device.
+
+Runs of different `scoreVersion` or `scenarioSetVersion` are never mixed: the script exits with an error listing the versions found; pass `--score-version` and `--scenario-set` to pick one. The numbers come from `modelMeasures` (`utils/devBenchmark/modelMeasures.ts`), which the judge writes as `measures` on every model of a judged run.
+
 ## Standard suites
 
 `--mode=standard` (link `mode=standard`) runs only the standard suites on every runnable model: small fixed subsets of widely cited public benchmarks, adapted to short on-device answers and scored without a judge model. `--mode=wide` runs them too, after the base set and before the variants. `full` and `quick` never run them, so the PM Gate Score and the duration of a full run do not change.

@@ -22,6 +22,7 @@ import {
   DEV_BENCHMARK_SCENARIOS,
   retryTimeoutMs,
 } from '../../utils/devBenchmark/scenarios';
+import { modelMeasures } from '../../utils/devBenchmark/modelMeasures';
 import { runsBaseSet } from '../../utils/devBenchmark/modePlan';
 import { runMeasures } from '../../utils/devBenchmark/records';
 import {
@@ -285,6 +286,7 @@ const judgeReport = (report: any) => {
       variantTurns: judgeVariants(model, judgedTurns),
       variantPeakMemory: model.variantPeakMemory ?? {},
       standardTurns: judgeStandard(model),
+      measures: modelMeasures(report, model, judgedTurns),
     };
   });
   const scoresBaseSet = runsBaseSet(report.mode);
@@ -292,6 +294,8 @@ const judgeReport = (report: any) => {
   return {
     appVersion: report.appVersion,
     build: report.build,
+    startedAt: report.startedAt,
+    scoreVersion: SCORE_VERSION,
     device: report.device,
     deviceKey: runDeviceKey(report),
     scenarioSetVersion: runScenarioSetVersion(report),
