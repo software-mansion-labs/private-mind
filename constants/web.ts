@@ -70,6 +70,10 @@ export const WEB_SUFFICIENCY_NOTES_CHARS = 1800;
 export const WEB_SUFFICIENCY_MAX_CHECKS = 3;
 export const WEB_DEEP_MAX_STEPS = 2;
 
+export const WEB_FOLLOW_LINKS = true;
+export const WEB_FOLLOW_MAX_LINKS = 3;
+export const WEB_PDF_MAX_BYTES = 6_000_000;
+
 export const URL_FETCH_TIMEOUT_MS = 12000;
 export const URL_FETCH_MAX_BYTES = 2_000_000;
 export const URL_PARSE_MAX_CHARS = 600_000;
