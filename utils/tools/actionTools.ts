@@ -91,7 +91,7 @@ export const normalizeLink = (raw: string): string | null => {
 };
 
 const NO_CLOCK_APP =
-  'Error: this phone has no Clock app that takes timers or alarms, so nothing was set. Tell the user to set it in their own clock app.';
+  'This phone has no Clock app that takes timers or alarms, so nothing was set. Say so in one sentence and suggest setting it in their own clock app.';
 
 const outcome = (done: boolean, success: string, failure: string) =>
   done ? `Done: ${success}` : `Failed: ${failure}`;
