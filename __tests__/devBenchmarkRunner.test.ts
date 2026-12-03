@@ -16,6 +16,11 @@ import {
 import type { Scenario } from '../utils/devBenchmark/types';
 import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
 import { useDevBenchmarkStore } from '../store/devBenchmarkStore';
+import { isModelTested } from '../utils/devBenchmark/report';
+import {
+  standardScore,
+  suiteAccuracies,
+} from '../utils/devBenchmark/standard/results';
 import { unlink, writtenFiles } from '../__mocks__/react-native-fs';
 
 jest.mock('../utils/devBenchmark/scenarios', () => {
@@ -23,6 +28,23 @@ jest.mock('../utils/devBenchmark/scenarios', () => {
   return {
     ...actual,
     DEV_BENCHMARK_SCENARIOS: [actual.BASE_CHAT_SCENARIO],
+  };
+});
+
+jest.mock('../utils/devBenchmark/standard/suites', () => {
+  const actual = jest.requireActual('../utils/devBenchmark/standard/suites');
+  const suites: unknown[] = [];
+  const scenarios: Array<{ id: string; turns: unknown[] }> = [];
+  return {
+    ...actual,
+    STANDARD_SUITES: suites,
+    STANDARD_SCENARIOS: scenarios,
+    standardTurnsPerModel: () =>
+      scenarios.reduce((total, scenario) => total + scenario.turns.length, 0),
+    standardSuiteOfScenario: (id: string) =>
+      (suites as Array<{ scenarioId: string }>).find(
+        (suite) => suite.scenarioId === id
+      ),
   };
 });
 
@@ -1313,5 +1335,184 @@ describe('runDevBenchmark', () => {
         22 - finishedBefore
       );
     });
+  });
+});
+
+describe('runDevBenchmark in standard mode', () => {
+  const probeSuite = (id: string, title: string, turns: Scenario['turns']) => ({
+    id,
+    scenarioId: `std-${id}`,
+    title,
+    category: 'math',
+    chance: 0,
+    estimatedTurnMs: 1,
+    scenario: {
+      id: `std-${id}`,
+      title,
+      turnTimeoutMs: 60_000,
+      suite: id,
+      isolatedTurns: true,
+      turns,
+    },
+  });
+
+  const useStandardSuites = () => {
+    const mocked = jest.requireMock('../utils/devBenchmark/standard/suites');
+    const suites = [
+      probeSuite('gsm8k', 'Math probe', [
+        {
+          prompt: 'What is 9 plus 9?',
+          language: 'en',
+          standard: { kind: 'number', item: 'probe-1', answer: 18 },
+        },
+        {
+          prompt: 'What is 6 times 7?',
+          language: 'en',
+          standard: { kind: 'number', item: 'probe-2', answer: 42 },
+        },
+      ]),
+      probeSuite('needle', 'Needle probe', [
+        {
+          prompt: 'Short haystack. Which colour?',
+          language: 'en',
+          promptTokens: 100,
+          standard: { kind: 'text', item: 'probe-3', answer: 'blue' },
+        },
+        {
+          prompt: 'Huge haystack. Which colour?',
+          language: 'en',
+          promptTokens: 999_999,
+          standard: { kind: 'text', item: 'probe-4', answer: 'blue' },
+        },
+      ]),
+    ];
+    mocked.STANDARD_SUITES.splice(0, mocked.STANDARD_SUITES.length, ...suites);
+    mocked.STANDARD_SCENARIOS.splice(
+      0,
+      mocked.STANDARD_SCENARIOS.length,
+      ...suites.map((suite) => suite.scenario)
+    );
+  };
+
+  const standardAnswers = (prompt: string): string => {
+    if (prompt.startsWith('What is 9')) return 'Work: 9 + 9.\nAnswer: 18';
+    if (prompt.startsWith('What is 6')) return 'Answer: 41';
+    return 'The colour is **Blue**.';
+  };
+
+  beforeEach(() => {
+    useStandardSuites();
+    mockAnswerFor = standardAnswers;
+    mockModelState.models = [baseModel({ id: 1, modelName: 'Small' })];
+    rememberModelContextCapacity(1, 8192);
+  });
+
+  afterAll(() => {
+    const mocked = jest.requireMock('../utils/devBenchmark/standard/suites');
+    mocked.STANDARD_SUITES.splice(0);
+    mocked.STANDARD_SCENARIOS.splice(0);
+  });
+
+  it('runs only the standard suites, each item in a chat of its own, without a retry', async () => {
+    await runDevBenchmark({ db, mode: 'standard' });
+
+    const { run } = useDevBenchmarkStore.getState();
+    const model = run!.models[0]!;
+    expect(run!.status).toBe('finished');
+    expect(model.baseSkipped).toBe(true);
+    expect(model.scenarios).toEqual([]);
+    const [math, needle] = model.standardScenarios!;
+    expect(math!.turns.map((turn) => turn.verdict)).toEqual(['pass', 'fail']);
+    expect(math!.turns.map((turn) => turn.attempts.length)).toEqual([1, 1]);
+    expect(math!.turns[1]!.attempts[0]!.findings[0]).toMatchObject({
+      check: 'wrong-answer',
+      expected: '42',
+      actual: '41',
+    });
+    expect(needle!.turns[0]!.verdict).toBe('pass');
+    expect(
+      mockLlm.sendChatMessage.mock.calls.map(([prompt]) => prompt)
+    ).toEqual([
+      'What is 9 plus 9?',
+      'What is 6 times 7?',
+      'Short haystack. Which colour?',
+    ]);
+    expect(mockDeleteChat).toHaveBeenCalledTimes(3);
+    expect(isModelTested(model)).toBe(true);
+  });
+
+  it('skips a needle that does not fit the context window instead of failing it', async () => {
+    await runDevBenchmark({ db, mode: 'standard' });
+
+    const needle =
+      useDevBenchmarkStore.getState().run!.models[0]!.standardScenarios![1]!;
+    expect(needle.turns[1]).toMatchObject({
+      verdict: 'pass',
+      attempts: [],
+      skipped: expect.stringContaining('context window'),
+    });
+    expect(
+      suiteAccuracies(useDevBenchmarkStore.getState().run!)[1]
+    ).toMatchObject({ correct: 1, judged: 1 });
+  });
+
+  it('gives no PM Gate Score, no records and no read aloud', async () => {
+    await runDevBenchmark({ db, mode: 'standard' });
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(run!.score).toBeUndefined();
+    expect(run!.records).toBeUndefined();
+    expect(mockRunReverbPhase).not.toHaveBeenCalled();
+    expect(standardScore(run!)).toBe(Math.round((50 + 100) / 2));
+  });
+
+  it('keeps the memory setting fixed while it runs and gives it back', async () => {
+    await runDevBenchmark({ db, mode: 'standard' });
+
+    expect(new Set(mockMemoriesAtSend)).toEqual(new Set(['auto']));
+    expect(mockSettings.conversationMemory).toBe('medium');
+  });
+
+  it('resumes without asking a finished item again', async () => {
+    let sends = 0;
+    mockAnswerFor = (prompt) => {
+      sends += 1;
+      if (sends === 2) stopDevBenchmark();
+      return standardAnswers(prompt);
+    };
+    await runDevBenchmark({ db, mode: 'standard' });
+    mockAnswerFor = standardAnswers;
+    await refreshResumableReport();
+    const { resumable } = useDevBenchmarkStore.getState();
+    const finishedBefore = resumable!.run.models[0]!.standardScenarios!.reduce(
+      (total, item) => total + item.turns.length,
+      0
+    );
+    mockLlm.sendChatMessage.mockClear();
+
+    await runDevBenchmark({ db, mode: 'full', resume: resumable! });
+
+    const { run } = useDevBenchmarkStore.getState();
+    expect(run!.mode).toBe('standard');
+    expect(run!.status).toBe('finished');
+    expect(finishedBefore).toBeGreaterThan(0);
+    expect(mockLlm.sendChatMessage).toHaveBeenCalledTimes(3 - finishedBefore);
+  });
+
+  it('runs the standard suites in wide mode too, between the base set and the variants', async () => {
+    runScenarios([BASE_CHAT_SCENARIO]);
+    mockAnswerFor = (prompt) =>
+      prompt.startsWith('What') || prompt.includes('haystack')
+        ? standardAnswers(prompt)
+        : goodAnswer(prompt);
+
+    await runDevBenchmark({ db, mode: 'wide' });
+
+    const model = useDevBenchmarkStore.getState().run!.models[0]!;
+    expect(model.scenarios.map((item) => item.scenarioId)).toEqual([
+      'base-chat',
+    ]);
+    expect(model.standardScenarios).toHaveLength(2);
+    expect(model.standardTurnsPlanned).toBe(4);
   });
 });

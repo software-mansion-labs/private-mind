@@ -3,10 +3,12 @@ import {
   chatTokPerSMedian,
   isBaseTested,
   isModelTested,
+  standardTurnsFinished,
   TURNS_PER_MODEL,
   variantTurnsFinished,
 } from './report';
-import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
+import { findScenario, runsBaseSet, runsStandardSuites } from './modePlan';
+import { standardTurnsPerModel } from './standard/suites';
 import type { BenchmarkRun, ModelResult, Verdict } from './types';
 import { variantLabel, variantPlanFor, variantTurnCount } from './variants';
 
@@ -142,13 +144,15 @@ const currentPosition = (
 ): Pick<RunProgress, 'scenarioTitle' | 'turnNumber' | 'turnCount'> => {
   const empty = { scenarioTitle: null, turnNumber: null, turnCount: null };
   if (!model || model.loadError || isModelTested(model)) return empty;
-  const inVariants = isBaseTested(model) && !!model.variantScenarios?.length;
+  const baseDone = isBaseTested(model);
+  const inVariants = baseDone && !!model.variantScenarios?.length;
+  const inStandard = baseDone && !!model.standardScenarios?.length;
   const active = inVariants
     ? model.variantScenarios!.at(-1)
-    : model.scenarios.at(-1);
-  const definition = DEV_BENCHMARK_SCENARIOS.find(
-    (scenario) => scenario.id === active?.scenarioId
-  );
+    : inStandard
+      ? model.standardScenarios!.at(-1)
+      : model.scenarios.at(-1);
+  const definition = findScenario(active?.scenarioId ?? '');
   if (!active || !definition) return empty;
   return {
     scenarioTitle: active.variant
@@ -172,10 +176,11 @@ export const runProgress = (
       ? run.plannedModels
       : queue.length + resumedModels;
   const skipped = run.models.filter((model) => model.skippedReason).length;
-  const turnsTotal = Math.max(
-    1,
-    (modelCount - skipped) * (TURNS_PER_MODEL + variantTurnsPerModel(run))
-  );
+  const turnsPerModel =
+    (runsBaseSet(run.mode) ? TURNS_PER_MODEL : 0) +
+    (runsStandardSuites(run.mode) ? standardTurnsPerModel() : 0) +
+    variantTurnsPerModel(run);
+  const turnsTotal = Math.max(1, (modelCount - skipped) * turnsPerModel);
   const baseTurns = run.models.flatMap((model) =>
     model.scenarios.flatMap((scenario) => scenario.turns)
   );
@@ -183,7 +188,14 @@ export const runProgress = (
     (total, model) => total + variantTurnsFinished(model),
     0
   );
-  const turnsDone = Math.min(baseTurns.length + variantTurns, turnsTotal);
+  const standardTurns = run.models.reduce(
+    (total, model) => total + standardTurnsFinished(model),
+    0
+  );
+  const turnsDone = Math.min(
+    baseTurns.length + variantTurns + standardTurns,
+    turnsTotal
+  );
   const elapsedMs = Math.max(0, nowMs - Date.parse(run.startedAt));
   const etaMs =
     turnsDone >= MIN_TURNS_FOR_ETA

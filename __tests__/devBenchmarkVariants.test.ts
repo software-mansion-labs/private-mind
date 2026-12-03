@@ -9,6 +9,7 @@ import {
 } from '../utils/devBenchmark/records';
 import { isModelTested } from '../utils/devBenchmark/report';
 import { gateScore } from '../utils/devBenchmark/score';
+import { standardTurnsPerModel } from '../utils/devBenchmark/standard/suites';
 import {
   CONTEXT_SCENARIO_IDS,
   contextVariantsFor,
@@ -219,7 +220,7 @@ describe('wide mode results', () => {
     );
 
     expect(progress.turnsDone).toBe(22 + 3);
-    expect(progress.turnsTotal).toBe(22 + 40);
+    expect(progress.turnsTotal).toBe(22 + 40 + standardTurnsPerModel());
   });
 });
 

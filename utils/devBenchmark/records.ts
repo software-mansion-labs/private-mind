@@ -68,7 +68,9 @@ export const runDeviceKey = (run: BenchmarkRun): string =>
   deviceKeyOf(run.device, run.simulator === true);
 
 export const isRecordEligible = (run: BenchmarkRun): boolean =>
-  run.mode !== 'quick' && runStatusOf(run) === 'finished';
+  run.mode !== 'quick' &&
+  run.mode !== 'standard' &&
+  runStatusOf(run) === 'finished';
 
 const variantPercents = (
   categories: ReturnType<typeof categoryScores>

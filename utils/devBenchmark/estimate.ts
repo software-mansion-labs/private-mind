@@ -1,5 +1,7 @@
+import { runsBaseSet, runsReadAloud, runsStandardSuites } from './modePlan';
 import { estimatedVariantTurns } from './progress';
 import { TURNS_PER_MODEL } from './report';
+import { standardEstimatedMsPerModel } from './standard/suites';
 import type { BenchmarkMode, BenchmarkRun } from './types';
 
 export const DEFAULT_TURN_MS = 25_000;
@@ -52,11 +54,18 @@ export const estimateRunMs = ({
   turnMs: number | null;
 }): number => {
   const models = mode === 'quick' ? QUICK_MODEL_COUNT : modelCount;
+  const baseTurns = runsBaseSet(mode) ? TURNS_PER_MODEL : 0;
   const turnsPerModel =
-    TURNS_PER_MODEL + (mode === 'wide' ? estimatedVariantTurns(ramGB) : 0);
+    baseTurns + (mode === 'wide' ? estimatedVariantTurns(ramGB) : 0);
   const perTurn = turnMs ?? DEFAULT_TURN_MS;
-  const readAloud = mode === 'quick' ? 0 : READ_ALOUD_MS;
-  return models * (turnsPerModel * perTurn + MODEL_OVERHEAD_MS) + readAloud;
+  const standardMs = runsStandardSuites(mode)
+    ? standardEstimatedMsPerModel()
+    : 0;
+  const readAloud = runsReadAloud(mode) ? READ_ALOUD_MS : 0;
+  return (
+    models * (turnsPerModel * perTurn + standardMs + MODEL_OVERHEAD_MS) +
+    readAloud
+  );
 };
 
 const roundTo = (value: number, step: number): number =>

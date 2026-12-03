@@ -27,7 +27,7 @@ import { Card } from './Card';
 import { MODE_DESCRIPTIONS, MODE_LABELS } from './modeCopy';
 import { useBenchmarkControls } from './useBenchmarkControls';
 
-const BENCHMARK_MODES: BenchmarkMode[] = ['quick', 'full', 'wide'];
+const BENCHMARK_MODES: BenchmarkMode[] = ['quick', 'full', 'standard', 'wide'];
 const MODE_MIN_HEIGHT = 64;
 const SELECTED_BORDER = 2;
 

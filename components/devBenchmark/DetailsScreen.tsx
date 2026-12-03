@@ -24,6 +24,10 @@ import {
   copyForAiMarkdown,
   runStatusOf,
 } from '../../utils/devBenchmark/report';
+import {
+  standardScore,
+  suiteAccuracies,
+} from '../../utils/devBenchmark/standard/results';
 import type { BenchmarkRun } from '../../utils/devBenchmark/types';
 import { shortDate, versionLabel } from '../../utils/devBenchmark/versionLabel';
 import SecondaryButton from '../SecondaryButton';
@@ -44,6 +48,18 @@ const durationOf = (run: BenchmarkRun): string =>
     ? formatDuration(Date.parse(run.finishedAt) - Date.parse(run.startedAt))
     : 'not finished';
 
+const standardScoreRows = (run: BenchmarkRun): Array<[string, string]> => {
+  const score = standardScore(run);
+  if (score === null) return [];
+  return [
+    ['Standard score', `${score}`],
+    ...suiteAccuracies(run).map((suite): [string, string] => [
+      suite.title,
+      `${Math.round(suite.accuracy ?? 0)}% (guessing ${Math.round(suite.chance * 100)}%)`,
+    ]),
+  ];
+};
+
 const detailRows = (run: BenchmarkRun): Array<[string, string]> => {
   const peak = peakMemoryOf(run);
   return [
@@ -58,6 +74,7 @@ const detailRows = (run: BenchmarkRun): Array<[string, string]> => {
     ['Duration', durationOf(run)],
     ['Search model', run.embeddingModel ?? 'unknown'],
     ['Peak memory', peak > 0 ? formatPeakMemory(peak) : 'not measured'],
+    ...standardScoreRows(run),
   ];
 };
 
@@ -175,6 +192,10 @@ export const DetailsScreen = () => {
         </Text>
         <Text style={styles.text}>
           <Text style={styles.strong}>Full</Text> {MODE_DESCRIPTIONS.full}
+        </Text>
+        <Text style={styles.text}>
+          <Text style={styles.strong}>Standard</Text>{' '}
+          {MODE_DESCRIPTIONS.standard}
         </Text>
         <Text style={styles.text}>
           <Text style={styles.strong}>Wide</Text> {MODE_DESCRIPTIONS.wide}

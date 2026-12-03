@@ -15,6 +15,7 @@ import { categoryScores } from './categories';
 import { formatDelta } from './delta';
 import type { RunComparison } from './history';
 import type { RecordBook } from './records';
+import { findScenario } from './modePlan';
 import { DEV_BENCHMARK_SCENARIOS } from './scenarios';
 import type {
   BenchmarkRun,
@@ -94,9 +95,7 @@ export const runStatusOf = (run: BenchmarkRun): RunStatus =>
 
 export const isScenarioDone = (result: ScenarioResult): boolean => {
   if (result.error) return true;
-  const definition = DEV_BENCHMARK_SCENARIOS.find(
-    (scenario) => scenario.id === result.scenarioId
-  );
+  const definition = findScenario(result.scenarioId);
   return !definition || result.turns.length >= definition.turns.length;
 };
 
@@ -110,21 +109,44 @@ const variantsFinished = (model: ModelResult): boolean =>
   model.variantTurnsPlanned === undefined ||
   variantTurnsFinished(model) >= model.variantTurnsPlanned;
 
+export const standardTurnsFinished = (model: ModelResult): number =>
+  (model.standardScenarios ?? []).reduce(
+    (total, scenario) => total + scenario.turns.length,
+    0
+  );
+
+const standardFinished = (model: ModelResult): boolean =>
+  model.standardTurnsPlanned === undefined ||
+  standardTurnsFinished(model) >= model.standardTurnsPlanned;
+
 export const isBaseTested = (model: ModelResult): boolean =>
-  model.scenarios.length >= DEV_BENCHMARK_SCENARIOS.length &&
-  model.scenarios.every(isScenarioDone);
+  !!model.baseSkipped ||
+  (model.scenarios.length >= DEV_BENCHMARK_SCENARIOS.length &&
+    model.scenarios.every(isScenarioDone));
 
 export const isModelTested = (model: ModelResult): boolean =>
   !model.skippedReason &&
-  (!!model.loadError || (isBaseTested(model) && variantsFinished(model)));
+  (!!model.loadError ||
+    (isBaseTested(model) &&
+      standardFinished(model) &&
+      variantsFinished(model)));
 
 export const hasFinishedTurns = (model: ModelResult): boolean =>
   !model.skippedReason &&
   !model.loadError &&
-  model.scenarios.some((scenario) => scenario.turns.length > 0);
+  (model.scenarios.some((scenario) => scenario.turns.length > 0) ||
+    standardTurnsFinished(model) > 0);
 
 const turnsDone = (model: ModelResult): number =>
-  model.scenarios.reduce((total, scenario) => total + scenario.turns.length, 0);
+  model.scenarios.reduce(
+    (total, scenario) => total + scenario.turns.length,
+    0
+  ) + standardTurnsFinished(model);
+
+const turnsPlanned = (model: ModelResult): number =>
+  (model.baseSkipped ? 0 : TURNS_PER_MODEL) +
+  (model.standardTurnsPlanned ?? 0) +
+  (model.variantTurnsPlanned ?? 0);
 
 const REVERB_INTERRUPTED_MESSAGE =
   'the app stopped during the Reverb phase, most likely killed for memory';
@@ -297,7 +319,7 @@ const modelIssuesOfChat = (run: BenchmarkRun): ModelIssue[] =>
             {
               model: model.modelName,
               severity: 'warn' as const,
-              summary: `not finished: ${turnsDone(model) + variantTurnsFinished(model)} of ${TURNS_PER_MODEL + (model.variantTurnsPlanned ?? 0)} turns tested`,
+              summary: `not finished: ${turnsDone(model) + variantTurnsFinished(model)} of ${turnsPlanned(model)} turns tested`,
             },
           ]
         : [];

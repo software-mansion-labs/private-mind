@@ -40,6 +40,7 @@ import type { Attachment } from '../../hooks/useAttachment';
 import type { LFMEmbeddings } from '../lfmEmbeddings';
 import { removeDocumentFromKeywordIndex } from '../../database/keywordIndex';
 import { listenToAnswerTraces, type AnswerTrace } from '../answerTrace';
+import { getConversationTokenBudget } from '../../constants/context-window';
 import { getDeviceMemoryGB } from '../modelCompatibility';
 import { isDeviceOnline } from '../network';
 import {
@@ -68,8 +69,17 @@ import {
 import { applyRunToRecords } from './records';
 import { loadRecordBook, saveRecordBook } from './recordsStorage';
 import { runReverbPhase, startingReverbResult } from './reverbPhase';
+import {
+  fixesConversationMemory,
+  runsBaseSet,
+  runsReadAloud,
+  runsStandardSuites,
+  runsVariants,
+} from './modePlan';
 import { DEV_BENCHMARK_SCENARIOS, retryTimeoutMs } from './scenarios';
 import { gateScore } from './score';
+import { needleFitsBudget } from './standard/needle';
+import { STANDARD_SUITES, standardTurnsPerModel } from './standard/suites';
 import {
   variantPlanFor,
   variantTurnCount,
@@ -132,8 +142,12 @@ const setQueueState = (model: Model, state: QueuedModelState) =>
 const snapshotOf = (run: BenchmarkRun): BenchmarkRun =>
   JSON.parse(JSON.stringify(run)) as BenchmarkRun;
 
+const scoreRun = (run: BenchmarkRun): void => {
+  if (runsBaseSet(run.mode)) run.score = gateScore(run);
+};
+
 const publish = async (run: BenchmarkRun): Promise<void> => {
-  run.score = gateScore(run);
+  scoreRun(run);
   useDevBenchmarkStore.setState({ run: snapshotOf(run) });
   try {
     const reportPath = await saveRunReport(run);
@@ -692,6 +706,114 @@ const runVariantPasses = async (
   }
 };
 
+const PERSISTED_PROMPT_CHARS = 400;
+const SKIPPED_FOR_CONTEXT = 'longer than the context window of this model';
+
+const persistedPrompt = (prompt: string): string =>
+  prompt.length > PERSISTED_PROMPT_CHARS
+    ? `${prompt.slice(0, PERSISTED_PROMPT_CHARS)}…`
+    : prompt;
+
+const promptBudgetFor = (model: Model): number =>
+  getConversationTokenBudget(model, {
+    thinking: false,
+    deviceRamGB: getDeviceMemoryGB(),
+    modelCapacityTokens: modelContextCapacity(model.id),
+    memory: useSettingsStore.getState().conversationMemory,
+  });
+
+const runIsolatedScenario = async (
+  db: SQLiteDatabase,
+  run: BenchmarkRun,
+  model: Model,
+  scenario: Scenario,
+  result: ScenarioResult
+): Promise<void> => {
+  const promptBudget = promptBudgetFor(model);
+  for (const [index, turn] of scenario.turns.entries()) {
+    if (index < result.turns.length) continue;
+    if (stopRequested) break;
+    const prompt = persistedPrompt(turn.prompt);
+    if (
+      turn.promptTokens !== undefined &&
+      !needleFitsBudget(turn.promptTokens, promptBudget)
+    ) {
+      result.turns.push({
+        index,
+        prompt,
+        verdict: 'pass',
+        attempts: [],
+        skipped: SKIPPED_FOR_CONTEXT,
+      });
+      continue;
+    }
+    setActivity(
+      `${model.modelName} · ${scenario.title} · item ${index + 1} of ${scenario.turns.length}`
+    );
+    const chatId = await createChat(
+      db,
+      `${CHAT_TITLE_PREFIX}: ${scenario.title}`,
+      model.id,
+      model.systemPrompt
+    );
+    if (!chatId) {
+      result.error = 'the benchmark chat could not be created';
+      result.verdict = 'fail';
+      return;
+    }
+    try {
+      const settings = await getChatSettings(db, chatId);
+      const observed = await observeTurn(
+        db,
+        chatId,
+        settings,
+        turn,
+        scenario.turnTimeoutMs
+      );
+      if (observed.cutByStop) break;
+      result.turns.push({
+        index,
+        prompt,
+        verdict: verdictOf(observed.attempt.findings),
+        attempts: [observed.attempt],
+      });
+      result.verdict = worstVerdict(result.turns.map((item) => item.verdict));
+      await publish(run);
+    } catch (error) {
+      result.error = String(error);
+      result.verdict = 'fail';
+      return;
+    } finally {
+      await useChatStore.getState().deleteChat(chatId);
+    }
+  }
+};
+
+const runStandardSuites = async (
+  db: SQLiteDatabase,
+  run: BenchmarkRun,
+  model: Model,
+  result: ModelResult
+): Promise<void> => {
+  result.standardScenarios ??= [];
+  for (const suite of STANDARD_SUITES) {
+    if (stopRequested) break;
+    const known = result.standardScenarios.find(
+      (item) => item.scenarioId === suite.scenarioId
+    );
+    if (known && isScenarioDone(known)) continue;
+    const scenarioResult: ScenarioResult = known ?? {
+      scenarioId: suite.scenarioId,
+      title: suite.title,
+      verdict: 'pass',
+      turns: [],
+    };
+    if (!known) result.standardScenarios.push(scenarioResult);
+    await runIsolatedScenario(db, run, model, suite.scenario, scenarioResult);
+    await publish(run);
+  }
+};
+
 const benchmarkModel = async (
   db: SQLiteDatabase,
   run: BenchmarkRun,
@@ -715,7 +837,11 @@ const benchmarkModel = async (
     return;
   }
   result.loadMs ??= loadMs;
-  if (run.mode === 'wide') {
+  if (!runsBaseSet(run.mode)) result.baseSkipped = true;
+  if (runsStandardSuites(run.mode)) {
+    result.standardTurnsPlanned ??= standardTurnsPerModel();
+  }
+  if (runsVariants(run.mode)) {
     result.variantTurnsPlanned ??= variantTurnCount(planVariants(model));
   }
 
@@ -732,7 +858,7 @@ const benchmarkModel = async (
     await publish(run);
   }
 
-  for (const scenario of DEV_BENCHMARK_SCENARIOS) {
+  for (const scenario of runsBaseSet(run.mode) ? DEV_BENCHMARK_SCENARIOS : []) {
     if (stopRequested) break;
     const known = result.scenarios.find(
       (item) => item.scenarioId === scenario.id
@@ -749,7 +875,10 @@ const benchmarkModel = async (
     result.verdict = worstVerdict(result.scenarios.map((item) => item.verdict));
     await publish(run);
   }
-  if (run.mode === 'wide' && !stopRequested) {
+  if (runsStandardSuites(run.mode) && !stopRequested) {
+    await runStandardSuites(db, run, model, result);
+  }
+  if (runsVariants(run.mode) && !stopRequested) {
     await runVariantPasses(db, run, model, result);
   }
   setQueueState(model, 'tested');
@@ -963,7 +1092,7 @@ export const runDevBenchmark = async ({
   setGenerationSeed(runSeed);
   run.seed = runSeed;
   try {
-    if (run.mode === 'wide') {
+    if (fixesConversationMemory(run.mode)) {
       useSettingsStore.getState().setConversationMemory(WIDE_BASE_MEMORY);
     }
     setActivity('Preparing the search model');
@@ -991,11 +1120,11 @@ export const runDevBenchmark = async ({
       await benchmarkModel(db, run, model);
     }
     if (!stopRequested) await downloads;
-    if (run.mode !== 'quick' && !stopRequested && !run.reverb) {
+    if (runsReadAloud(run.mode) && !stopRequested && !run.reverb) {
       await benchmarkReverb(run);
     }
     closeRun(run, stopRequested ? 'stopped' : 'finished');
-    run.score = gateScore(run);
+    scoreRun(run);
     await settleRecords(run);
     await publish(run);
     useDevBenchmarkStore.setState({
