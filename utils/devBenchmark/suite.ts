@@ -11,7 +11,7 @@ const HASH_MULTIPLIERS = [33, 131];
 const HASH_RADIX = 16;
 const HASH_WIDTH = 8;
 
-const stableJson = (value: unknown): string => {
+export const stableJson = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
   if (value && typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)

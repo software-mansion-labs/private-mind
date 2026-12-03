@@ -1,5 +1,6 @@
 import type { BenchmarkRun, ModelResult, ScenarioResult } from '../types';
 import { STANDARD_SUITES, standardSuiteOfScenario } from './suites';
+import { normalizedAccuracy, wilsonInterval, type Interval } from '../stats';
 import type { StandardSuiteId } from './types';
 
 const FULL_PERCENT = 100;
@@ -19,6 +20,8 @@ export interface SuiteAccuracy {
   correct: number;
   judged: number;
   accuracy: number | null;
+  normalized: number | null;
+  interval: Interval | null;
   models: SuiteModelAccuracy[];
 }
 
@@ -27,6 +30,12 @@ const isMeasured = (model: ModelResult): boolean =>
 
 const accuracyOf = (correct: number, judged: number): number | null =>
   judged === 0 ? null : (FULL_PERCENT * correct) / judged;
+
+const normalizedOf = (
+  accuracy: number | null,
+  chance: number
+): number | null =>
+  accuracy === null ? null : normalizedAccuracy(accuracy, chance);
 
 export const tallyOfScenario = (
   scenario: ScenarioResult
@@ -73,6 +82,8 @@ export const suiteAccuracies = (run: BenchmarkRun): SuiteAccuracy[] =>
         correct,
         judged,
         accuracy: accuracyOf(correct, judged),
+        normalized: normalizedOf(accuracyOf(correct, judged), suite.chance),
+        interval: wilsonInterval(correct, judged),
         models,
       },
     ];
@@ -96,6 +107,27 @@ export const standardScore = (run: BenchmarkRun): number | null => {
     run.models
       .filter(isMeasured)
       .flatMap((model) => modelStandardScore(model) ?? [])
+  );
+  return score === null ? null : Math.round(score);
+};
+
+export const modelNormalizedStandardScore = (
+  model: ModelResult
+): number | null =>
+  mean(
+    STANDARD_SUITES.flatMap((suite) => {
+      const accuracy = modelAccuracy(model, suite.id)?.accuracy;
+      return accuracy === null || accuracy === undefined
+        ? []
+        : [normalizedAccuracy(accuracy, suite.chance)];
+    })
+  );
+
+export const normalizedStandardScore = (run: BenchmarkRun): number | null => {
+  const score = mean(
+    run.models
+      .filter(isMeasured)
+      .flatMap((model) => modelNormalizedStandardScore(model) ?? [])
   );
   return score === null ? null : Math.round(score);
 };

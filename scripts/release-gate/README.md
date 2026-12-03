@@ -92,6 +92,14 @@ Takes any number of report files or directories (raw app reports, or the `runs.j
 
 Runs of different `scoreVersion` or `scenarioSetVersion` are never mixed: the script exits with an error listing the versions found; pass `--score-version` and `--scenario-set` to pick one. The numbers come from `modelMeasures` (`utils/devBenchmark/modelMeasures.ts`), which the judge writes as `measures` on every model of a judged run.
 
+## Comparing two builds
+
+```sh
+node scripts/release-gate/compare.mjs before/runs.json after/runs.json [out.json]
+```
+
+Pairs every item (turn id) of each model between two runs and prints the paired difference with a bootstrap 95% interval, the number of items that flipped each way and the exact McNemar p value (`stats.mjs` holds `wilson`, `mcnemarExact`, `pairedBootstrap`, `compareBuilds`). Eight flips against one is evidence; a two-point difference on sixteen items is not.
+
 ## Standard suites
 
 `--mode=standard` (link `mode=standard`) runs only the standard suites on every runnable model: small fixed subsets of widely cited public benchmarks, adapted to short on-device answers and scored without a judge model. `--mode=wide` runs them too, after the base set and before the variants. `full` and `quick` never run them, so the PM Gate Score and the duration of a full run do not change.

@@ -25,6 +25,7 @@ import {
   runStatusOf,
 } from '../../utils/devBenchmark/report';
 import {
+  normalizedStandardScore,
   standardScore,
   suiteAccuracies,
 } from '../../utils/devBenchmark/standard/results';
@@ -53,9 +54,10 @@ const standardScoreRows = (run: BenchmarkRun): Array<[string, string]> => {
   if (score === null) return [];
   return [
     ['Standard score', `${score}`],
+    ['Standard score above chance', `${normalizedStandardScore(run) ?? '–'}`],
     ...suiteAccuracies(run).map((suite): [string, string] => [
       suite.title,
-      `${Math.round(suite.accuracy ?? 0)}% (guessing ${Math.round(suite.chance * 100)}%)`,
+      `${Math.round(suite.accuracy ?? 0)}% (guessing ${Math.round(suite.chance * 100)}%)${suite.interval ? `, 95% ${Math.round(suite.interval.low)}-${Math.round(suite.interval.high)}%` : ''}`,
     ]),
   ];
 };

@@ -85,6 +85,7 @@ import { catalogIdOf } from './modelKeys';
 import { gateScore, SCORE_VERSION } from './score';
 import { SCENARIO_SET_VERSION, suiteHashFor } from './suite';
 import { needleFitsBudget } from './standard/needle';
+import { standardSuiteStamps } from './standard/stamps';
 import { STANDARD_SUITES, standardTurnsPerModel } from './standard/suites';
 import {
   variantPlanFor,
@@ -982,6 +983,7 @@ const startingRun = (
       suiteHash: suiteHashFor(mode),
       deviceKey: deviceKeyOf(device, simulator),
       webSource,
+      ...(runsStandardSuites(mode) ? { suites: standardSuiteStamps() } : {}),
       startedAt: new Date().toISOString(),
       status: 'running',
       appVersion: DeviceInfo.getVersion(),

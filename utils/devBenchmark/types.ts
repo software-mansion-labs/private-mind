@@ -1,6 +1,7 @@
 import type { AnswerRetry } from '../answerTrace';
 import type { RunRecords } from './records';
 import type { GateScore } from './score';
+import type { SuiteStamp } from './standard/stamps';
 import type { StandardExpectation, StandardSuiteId } from './standard/types';
 
 export type Verdict = 'pass' | 'warn' | 'fail';
@@ -215,6 +216,7 @@ export interface BenchmarkRun {
   suiteHash?: string;
   deviceKey?: string;
   webSource?: WebSource;
+  suites?: SuiteStamp[];
   startedAt: string;
   finishedAt?: string;
   status?: RunStatus;
