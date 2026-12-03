@@ -38,8 +38,23 @@ const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_AND_TIME = /^(.+?)[ T,]+(\d{1,2})[:.](\d{2})$/;
 const RELATIVE_DAYS: Record<string, number> = {
   'today': 0,
+  'tonight': 0,
   'tomorrow': 1,
   'day after tomorrow': 2,
+  'dzisiaj': 0,
+  'dziś': 0,
+  'dzis': 0,
+  'jutro': 1,
+  'pojutrze': 2,
+  'heute': 0,
+  'morgen': 1,
+  'übermorgen': 2,
+  'hoy': 0,
+  'mañana': 1,
+  'pasado mañana': 2,
+  'आज': 0,
+  'कल': 1,
+  'परसों': 2,
 };
 
 const startOfDay = (date: Date): Date =>
@@ -116,16 +131,16 @@ const readCalendarTool = (deps: CalendarToolDeps): ChatTool => ({
   preview: (args) => stringArgument(args, 'date') ?? undefined,
   schema: {
     name: 'read_calendar',
-    description:
-      "List the events in the user's calendar for a day or a few days.",
+    description: "List the user's calendar events.",
     parameters: {
       type: 'object',
       properties: {
         date: {
           type: 'string',
-          description: 'first day: today, tomorrow or YYYY-MM-DD',
+          description:
+            "the user's day word (tomorrow, jutro, कल) or YYYY-MM-DD",
         },
-        days: { type: 'string', description: 'number of days, 1 to 14' },
+        days: { type: 'string', description: '1 to 14' },
       },
       required: ['date'],
     },
@@ -133,7 +148,8 @@ const readCalendarTool = (deps: CalendarToolDeps): ChatTool => ({
   execute: async (args) => {
     const raw = stringArgument(args, 'date') ?? 'today';
     const from = parseCalendarDay(raw, deps.now());
-    if (!from) return `Error: "${raw}" is not today, tomorrow or YYYY-MM-DD.`;
+    if (!from)
+      return `Error: "${raw}" is not a day word like tomorrow or a date like 2026-12-05.`;
     const days = Math.min(
       MAX_DAYS,
       Math.max(1, Math.round(Number(stringArgument(args, 'days') ?? 1)) || 1)
@@ -196,17 +212,16 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
   preview: (args) => stringArgument(args, 'title') ?? undefined,
   schema: {
     name: 'add_calendar_event',
-    description:
-      "Add an event to the user's calendar. The calendar app opens with it filled in.",
+    description: "Add an event to the user's calendar.",
     parameters: {
       type: 'object',
       properties: {
         title: { type: 'string' },
         start: {
           type: 'string',
-          description: 'YYYY-MM-DD HH:MM in 24-hour time',
+          description: 'day word or YYYY-MM-DD, then HH:MM',
         },
-        minutes: { type: 'string', description: 'length, default 60' },
+        minutes: { type: 'string', description: 'default 60' },
         location: { type: 'string' },
       },
       required: ['title', 'start'],

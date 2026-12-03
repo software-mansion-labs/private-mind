@@ -25,6 +25,11 @@ describe('calendar days and starts', () => {
     ['today', new Date(2026, 11, 3)],
     ['Tomorrow', new Date(2026, 11, 4)],
     ['2026-12-31', new Date(2026, 11, 31)],
+    ['jutro', new Date(2026, 11, 4)],
+    ['pojutrze', new Date(2026, 11, 5)],
+    ['कल', new Date(2026, 11, 4)],
+    ['परसों', new Date(2026, 11, 5)],
+    ['übermorgen', new Date(2026, 11, 5)],
   ])('reads %s', (raw, expected) => {
     expect(parseCalendarDay(raw, NOW)).toEqual(expected);
   });
@@ -39,6 +44,9 @@ describe('calendar days and starts', () => {
     );
     expect(parseCalendarStart('tomorrow 9:00', NOW)).toEqual(
       new Date(2026, 11, 4, 9, 0)
+    );
+    expect(parseCalendarStart('कल 18:00', NOW)).toEqual(
+      new Date(2026, 11, 4, 18, 0)
     );
     expect(parseCalendarStart('2026-12-05T25:00', NOW)).toBeNull();
   });
