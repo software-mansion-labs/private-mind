@@ -1,18 +1,16 @@
-import { declinedReplyFor } from '../utils/tools/declinedReply';
+import { declinedReplyIn } from '../utils/tools/declinedReply';
 
-describe('declinedReplyFor', () => {
+describe('declinedReplyIn', () => {
   it.each([
-    ['Text Ania that I will be late.', 'Cancelled. Nothing was done.'],
-    [
-      'Napisz do Ani SMS-a, że spóźnię się 10 minut.',
-      'Anulowano. Nic nie zostało zrobione.',
-    ],
-    ['मुझे ताज महल नक्शे पर दिखाओ।', 'रद्द कर दिया गया। कुछ नहीं किया गया।'],
-  ])('answers "%s" in its own language', (question, reply) => {
-    expect(declinedReplyFor(question)).toBe(reply);
+    ['en', 'Cancelled. Nothing was done.'],
+    ['pl', 'Anulowano. Nic nie zostało zrobione.'],
+    ['hi', 'रद्द कर दिया गया। कुछ नहीं किया गया।'],
+  ])('answers in %s', (code, reply) => {
+    expect(declinedReplyIn(code)).toBe(reply);
   });
 
-  it('gives no reply when the language is unclear, so the model answers', () => {
-    expect(declinedReplyFor('⏱ 10')).toBeUndefined();
+  it('gives no reply for a language it has no line for, so the model answers', () => {
+    expect(declinedReplyIn('sv')).toBeUndefined();
+    expect(declinedReplyIn(undefined)).toBeUndefined();
   });
 });

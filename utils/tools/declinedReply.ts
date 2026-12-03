@@ -1,5 +1,3 @@
-import { detectQuestionLanguage } from '../questionLanguage';
-
 const DECLINED_REPLY: Record<string, string> = {
   en: 'Cancelled. Nothing was done.',
   pl: 'Anulowano. Nic nie zostało zrobione.',
@@ -9,5 +7,6 @@ const DECLINED_REPLY: Record<string, string> = {
   hi: 'रद्द कर दिया गया। कुछ नहीं किया गया।',
 };
 
-export const declinedReplyFor = (question: string): string | undefined =>
-  DECLINED_REPLY[detectQuestionLanguage(question)?.code ?? ''];
+export const declinedReplyIn = (
+  languageCode: string | undefined
+): string | undefined => DECLINED_REPLY[languageCode ?? ''];
