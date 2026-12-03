@@ -28,7 +28,7 @@ import Animated, {
 import ThinkingBlock from './ThinkingBlock';
 import AnimatedChatLoading from './AnimatedChatLoading';
 import WebSearchBlock from './WebSearchBlock';
-import ToolUseRows from './ToolUseRows';
+import ToolUseBlock from './ToolUseBlock';
 import ToolConfirmationCard from './ToolConfirmationCard';
 import GroundingCaveatBadges from './GroundingCaveatBadges';
 import AttributedAnswer from './AttributedAnswer';
@@ -440,7 +440,7 @@ const MessageItem = memo(
                   results={webResults}
                 />
               )}
-              <ToolUseRows uses={message.retrievalStats?.tools} />
+              <ToolUseBlock uses={message.retrievalStats?.tools} />
               <ToolConfirmationCard messageLocalId={message.localId} />
               {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
