@@ -50,6 +50,27 @@ describe('recoverNarratedCall in keyed syntax', () => {
     ).toEqual([{ name: 'read_calendar', arguments: { date: 'tomorrow' } }]);
   });
 
+  it('reads each call when Gemma 4 writes two in one answer', () => {
+    expect(
+      recoverNarratedCall(
+        '<|tool_call>call:read_calendar{date:<|"|>today<|"|>}<tool_call|><|tool_call>call:read_calendar{date:<|"|>tomorrow<|"|>}<tool_call|>',
+        toolSet
+      )?.calls
+    ).toEqual([
+      { name: 'read_calendar', arguments: { date: 'today' } },
+      { name: 'read_calendar', arguments: { date: 'tomorrow' } },
+    ]);
+  });
+
+  it('refuses the answer when one of its calls does not parse', () => {
+    expect(
+      recoverNarratedCall(
+        'call:read_calendar{date:today}call:read_calendar{day:tomorrow}',
+        toolSet
+      )
+    ).toBeNull();
+  });
+
   it('refuses a call missing a required argument', () => {
     expect(
       recoverNarratedCall('call:convert_units{from:EUR,to:PLN}', toolSet)

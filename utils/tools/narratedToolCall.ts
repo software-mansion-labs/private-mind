@@ -1,3 +1,4 @@
+import { MAX_TOOL_CALLS_PER_ROUND } from '../../constants/tool-calling';
 import type { LLMToolCall } from '../../types/llmMessage';
 import type { ChatTool, ChatToolSet } from './chatTools';
 
@@ -6,6 +7,7 @@ const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const THINKING_BLOCK = /<think>[\s\S]*?<\/think>/g;
 const CALL_MARKER = /<\|[a-z_]+\|?>|<[a-z_]+\|>/g;
 const KEYED_CALL = /^call:([A-Za-z_][\w.-]*)\{([\s\S]*)\}$/;
+const NEXT_KEYED_CALL = /(?=call:[A-Za-z_][\w.-]*\{)/;
 const PYTHONIC_CALL_START = /^\[?\s*([A-Za-z_][\w.-]*)\(/;
 const KEYWORD_ARGUMENT =
   /([A-Za-z_]\w*)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^,]+)/g;
@@ -114,6 +116,19 @@ const callInKeyedSyntax = (
     : null;
 };
 
+const callsInKeyedSyntax = (
+  text: string,
+  toolSet: ChatToolSet
+): LLMToolCall[] | null => {
+  const parts = text.split(NEXT_KEYED_CALL);
+  const calls = parts
+    .map((part) => callInKeyedSyntax(part.trim(), toolSet))
+    .filter((call): call is LLMToolCall => call !== null);
+  return calls.length === parts.length
+    ? calls.slice(0, MAX_TOOL_CALLS_PER_ROUND)
+    : null;
+};
+
 const argumentsUpToClosingParen = (text: string): string | null => {
   let depth = 1;
   let quote = '';
@@ -169,8 +184,12 @@ export const recoverNarratedCall = (
     .replace(THINKING_BLOCK, '')
     .replace(CALL_MARKER, '')
     .trim();
+  if (whole.startsWith('call:')) {
+    const calls = callsInKeyedSyntax(whole, toolSet);
+    return calls ? { calls, text: '' } : null;
+  }
   const call = whole.startsWith('{')
     ? callNamedInBlock('', whole, names)
-    : (callInKeyedSyntax(whole, toolSet) ?? callInPythonSyntax(whole, toolSet));
+    : callInPythonSyntax(whole, toolSet);
   return call ? { calls: [call], text: '' } : null;
 };
