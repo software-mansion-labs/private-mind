@@ -1,4 +1,8 @@
-import { CALL_NOW_NUDGE, runToolLoop } from '../utils/tools/runToolLoop';
+import {
+  CALL_NOW_NUDGE,
+  passagesFromToolResults,
+  runToolLoop,
+} from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import type { LLMMessage } from '../types/llmMessage';
 
@@ -484,5 +488,47 @@ describe('runToolLoop with actions', () => {
     expect(calls.map((call) => call.withTools)).toEqual([true, false]);
     expect(confirmAction).toHaveBeenCalledTimes(1);
     expect(setTimer).not.toHaveBeenCalled();
+  });
+});
+
+describe('passagesFromToolResults', () => {
+  const tools = createChatTools({
+    now: () => new Date(2026, 11, 4, 9, 0),
+    readDeviceStatus: async () => ({
+      batteryLevel: 0.5,
+      charging: false,
+      freeStorageBytes: null,
+      totalStorageBytes: null,
+    }),
+    searchDocuments: async () => '',
+  });
+
+  it('keeps the excerpts a search returned and leaves out what other tools returned', () => {
+    const exchange: LLMMessage[] = [
+      {
+        role: 'tool',
+        content: 'Rent: 2,400 PLN per month.',
+        toolName: 'search_documents',
+      },
+      {
+        role: 'tool',
+        content: 'Friday, 4 December 2026',
+        toolName: 'get_current_datetime',
+      },
+    ];
+    expect(passagesFromToolResults(exchange, tools)).toBe(
+      'Rent: 2,400 PLN per month.'
+    );
+  });
+
+  it('gives nothing when no tool that returns passages ran', () => {
+    const exchange: LLMMessage[] = [
+      {
+        role: 'tool',
+        content: 'Battery level: 50%, not charging',
+        toolName: 'get_device_status',
+      },
+    ];
+    expect(passagesFromToolResults(exchange, tools)).toBe('');
   });
 });

@@ -274,3 +274,19 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     outcome: 'round-cap',
   };
 };
+
+export const passagesFromToolResults = (
+  exchange: LLMMessage[],
+  toolSet: ChatToolSet
+): string =>
+  exchange
+    .filter(
+      (message) =>
+        message.role === 'tool' &&
+        toolSet.tools.some(
+          (tool) =>
+            tool.returnsPassages && tool.schema.name === message.toolName
+        )
+    )
+    .map((message) => message.content)
+    .join('\n\n');

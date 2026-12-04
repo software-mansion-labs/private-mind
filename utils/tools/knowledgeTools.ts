@@ -62,6 +62,7 @@ const searchDocumentsTool = (
 ): ChatTool => ({
   label: 'Searched your documents',
   kind: 'info',
+  returnsPassages: true,
   maxResultChars: DOCUMENT_RESULT_MAX_CHARS,
   schema: {
     name: 'search_documents',
@@ -86,6 +87,7 @@ const searchConversationsTool = (
 ): ChatTool => ({
   label: 'Searched earlier chats',
   kind: 'info',
+  returnsPassages: true,
   maxResultChars: CONVERSATION_RESULT_MAX_CHARS,
   schema: {
     name: 'search_conversations',

@@ -31,6 +31,7 @@ export interface ChatTool {
   schema: ToolSchema;
   label: string;
   kind: ToolKind;
+  returnsPassages?: boolean;
   maxResultChars?: number;
   preview?: (args: Record<string, unknown>) => string | undefined;
   confirmation?: (
@@ -167,6 +168,7 @@ const webSearchTool = (
 ): ChatTool => ({
   label: 'Searched the web',
   kind: 'info',
+  returnsPassages: true,
   maxResultChars: WEB_RESULT_MAX_CHARS,
   schema: {
     name: 'web_search',

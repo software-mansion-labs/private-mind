@@ -162,6 +162,74 @@ describe('sendChatMessage with tools', () => {
     });
   });
 
+  it('does not hold an answer beside a date result to the source checks written for retrieved passages', async () => {
+    instance.generate
+      .mockImplementationOnce(
+        streamed(
+          '<tool_call>\n<function=get_current_datetime>\n</function>\n</tool_call>'
+        )
+      )
+      .mockImplementationOnce(
+        streamed(
+          'Nie mogę określić, czy Twój telefon się teraz ładuje, na podstawie dostępnych informacji. Sprawdź to w ustawieniach baterii.'
+        )
+      )
+      .mockImplementation(streamed('Telefon się nie ładuje.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Czy mój telefon się teraz ładuje?',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    const retried = instance.generate.mock.calls.some(([messages]) =>
+      (messages as { content: string }[]).some((message) =>
+        /The sources do discuss|The block does contain a figure/.test(
+          message.content
+        )
+      )
+    );
+    expect(retried).toBe(false);
+  });
+
+  it('still asks again when a document search held the figure the answer says is missing', async () => {
+    const documentTools = createChatTools({
+      now: () => new Date(2026, 11, 4, 9, 0),
+      readDeviceStatus: async () => ({
+        batteryLevel: 0.5,
+        charging: false,
+        freeStorageBytes: null,
+        totalStorageBytes: null,
+      }),
+      searchDocuments: async () =>
+        '2. Rent. The rent is 2,400 PLN per month, paid by the 10th day of each month.',
+    });
+    instance.generate
+      .mockImplementationOnce(
+        streamed(
+          '<tool_call>\n<function=search_documents>\n<parameter=query>\nrent\n</parameter>\n</function>\n</tool_call>'
+        )
+      )
+      .mockImplementationOnce(
+        streamed('Your documents do not say how much the rent is.')
+      )
+      .mockImplementation(streamed('The rent is 2,400 PLN per month.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'How much is the monthly rent in my contract?',
+        1,
+        sourcesWith(documentTools),
+        settings
+      );
+
+    expect(persistedAnswer()?.content).toBe('The rent is 2,400 PLN per month.');
+  });
+
   it('never shows the streamed tool call in the chat', async () => {
     const seen: string[] = [];
     instance.generate
