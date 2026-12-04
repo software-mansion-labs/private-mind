@@ -574,9 +574,26 @@ const LANGUAGE_NAMES = Object.values(NAMES)
   .map((name) => name.toLowerCase())
   .join('|');
 
+const WORDS_THAT_MAY_FOLLOW_A_LANGUAGE_NAME = [
+  'please',
+  'for',
+  'to',
+  'so',
+  'and',
+  'with',
+  'too',
+  'instead',
+  'only',
+  'but',
+  'because',
+  'from',
+];
+
+const NOT_NAMING_A_NOUN = `(?=\\s*(?:$|[^\\p{L}\\p{M}\\p{N}\\s])|\\s+(?:${WORDS_THAT_MAY_FOLLOW_A_LANGUAGE_NAME.join('|')})${WORD_END})`;
+
 const NAMED_ANSWER_LANGUAGE = [
   new RegExp(
-    `${WORD_START}(?:in|into)\\s+(?:${LANGUAGE_NAMES})${WORD_END}`,
+    `${WORD_START}(?:in|into)\\s+(?:${LANGUAGE_NAMES})${WORD_END}${NOT_NAMING_A_NOUN}`,
     'u'
   ),
   new RegExp(`${WORD_START}po\\s+\\p{L}+(?:sku|cku)${WORD_END}`, 'u'),
