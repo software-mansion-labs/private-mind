@@ -145,4 +145,32 @@ describe('add_calendar_event', () => {
       await add.confirmation!({ title: 'Lunch', start: 'Friday noon' })
     ).toEqual({ error: expect.stringMatching(/not a start like/) });
   });
+
+  it('refuses a start before now and tells the model what day it is', async () => {
+    const deps = makeDeps();
+    const add = toolNamed(createCalendarTools(deps), 'add_calendar_event');
+    expect(
+      await add.confirmation!({
+        title: 'Lunch with Ania',
+        start: '2024-08-20 13:00',
+      })
+    ).toEqual({
+      error:
+        'Error: "2024-08-20 13:00" is in the past. It is now Thursday, 3 December 2026, 10:15; use a start after that.',
+    });
+    await expect(
+      add.execute({ title: 'Standup', start: 'today 9:00' })
+    ).resolves.toMatch(/is in the past/);
+    expect(deps.addEvent).not.toHaveBeenCalled();
+  });
+
+  it('accepts a start later today', async () => {
+    const add = toolNamed(
+      createCalendarTools(makeDeps()),
+      'add_calendar_event'
+    );
+    expect(
+      await add.confirmation!({ title: 'Call', start: 'today 10:30' })
+    ).toMatchObject({ title: 'Add to calendar?' });
+  });
 });

@@ -184,6 +184,11 @@ const newEntryOf = (
       error: `Error: "${rawStart}" is not a start like 2026-12-05 14:00.`,
     };
   }
+  if (start.getTime() < now.getTime()) {
+    return {
+      error: `Error: "${rawStart}" is in the past. It is now ${describeDay(now)}, ${clockTextOf(now)}; use a start after that.`,
+    };
+  }
   const minutes = eventMinutesOf(args);
   if (minutes === null) {
     return { error: 'Error: "minutes" must be a length up to 24 hours.' };
