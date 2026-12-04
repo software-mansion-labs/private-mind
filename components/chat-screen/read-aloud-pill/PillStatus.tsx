@@ -78,17 +78,19 @@ export default function PillStatus({ text, kind }: Props) {
           {measuredText}
         </Text>
       </View>
-      <Reanimated.Text
-        key={crossfadeKey}
-        entering={FadeIn.duration(PILL_CROSSFADE_MS)}
-        exiting={FadeOut.duration(PILL_CROSSFADE_MS)}
-        style={textStyle}
-        numberOfLines={1}
-        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-        testID="read-aloud-control-status"
-      >
-        {text}
-      </Reanimated.Text>
+      <View style={styles.textRoom}>
+        <Reanimated.Text
+          key={crossfadeKey}
+          entering={FadeIn.duration(PILL_CROSSFADE_MS)}
+          exiting={FadeOut.duration(PILL_CROSSFADE_MS)}
+          style={textStyle}
+          numberOfLines={1}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          testID="read-aloud-control-status"
+        >
+          {text}
+        </Reanimated.Text>
+      </View>
     </Reanimated.View>
   );
 }
@@ -108,6 +110,15 @@ const createStyles = (theme: Theme) =>
       width: MEASURE_ROOM,
       flexDirection: 'row',
       opacity: 0,
+    },
+    textRoom: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: MEASURE_ROOM,
+      flexDirection: 'row',
+      alignItems: 'center',
     },
     word: {
       flexShrink: 0,
