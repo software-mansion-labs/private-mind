@@ -631,7 +631,7 @@ const writtenLanguageOf = (documents: SourceRow[]): QuestionLanguage | null =>
       )
     : null;
 
-const wholeDocumentsWrittenInAnotherLanguage = async (
+export const wholeDocumentsWrittenInAnotherLanguage = async (
   question: string,
   documents: SourceRow[],
   vectorStore: OPSQLiteVectorStore,

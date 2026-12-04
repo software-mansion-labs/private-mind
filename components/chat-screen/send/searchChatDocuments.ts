@@ -3,6 +3,7 @@ import type { Model } from '../../../database/modelRepository';
 import type { Source } from '../../../database/sourcesRepository';
 import { hybridRetrieve } from '../../../utils/hybridRetrieval';
 import type { LFMEmbeddings } from '../../../utils/lfmEmbeddings';
+import { wholeDocumentsWrittenInAnotherLanguage } from '../../../utils/messageSources';
 import { isMemoryConstrained } from '../../../utils/modelCompatibility';
 
 const DOCUMENT_TOOL_CHUNKS = 4;
@@ -14,6 +15,8 @@ export interface ChatDocumentSearch {
   sources: Source[];
   embeddings: LFMEmbeddings | null;
   model: Model | null;
+  question: string;
+  sourceTokenBudget: number | undefined;
 }
 
 export const searchChatDocuments = async (
@@ -25,6 +28,8 @@ export const searchChatDocuments = async (
     sources,
     embeddings,
     model,
+    question,
+    sourceTokenBudget,
   }: ChatDocumentSearch
 ): Promise<string> => {
   const embedder =
@@ -41,9 +46,18 @@ export const searchChatDocuments = async (
       attachmentSourceIds,
       maxRelevantChunks: DOCUMENT_TOOL_CHUNKS,
     });
-  const chunks = embedder
+  const retrieved = embedder
     ? await embedder.runWithLoadedModel(retrieve)
     : await retrieve();
+  const chunks =
+    retrieved.length > 0 || sourceTokenBudget === undefined
+      ? retrieved
+      : ((await wholeDocumentsWrittenInAnotherLanguage(
+          question,
+          sources.filter((source) => sourceIds.includes(source.id)),
+          vectorStore,
+          sourceTokenBudget
+        )) ?? []);
   return chunks
     .filter((chunk) => chunk.document?.trim())
     .map((chunk) => `[${chunk.metadata?.name ?? 'Document'}] ${chunk.document}`)
