@@ -3,7 +3,7 @@ import type { Model } from '../../../database/modelRepository';
 import type { Source } from '../../../database/sourcesRepository';
 import { hybridRetrieve } from '../../../utils/hybridRetrieval';
 import type { LFMEmbeddings } from '../../../utils/lfmEmbeddings';
-import { wholeDocumentsWrittenInAnotherLanguage } from '../../../utils/messageSources';
+import { loadWholeDocuments } from '../../../utils/messageSources';
 import { isMemoryConstrained } from '../../../utils/modelCompatibility';
 
 const DOCUMENT_TOOL_CHUNKS = 4;
@@ -15,7 +15,6 @@ export interface ChatDocumentSearch {
   sources: Source[];
   embeddings: LFMEmbeddings | null;
   model: Model | null;
-  question: string;
   sourceTokenBudget: number | undefined;
 }
 
@@ -28,7 +27,6 @@ export const searchChatDocuments = async (
     sources,
     embeddings,
     model,
-    question,
     sourceTokenBudget,
   }: ChatDocumentSearch
 ): Promise<string> => {
@@ -52,8 +50,7 @@ export const searchChatDocuments = async (
   const chunks =
     retrieved.length > 0 || sourceTokenBudget === undefined
       ? retrieved
-      : ((await wholeDocumentsWrittenInAnotherLanguage(
-          question,
+      : ((await loadWholeDocuments(
           sources.filter((source) => sourceIds.includes(source.id)),
           vectorStore,
           sourceTokenBudget

@@ -601,7 +601,7 @@ const pickLocalCitationsByAnswer = (
     .map((s) => s.doc);
 };
 
-const loadWholeDocuments = async (
+export const loadWholeDocuments = async (
   documents: SourceRow[],
   vectorStore: OPSQLiteVectorStore,
   sourceTokenBudget: number

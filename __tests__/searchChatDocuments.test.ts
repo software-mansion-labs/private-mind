@@ -1,10 +1,10 @@
 import { searchChatDocuments } from '../components/chat-screen/send/searchChatDocuments';
 import { hybridRetrieve } from '../utils/hybridRetrieval';
-import { wholeDocumentsWrittenInAnotherLanguage } from '../utils/messageSources';
+import { loadWholeDocuments } from '../utils/messageSources';
 
 jest.mock('../utils/hybridRetrieval', () => ({ hybridRetrieve: jest.fn() }));
 jest.mock('../utils/messageSources', () => ({
-  wholeDocumentsWrittenInAnotherLanguage: jest.fn(),
+  loadWholeDocuments: jest.fn(),
 }));
 
 const contract = {
@@ -12,15 +12,14 @@ const contract = {
   name: 'rental-contract.txt',
   firstChunk: 'RESIDENTIAL TENANCY AGREEMENT',
 };
-const search = (sourceTokenBudget: number | undefined) =>
-  searchChatDocuments('किराया', {
+const search = (sourceTokenBudget: number | undefined, query = 'किराया') =>
+  searchChatDocuments(query, {
     sourceIds: [7],
     attachmentSourceIds: [],
     vectorStore: {} as never,
     sources: [contract] as never,
     embeddings: null,
     model: null,
-    question: 'मेरे दस्तावेज़ में किराया कितना लिखा है?',
     sourceTokenBudget,
   });
 
@@ -38,12 +37,12 @@ describe('searchChatDocuments', () => {
     await expect(search(4000)).resolves.toBe(
       '[rental-contract.txt] 2. Rent. 2,400 PLN'
     );
-    expect(wholeDocumentsWrittenInAnotherLanguage).not.toHaveBeenCalled();
+    expect(loadWholeDocuments).not.toHaveBeenCalled();
   });
 
-  it('hands over the whole document when a question in another language retrieves nothing', async () => {
+  it('hands over the whole document when a query in another language retrieves nothing', async () => {
     (hybridRetrieve as jest.Mock).mockResolvedValue([]);
-    (wholeDocumentsWrittenInAnotherLanguage as jest.Mock).mockResolvedValue([
+    (loadWholeDocuments as jest.Mock).mockResolvedValue([
       {
         document: 'RESIDENTIAL TENANCY AGREEMENT … 2. Rent. 2,400 PLN',
         similarity: 1,
@@ -51,17 +50,27 @@ describe('searchChatDocuments', () => {
       },
     ]);
     await expect(search(4000)).resolves.toContain('2,400 PLN');
-    expect(wholeDocumentsWrittenInAnotherLanguage).toHaveBeenCalledWith(
-      'मेरे दस्तावेज़ में किराया कितना लिखा है?',
-      [contract],
-      {},
-      4000
+    expect(loadWholeDocuments).toHaveBeenCalledWith([contract], {}, 4000);
+  });
+
+  it('hands over the whole document when the query misses the wording it uses (S26: "small repairs")', async () => {
+    (hybridRetrieve as jest.Mock).mockResolvedValue([]);
+    (loadWholeDocuments as jest.Mock).mockResolvedValue([
+      {
+        document:
+          "7. Repairs. Minor repairs under 300 PLN are the tenant's responsibility.",
+        similarity: 1,
+        metadata: { name: 'rental-contract.txt' },
+      },
+    ]);
+    await expect(search(4000, 'small repairs')).resolves.toContain(
+      'Minor repairs under 300 PLN'
     );
   });
 
   it('returns nothing when the model has no source budget to fit a whole document', async () => {
     (hybridRetrieve as jest.Mock).mockResolvedValue([]);
     await expect(search(undefined)).resolves.toBe('');
-    expect(wholeDocumentsWrittenInAnotherLanguage).not.toHaveBeenCalled();
+    expect(loadWholeDocuments).not.toHaveBeenCalled();
   });
 });

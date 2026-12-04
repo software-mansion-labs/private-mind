@@ -143,7 +143,6 @@ export const createSourceBuilder = ({
               sources,
               embeddings,
               model,
-              question: userInput,
               sourceTokenBudget: room.sourceTokenBudget,
             })
         : undefined;
