@@ -2,7 +2,7 @@ import { MAX_TOOL_CALLS_PER_ROUND } from '../../constants/tool-calling';
 import type { LLMToolCall } from '../../types/llmMessage';
 import type { ChatTool, ChatToolSet } from './chatTools';
 
-const FENCED_BLOCK = /```([\w-]*)[ \t]*\n([\s\S]*?)```/g;
+const FENCED_BLOCK = /```([\w-]*)[ \t]*\n?([\s\S]*?)```/g;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const THINKING_BLOCK = /<think>[\s\S]*?<\/think>/g;
 const CALL_MARKER = /<\|[a-z_]+\|?>|<[a-z_]+\|>/g;
@@ -57,7 +57,7 @@ const callNamedInBlock = (
       : null;
   }
   const object = parseObject(body);
-  const rawName = object?.name ?? object?.tool;
+  const rawName = object?.name ?? object?.tool ?? object?.function;
   if (typeof rawName !== 'string' || !names.has(rawName.trim())) return null;
   const args = object?.arguments ?? object?.parameters ?? {};
   return isObject(args) ? { name: rawName.trim(), arguments: args } : null;

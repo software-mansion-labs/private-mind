@@ -141,3 +141,17 @@ describe('recoverNarratedCall in Python call syntax', () => {
     ).toBeNull();
   });
 });
+
+describe('recoverNarratedCall in a fenced block', () => {
+  it('reads a block whose JSON starts on the fence line and names the tool under "function"', () => {
+    expect(
+      recoverNarratedCall(
+        'मैं `read_calendar` को इस तरह से कॉल करता हूँ:\n\n```{\n  "function": "read_calendar",\n  "arguments": {\n    "date": "कल"\n  }\n}\n```',
+        toolSet
+      )
+    ).toEqual({
+      calls: [{ name: 'read_calendar', arguments: { date: 'कल' } }],
+      text: 'मैं `read_calendar` को इस तरह से कॉल करता हूँ:',
+    });
+  });
+});
