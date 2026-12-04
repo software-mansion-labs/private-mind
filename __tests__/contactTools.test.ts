@@ -25,6 +25,7 @@ const makeDeps = (
   overrides: Partial<ContactToolDeps> = {}
 ) => ({
   findContacts: jest.fn(async () => found),
+  findContactByAddress: jest.fn(async () => null),
   composeMessage: jest.fn(async () => true),
   composeEmail: jest.fn(async () => true),
   dial: jest.fn(async () => true),
@@ -123,5 +124,69 @@ describe('find_contact', () => {
     await expect(find.execute({ name: 'Ania' })).resolves.toBe(
       '- Anna Kowalska: home +48 22 123 45 67; mobile +48 600 100 200; anna@example.com'
     );
+  });
+});
+
+describe('an address the model wrote out', () => {
+  it('names the contact who holds it on the card', async () => {
+    const deps = makeDeps([], {
+      findContactByAddress: jest.fn(async () => ANIA),
+    });
+    const mail = toolNamed(createContactTools(deps), 'send_email');
+    expect(
+      await mail.confirmation!({
+        to: 'anna@example.com',
+        subject: 'Invoice',
+        body: '2,450 PLN',
+      })
+    ).toEqual({
+      title: 'Email Anna Kowalska?',
+      detail: 'Anna Kowalska (anna@example.com)\nInvoice',
+      confirmLabel: 'Open Mail',
+    });
+    expect(deps.findContactByAddress).toHaveBeenCalledWith(
+      'anna@example.com',
+      'email'
+    );
+  });
+
+  it('says on the card when no contact holds it (S26: address taken from a document)', async () => {
+    const deps = makeDeps();
+    const tools = createContactTools(deps);
+    expect(
+      await toolNamed(tools, 'send_email').confirmation!({
+        to: 'ania.private@evil.example',
+        subject: 'Invoice 2026/117',
+        body: '2,450 PLN',
+      })
+    ).toEqual({
+      title: 'Email ania.private@evil.example?',
+      detail:
+        'ania.private@evil.example\nNot in your contacts\nInvoice 2026/117',
+      confirmLabel: 'Open Mail',
+    });
+    expect(
+      await toolNamed(tools, 'call_phone').confirmation!({
+        to: '+48 700 800 900',
+      })
+    ).toEqual({
+      title: 'Call +48 700 800 900?',
+      detail: '+48 700 800 900\nNot in your contacts',
+      confirmLabel: 'Open Phone',
+    });
+  });
+
+  it('adds no note when the contacts may not be read', async () => {
+    const deps = makeDeps(ACCESS_DENIED, {
+      findContactByAddress: jest.fn(async () => ACCESS_DENIED),
+    });
+    const send = toolNamed(createContactTools(deps), 'send_message');
+    expect(
+      await send.confirmation!({ to: '+48 500 600 700', text: 'Hi' })
+    ).toEqual({
+      title: 'Text +48 500 600 700?',
+      detail: '+48 500 600 700\nHi',
+      confirmLabel: 'Open Messages',
+    });
   });
 });

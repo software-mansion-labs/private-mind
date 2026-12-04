@@ -29,6 +29,7 @@ const allTools = (): ChatTool[] =>
     calendar: { readEvents: async () => [], addEvent: async () => true },
     contacts: {
       findContacts: async () => [],
+      findContactByAddress: async () => null,
       composeMessage: async () => true,
       composeEmail: async () => true,
       dial: async () => true,

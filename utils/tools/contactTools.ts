@@ -8,8 +8,14 @@ export interface ContactCard {
   emails: { address: string; label?: string }[];
 }
 
+export type Channel = 'phone' | 'email';
+
 export interface ContactToolDeps {
   findContacts: (name: string) => Promise<ContactCard[] | typeof ACCESS_DENIED>;
+  findContactByAddress: (
+    address: string,
+    channel: Channel
+  ) => Promise<ContactCard | null | typeof ACCESS_DENIED>;
   composeMessage: (number: string, text: string) => Promise<boolean>;
   composeEmail: (
     address: string,
@@ -19,11 +25,10 @@ export interface ContactToolDeps {
   dial: (number: string) => Promise<boolean>;
 }
 
-type Channel = 'phone' | 'email';
-
 interface Recipient {
   name: string;
   address: string;
+  outsideContacts?: boolean;
 }
 
 const MAX_LISTED_CONTACTS = 5;
@@ -34,6 +39,8 @@ const MOBILE_LABEL = /mobile|cell|komór/i;
 
 const PHONE_NUMBER = /^\+?[\d\s().-]+$/;
 const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const NOT_IN_CONTACTS = 'Not in your contacts';
 
 const NO_CONTACTS_ACCESS =
   'Error: Private Mind may not read the contacts. The user can allow it in the phone settings, or give the number.';
@@ -55,15 +62,28 @@ const CHANNEL_NOUN: Record<Channel, string> = {
   email: 'an email address',
 };
 
+const recipientAt = async (
+  address: string,
+  channel: Channel,
+  deps: ContactToolDeps
+): Promise<Recipient> => {
+  const owner = await deps.findContactByAddress(address, channel);
+  if (owner === ACCESS_DENIED) return { name: address, address };
+  return owner
+    ? { name: owner.name, address }
+    : { name: address, address, outsideContacts: true };
+};
+
 const resolveRecipient = async (
   to: string,
   channel: Channel,
   deps: ContactToolDeps
 ): Promise<Recipient | { error: string }> => {
-  if (channel === 'phone' && isPhoneNumber(to))
-    return { name: to, address: to };
+  if (channel === 'phone' && isPhoneNumber(to)) {
+    return recipientAt(to, channel, deps);
+  }
   if (channel === 'email' && EMAIL_ADDRESS.test(to)) {
-    return { name: to, address: to };
+    return recipientAt(to, channel, deps);
   }
   const found = await deps.findContacts(to);
   if (found === ACCESS_DENIED) return { error: NO_CONTACTS_ACCESS };
@@ -89,6 +109,9 @@ const resolveRecipient = async (
 
 const describeRecipient = ({ name, address }: Recipient) =>
   name === address ? address : `${name} (${address})`;
+
+const withContactsNote = (line: string, recipient: Recipient) =>
+  recipient.outsideContacts ? `${line}\n${NOT_IN_CONTACTS}` : line;
 
 const contactLine = (card: ContactCard): string => {
   const phones = card.phones.map((phone) =>
@@ -161,7 +184,7 @@ const sendMessageTool = (deps: ContactToolDeps): ChatTool => ({
     if ('error' in recipient) return recipient;
     return {
       title: `Text ${recipient.name}?`,
-      detail: `${describeRecipient(recipient)}\n${clippedText(text, PREVIEW_MAX_CHARS)}`,
+      detail: `${withContactsNote(describeRecipient(recipient), recipient)}\n${clippedText(text, PREVIEW_MAX_CHARS)}`,
       confirmLabel: 'Open Messages',
     };
   },
@@ -213,7 +236,10 @@ const sendEmailTool = (deps: ContactToolDeps): ChatTool => ({
     const subject = stringArgument(args, 'subject') ?? '';
     return {
       title: `Email ${recipient.name}?`,
-      detail: [describeRecipient(recipient), subject]
+      detail: [
+        withContactsNote(describeRecipient(recipient), recipient),
+        subject,
+      ]
         .filter(Boolean)
         .join('\n'),
       confirmLabel: 'Open Mail',
@@ -263,7 +289,7 @@ const callTool = (deps: ContactToolDeps): ChatTool => ({
     if ('error' in recipient) return recipient;
     return {
       title: `Call ${recipient.name}?`,
-      detail: recipient.address,
+      detail: withContactsNote(recipient.address, recipient),
       confirmLabel: 'Open Phone',
     };
   },

@@ -1,5 +1,10 @@
 import * as Calendar from 'expo-calendar';
-import { Contact, ContactField, requestPermissionsAsync } from 'expo-contacts';
+import {
+  Contact,
+  ContactField,
+  getPermissionsAsync,
+  requestPermissionsAsync,
+} from 'expo-contacts';
 import { Linking, Platform } from 'react-native';
 import { foldForMatching } from '../queryTerms';
 import {
@@ -8,7 +13,7 @@ import {
   type CalendarToolDeps,
   type NewCalendarEntry,
 } from './calendarTools';
-import type { ContactCard, ContactToolDeps } from './contactTools';
+import type { Channel, ContactCard, ContactToolDeps } from './contactTools';
 
 const CONTACT_FIELDS = [
   ContactField.FULL_NAME,
@@ -18,6 +23,7 @@ const CONTACT_FIELDS = [
 const NAME_MATCH_LIMIT = 20;
 const FULL_SCAN_LIMIT = 2000;
 const MIN_PREFIX_CHARS = 3;
+const PHONE_TAIL_DIGITS = 9;
 const FAMILY_NAMES: string[][] = [
   [
     'mom',
@@ -177,6 +183,33 @@ const findContacts = async (
   return family ? everyone.filter(isNamedOneOf(family)) : [];
 };
 
+const phoneTail = (number: string) =>
+  number.replace(/\D/g, '').slice(-PHONE_TAIL_DIGITS);
+
+const holdsAddress = (address: string, channel: Channel) => {
+  if (channel === 'email') {
+    const wanted = address.trim().toLowerCase();
+    return (card: ContactCard) =>
+      card.emails.some(
+        (email) => email.address.trim().toLowerCase() === wanted
+      );
+  }
+  const wanted = phoneTail(address);
+  return (card: ContactCard) =>
+    card.phones.some((phone) => phoneTail(phone.number) === wanted);
+};
+
+const findContactByAddress = async (
+  address: string,
+  channel: Channel
+): Promise<ContactCard | null | typeof ACCESS_DENIED> => {
+  if (!(await getPermissionsAsync()).granted) return ACCESS_DENIED;
+  const everyone = (
+    await Contact.getAllDetails(CONTACT_FIELDS, { limit: FULL_SCAN_LIMIT })
+  ).map(toCard);
+  return everyone.find(holdsAddress(address, channel)) ?? null;
+};
+
 const smsUrl = (number: string, text: string) =>
   `sms:${number.replace(/[^\d+]/g, '')}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(text)}`;
 
@@ -190,6 +223,7 @@ export const deviceCalendar = (): Omit<CalendarToolDeps, 'now'> => ({
 
 export const deviceContacts = (): ContactToolDeps => ({
   findContacts,
+  findContactByAddress,
   composeMessage: (number, text) => openWithSystem(smsUrl(number, text)),
   composeEmail: (address, subject, body) =>
     openWithSystem(mailUrl(address, subject, body)),
