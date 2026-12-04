@@ -44,6 +44,17 @@ describe('toKeywordQuery', () => {
 });
 
 describe('sanitizeSearchQuery', () => {
+  it('drops a search-query label the planner wrote after the query', () => {
+    expect(
+      sanitizeSearchQuery(
+        'Ile kosztuje iPhone 17 Pro 256 GB? Web search query in Polish.'
+      )
+    ).toBe('Ile kosztuje iPhone 17 Pro 256 GB?');
+    expect(sanitizeSearchQuery('best search query tools')).toBe(
+      'best search query tools'
+    );
+  });
+
   it('strips surrounding quotes and label prefixes', () => {
     expect(sanitizeSearchQuery('"green tea daily intake"')).toBe(
       'green tea daily intake'
