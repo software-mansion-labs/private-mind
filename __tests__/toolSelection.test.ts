@@ -131,6 +131,18 @@ describe('selectToolsForTurn', () => {
     );
   });
 
+  it('reads "napisz <komuś>, że" as a text message, not a poem', () => {
+    expect(
+      cuedToolNames('Napisz Ani, że po dentyście do niej zadzwonię.')
+    ).toContain('send_message');
+    expect(cuedToolNames('Napisz mamie że będę później')).toContain(
+      'send_message'
+    );
+    expect(cuedToolNames('Napisz wiersz o kocie.')).not.toContain(
+      'send_message'
+    );
+  });
+
   it('does not read a greeting as a question about the day', () => {
     expect(
       cuedToolNames('Przetłumacz na angielski: dzień dobry, jak się masz?')

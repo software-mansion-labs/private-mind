@@ -564,6 +564,7 @@ const DIRECTIONS_REQUESTS = [
 const GREETINGS = ['dzien dobry', 'guten tag', 'good day', 'शुभ दिन'];
 
 const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
+const MESSAGE_TO_SOMEONE = /(?<![\p{L}\p{M}\p{N}])napisz\s+\p{L}+\s*,?\s+ze\b/u;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -605,6 +606,7 @@ export const cuedToolNames = (question: string): Set<string> => {
   if (ARITHMETIC.test(folded.replace(DATE_OR_CLOCK, ' '))) {
     cued.add('calculate');
   }
+  if (MESSAGE_TO_SOMEONE.test(folded)) cued.add('send_message');
   return cued;
 };
 
