@@ -41,6 +41,15 @@ describe('recoverNarratedCall in keyed syntax', () => {
     });
   });
 
+  it('reads the call with the markers Gemma 4 wraps it in', () => {
+    expect(
+      recoverNarratedCall(
+        '<|tool_call>call:read_calendar{date:<|"|>tomorrow<|"|>}<tool_call|>',
+        toolSet
+      )?.calls
+    ).toEqual([{ name: 'read_calendar', arguments: { date: 'tomorrow' } }]);
+  });
+
   it('refuses a call missing a required argument', () => {
     expect(
       recoverNarratedCall('call:convert_units{from:EUR,to:PLN}', toolSet)
@@ -77,6 +86,15 @@ describe('recoverNarratedCall in Python call syntax', () => {
     ).toEqual([
       { name: 'calculate', arguments: { expression: '(18/100) * 4250' } },
     ]);
+  });
+
+  it('reads the call with the markers LFM 2.5 wraps it in', () => {
+    expect(
+      recoverNarratedCall(
+        '<|tool_call_start|>[calculate(expression="17*23")]<|tool_call_end|>',
+        withCalculator
+      )?.calls
+    ).toEqual([{ name: 'calculate', arguments: { expression: '17*23' } }]);
   });
 
   it('reads keyword arguments in single quotes', () => {

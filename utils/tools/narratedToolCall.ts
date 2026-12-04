@@ -4,7 +4,7 @@ import type { ChatTool, ChatToolSet } from './chatTools';
 const FENCED_BLOCK = /```([\w-]*)[ \t]*\n([\s\S]*?)```/g;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const THINKING_BLOCK = /<think>[\s\S]*?<\/think>/g;
-const PYTHON_TAG = '<|python_tag|>';
+const CALL_MARKER = /<\|[a-z_]+\|?>|<[a-z_]+\|>/g;
 const KEYED_CALL = /^call:([A-Za-z_][\w.-]*)\{([\s\S]*)\}$/;
 const PYTHONIC_CALL_START = /^\[?\s*([A-Za-z_][\w.-]*)\(/;
 const KEYWORD_ARGUMENT =
@@ -167,7 +167,7 @@ export const recoverNarratedCall = (
   }
   const whole = response
     .replace(THINKING_BLOCK, '')
-    .replace(PYTHON_TAG, '')
+    .replace(CALL_MARKER, '')
     .trim();
   const call = whole.startsWith('{')
     ? callNamedInBlock('', whole, names)
