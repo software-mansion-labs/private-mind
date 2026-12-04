@@ -5,6 +5,7 @@ import type { ChatTool } from './chatTools';
 export interface ToolTurnState {
   hasDocuments: boolean;
   webEnabled: boolean;
+  previousTools?: string[];
 }
 
 type ToolName =
@@ -563,6 +564,51 @@ const DIRECTIONS_REQUESTS = [
 
 const GREETINGS = ['dzien dobry', 'guten tag', 'good day', 'शुभ दिन'];
 
+const CORRECTION_CUES = [
+  'meant',
+  'instead',
+  'actually',
+  'make it',
+  'change it',
+  'change the',
+  'again',
+  'sorry',
+  'rather',
+  'correction',
+  'jednak',
+  'zmien',
+  'popraw',
+  'mialem na mysli',
+  'mialam na mysli',
+  'chodzilo mi',
+  'zamiast',
+  'przepraszam',
+  'jeszcze raz',
+  'raczej',
+  'stattdessen',
+  'eigentlich',
+  'nochmal',
+  'ich meinte',
+  'en vez',
+  'quise decir',
+  'otra vez',
+  'बल्कि',
+  'फिर से',
+  'मेरा मतलब',
+];
+
+const NAMES_A_PERSON =
+  /^[\s\p{P}]*(?:[Ww]ho\s+is|[Ww]ho's|[Kk]to\s+to(?:\s+jest)?|[Kk]im\s+jest|[Ww]er\s+ist|[Qq]ui[eé]n\s+es)\s+\p{Lu}/u;
+
+const PUTS_IN_CALENDAR =
+  /(?<![\p{L}\p{M}\p{N}])(?:put|add|set|create|make|schedule|book|save|note|enter|pop|wpisz|zapisz|dodaj|wstaw|umiesc)(?![\p{L}\p{M}\p{N}])[^.?!]{0,50}?(?<![\p{L}\p{M}\p{N}])(?:in|on|into|to|w|do)\s+(?:(?:my|the|moim|mi)\s+)?(?:calendar|kalendarz)/u;
+
+const OPENS_WITH_BOOKING_VERB =
+  /^[\s\p{P}]*(?:add|schedule|book|put|plan|arrange|set up|dodaj|zapisz|wpisz|zaplanuj|umow)(?![\p{L}\p{M}\p{N}])/u;
+
+const NAMES_A_DAY_OR_HOUR =
+  /(?<![\p{L}\p{M}\p{N}])(?:on\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?|at\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:am|pm)|tomorrow|tonight|today|next\s+(?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|o\s+\d{1,2}|jutro|pojutrze|dzis|w\s+(?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)|\d{1,2}\s+(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia))(?![\p{L}\p{M}\p{N}])/u;
+
 const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
 const MESSAGE_TO_SOMEONE = /(?<![\p{L}\p{M}\p{N}])napisz\s+\p{L}+\s*,?\s+ze\b/u;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
@@ -589,6 +635,10 @@ const OPENS_WITH_QUESTION_WORD = new RegExp(
 const HAS_QUESTION_WORD = cuePattern(QUESTION_WORDS_ANYWHERE);
 const GREETING = new RegExp(cuePattern(GREETINGS).source, 'gu');
 const ASKS_FOR_DIRECTIONS = cuePattern(DIRECTIONS_REQUESTS);
+const CORRECTS_PREVIOUS_TURN = cuePattern(CORRECTION_CUES);
+
+const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
+  OPENS_WITH_BOOKING_VERB.test(folded) && NAMES_A_DAY_OR_HOUR.test(folded);
 
 export const asksAboutRatherThanRequests = (question: string): boolean => {
   const folded = foldForMatching(question);
@@ -607,6 +657,13 @@ export const cuedToolNames = (question: string): Set<string> => {
     cued.add('calculate');
   }
   if (MESSAGE_TO_SOMEONE.test(folded)) cued.add('send_message');
+  if (NAMES_A_PERSON.test(question)) cued.add('find_contact');
+  if (
+    PUTS_IN_CALENDAR.test(folded) ||
+    asksToBookWithoutNamingCalendar(folded)
+  ) {
+    cued.add('add_calendar_event');
+  }
   return cued;
 };
 
@@ -641,6 +698,9 @@ export const selectToolsForTurn = (
   available: ChatTool[]
 ): ChatTool[] => {
   const cued = cuedToolNames(question);
+  if (CORRECTS_PREVIOUS_TURN.test(foldForMatching(question))) {
+    for (const name of state.previousTools ?? []) cued.add(name);
+  }
   const isQuestion = asksAboutRatherThanRequests(question);
   return available
     .map((tool) => ({ tool, score: scoreOf(tool, cued, state, isQuestion) }))

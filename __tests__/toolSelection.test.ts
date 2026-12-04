@@ -235,3 +235,73 @@ describe('selection on prompts it was not tuned on', () => {
     expect(misses).toEqual([]);
   });
 });
+
+describe('requests that name no tool word', () => {
+  const offeredAfter = (text: string, previousTools: string[]) =>
+    selectToolsForTurn(
+      text,
+      { hasDocuments: false, webEnabled: false, previousTools },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it.each(['Who is Tomasz?', 'Kto to jest Tomasz Nowak?', 'Kim jest Ania?'])(
+    'looks up the person %j names in the contacts',
+    (text) => {
+      expect(offeredFor({ text })).toContain('find_contact');
+    }
+  );
+
+  it('does not look up a person who is not named', () => {
+    expect(
+      offeredFor({ text: 'Who is the president of Poland?' })
+    ).not.toContain('find_contact');
+  });
+
+  it.each([
+    'Put a reminder in my calendar for next Monday at 9 am to pay the rent.',
+    'Pop the dentist on my calendar for Friday.',
+    'Wpisz mi w kalendarzu siłownię w środę.',
+  ])('adds an event when %j asks to put something in the calendar', (text) => {
+    expect(offeredFor({ text })).toContain('add_calendar_event');
+  });
+
+  it.each([
+    'Add lunch with Ania on the 20th at 1 pm.',
+    'Schedule a call with Tomasz tomorrow at 10.',
+    'Book dinner next Friday at 7pm.',
+    'Dodaj obiad z Anią jutro o 13.',
+    'Zaplanuj spotkanie z Tomkiem 20 grudnia.',
+  ])(
+    'adds an event when %j gives a time without naming the calendar',
+    (text) => {
+      expect(offeredFor({ text })).toContain('add_calendar_event');
+    }
+  );
+
+  it('keeps adding numbers a sum, not an event', () => {
+    expect(offeredFor({ text: 'Dodaj 5 do 7.' })).not.toContain(
+      'add_calendar_event'
+    );
+    expect(offeredFor({ text: 'Add 15 and 27.' })).not.toContain(
+      'add_calendar_event'
+    );
+  });
+
+  it.each([
+    'Sorry, I meant 2,450 PLN. Write it again with that.',
+    'Actually make it 3 pm instead.',
+    'Jednak 15 minut.',
+    'Przepraszam, chodziło mi o środę.',
+  ])('offers the previous action again when %j corrects it', (text) => {
+    expect(offeredAfter(text, ['send_email'])).toContain('send_email');
+  });
+
+  it('does not carry the previous action into an unrelated turn', () => {
+    expect(
+      offeredAfter('Tell me a short joke about landlords.', ['send_email'])
+    ).toEqual([]);
+    expect(
+      offeredAfter('What did I mean by that, again?', ['send_email'])
+    ).not.toContain('send_email');
+  });
+});
