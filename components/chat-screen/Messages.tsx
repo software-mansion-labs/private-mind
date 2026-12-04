@@ -1400,6 +1400,7 @@ const Messages = ({
           freeze={scrollFreeze}
           applyWorkaroundForContentInsetHitTestBug
           keyboardShouldPersistTaps="handled"
+          scrollsChildToFocus={false}
           maintainVisibleContentPosition={KEEP_VISIBLE_ROW_ON_PREPEND}
           contentContainerStyle={contentContainerStyle}
           {...scrollIndicatorProps(
