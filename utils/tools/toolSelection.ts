@@ -126,7 +126,7 @@ const CUES: Record<ToolName, string[]> = {
     'plus',
     'minus',
     'times',
-    'divided',
+    'divide',
     'multiply',
     'percent',
     'sum of',
