@@ -269,6 +269,17 @@ describe('runToolLoop', () => {
     expect(calls[1]).toEqual({ messages: QUESTION, withTools: false });
   });
 
+  it('runs a call written out in a fenced block before a dangling call marker (S26: doc-hi-1)', async () => {
+    const { generate } = scripted([
+      'I will use `calculate` for this.\n\n```{"expression": "17*23"}```<tool_call>',
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('answered');
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('It is 391.');
+  });
+
   it('treats a call to a tool it was not given as malformed', async () => {
     const { generate } = scripted([
       '<tool_call>\n<function=send_email>\n</function>\n</tool_call>',

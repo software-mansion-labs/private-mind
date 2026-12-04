@@ -154,4 +154,15 @@ describe('recoverNarratedCall in a fenced block', () => {
       text: 'मैं `read_calendar` को इस तरह से कॉल करता हूँ:',
     });
   });
+  it('reads a one-line block that names the tool under "tool_call" (S26: dev-hi-1)', () => {
+    expect(
+      recoverNarratedCall(
+        'मैं `read_calendar` को सीधे कॉल कर सकता हूँ।\n\n```{"tool_call": "read_calendar"}```\n\nपरिणाम आता है।',
+        toolSet
+      )
+    ).toEqual({
+      calls: [{ name: 'read_calendar', arguments: {} }],
+      text: 'मैं `read_calendar` को सीधे कॉल कर सकता हूँ।',
+    });
+  });
 });

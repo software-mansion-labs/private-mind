@@ -57,7 +57,8 @@ const callNamedInBlock = (
       : null;
   }
   const object = parseObject(body);
-  const rawName = object?.name ?? object?.tool ?? object?.function;
+  const rawName =
+    object?.name ?? object?.tool ?? object?.function ?? object?.tool_call;
   if (typeof rawName !== 'string' || !names.has(rawName.trim())) return null;
   const args = object?.arguments ?? object?.parameters ?? {};
   return isObject(args) ? { name: rawName.trim(), arguments: args } : null;

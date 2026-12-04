@@ -91,7 +91,7 @@ const callSignature = (call: LLMToolCall): string =>
 
 const parsedOrRecovered = (response: string, toolSet: ChatToolSet) => {
   const parsed = parseToolCalls(response);
-  if (parsed.kind !== 'none') return parsed;
+  if (parsed.kind === 'calls') return parsed;
   const recovered = recoverNarratedCall(response, toolSet);
   return recovered ? { kind: 'calls' as const, ...recovered } : parsed;
 };
