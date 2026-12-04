@@ -79,3 +79,56 @@ describe('parseSerpMessage — error text from the page is bounded', () => {
     expect(text.includes('\u202e')).toBe(false);
   });
 });
+
+describe('parseSerpMessage — Google utility pages are not sources', () => {
+  const resultsFor = (urls: string[]) =>
+    parseSerpMessage(
+      JSON.stringify({
+        type: 'serp-results',
+        results: urls.map((url, index) => ({
+          title: `Result ${index + 1}`,
+          url,
+          snippet: '',
+        })),
+      })
+    );
+
+  it('drops Google Translate and the Google News front page that a Hindi query brings back', () => {
+    const message = resultsFor([
+      'https://translate.google.co.in/?hl=hi',
+      'https://translate.google.com/?hl=hi',
+      'https://news.google.com/?hl=hi',
+      'https://hi.wikipedia.org/wiki/%E0%A4%A1%E0%A5%89%E0%A4%B0%E0%A4%BF%E0%A4%B8',
+    ]);
+    expect(message).toEqual({
+      type: 'serp-results',
+      results: [
+        expect.objectContaining({
+          url: 'https://hi.wikipedia.org/wiki/%E0%A4%A1%E0%A5%89%E0%A4%B0%E0%A4%BF%E0%A4%B8',
+        }),
+      ],
+    });
+  });
+
+  it('keeps a Google News page that points at a specific item', () => {
+    const message = resultsFor([
+      'https://news.google.com/newspapers?id=XB1UAAAAIBAJ&pg=7013,270891',
+    ]);
+    expect(message).toMatchObject({
+      type: 'serp-results',
+      results: [
+        {
+          url: 'https://news.google.com/newspapers?id=XB1UAAAAIBAJ&pg=7013,270891',
+        },
+      ],
+    });
+  });
+
+  it('keeps pages on other hosts that merely mention translate', () => {
+    const message = resultsFor([
+      'https://translate.example.com/',
+      'https://www.google-translate-guide.com/',
+    ]);
+    expect(message).toMatchObject({ results: [{}, {}] });
+  });
+});
