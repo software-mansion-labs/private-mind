@@ -473,6 +473,9 @@ describe('asksForAnotherLanguage', () => {
     '英語に翻訳して: おはよう',
     '영어로 번역해 줘',
     'Dịch sang tiếng Anh: chào buổi sáng',
+    'Write a short thank-you note in Polish for my team.',
+    'Answer in Spanish, please.',
+    'Say it in French',
   ])('reads %j as asking for another language', (message) => {
     expect(asksForAnotherLanguage(message)).toBe(true);
   });
@@ -485,6 +488,8 @@ describe('asksForAnotherLanguage', () => {
     'Dịch vụ này giá bao nhiêu?',
     'ทำไมมันแปลกจัง',
     'Kim był Kazimierz Wielki?',
+    "How much is 250 euros in Polish zloty at today's rate?",
+    'Is the price in Japanese yen or in dollars?',
   ])('does not read %j as asking for another language', (message) => {
     expect(asksForAnotherLanguage(message)).toBe(false);
   });
