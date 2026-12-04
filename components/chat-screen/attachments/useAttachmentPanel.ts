@@ -39,17 +39,23 @@ export function useAttachmentPanel({
   attachmentsBlocked = false,
   onAttachmentsBlocked,
 }: PanelOptions = {}) {
-  const [mode, setMode] = useState<Mode>('closed');
+  const [mode, setModeState] = useState<Mode>('closed');
+  const modeRef = useRef<Mode>('closed');
+  const setMode = useCallback((next: Mode) => {
+    modeRef.current = next;
+    setModeState(next);
+  }, []);
   const [sheet, setSheet] = useState<Sheet>('photos');
   const [closing, setClosing] = useState(false);
   const [overlayWarm, setOverlayWarm] = useState(false);
-  const leadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [openCount, setOpenCount] = useState(0);
   const sheetResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refocusOnCloseRef = useRef(true);
   const warmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const awaitingOverlayLayout = useRef(false);
-  const overlayLaidOut = useRef(false);
   const openRequested = useRef(false);
+  const closingRef = useRef(false);
+  const onClosedRef = useRef<(() => void) | null>(null);
 
   const open = useSharedValue(0);
   const plusOut = useSharedValue(0);
@@ -60,7 +66,6 @@ export function useAttachmentPanel({
 
   useEffect(
     () => () => {
-      if (leadTimer.current !== null) clearTimeout(leadTimer.current);
       if (warmTimer.current !== null) clearTimeout(warmTimer.current);
       if (sheetResetTimer.current !== null) {
         clearTimeout(sheetResetTimer.current);
@@ -71,13 +76,20 @@ export function useAttachmentPanel({
 
   const closeSheet = useCallback(() => {
     openRequested.current = false;
-    overlayLaidOut.current = false;
+    closingRef.current = false;
+    const onClosed = onClosedRef.current;
+    onClosedRef.current = null;
+    onClosed?.();
     setOverlayWarm(false);
     setMode('closed');
     setClosing(false);
     if (refocusOnCloseRef.current) KeyboardController.setFocusTo('current');
     refocusOnCloseRef.current = true;
-  }, []);
+  }, [setMode]);
+
+  const finishClosing = useCallback(() => {
+    if (closingRef.current) closeSheet();
+  }, [closeSheet]);
 
   const pulseBlur = useCallback(() => {
     blur.set(
@@ -88,17 +100,15 @@ export function useAttachmentPanel({
     );
   }, [blur]);
 
-  const clearLead = useCallback(() => {
-    awaitingOverlayLayout.current = false;
-    if (leadTimer.current === null) return;
-    clearTimeout(leadTimer.current);
-    leadTimer.current = null;
-  }, []);
-
   const startOpening = useCallback(() => {
     awaitingOverlayLayout.current = false;
-    open.set(withSpring(1, SPRING.panel));
-    blur.set(withTiming(0, { duration: DURATION.blur, easing: EASE_FADE }));
+    open.set(withDelay(DURATION.plusLead, withSpring(1, SPRING.panel)));
+    blur.set(
+      withDelay(
+        DURATION.plusLead,
+        withTiming(0, { duration: DURATION.blur, easing: EASE_FADE })
+      )
+    );
   }, [blur, open]);
 
   const coolOverlay = useCallback(() => {
@@ -107,7 +117,6 @@ export function useAttachmentPanel({
       warmTimer.current = null;
     }
     if (openRequested.current) return;
-    overlayLaidOut.current = false;
     setOverlayWarm(false);
   }, []);
 
@@ -119,26 +128,40 @@ export function useAttachmentPanel({
     gridOpacity.set(0);
     menuOpacity.set(1);
     blur.set(1);
-    clearLead();
-    leadTimer.current = setTimeout(() => {
-      leadTimer.current = null;
-      setMode('menu');
-      if (overlayLaidOut.current) startOpening();
-      else awaitingOverlayLayout.current = true;
-    }, DURATION.plusLead);
-  }, [blur, clearLead, gridOpacity, menuOpacity, morph, plusOut, startOpening]);
+    setOverlayWarm(true);
+    setMode('menu');
+    setOpenCount((count) => count + 1);
+    awaitingOverlayLayout.current = true;
+  }, [blur, gridOpacity, menuOpacity, morph, plusOut, setMode]);
+
+  const reopenWhileClosing = useCallback(() => {
+    closingRef.current = false;
+    refocusOnCloseRef.current = true;
+    Feedback.sheetOpen();
+    setClosing(false);
+    if (modeRef.current !== 'closed') setMode('menu');
+    plusOut.set(withSpring(1, SPRING.panel));
+    morph.set(withSpring(0, SPRING.panel));
+    menuOpacity.set(
+      withTiming(1, { duration: DURATION.crossfade, easing: EASE_FADE })
+    );
+    gridOpacity.set(
+      withTiming(0, { duration: DURATION.crossfade, easing: EASE_FADE })
+    );
+    blur.set(withTiming(0, { duration: DURATION.blur, easing: EASE_FADE }));
+    open.set(withSpring(1, SPRING.panel));
+  }, [blur, gridOpacity, menuOpacity, morph, open, plusOut, setMode]);
 
   const onOverlayLayout = useCallback(() => {
-    overlayLaidOut.current = true;
     if (awaitingOverlayLayout.current) startOpening();
   }, [startOpening]);
 
   const onPlusPressIn = useCallback(() => {
-    if (mode !== 'closed' || openRequested.current) return;
+    if (openRequested.current) return;
     setOverlayWarm(true);
     if (warmTimer.current !== null) clearTimeout(warmTimer.current);
     warmTimer.current = setTimeout(coolOverlay, WARM_OVERLAY_TIMEOUT_MS);
-  }, [coolOverlay, mode]);
+  }, [coolOverlay]);
 
   const onPlusPressOut = useCallback(() => {
     if (warmTimer.current !== null) clearTimeout(warmTimer.current);
@@ -146,13 +169,17 @@ export function useAttachmentPanel({
   }, [coolOverlay]);
 
   const closePanel = useCallback(
-    (refocus: boolean) => {
+    (refocus: boolean, keepPreview = false) => {
       refocusOnCloseRef.current = refocus;
-      clearLead();
+      closingRef.current = true;
+      awaitingOverlayLayout.current = false;
       onLeaveSheet?.();
-      setClosing(true);
-      blur.set(withTiming(1, { duration: DURATION.panel, easing: EASE_FADE }));
-      morph.set(withSpring(0, SPRING.panelOut));
+      const showsSheet =
+        modeRef.current === 'photos' || modeRef.current === 'camera';
+      if (showsSheet && !keepPreview) setClosing(true);
+      const closeTiming = { duration: DURATION.close, easing: EASE_FADE };
+      blur.set(withTiming(1, closeTiming));
+      morph.set(withTiming(0, closeTiming));
       menuOpacity.set(
         withTiming(1, { duration: DURATION.crossfade, easing: EASE_FADE })
       );
@@ -160,17 +187,16 @@ export function useAttachmentPanel({
         withTiming(0, { duration: DURATION.crossfade, easing: EASE_FADE })
       );
       open.set(
-        withSpring(0, SPRING.panelOut, (finished) => {
+        withTiming(0, closeTiming, (finished) => {
           'worklet';
-          if (finished) scheduleOnRN(closeSheet);
+          if (finished) scheduleOnRN(finishClosing);
         })
       );
-      plusOut.set(withDelay(DURATION.plusLead, withSpring(0, SPRING.panelOut)));
+      plusOut.set(withDelay(DURATION.plusLead, withTiming(0, closeTiming)));
     },
     [
       blur,
-      clearLead,
-      closeSheet,
+      finishClosing,
       gridOpacity,
       menuOpacity,
       morph,
@@ -181,6 +207,15 @@ export function useAttachmentPanel({
   );
 
   const dismiss = useCallback(() => closePanel(true), [closePanel]);
+
+  const leaveAfterCapture = useCallback(
+    (onClosed: () => void) => {
+      if (closingRef.current) return;
+      onClosedRef.current = onClosed;
+      closePanel(true, true);
+    },
+    [closePanel]
+  );
 
   const showSheet = useCallback(
     (next: Sheet) => {
@@ -199,7 +234,7 @@ export function useAttachmentPanel({
         withTiming(1, { duration: DURATION.crossfade, easing: EASE_FADE })
       );
     },
-    [gridOpacity, menuOpacity, morph, pulseBlur]
+    [gridOpacity, menuOpacity, morph, pulseBlur, setMode]
   );
 
   const backToMenu = useCallback(() => {
@@ -218,7 +253,7 @@ export function useAttachmentPanel({
     gridOpacity.set(
       withTiming(0, { duration: DURATION.crossfade, easing: EASE_FADE })
     );
-  }, [gridOpacity, menuOpacity, morph, onLeaveSheet, pulseBlur]);
+  }, [gridOpacity, menuOpacity, morph, onLeaveSheet, pulseBlur, setMode]);
 
   const dismissWithoutRefocus = useCallback(
     () => closePanel(false),
@@ -242,6 +277,7 @@ export function useAttachmentPanel({
 
   const onMenuAction = useCallback(
     (action: MenuAction) => {
+      if (closingRef.current) return;
       if (attachmentsBlocked) {
         onAttachmentsBlocked?.();
         return;
@@ -274,14 +310,21 @@ export function useAttachmentPanel({
     ]
   );
 
+  const openFromPlusTarget = useCallback(() => {
+    if (closingRef.current) reopenWhileClosing();
+    else if (!openRequested.current) openMenu();
+    else return false;
+    return true;
+  }, [openMenu, reopenWhileClosing]);
+
   const onPlusPress = useCallback(() => {
-    if (mode === 'closed' && leadTimer.current === null) openMenu();
-    else dismiss();
-  }, [dismiss, mode, openMenu]);
+    if (closingRef.current) reopenWhileClosing();
+    else if (openRequested.current) dismiss();
+    else openMenu();
+  }, [dismiss, openMenu, reopenWhileClosing]);
 
   const collapseForLeave = useCallback(() => {
     awaitingOverlayLayout.current = false;
-    setClosing(true);
     blur.set(withTiming(1, { duration: DURATION.panel, easing: EASE_FADE }));
     gridOpacity.set(
       withTiming(0, { duration: DURATION.crossfade, easing: EASE_FADE })
@@ -312,11 +355,14 @@ export function useAttachmentPanel({
     blur,
     onPlusPress,
     onPlusPressIn,
+    openFromPlusTarget,
     onPlusPressOut,
     overlayWarm,
+    openCount,
     onOverlayLayout,
     dismiss,
     dismissWithoutRefocus,
+    leaveAfterCapture,
     backToMenu,
     onMenuAction,
     collapseForLeave,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, AppState, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -77,7 +77,7 @@ const PromptSuggestions = ({ onSelectPrompt, paused = false }: Props) => {
   );
 };
 
-export default PromptSuggestions;
+export default memo(PromptSuggestions);
 
 const createStyles = () =>
   StyleSheet.create({

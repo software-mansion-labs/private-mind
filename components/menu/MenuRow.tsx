@@ -8,7 +8,7 @@ import {
   type PressableProps,
 } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import { radius, space } from '../../constants/design-system';
+import { space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -17,12 +17,11 @@ import { dimmedOpacity, pressedOpacity } from '../../styles/pressable';
 
 export const MENU_ROW = {
   regular: {
-    height: 52,
+    height: 44,
     paddingHorizontal: space.two,
     gap: space.three,
-    well: 32,
-    wellRadius: radius.full,
-    icon: 18,
+    iconSlot: 28,
+    icon: 17,
   },
   compact: {
     height: 42,
@@ -87,7 +86,7 @@ const MenuRow = ({
       ]}
     >
       {variant === 'regular' ? (
-        <View style={styles.well}>
+        <View style={styles.iconSlot}>
           {busy ? (
             <ActivityIndicator color={color} />
           ) : (
@@ -128,11 +127,9 @@ const createStyles = (theme: Theme, variant: MenuRowVariant) => {
       flexDirection: 'row',
       alignItems: 'center',
     },
-    well: {
-      width: MENU_ROW.regular.well,
-      height: MENU_ROW.regular.well,
-      borderRadius: MENU_ROW.regular.wellRadius,
-      backgroundColor: theme.bg.softSecondary,
+    iconSlot: {
+      width: MENU_ROW.regular.iconSlot,
+      height: MENU_ROW.regular.iconSlot,
       alignItems: 'center',
       justifyContent: 'center',
     },
