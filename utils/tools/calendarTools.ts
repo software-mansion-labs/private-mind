@@ -1,5 +1,5 @@
 import type { ChatTool, ToolConfirmation } from './chatTools';
-import { clockTextOf, describeDay } from './dateText';
+import { clockTextOf, dayFromDescription, describeDay } from './dateText';
 import { missingArgument, stringArgument } from './toolArguments';
 
 export interface CalendarEntry {
@@ -68,7 +68,7 @@ export const parseCalendarDay = (raw: string, now: Date): Date | null => {
   if (text in RELATIVE_DAYS)
     return addDays(startOfDay(now), RELATIVE_DAYS[text]);
   const iso = ISO_DAY.exec(text);
-  if (!iso) return null;
+  if (!iso) return dayFromDescription(text);
   const day = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
   return day.getDate() === Number(iso[3]) ? day : null;
 };

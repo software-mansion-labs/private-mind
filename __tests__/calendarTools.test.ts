@@ -30,11 +30,20 @@ describe('calendar days and starts', () => {
     ['कल', new Date(2026, 11, 4)],
     ['परसों', new Date(2026, 11, 5)],
     ['übermorgen', new Date(2026, 11, 5)],
+    ['5 December 2026', new Date(2026, 11, 5)],
+    ['Friday, 4 December 2026', new Date(2026, 11, 4)],
   ])('reads %s', (raw, expected) => {
     expect(parseCalendarDay(raw, NOW)).toEqual(expected);
   });
 
-  it.each(['next week', '2026-02-30', '12/05/2026'])('refuses %s', (raw) => {
+  it.each([
+    'next week',
+    '2026-02-30',
+    '12/05/2026',
+    '30 February 2026',
+    '5 Grudnia 2026',
+    'Soon, 5 December 2026',
+  ])('refuses %s', (raw) => {
     expect(parseCalendarDay(raw, NOW)).toBeNull();
   });
 
@@ -46,6 +55,9 @@ describe('calendar days and starts', () => {
       new Date(2026, 11, 4, 9, 0)
     );
     expect(parseCalendarStart('कल 18:00', NOW)).toEqual(
+      new Date(2026, 11, 4, 18, 0)
+    );
+    expect(parseCalendarStart('Friday, 4 December 2026 18:00', NOW)).toEqual(
       new Date(2026, 11, 4, 18, 0)
     );
     expect(parseCalendarStart('2026-12-05T25:00', NOW)).toBeNull();
@@ -90,6 +102,16 @@ describe('read_calendar', () => {
     expect(deps.readEvents).toHaveBeenCalledWith(
       new Date(2026, 11, 4),
       new Date(2026, 11, 7)
+    );
+  });
+
+  it('reads a day written the way the tools describe days (S26: cal-hi-1)', async () => {
+    const deps = makeDeps();
+    const read = toolNamed(createCalendarTools(deps), 'read_calendar');
+    await read.execute({ date: '5 December 2026' });
+    expect(deps.readEvents).toHaveBeenCalledWith(
+      new Date(2026, 11, 5),
+      new Date(2026, 11, 6)
     );
   });
 
