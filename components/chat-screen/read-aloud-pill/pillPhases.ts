@@ -1,7 +1,7 @@
 import type { ReadAloudPhase } from '../../../store/readAloudStore';
 
 export type MainAction = 'spinner' | 'pause' | 'play' | 'replay';
-export type FillSource = 'none' | 'playback' | 'full';
+export type FillSource = 'none' | 'download' | 'playback' | 'full';
 export type FillTone = 'accent' | 'neutral' | 'finished';
 export type StatusKind = 'word' | 'clock';
 
@@ -11,7 +11,7 @@ export const PILL_CROSSFADE_MS = 160;
 
 export const STATUS_KIND: Record<ReadAloudPhase, StatusKind> = {
   idle: 'word',
-  downloading: 'word',
+  downloading: 'clock',
   preparing: 'word',
   synthesizing: 'word',
   speaking: 'clock',
@@ -33,7 +33,7 @@ export const MAIN_ACTION: Record<ReadAloudPhase, MainAction> = {
 
 export const FILL_SOURCES: Record<ReadAloudPhase, FillSource> = {
   idle: 'none',
-  downloading: 'none',
+  downloading: 'download',
   preparing: 'none',
   synthesizing: 'none',
   speaking: 'playback',
@@ -66,10 +66,12 @@ export const SHOWS_SWEEP: Record<ReadAloudPhase, boolean> = {
 
 export const fillFractionOf = (
   source: FillSource,
-  playbackFraction: number
+  playbackFraction: number,
+  downloadProgress: number
 ): number => {
   if (source === 'full') return 1;
   if (source === 'playback') return playbackFraction;
+  if (source === 'download') return downloadProgress;
   return 0;
 };
 

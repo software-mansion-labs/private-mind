@@ -3,11 +3,14 @@ import type { ReadAloudPhase } from '../../store/readAloudStore';
 export interface PlaybackClockCopy {
   elapsed: string;
   position: string;
+  downloaded: string | null;
 }
 
 const PILL_PREPARING = 'Preparing…';
 const PILL_SPOKEN_PREPARING = 'Preparing';
 const PILL_STOP = 'Stop';
+const PILL_DOWNLOADING = 'Downloading…';
+const PILL_SPOKEN_DOWNLOADING = 'Downloading voice';
 
 export const playbackPositionCopy = (elapsed: string, total: string): string =>
   `${elapsed} of ${total}`;
@@ -17,7 +20,7 @@ export const PILL_STATUS: Record<
   (clock: PlaybackClockCopy) => string
 > = {
   idle: () => '',
-  downloading: () => PILL_PREPARING,
+  downloading: () => PILL_DOWNLOADING,
   preparing: () => PILL_PREPARING,
   synthesizing: () => PILL_PREPARING,
   speaking: ({ elapsed }) => elapsed,
@@ -26,12 +29,29 @@ export const PILL_STATUS: Record<
   finished: () => 'Play again',
 };
 
+export const PILL_STATUS_DETAIL: Record<
+  ReadAloudPhase,
+  (clock: PlaybackClockCopy) => string | null
+> = {
+  idle: () => null,
+  downloading: ({ downloaded }) => downloaded,
+  preparing: () => null,
+  synthesizing: () => null,
+  speaking: () => null,
+  buffering: () => null,
+  paused: () => null,
+  finished: () => null,
+};
+
 export const PILL_SPOKEN_STATUS: Record<
   ReadAloudPhase,
   (clock: PlaybackClockCopy) => string
 > = {
   idle: () => '',
-  downloading: () => PILL_SPOKEN_PREPARING,
+  downloading: ({ downloaded }) =>
+    downloaded
+      ? `${PILL_SPOKEN_DOWNLOADING}, ${downloaded}`
+      : PILL_SPOKEN_DOWNLOADING,
   preparing: () => PILL_SPOKEN_PREPARING,
   synthesizing: () => PILL_SPOKEN_PREPARING,
   speaking: ({ position }) => `Playing, ${position}`,
@@ -97,5 +117,13 @@ export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
   'Listening starts after a short wait on this phone.';
 export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =
   'Listening is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
+export const READ_ALOUD_DOWNLOAD_SHEET_TITLE = 'Download read-aloud voice';
+export const readAloudDownloadSheetBody = (size: string): string =>
+  `To read answers aloud, Private Mind needs to download the on-device voice model once (~${size}). It runs on this phone, so nothing you listen to leaves the device.`;
+export const READ_ALOUD_DOWNLOADING_SHEET_BODY =
+  'You can close this sheet. The download keeps going and the answer starts playing when it is ready.';
+export const READ_ALOUD_DOWNLOAD_ACTION = 'Download';
+export const READ_ALOUD_DOWNLOAD_CANCEL = 'Cancel';
+
 export const READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE =
   'The read-aloud model download did not finish.';

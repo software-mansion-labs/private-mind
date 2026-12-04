@@ -107,6 +107,11 @@ jest.mock('../components/chat-screen/ReadAloudPlaybackControl', () => {
   };
 });
 
+jest.mock('../components/bottomSheets/ReadAloudDownloadSheet', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
 jest.mock('../utils/startPhantomChat', () => ({
   startPhantomChat: jest.fn(() => Promise.resolve()),
 }));
