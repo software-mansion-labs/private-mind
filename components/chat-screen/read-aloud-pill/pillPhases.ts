@@ -64,6 +64,17 @@ export const SHOWS_SWEEP: Record<ReadAloudPhase, boolean> = {
   finished: false,
 };
 
+export const PULSES_SPEAKER: Record<ReadAloudPhase, boolean> = {
+  idle: false,
+  downloading: false,
+  preparing: false,
+  synthesizing: false,
+  speaking: true,
+  buffering: false,
+  paused: false,
+  finished: false,
+};
+
 export const fillFractionOf = (
   source: FillSource,
   playbackFraction: number

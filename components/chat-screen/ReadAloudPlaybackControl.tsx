@@ -28,15 +28,16 @@ import {
 import { pressedOpacity } from '../../styles/pressable';
 import { Glass } from '../Glass';
 import CloseIcon from '../../assets/icons/close.svg';
-import VolumeIcon from '../../assets/icons/volume.svg';
 import PillActionIcon from './read-aloud-pill/PillActionIcon';
 import PillProgressTrack from './read-aloud-pill/PillProgressTrack';
 import PillStatus from './read-aloud-pill/PillStatus';
+import PillSpeakerIcon from './read-aloud-pill/PillSpeakerIcon';
 import {
   FILL_SOURCES,
   FILL_TONES,
   MAIN_ACTION,
   PILL_HEIGHT,
+  PULSES_SPEAKER,
   SHOWS_SWEEP,
   STATUS_KIND,
   fillFractionOf,
@@ -47,7 +48,6 @@ import { usePlaybackFraction } from './read-aloud-pill/usePlaybackFraction';
 const TOGGLE_SEGMENT_WIDTH = 56;
 const CLOSE_SEGMENT_WIDTH = 44;
 const CLOSE_ICON_SIZE = 16;
-const SPEAKER_ICON_SIZE = 20;
 const SPEAKER_SEGMENT_WIDTH = 36;
 const ANNOUNCER_SIZE = 1;
 
@@ -150,11 +150,7 @@ export default function ReadAloudPlaybackControl({
           testID="read-aloud-control-toggle"
         >
           <View style={styles.speaker}>
-            <VolumeIcon
-              width={SPEAKER_ICON_SIZE}
-              height={SPEAKER_ICON_SIZE}
-              style={styles.icon}
-            />
+            <PillSpeakerIcon pulsing={visible && PULSES_SPEAKER[shownPhase]} />
           </View>
           <PillStatus
             text={PILL_STATUS[shownPhase](clock)}
