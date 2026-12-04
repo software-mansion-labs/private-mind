@@ -508,3 +508,86 @@ export const detectThreadLanguage = (
   }
   return null;
 };
+
+export const REQUESTED_LANGUAGE: QuestionLanguage = {
+  code: 'requested',
+  name: 'the language the user asks for',
+};
+
+export const isRequestedLanguage = (
+  language: QuestionLanguage | null | undefined
+): boolean => language?.code === REQUESTED_LANGUAGE.code;
+
+const TRANSLATION_WORD_STARTS = [
+  'translat',
+  'przetłumacz',
+  'przetlumacz',
+  'tłumaczeni',
+  'tlumaczeni',
+  'übersetz',
+  'ubersetz',
+  'vertaal',
+  'tradu',
+  'tradú',
+  'přelož',
+  'preloz',
+  'çevir',
+  'terjemah',
+  'dịch sang',
+  'bản dịch',
+  'phiên dịch',
+  'перевед',
+  'перевест',
+  'перевод',
+  'перекла',
+  'μετάφρασ',
+  'μετέφρασ',
+];
+
+const TRANSLATION_WORDS_WITHOUT_SPACING = [
+  'अनुवाद',
+  'অনুবাদ',
+  'ترجم',
+  'תרגם',
+  'תרגו',
+  'แปลเป็น',
+  'ช่วยแปล',
+  '翻译',
+  '翻譯',
+  '翻訳',
+  '訳して',
+  '번역',
+];
+
+const WORD_START = '(?<![\\p{L}\\p{M}\\p{N}])';
+const WORD_END = '(?![\\p{L}\\p{M}\\p{N}])';
+
+const escapeForPattern = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const TRANSLATION_WORD = new RegExp(
+  `${WORD_START}(?:${TRANSLATION_WORD_STARTS.map(escapeForPattern).join('|')})`,
+  'u'
+);
+
+const LANGUAGE_NAMES = Object.values(NAMES)
+  .map((name) => name.toLowerCase())
+  .join('|');
+
+const NAMED_ANSWER_LANGUAGE = [
+  new RegExp(
+    `${WORD_START}(?:in|into)\\s+(?:${LANGUAGE_NAMES})${WORD_END}`,
+    'u'
+  ),
+  new RegExp(`${WORD_START}po\\s+\\p{L}+(?:sku|cku)${WORD_END}`, 'u'),
+  new RegExp(`${WORD_START}auf\\s+\\p{L}+isch${WORD_END}`, 'u'),
+];
+
+export const asksForAnotherLanguage = (message: string): boolean => {
+  const text = message.normalize('NFC').toLowerCase();
+  return (
+    TRANSLATION_WORD.test(text) ||
+    TRANSLATION_WORDS_WITHOUT_SPACING.some((word) => text.includes(word)) ||
+    NAMED_ANSWER_LANGUAGE.some((pattern) => pattern.test(text))
+  );
+};
