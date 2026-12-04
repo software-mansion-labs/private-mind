@@ -195,6 +195,32 @@ describe('sendChatMessage with tools', () => {
     expect(retried).toBe(false);
   });
 
+  it('keeps the first answer after a calculator turn instead of refining it', async () => {
+    instance.generate
+      .mockImplementationOnce(streamed(CALCULATE_CALL))
+      .mockImplementationOnce(streamed('The result of 17 times 23 is 391.'))
+      .mockImplementation(streamed('Wynik to 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Ile to jest 17 razy 23?',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    const refined = instance.generate.mock.calls.some(([messages]) =>
+      (messages as { content: string }[]).some((message) =>
+        message.content.includes('written in the wrong language')
+      )
+    );
+    expect(refined).toBe(false);
+    expect(persistedAnswer()?.content).toBe(
+      'The result of 17 times 23 is 391.'
+    );
+  });
+
   it('still asks again when a document search held the figure the answer says is missing', async () => {
     const documentTools = createChatTools({
       now: () => new Date(2026, 11, 4, 9, 0),

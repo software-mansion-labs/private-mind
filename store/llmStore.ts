@@ -2048,7 +2048,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         );
 
       const welcomeTakesNoNudge = openingWelcome !== null;
-      let nudged = welcomeTakesNoNudge;
+      const answeredFromToolsWithoutPassages =
+        toolUses.length > 0 && !toolPassages;
+      let nudged = welcomeTakesNoNudge || answeredFromToolsWithoutPassages;
       const answerRetries: AnswerRetry[] = [];
 
       const answerLanguage = answerLanguageOf(get().activeChatMessages);
@@ -2138,6 +2140,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       };
 
       if (
+        !answeredFromToolsWithoutPassages &&
         get().isGenerating &&
         finalResponse &&
         isAnswerInOtherLanguage(finalResponse, answerLanguage)
