@@ -1699,6 +1699,38 @@ describe('evidenceLinesFor — the lines the retry should quote (release R-3, R-
     ).toBe(false);
   });
 
+  it('counts a word the source opens a sentence with as evidence when the answer repeats it (S26: rental notice period)', () => {
+    const question =
+      'What does my rental contract say about the notice period?';
+    const context =
+      '\n --- Source 1: rental-contract.txt --- \n RESIDENTIAL TENANCY AGREEMENT\n\n' +
+      'Landlord: Anna Kowalska. Tenant: Piotr Nowak. Property: ul. Długa 12/4, 31-147 Kraków.\n\n' +
+      '1. Term. The tenancy starts on 1 February 2026 and runs for 12 months, ending on 31 January 2027.\n' +
+      "2. Rent. The monthly rent is 2,400 PLN, payable by the 10th day of each month to the landlord's bank account.\n" +
+      "3. Deposit. The tenant pays a security deposit of 4,800 PLN (two months' rent), returned within 30 days after the tenancy ends, less any documented damage.\n" +
+      "4. Notice period. Either party may end the agreement early with three months' written notice, delivered by email or registered letter.\n" +
+      '5. Utilities. Electricity and internet are paid by the tenant; water, heating and building fees are included in the rent. \n' +
+      ' --- End of Source 1 ---\n\n' +
+      question;
+
+    for (const answer of [
+      "The rental contract states in section 4 (Notice period) that either party may end the agreement early with three months' written notice, delivered by email or registered letter.",
+      "According to Source 1, the notice period is described in paragraph 4: \u201cEither party may end the agreement early with three months' written notice, delivered by email or registered letter.\u201d",
+      'The rental contract states that either party may end the agreement early with three months\' written notice, delivered by email or registered letter. (Source 1, section 4 "Notice period.")',
+    ]) {
+      expect(answerUsesNoRetrievedEvidence(answer, question, context)).toBe(
+        false
+      );
+    }
+    expect(
+      answerUsesNoRetrievedEvidence(
+        'Under the law in Ontario, landlords must give 60 days for monthly tenants.',
+        question,
+        context
+      )
+    ).toBe(true);
+  });
+
   it('leads with the forecast sentence, not a menu line with bare digits or a FAQ question (release K-6)', () => {
     const question = 'Jaka będzie jutro pogoda w Warszawie?';
     const context =
