@@ -45,6 +45,7 @@ import {
 import { outsideThinkSegments, stripThinkBlocks } from './thinking';
 import {
   detectQuestionLanguage,
+  isRequestedLanguage,
   type QuestionLanguage,
 } from './questionLanguage';
 
@@ -422,7 +423,7 @@ export const isAnswerInOtherLanguage = (
   answer: string,
   expected: QuestionLanguage | null
 ): boolean => {
-  if (!expected) return false;
+  if (!expected || isRequestedLanguage(expected)) return false;
   const visible = stripThinkBlocks(answer);
   if (!visible) return false;
   const actual = detectQuestionLanguage(visible);

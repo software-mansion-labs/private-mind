@@ -38,7 +38,10 @@ import { conversationWindowFor } from './conversationWindow';
 import { calendarFacts, mentionsTime, namesAnotherDay } from './calendarFacts';
 import type { WebIntentKind } from './web/intentKind';
 import {
+  asksForAnotherLanguage,
   detectThreadLanguage,
+  isRequestedLanguage,
+  REQUESTED_LANGUAGE,
   type QuestionLanguage,
 } from './questionLanguage';
 import { unnamedSubjects } from './web/subjectNaming';
@@ -236,7 +239,11 @@ const MIRROR_UNKNOWN_LANGUAGE =
 const MIRROR_UNKNOWN_LANGUAGE_OVER_SOURCES =
   'Write the whole answer in the language of the latest user message, and do not switch language or script partway through. Take that language from the message itself, not from the sources and not from these instructions: if the message is not written in English, the answer is not in English either.';
 
+const REQUESTED_LANGUAGE_INSTRUCTION =
+  'The latest user message asks for a translation or for an answer in a named language: write the answer in the language it asks for, and do not switch language partway through.';
+
 const namedLanguageInstruction = (language: QuestionLanguage): string => {
+  if (isRequestedLanguage(language)) return REQUESTED_LANGUAGE_INSTRUCTION;
   const inScript = language.script ? `, written in ${language.script}` : '';
   const noLatin = language.script
     ? ' Never transliterate the answer into the Latin alphabet.'
@@ -692,6 +699,7 @@ export const answerLanguageOf = (
   chatMessages: Message[]
 ): QuestionLanguage | null => {
   const typed = userContents(chatMessages);
+  if (asksForAnotherLanguage(typed.at(-1) ?? '')) return REQUESTED_LANGUAGE;
   return (
     detectThreadLanguage(typed) ??
     (tooShortToJudgeLanguage(typed.at(-1) ?? '') ? deviceLanguage() : null) ??
