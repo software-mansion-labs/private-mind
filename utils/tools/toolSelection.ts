@@ -129,7 +129,9 @@ const CUES: Record<ToolName, string[]> = {
     'divided',
     'multiply',
     'percent',
-    'sum',
+    'sum of',
+    'the sum',
+    'sum up',
     'average',
     'split',
     'calculate',
@@ -559,6 +561,7 @@ const DIRECTIONS_REQUESTS = [
   'como llegar',
 ];
 
+const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -596,7 +599,9 @@ export const cuedToolNames = (question: string): Set<string> => {
   const cued = new Set<string>(
     TOOL_ORDER.filter((name) => CUE_PATTERNS[name].test(folded))
   );
-  if (ARITHMETIC.test(folded)) cued.add('calculate');
+  if (ARITHMETIC.test(folded.replace(DATE_OR_CLOCK, ' '))) {
+    cued.add('calculate');
+  }
   return cued;
 };
 

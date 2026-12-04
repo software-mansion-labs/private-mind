@@ -116,6 +116,19 @@ describe('selectToolsForTurn', () => {
 
   it('cues the calculator on bare arithmetic', () => {
     expect(cuedToolNames('17*23?')).toContain('calculate');
+    expect(cuedToolNames('What is 100-37?')).toContain('calculate');
+  });
+
+  it('does not read a date, a clock time or "summarize" as arithmetic', () => {
+    expect(
+      cuedToolNames('Add a dentist appointment on 2026-12-10 at 15:00.')
+    ).not.toContain('calculate');
+    expect(cuedToolNames('Summarize the attached report.')).not.toContain(
+      'calculate'
+    );
+    expect(cuedToolNames('What is the sum of 4, 8 and 15?')).toContain(
+      'calculate'
+    );
   });
 
   it('offers the expected tool for every prompt in the evaluation set', () => {
