@@ -5,6 +5,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSettingsStore } from '../store/settingsStore';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import { useToolConfirmationStore } from '../store/toolConfirmationStore';
+import { getLocales } from 'expo-localization';
 
 jest.mock('../modules/memory-probe', () => ({
   isPhysFootprintAvailable: () => false,
@@ -319,6 +320,37 @@ describe('sendChatMessage with tools', () => {
           tools: [expect.objectContaining({ status: 'cancelled' })],
         },
       });
+    });
+
+    it('answers a cancel in the phone language when the user asked for a translation', async () => {
+      const phoneBeforeTest = getLocales();
+      jest
+        .mocked(getLocales)
+        .mockReturnValue([
+          { ...phoneBeforeTest[0], languageCode: 'pl', languageTag: 'pl' },
+        ]);
+      const unsubscribe = answerCardWith(false);
+      instance.generate.mockImplementationOnce(streamed(TIMER_CALL));
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage(
+          'Przetłumacz na angielski „makaron” i ustaw minutnik na 10 minut.',
+          1,
+          sourcesWith(actionTools()),
+          settings
+        );
+      unsubscribe();
+
+      const answeredTheCancel = instance.generate.mock.calls.some(
+        ([messages]: [{ content: unknown }[]]) =>
+          String(messages.at(-1)?.content ?? '').startsWith('Cancelled:')
+      );
+      jest.mocked(getLocales).mockReturnValue(phoneBeforeTest);
+      expect(answeredTheCancel).toBe(false);
+      expect(persistedAnswer()?.content).toBe(
+        'Anulowano. Nic nie zostało zrobione.'
+      );
     });
 
     it('lets the model answer a cancel when the question language is unclear', async () => {

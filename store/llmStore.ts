@@ -57,7 +57,10 @@ import {
   focusedRetrySystemPrompt,
   prepareMessagesForLLM,
 } from '../utils/promptUtils';
-import { type QuestionLanguage } from '../utils/questionLanguage';
+import {
+  isRequestedLanguage,
+  type QuestionLanguage,
+} from '../utils/questionLanguage';
 import {
   detectGroundingCaveats,
   claimsMissingEvidenceItHas,
@@ -1905,9 +1908,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 abortController.signal
               ),
           answerDeclined: () => {
+            const chatLanguage = answerLanguageOf(get().activeChatMessages);
             const reply = declinedReplyIn(
-              (answerLanguageOf(get().activeChatMessages) ?? deviceLanguage())
-                ?.code
+              (isRequestedLanguage(chatLanguage)
+                ? deviceLanguage()
+                : (chatLanguage ?? deviceLanguage())
+              )?.code
             );
             return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
           },
