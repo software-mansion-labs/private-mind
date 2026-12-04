@@ -6,6 +6,9 @@ const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const THINKING_BLOCK = /<think>[\s\S]*?<\/think>/g;
 const PYTHON_TAG = '<|python_tag|>';
 const KEYED_CALL = /^call:([A-Za-z_][\w.-]*)\{([\s\S]*)\}$/;
+const PYTHONIC_CALL_START = /^\[?\s*([A-Za-z_][\w.-]*)\(/;
+const KEYWORD_ARGUMENT =
+  /([A-Za-z_]\w*)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^,]+)/g;
 const STRING_DELIMITER = /<\|"\|>/g;
 const WRAPPING_QUOTES = /^(["'])([\s\S]*)\1$/;
 
@@ -111,6 +114,43 @@ const callInKeyedSyntax = (
     : null;
 };
 
+const argumentsUpToClosingParen = (text: string): string | null => {
+  let depth = 1;
+  let quote = '';
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote) {
+      if (char === '\\') index += 1;
+      else if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === '(') depth += 1;
+    else if (char === ')' && --depth === 0) return text.slice(0, index);
+  }
+  return null;
+};
+
+const callInPythonSyntax = (
+  text: string,
+  toolSet: ChatToolSet
+): LLMToolCall | null => {
+  const start = PYTHONIC_CALL_START.exec(text);
+  const tool = start
+    ? toolSet.tools.find((candidate) => candidate.schema.name === start[1])
+    : undefined;
+  const body = start
+    ? argumentsUpToClosingParen(text.slice(start[0].length))
+    : null;
+  if (!start || !tool || body === null) return null;
+  const args: JsonObject = {};
+  for (const argument of body.matchAll(KEYWORD_ARGUMENT)) {
+    args[argument[1]] = unquoted(argument[2]);
+  }
+  const positional = body.replace(KEYWORD_ARGUMENT, '').replace(/[\s,]/g, '');
+  return positional === '' && fitsSchema(tool, Object.keys(args))
+    ? { name: start[1], arguments: args }
+    : null;
+};
+
 export const recoverNarratedCall = (
   response: string,
   toolSet: ChatToolSet
@@ -131,6 +171,6 @@ export const recoverNarratedCall = (
     .trim();
   const call = whole.startsWith('{')
     ? callNamedInBlock('', whole, names)
-    : callInKeyedSyntax(whole, toolSet);
+    : (callInKeyedSyntax(whole, toolSet) ?? callInPythonSyntax(whole, toolSet));
   return call ? { calls: [call], text: '' } : null;
 };

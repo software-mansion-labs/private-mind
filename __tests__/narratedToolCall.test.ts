@@ -62,3 +62,43 @@ describe('recoverNarratedCall in keyed syntax', () => {
     ).toBeNull();
   });
 });
+
+describe('recoverNarratedCall in Python call syntax', () => {
+  const withCalculator = {
+    tools: [...toolSet.tools, toolNamed('calculate', ['expression'])],
+  } as unknown as ChatToolSet;
+
+  it('reads the bracketed call LFM 2.5 writes, ignoring the text after it', () => {
+    expect(
+      recoverNarratedCall(
+        '[calculate(expression="(18/100) * 4250")]I will calculate it.',
+        withCalculator
+      )?.calls
+    ).toEqual([
+      { name: 'calculate', arguments: { expression: '(18/100) * 4250' } },
+    ]);
+  });
+
+  it('reads keyword arguments in single quotes', () => {
+    expect(
+      recoverNarratedCall(
+        "convert_units(value='350', from='F', to='C')",
+        withCalculator
+      )?.calls
+    ).toEqual([
+      {
+        name: 'convert_units',
+        arguments: { value: '350', from: 'F', to: 'C' },
+      },
+    ]);
+  });
+
+  it('refuses a positional argument it cannot name', () => {
+    expect(
+      recoverNarratedCall(
+        "convert_units(350, from='F', to='C')",
+        withCalculator
+      )
+    ).toBeNull();
+  });
+});
