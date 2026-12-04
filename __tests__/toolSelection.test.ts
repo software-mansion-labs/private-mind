@@ -131,6 +131,18 @@ describe('selectToolsForTurn', () => {
     );
   });
 
+  it('does not read a greeting as a question about the day', () => {
+    expect(
+      cuedToolNames('Przetłumacz na angielski: dzień dobry, jak się masz?')
+    ).not.toContain('get_current_datetime');
+    expect(cuedToolNames('Guten Tag! Übersetze das bitte.')).not.toContain(
+      'get_current_datetime'
+    );
+    expect(cuedToolNames('Jaki dzień jest dzisiaj?')).toContain(
+      'get_current_datetime'
+    );
+  });
+
   it('offers the expected tool for every prompt in the evaluation set', () => {
     const misses = (prompts as Prompt[])
       .filter((prompt) => missesOf(prompt).length > 0)

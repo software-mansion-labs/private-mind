@@ -561,6 +561,8 @@ const DIRECTIONS_REQUESTS = [
   'como llegar',
 ];
 
+const GREETINGS = ['dzien dobry', 'guten tag', 'good day', 'शुभ दिन'];
+
 const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
@@ -584,6 +586,7 @@ const OPENS_WITH_QUESTION_WORD = new RegExp(
   'u'
 );
 const HAS_QUESTION_WORD = cuePattern(QUESTION_WORDS_ANYWHERE);
+const GREETING = new RegExp(cuePattern(GREETINGS).source, 'gu');
 const ASKS_FOR_DIRECTIONS = cuePattern(DIRECTIONS_REQUESTS);
 
 export const asksAboutRatherThanRequests = (question: string): boolean => {
@@ -595,7 +598,7 @@ export const asksAboutRatherThanRequests = (question: string): boolean => {
 };
 
 export const cuedToolNames = (question: string): Set<string> => {
-  const folded = foldForMatching(question);
+  const folded = foldForMatching(question).replace(GREETING, ' ');
   const cued = new Set<string>(
     TOOL_ORDER.filter((name) => CUE_PATTERNS[name].test(folded))
   );
