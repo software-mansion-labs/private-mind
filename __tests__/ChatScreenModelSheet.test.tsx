@@ -107,6 +107,11 @@ jest.mock('../utils/lastUsedModel', () => ({
 const mockStartPhantomChat = jest.fn((..._args: unknown[]) =>
   Promise.resolve()
 );
+jest.mock('../components/bottomSheets/ReadAloudDownloadSheet', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
 jest.mock('../utils/startPhantomChat', () => ({
   startPhantomChat: (...args: unknown[]) => mockStartPhantomChat(...args),
 }));
