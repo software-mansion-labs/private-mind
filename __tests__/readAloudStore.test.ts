@@ -2270,3 +2270,51 @@ describe('stopping a reading whose audio is all there', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 });
+
+describe('listening to an answer from its speaker button', () => {
+  beforeEach(() => {
+    useReadAloudStore.setState({ downloadPrompt: null });
+  });
+
+  it('asks to download the voice first instead of starting a silent download', async () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    await store().listen(7, PLAN);
+    expect(store().downloadPrompt).toEqual({ messageId: 7, plan: PLAN });
+    expect(store().phase).toBe('idle');
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+  });
+
+  it('starts reading right away when the voice is already downloaded', async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().listen(7, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(store().messageId).toBe(7);
+    expect(store().phase).toBe('preparing');
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    expect(store().phase).toBe('finished');
+  });
+
+  it('says the model is busy instead of offering a download it could not use yet', async () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    useLLMStore.setState({ isGenerating: true });
+    await store().listen(7, PLAN);
+    expect(store().downloadPrompt).toBeNull();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
+    );
+  });
+
+  it('forgets the question once the sheet closes', async () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    await store().listen(7, PLAN);
+    store().closeDownloadPrompt();
+    expect(store().downloadPrompt).toBeNull();
+  });
+});

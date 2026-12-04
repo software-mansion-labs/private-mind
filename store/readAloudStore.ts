@@ -116,6 +116,11 @@ const speakerFor = async (voice: string) => {
   }
 };
 
+export interface ReadAloudDownloadPrompt {
+  messageId: number;
+  plan: ReadAloudPlan;
+}
+
 export interface ReadAloudStore {
   messageId: number | null;
   voice: string | null;
@@ -124,8 +129,11 @@ export interface ReadAloudStore {
   synthesisProgress: number;
   totalSeconds: number | null;
   creatingVoice: boolean;
+  downloadPrompt: ReadAloudDownloadPrompt | null;
   setCreatingVoice: (creating: boolean) => void;
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
+  listen: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
+  closeDownloadPrompt: () => void;
   replay: () => Promise<void>;
   getPlaybackFraction: () => number;
   pause: () => Promise<void>;
@@ -728,6 +736,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   return {
     ...IDLE_STATE,
     creatingVoice: false,
+    downloadPrompt: null,
 
     setCreatingVoice: (creating) => set({ creatingVoice: creating }),
 
@@ -792,6 +801,17 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       if (startBlocked()) return;
       await begin(kept.messageId, replayPlan(kept), kept);
     },
+
+    listen: async (messageId, plan) => {
+      if (startBlocked()) return;
+      if (!(await isReadAloudDownloaded(plan.voice))) {
+        set({ downloadPrompt: { messageId, plan } });
+        return;
+      }
+      await get().toggle(messageId, plan);
+    },
+
+    closeDownloadPrompt: () => set({ downloadPrompt: null }),
 
     toggle: async (messageId, plan) => {
       const speaking = current;

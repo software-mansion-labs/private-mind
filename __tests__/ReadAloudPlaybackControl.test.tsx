@@ -74,6 +74,8 @@ const toggleValue = () =>
   screen.getByTestId('read-aloud-control-toggle').props.accessibilityValue;
 
 const status = () => screen.getByTestId('read-aloud-control-status');
+const statusDetail = () =>
+  screen.getByTestId('read-aloud-control-status-detail');
 
 const queryShell = () =>
   screen.queryByTestId('read-aloud-control-shell', {
@@ -169,7 +171,32 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.queryByLabelText('Pause')).toBeNull();
   });
 
-  it.each(['downloading', 'preparing', 'synthesizing'])(
+  it('shows how much of the voice has downloaded and fills the pill up to it', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
+    renderControl();
+    expect(status().props.children).toBe('Downloading…');
+    expect(statusDetail().props.children).toBe('42%');
+    expect(fill().width).toBe('42%');
+    expect(toggleValue()).toEqual({ text: 'Downloading voice, 42%' });
+  });
+
+  it('says it is downloading without a percentage before the first bytes arrive', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0 });
+    renderControl();
+    expect(status().props.children).toBe('Downloading…');
+    expect(screen.queryByTestId('read-aloud-control-status-detail')).toBeNull();
+    expect(screen.queryByTestId('read-aloud-control-fill')).toBeNull();
+    expect(toggleValue()).toEqual({ text: 'Downloading voice' });
+  });
+
+  it('keeps the pill width steady while the download percentage ticks', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
+    renderControl();
+    const measured = screen.getByText('00%', { includeHiddenElements: true });
+    expect(measured).toBeTruthy();
+  });
+
+  it.each(['preparing', 'synthesizing'])(
     'says it is preparing without a percentage or animation while %s',
     (phase) => {
       setStore({

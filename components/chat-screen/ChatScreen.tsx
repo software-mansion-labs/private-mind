@@ -53,6 +53,7 @@ import { NewChatBackground } from './NewChatBackground';
 import UserMessageActionMenu from './UserMessageActionMenu';
 import ModelUpdateBanner from './ModelUpdateBanner';
 import ReadAloudPlaybackControl from './ReadAloudPlaybackControl';
+import ReadAloudDownloadSheet from '../bottomSheets/ReadAloudDownloadSheet';
 import { needsUpdate, requiresUpdate } from '../../utils/modelUpdate';
 import { space } from '../../constants/design-system';
 import ModelSelectSheet from '../bottomSheets/ModelSelectSheet';
@@ -580,6 +581,7 @@ export default function ChatScreen({
         onSheetStateChange={handleModelSheetStateChange}
         currentModelId={model?.id}
       />
+      <ReadAloudDownloadSheet />
     </View>
   );
 }
