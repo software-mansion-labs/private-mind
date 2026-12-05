@@ -165,7 +165,7 @@ const SettingsScreen = () => {
           />
           <SettingsToggleRow
             label="Tools (experimental)"
-            description="Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, and the web when Web is on. Timers, reminders, copying and opening links or maps always ask you first."
+            description="Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, and the web when Web is on. Timers, reminders, calendar events, texts, emails, calls, copying and opening links or maps always ask you first."
             icon={<PuzzleIcon width={20} height={20} style={styles.rowIcon} />}
             value={toolCallingEnabled}
             onValueChange={setToolCallingEnabled}

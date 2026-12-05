@@ -5,6 +5,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSettingsStore } from '../store/settingsStore';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import { useToolConfirmationStore } from '../store/toolConfirmationStore';
+import { getLocales } from 'expo-localization';
 
 jest.mock('../modules/memory-probe', () => ({
   isPhysFootprintAvailable: () => false,
@@ -161,6 +162,100 @@ describe('sendChatMessage with tools', () => {
     });
   });
 
+  it('does not hold an answer beside a date result to the source checks written for retrieved passages', async () => {
+    instance.generate
+      .mockImplementationOnce(
+        streamed(
+          '<tool_call>\n<function=get_current_datetime>\n</function>\n</tool_call>'
+        )
+      )
+      .mockImplementationOnce(
+        streamed(
+          'Nie mogę określić, czy Twój telefon się teraz ładuje, na podstawie dostępnych informacji. Sprawdź to w ustawieniach baterii.'
+        )
+      )
+      .mockImplementation(streamed('Telefon się nie ładuje.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Czy mój telefon się teraz ładuje?',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    const retried = instance.generate.mock.calls.some(([messages]) =>
+      (messages as { content: string }[]).some((message) =>
+        /The sources do discuss|The block does contain a figure/.test(
+          message.content
+        )
+      )
+    );
+    expect(retried).toBe(false);
+  });
+
+  it('keeps the first answer after a calculator turn instead of refining it', async () => {
+    instance.generate
+      .mockImplementationOnce(streamed(CALCULATE_CALL))
+      .mockImplementationOnce(streamed('The result of 17 times 23 is 391.'))
+      .mockImplementation(streamed('Wynik to 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Ile to jest 17 razy 23?',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    const refined = instance.generate.mock.calls.some(([messages]) =>
+      (messages as { content: string }[]).some((message) =>
+        message.content.includes('written in the wrong language')
+      )
+    );
+    expect(refined).toBe(false);
+    expect(persistedAnswer()?.content).toBe(
+      'The result of 17 times 23 is 391.'
+    );
+  });
+
+  it('still asks again when a document search held the figure the answer says is missing', async () => {
+    const documentTools = createChatTools({
+      now: () => new Date(2026, 11, 4, 9, 0),
+      readDeviceStatus: async () => ({
+        batteryLevel: 0.5,
+        charging: false,
+        freeStorageBytes: null,
+        totalStorageBytes: null,
+      }),
+      searchDocuments: async () =>
+        '2. Rent. The rent is 2,400 PLN per month, paid by the 10th day of each month.',
+    });
+    instance.generate
+      .mockImplementationOnce(
+        streamed(
+          '<tool_call>\n<function=search_documents>\n<parameter=query>\nrent\n</parameter>\n</function>\n</tool_call>'
+        )
+      )
+      .mockImplementationOnce(
+        streamed('Your documents do not say how much the rent is.')
+      )
+      .mockImplementation(streamed('The rent is 2,400 PLN per month.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'How much is the monthly rent in my contract?',
+        1,
+        sourcesWith(documentTools),
+        settings
+      );
+
+    expect(persistedAnswer()?.content).toBe('The rent is 2,400 PLN per month.');
+  });
+
   it('never shows the streamed tool call in the chat', async () => {
     const seen: string[] = [];
     instance.generate
@@ -293,16 +388,14 @@ describe('sendChatMessage with tools', () => {
       ]);
     });
 
-    it('records a cancel and lets the model answer without running it', async () => {
+    it('records a cancel and answers it in the question language without asking the model', async () => {
       const unsubscribe = answerCardWith(false);
-      instance.generate
-        .mockImplementationOnce(streamed(TIMER_CALL))
-        .mockImplementationOnce(streamed('OK, I did not set a timer.'));
+      instance.generate.mockImplementationOnce(streamed(TIMER_CALL));
 
       await useLLMStore
         .getState()
         .sendChatMessage(
-          'Set a 10 minute timer',
+          'Ustaw minutnik na 10 minut, żebym nie przypaliła makaronu.',
           1,
           sourcesWith(actionTools()),
           settings
@@ -310,15 +403,67 @@ describe('sendChatMessage with tools', () => {
       unsubscribe();
 
       expect(setTimer).not.toHaveBeenCalled();
-      expect(instance.generate.mock.calls[1][0].at(-1).content).toMatch(
-        /^Cancelled:/
+      const answeredTheCancel = instance.generate.mock.calls.some(
+        ([messages]: [{ content: unknown }[]]) =>
+          String(messages.at(-1)?.content ?? '').startsWith('Cancelled:')
       );
+      expect(answeredTheCancel).toBe(false);
       expect(persistedAnswer()).toMatchObject({
-        content: 'OK, I did not set a timer.',
+        content: 'Anulowano. Nic nie zostało zrobione.',
         retrievalStats: {
           tools: [expect.objectContaining({ status: 'cancelled' })],
         },
       });
+    });
+
+    it('answers a cancel in the phone language when the user asked for a translation', async () => {
+      const phoneBeforeTest = getLocales();
+      jest
+        .mocked(getLocales)
+        .mockReturnValue([
+          { ...phoneBeforeTest[0], languageCode: 'pl', languageTag: 'pl' },
+        ]);
+      const unsubscribe = answerCardWith(false);
+      instance.generate.mockImplementationOnce(streamed(TIMER_CALL));
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage(
+          'Przetłumacz na angielski „makaron” i ustaw minutnik na 10 minut.',
+          1,
+          sourcesWith(actionTools()),
+          settings
+        );
+      unsubscribe();
+
+      const answeredTheCancel = instance.generate.mock.calls.some(
+        ([messages]: [{ content: unknown }[]]) =>
+          String(messages.at(-1)?.content ?? '').startsWith('Cancelled:')
+      );
+      jest.mocked(getLocales).mockReturnValue(phoneBeforeTest);
+      expect(answeredTheCancel).toBe(false);
+      expect(persistedAnswer()?.content).toBe(
+        'Anulowano. Nic nie zostało zrobione.'
+      );
+    });
+
+    it('lets the model answer a cancel when the question language is unclear', async () => {
+      const unsubscribe = answerCardWith(false);
+      instance.generate
+        .mockImplementationOnce(streamed(TIMER_CALL))
+        .mockImplementationOnce(streamed('OK, no timer.'));
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage('⏱ 10', 1, sourcesWith(actionTools()), settings);
+      unsubscribe();
+
+      const answeredTheCancel = instance.generate.mock.calls.some(
+        ([messages]: [{ content: unknown }[]]) =>
+          String(messages.at(-1)?.content ?? '').startsWith('Cancelled:')
+      );
+      expect(answeredTheCancel).toBe(true);
+      expect(persistedAnswer()).toMatchObject({ content: 'OK, no timer.' });
     });
 
     it('cancels the card when the user stops the turn', async () => {

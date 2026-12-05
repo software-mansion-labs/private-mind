@@ -1,4 +1,5 @@
 import {
+  asksForAnotherLanguage,
   detectQuestionLanguage,
   detectThreadLanguage,
   WORDS,
@@ -448,5 +449,48 @@ describe('detectQuestionLanguage — short requests carried by a request verb or
 
   it('does not guess between Russian and Ukrainian when nothing in the request tells them apart', () => {
     expect(codeOf('Напиши про дождь')).toBeNull();
+  });
+});
+
+describe('asksForAnotherLanguage', () => {
+  it.each([
+    'Przetłumacz na angielski: dzień dobry, jak się masz?',
+    'przetlumacz to na niemiecki',
+    'Napisz to po angielsku',
+    'Translate to Polish: good morning',
+    'How do you say "thank you" in Japanese?',
+    'Übersetze bitte ins Englische: Guten Morgen',
+    'Schreib das auf Englisch',
+    'Traduce al inglés: buenos días',
+    'Traduis en anglais : bonjour',
+    'Vertaal naar het Engels: goedemorgen',
+    'Přelož do angličtiny: dobré ráno',
+    'Переведи на английский: доброе утро',
+    'Переклади англійською: добрий ранок',
+    'अंग्रेज़ी में अनुवाद करो: सुप्रभात',
+    'ترجم إلى الإنجليزية: صباح الخير',
+    '请把这句话翻译成英文',
+    '英語に翻訳して: おはよう',
+    '영어로 번역해 줘',
+    'Dịch sang tiếng Anh: chào buổi sáng',
+    'Write a short thank-you note in Polish for my team.',
+    'Answer in Spanish, please.',
+    'Say it in French',
+  ])('reads %j as asking for another language', (message) => {
+    expect(asksForAnotherLanguage(message)).toBe(true);
+  });
+
+  it.each([
+    'Wytłumacz mi, jak działa fotosynteza.',
+    'Jaka będzie pogoda po południu?',
+    'What is popular in Poland right now?',
+    'Ich liebe dich.',
+    'Dịch vụ này giá bao nhiêu?',
+    'ทำไมมันแปลกจัง',
+    'Kim był Kazimierz Wielki?',
+    "How much is 250 euros in Polish zloty at today's rate?",
+    'Is the price in Japanese yen or in dollars?',
+  ])('does not read %j as asking for another language', (message) => {
+    expect(asksForAnotherLanguage(message)).toBe(false);
   });
 });

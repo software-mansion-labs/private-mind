@@ -78,21 +78,16 @@ describe('normalizeLink', () => {
 });
 
 describe('action tools', () => {
-  it('offers timer and reminder only where a Clock app can take them', () => {
-    const names = (deps: ActionToolDeps) =>
-      createActionTools(deps).map((tool) => tool.schema.name);
-    expect(names(makeDeps())).toEqual([
-      'set_timer',
-      'set_reminder',
-      'copy_to_clipboard',
-      'open_link',
-      'open_map',
-    ]);
-    expect(names(makeDeps({ clock: undefined }))).toEqual([
-      'copy_to_clipboard',
-      'open_link',
-      'open_map',
-    ]);
+  it('tells the model there is no Clock app instead of asking the user', async () => {
+    const tools = createActionTools(makeDeps({ clock: undefined }));
+    const timer = toolNamed(tools, 'set_timer');
+    const reminder = toolNamed(tools, 'set_reminder');
+    expect(await timer.confirmation!({ minutes: '5' })).toEqual({
+      error: expect.stringMatching(/no Clock app/),
+    });
+    expect(
+      await reminder.confirmation!({ time: '18:30', text: 'call mom' })
+    ).toEqual({ error: expect.stringMatching(/no Clock app/) });
   });
 
   it('needs a confirmation for every action', () => {

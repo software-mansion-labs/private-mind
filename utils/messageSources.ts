@@ -45,6 +45,7 @@ import {
 import { outsideThinkSegments, stripThinkBlocks } from './thinking';
 import {
   detectQuestionLanguage,
+  isRequestedLanguage,
   type QuestionLanguage,
 } from './questionLanguage';
 
@@ -422,7 +423,7 @@ export const isAnswerInOtherLanguage = (
   answer: string,
   expected: QuestionLanguage | null
 ): boolean => {
-  if (!expected) return false;
+  if (!expected || isRequestedLanguage(expected)) return false;
   const visible = stripThinkBlocks(answer);
   if (!visible) return false;
   const actual = detectQuestionLanguage(visible);
@@ -600,7 +601,7 @@ const pickLocalCitationsByAnswer = (
     .map((s) => s.doc);
 };
 
-const loadWholeDocuments = async (
+export const loadWholeDocuments = async (
   documents: SourceRow[],
   vectorStore: OPSQLiteVectorStore,
   sourceTokenBudget: number
@@ -631,7 +632,7 @@ const writtenLanguageOf = (documents: SourceRow[]): QuestionLanguage | null =>
       )
     : null;
 
-const wholeDocumentsWrittenInAnotherLanguage = async (
+export const wholeDocumentsWrittenInAnotherLanguage = async (
   question: string,
   documents: SourceRow[],
   vectorStore: OPSQLiteVectorStore,

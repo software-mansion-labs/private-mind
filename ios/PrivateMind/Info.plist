@@ -47,6 +47,12 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Private Mind reads your calendar on this phone when you ask about your schedule. Nothing leaves the device.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Private Mind reads your calendar on this phone when you ask about your schedule. Nothing leaves the device.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Private Mind looks up a contact on this phone when you ask it to text, email or call someone. Nothing leaves the device.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Private Mind uses the camera only to take a photo you attach to a chat. Photos never leave your device.</string>
 	<key>NSMicrophoneUsageDescription</key>

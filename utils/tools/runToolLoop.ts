@@ -8,11 +8,18 @@ import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore'
 import type { ChatTool, ChatToolSet } from './chatTools';
 import { CANCELLED_PREFIX } from './actionTools';
 import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
+import { mentionedToolNames, recoverNarratedCall } from './narratedToolCall';
 
 export type ToolUse = ToolUseStat;
 
 export type ToolLoopOutcome =
-  'no-call' | 'answered' | 'malformed' | 'round-cap' | 'stopped' | 'declined';
+  | 'no-call'
+  | 'answered'
+  | 'malformed'
+  | 'round-cap'
+  | 'stopped'
+  | 'declined'
+  | 'repeated';
 
 export interface ToolRoundResult {
   response: string | null;
@@ -26,6 +33,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   isStopped: () => boolean;
   onToolUses?: (uses: ToolUse[]) => void;
   confirmAction?: (request: ToolConfirmationRequest) => Promise<boolean>;
+  answerDeclined?: () => R | undefined;
   signal?: AbortSignal;
   now?: () => number;
 }
@@ -71,6 +79,23 @@ type ToolRun = { content: string; status: ToolUse['status'] };
 
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
 
+export const CALL_NOW_NUDGE =
+  'You described a tool call instead of making it. Make the tool call now, or answer without it.';
+
+const callSignature = (call: LLMToolCall): string =>
+  `${call.name}:${JSON.stringify(
+    Object.keys(call.arguments)
+      .sort()
+      .map((key) => [key, call.arguments[key]])
+  )}`;
+
+const parsedOrRecovered = (response: string, toolSet: ChatToolSet) => {
+  const parsed = parseToolCalls(response);
+  if (parsed.kind === 'calls') return parsed;
+  const recovered = recoverNarratedCall(response, toolSet);
+  return recovered ? { kind: 'calls' as const, ...recovered } : parsed;
+};
+
 const statusOf = (content: string): ToolUse['status'] => {
   if (content.startsWith(CANCELLED_PREFIX)) return 'cancelled';
   return FAILURE_PREFIXES.some((prefix) => content.startsWith(prefix))
@@ -104,7 +129,7 @@ const runTool = async (
   signal?: AbortSignal
 ): Promise<ToolRun> => {
   if (!tool.confirmation) return executeTool(tool, call, signal);
-  const request = tool.confirmation(call.arguments);
+  const request = await tool.confirmation(call.arguments);
   if ('error' in request) return { content: request.error, status: 'error' };
   const confirmed = confirmAction ? await confirmAction(request) : false;
   if (!confirmed) {
@@ -124,12 +149,15 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   isStopped,
   onToolUses,
   confirmAction,
+  answerDeclined,
   signal,
   now = Date.now,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
   const exchange: LLMMessage[] = [];
   const uses: ToolUse[] = [];
   const publish = () => onToolUses?.(uses.map((use) => ({ ...use })));
+  const madeCalls = new Set<string>();
+  let nudgedAt = -1;
 
   for (let round = 0; round < maxRounds; round += 1) {
     const result = await generate([...messages, ...exchange], true);
@@ -141,13 +169,27 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         outcome: 'stopped',
       };
     }
-    const parsed = parseToolCalls(result.response ?? '');
+    const response = result.response ?? '';
+    const parsed = parsedOrRecovered(response, toolSet);
     if (parsed.kind === 'none') {
+      if (
+        nudgedAt < 0 &&
+        uses.length === 0 &&
+        mentionedToolNames(response, toolSet).size > 0
+      ) {
+        nudgedAt = exchange.length;
+        exchange.push(
+          { role: 'assistant', content: response },
+          { role: 'user', content: CALL_NOW_NUDGE }
+        );
+        continue;
+      }
+      if (nudgedAt >= 0 && uses.length === 0) exchange.splice(nudgedAt, 2);
       return {
         result,
         exchange,
         uses,
-        outcome: round === 0 ? 'no-call' : 'answered',
+        outcome: uses.length === 0 ? 'no-call' : 'answered',
       };
     }
     if (
@@ -163,6 +205,17 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         malformedCall: result.response ?? '',
       };
     }
+
+    if (parsed.calls.every((call) => madeCalls.has(callSignature(call)))) {
+      const answer = await generate([...messages, ...exchange], false);
+      return {
+        result: withoutLeftoverCall(answer),
+        exchange,
+        uses,
+        outcome: 'repeated',
+      };
+    }
+    for (const call of parsed.calls) madeCalls.add(callSignature(call));
 
     exchange.push({
       role: 'assistant',
@@ -201,7 +254,9 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
     }
     if (uses.some((use) => use.status === 'cancelled')) {
-      const answer = await generate([...messages, ...exchange], false);
+      const answer =
+        answerDeclined?.() ??
+        (await generate([...messages, ...exchange], false));
       return {
         result: withoutLeftoverCall(answer),
         exchange,
@@ -219,3 +274,19 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     outcome: 'round-cap',
   };
 };
+
+export const passagesFromToolResults = (
+  exchange: LLMMessage[],
+  toolSet: ChatToolSet
+): string =>
+  exchange
+    .filter(
+      (message) =>
+        message.role === 'tool' &&
+        toolSet.tools.some(
+          (tool) =>
+            tool.returnsPassages && tool.schema.name === message.toolName
+        )
+    )
+    .map((message) => message.content)
+    .join('\n\n');

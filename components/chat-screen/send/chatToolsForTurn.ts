@@ -16,6 +16,10 @@ import {
   searchConversationMessages,
 } from '../../../utils/tools/conversationSearch';
 import { deviceActions } from '../../../utils/tools/deviceActions';
+import {
+  deviceCalendar,
+  deviceContacts,
+} from '../../../utils/tools/devicePersonal';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
@@ -55,6 +59,15 @@ const searchOtherChats = (chatId: number) => async (query: string) => {
   );
 };
 
+export const toolsUsedInPreviousAnswer = (chatId: number): string[] => {
+  const { activeChatId, activeChatMessages } = useLLMStore.getState();
+  if (activeChatId !== chatId) return [];
+  const previousAnswer = activeChatMessages.findLast(
+    (message) => message.role === 'assistant' && !!message.content
+  );
+  return previousAnswer?.retrievalStats?.tools?.map((tool) => tool.name) ?? [];
+};
+
 const convertCurrencyOnline = async (
   amount: number,
   from: string,
@@ -76,10 +89,16 @@ export const chatToolsForTurn = (
     searchConversations: searchOtherChats(params.chatId),
     convertCurrency: online ? convertCurrencyOnline : undefined,
     actions: deviceActions(),
+    calendar: deviceCalendar(),
+    contacts: deviceContacts(),
   });
   const tools = selectToolsForTurn(
     params.question,
-    { hasDocuments: !!params.searchDocuments, webEnabled: online },
+    {
+      hasDocuments: !!params.searchDocuments,
+      webEnabled: online,
+      previousTools: toolsUsedInPreviousAnswer(params.chatId),
+    },
     all.tools
   );
   return tools.length > 0 ? { ...all, tools } : undefined;

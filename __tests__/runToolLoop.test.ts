@@ -1,4 +1,8 @@
-import { runToolLoop } from '../utils/tools/runToolLoop';
+import {
+  CALL_NOW_NUDGE,
+  passagesFromToolResults,
+  runToolLoop,
+} from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import type { LLMMessage } from '../types/llmMessage';
 
@@ -111,7 +115,7 @@ describe('runToolLoop', () => {
   it('answers without tools after the round cap, so a model that keeps calling still answers', async () => {
     const { generate, calls } = scripted([
       CALCULATE_CALL,
-      CALCULATE_CALL,
+      DATE_CALL,
       'Final answer.',
     ]);
     const result = await loop(generate, { maxRounds: 2 });
@@ -119,6 +123,126 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('Final answer.');
     expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
     expect(calls[2].messages).toHaveLength(QUESTION.length + 4);
+  });
+
+  it('answers instead of running the same call again', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      CALCULATE_CALL,
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('repeated');
+    expect(result.uses).toHaveLength(1);
+    expect(result.result.response).toBe('It is 391.');
+    expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
+  });
+
+  it('runs a call the model wrote as a JSON block naming the tool', async () => {
+    const { generate } = scripted([
+      'I will use it.\n```json\n{"tool": "calculate", "arguments": {"expression": "17*23"}}\n```',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({ name: 'calculate', status: 'ok' });
+    expect(result.outcome).toBe('answered');
+  });
+
+  it('runs bare arguments in a JSON block when the text names the one tool they fit', async () => {
+    const { generate } = scripted([
+      'I used the `calculate` tool:\n```json\n{"expression": "12345 / 0.37"}\n```',
+      'About 33364.86.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '12345 / 0.37',
+    });
+  });
+
+  it('runs a call the model wrote as its whole answer in bare JSON', async () => {
+    const { generate } = scripted([
+      '<think>\n\n</think>\n\n{"name": "calculate", "arguments": {"expression": "17*23"}}',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({ name: 'calculate', status: 'ok' });
+    expect(result.result.response).toBe('391.');
+  });
+
+  it('reads the parameters key and python tag Llama writes its calls with', async () => {
+    const { generate } = scripted([
+      '<|python_tag|>{"name": "calculate", "parameters": {"expression": "17*23"}}',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '17*23',
+    });
+  });
+
+  it('runs a call Gemma 4 wrote in its keyed syntax once its markers were decoded away', async () => {
+    const { generate } = scripted([
+      'call:calculate{expression:<|"|>12, 5 * 2<|"|>}',
+      '24.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '12, 5 * 2',
+    });
+  });
+
+  it('leaves keyed syntax alone when it names a tool that was not offered', async () => {
+    const { generate } = scripted(['call:send_email{to:Ania}']);
+    const result = await loop(generate);
+    expect(result.uses).toHaveLength(0);
+  });
+
+  it('leaves a JSON answer alone when it names no offered tool', async () => {
+    const { generate } = scripted(['{"name": "Ania", "age": 30}']);
+    const result = await loop(generate);
+    expect(result.uses).toHaveLength(0);
+    expect(result.result.response).toBe('{"name": "Ania", "age": 30}');
+  });
+
+  it('asks once for the call when the model only names a tool', async () => {
+    const { generate, calls } = scripted([
+      "I'll use the `calculate` tool to work it out.",
+      CALCULATE_CALL,
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(calls[1].messages.at(-1)?.content).toBe(CALL_NOW_NUDGE);
+    expect(result.uses).toHaveLength(1);
+    expect(result.result.response).toBe('391.');
+  });
+
+  it('takes an answer that names a tool after it already ran, without asking again', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      'The `calculate` tool says 391.',
+    ]);
+    const result = await loop(generate);
+    expect(calls).toHaveLength(2);
+    expect(result).toMatchObject({
+      outcome: 'answered',
+      result: { response: 'The `calculate` tool says 391.' },
+    });
+  });
+
+  it('drops the ask again when the model still makes no call', async () => {
+    const { generate } = scripted([
+      "I'll use the `calculate` tool.",
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result).toMatchObject({
+      outcome: 'no-call',
+      exchange: [],
+      result: { response: 'It is 391.' },
+    });
   });
 
   it('strips a call the model still writes in its last answer', async () => {
@@ -143,6 +267,17 @@ describe('runToolLoop', () => {
       uses: [],
     });
     expect(calls[1]).toEqual({ messages: QUESTION, withTools: false });
+  });
+
+  it('runs a call written out in a fenced block before a dangling call marker (S26: doc-hi-1)', async () => {
+    const { generate } = scripted([
+      'I will use `calculate` for this.\n\n```{"expression": "17*23"}```<tool_call>',
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('answered');
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('It is 391.');
   });
 
   it('treats a call to a tool it was not given as malformed', async () => {
@@ -327,6 +462,34 @@ describe('runToolLoop with actions', () => {
     expect(calls[1].messages.at(-1)?.content).toMatch(/not a timer length/);
   });
 
+  it('waits for a card that has to look something up before the user sees it', async () => {
+    const base = toolSet();
+    const calculate = base.tools.find(
+      (tool) => tool.schema.name === 'calculate'
+    )!;
+    const execute = jest.fn(async () => 'Done.');
+    const slowCard = {
+      ...calculate,
+      kind: 'action' as const,
+      execute,
+      confirmation: async () => ({
+        title: 'Text Anna Kowalska?',
+        detail: '+48 600 100 200',
+        confirmLabel: 'Open Messages',
+      }),
+    };
+    const confirmAction = jest.fn(async () => true);
+    const { generate } = scripted([CALCULATE_CALL, 'Opened.']);
+    await loop(generate, {
+      toolSet: { ...base, tools: [slowCard] },
+      confirmAction,
+    });
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Text Anna Kowalska?' })
+    );
+    expect(execute).toHaveBeenCalled();
+  });
+
   it('never shows the card again after a Cancel, so the answer comes without tools', async () => {
     const { tools, setTimer } = withTimer();
     const confirmAction = jest.fn(async () => false);
@@ -336,5 +499,47 @@ describe('runToolLoop with actions', () => {
     expect(calls.map((call) => call.withTools)).toEqual([true, false]);
     expect(confirmAction).toHaveBeenCalledTimes(1);
     expect(setTimer).not.toHaveBeenCalled();
+  });
+});
+
+describe('passagesFromToolResults', () => {
+  const tools = createChatTools({
+    now: () => new Date(2026, 11, 4, 9, 0),
+    readDeviceStatus: async () => ({
+      batteryLevel: 0.5,
+      charging: false,
+      freeStorageBytes: null,
+      totalStorageBytes: null,
+    }),
+    searchDocuments: async () => '',
+  });
+
+  it('keeps the excerpts a search returned and leaves out what other tools returned', () => {
+    const exchange: LLMMessage[] = [
+      {
+        role: 'tool',
+        content: 'Rent: 2,400 PLN per month.',
+        toolName: 'search_documents',
+      },
+      {
+        role: 'tool',
+        content: 'Friday, 4 December 2026',
+        toolName: 'get_current_datetime',
+      },
+    ];
+    expect(passagesFromToolResults(exchange, tools)).toBe(
+      'Rent: 2,400 PLN per month.'
+    );
+  });
+
+  it('gives nothing when no tool that returns passages ran', () => {
+    const exchange: LLMMessage[] = [
+      {
+        role: 'tool',
+        content: 'Battery level: 50%, not charging',
+        toolName: 'get_device_status',
+      },
+    ];
+    expect(passagesFromToolResults(exchange, tools)).toBe('');
   });
 });
