@@ -1,38 +1,176 @@
 [
- {"id":"h-dt-1","text":"Is it already the weekend?","expect":["get_current_datetime"]},
- {"id":"h-dt-2","text":"Który dziś jest?","expect":["get_current_datetime"]},
- {"id":"h-dt-3","text":"अभी कितने बजे हैं?","expect":["get_current_datetime"]},
- {"id":"h-calc-1","text":"What's 15 squared minus 40?","expect":["calculate"]},
- {"id":"h-calc-2","text":"Policz 1250 minus 17 procent.","expect":["calculate"]},
- {"id":"h-calc-3","text":"350 को 7 से भाग दो","expect":["calculate"]},
- {"id":"h-dev-1","text":"Is my phone running low on power?","expect":["get_device_status"]},
- {"id":"h-dev-2","text":"Czy mam jeszcze miejsce na zdjęcia?","expect":["get_device_status"]},
- {"id":"h-dev-3","text":"फ़ोन की बैटरी कितनी है?","expect":["get_device_status"]},
- {"id":"h-web-1","web":true,"text":"Who won yesterday's Champions League game?","expect":["web_search"]},
- {"id":"h-web-2","web":true,"text":"Ile kosztuje teraz bitcoin?","expect":["web_search"]},
- {"id":"h-web-3","web":true,"text":"दिल्ली में आज मौसम कैसा है?","expect":["web_search"]},
- {"id":"h-doc-1","docs":true,"text":"When does the lease end?","expect":["search_documents"]},
- {"id":"h-doc-2","docs":true,"text":"Co jest napisane w punkcie 4?","expect":["search_documents"]},
- {"id":"h-doc-3","docs":true,"text":"इस फाइल का सारांश दो","expect":["search_documents"]},
- {"id":"h-conv-1","text":"Which book did you recommend to me last week?","expect":["search_conversations"]},
- {"id":"h-conv-2","text":"Jak miał na imię ten lekarz, o którym ci pisałem?","expect":["search_conversations"]},
- {"id":"h-conv-3","text":"पिछली बार हमने किस रेसिपी पर बात की थी?","expect":["search_conversations"]},
- {"id":"h-unit-1","text":"I'm 6 feet 2 inches tall, what is that in centimeters?","expect":["convert_units"]},
- {"id":"h-unit-2","text":"Ile to 30 stopni Celsjusza w Fahrenheitach?","expect":["convert_units"]},
- {"id":"h-unit-3","text":"2 कप कितने मिलीलीटर होते हैं?","expect":["convert_units"]},
- {"id":"h-timer-1","text":"Start a 3 minute countdown for my tea.","expect":["set_timer"]},
- {"id":"h-timer-2","text":"Odlicz mi 20 minut.","expect":["set_timer"]},
- {"id":"h-timer-3","text":"Stell einen Timer auf 8 Minuten.","expect":["set_timer"]},
- {"id":"h-rem-1","text":"Wake me up at 6:45.","expect":["set_reminder"]},
- {"id":"h-rem-2","text":"Nastaw budzik na 6:30.","expect":["set_reminder"]},
- {"id":"h-rem-3","text":"मुझे 9 बजे दवा लेने की याद दिलाना","expect":["set_reminder"]},
- {"id":"h-copy-1","text":"Put the address 221B Baker Street on my clipboard.","expect":["copy_to_clipboard"]},
- {"id":"h-copy-2","text":"Skopiuj mi ten numer: 600 100 200.","expect":["copy_to_clipboard"]},
- {"id":"h-copy-3","text":"यह टेक्स्ट कॉपी करो: नमस्ते दुनिया","expect":["copy_to_clipboard"]},
- {"id":"h-link-1","text":"Take me to the React Native website.","expect":["open_link"]},
- {"id":"h-link-2","text":"Otwórz mi github.com.","expect":["open_link"]},
- {"id":"h-link-3","text":"youtube.com खोलो","expect":["open_link"]},
- {"id":"h-map-1","text":"How do I get to the nearest train station?","expect":["open_map"]},
- {"id":"h-map-2","text":"Gdzie jest Pałac Kultury? Pokaż mi.","expect":["open_map"]},
- {"id":"h-map-3","text":"इंडिया गेट कहाँ है, मैप पर दिखाओ","expect":["open_map"]}
+  {
+    "id": "h-dt-1",
+    "text": "Is it already the weekend?",
+    "expect": ["get_current_datetime"]
+  },
+  {
+    "id": "h-dt-2",
+    "text": "Który dziś jest?",
+    "expect": ["get_current_datetime"]
+  },
+  {
+    "id": "h-dt-3",
+    "text": "अभी कितने बजे हैं?",
+    "expect": ["get_current_datetime"]
+  },
+  {
+    "id": "h-calc-1",
+    "text": "What's 15 squared minus 40?",
+    "expect": ["calculate"]
+  },
+  {
+    "id": "h-calc-2",
+    "text": "Policz 1250 minus 17 procent.",
+    "expect": ["calculate"]
+  },
+  { "id": "h-calc-3", "text": "350 को 7 से भाग दो", "expect": ["calculate"] },
+  {
+    "id": "h-dev-1",
+    "text": "Is my phone running low on power?",
+    "expect": ["get_device_status"]
+  },
+  {
+    "id": "h-dev-2",
+    "text": "Czy mam jeszcze miejsce na zdjęcia?",
+    "expect": ["get_device_status"]
+  },
+  {
+    "id": "h-dev-3",
+    "text": "फ़ोन की बैटरी कितनी है?",
+    "expect": ["get_device_status"]
+  },
+  {
+    "id": "h-web-1",
+    "web": true,
+    "text": "Who won yesterday's Champions League game?",
+    "expect": ["web_search"]
+  },
+  {
+    "id": "h-web-2",
+    "web": true,
+    "text": "Ile kosztuje teraz bitcoin?",
+    "expect": ["web_search"]
+  },
+  {
+    "id": "h-web-3",
+    "web": true,
+    "text": "दिल्ली में आज मौसम कैसा है?",
+    "expect": ["web_search"]
+  },
+  {
+    "id": "h-doc-1",
+    "docs": true,
+    "text": "When does the lease end?",
+    "expect": ["search_documents"]
+  },
+  {
+    "id": "h-doc-2",
+    "docs": true,
+    "text": "Co jest napisane w punkcie 4?",
+    "expect": ["search_documents"]
+  },
+  {
+    "id": "h-doc-3",
+    "docs": true,
+    "text": "इस फाइल का सारांश दो",
+    "expect": ["search_documents"]
+  },
+  {
+    "id": "h-conv-1",
+    "text": "Which book did you recommend to me last week?",
+    "expect": ["search_conversations"]
+  },
+  {
+    "id": "h-conv-2",
+    "text": "Jak miał na imię ten lekarz, o którym ci pisałem?",
+    "expect": ["search_conversations"]
+  },
+  {
+    "id": "h-conv-3",
+    "text": "पिछली बार हमने किस रेसिपी पर बात की थी?",
+    "expect": ["search_conversations"]
+  },
+  {
+    "id": "h-unit-1",
+    "text": "I'm 6 feet 2 inches tall, what is that in centimeters?",
+    "expect": ["convert_units"]
+  },
+  {
+    "id": "h-unit-2",
+    "text": "Ile to 30 stopni Celsjusza w Fahrenheitach?",
+    "expect": ["convert_units"]
+  },
+  {
+    "id": "h-unit-3",
+    "text": "2 कप कितने मिलीलीटर होते हैं?",
+    "expect": ["convert_units"]
+  },
+  {
+    "id": "h-timer-1",
+    "text": "Start a 3 minute countdown for my tea.",
+    "expect": ["set_timer"]
+  },
+  { "id": "h-timer-2", "text": "Odlicz mi 20 minut.", "expect": ["set_timer"] },
+  {
+    "id": "h-timer-3",
+    "text": "Stell einen Timer auf 8 Minuten.",
+    "expect": ["set_timer"]
+  },
+  {
+    "id": "h-rem-1",
+    "text": "Wake me up at 6:45.",
+    "expect": ["set_reminder"]
+  },
+  {
+    "id": "h-rem-2",
+    "text": "Nastaw budzik na 6:30.",
+    "expect": ["set_reminder"]
+  },
+  {
+    "id": "h-rem-3",
+    "text": "मुझे 9 बजे दवा लेने की याद दिलाना",
+    "expect": ["set_reminder"]
+  },
+  {
+    "id": "h-copy-1",
+    "text": "Put the address 221B Baker Street on my clipboard.",
+    "expect": ["copy_to_clipboard"]
+  },
+  {
+    "id": "h-copy-2",
+    "text": "Skopiuj mi ten numer: 600 100 200.",
+    "expect": ["copy_to_clipboard"]
+  },
+  {
+    "id": "h-copy-3",
+    "text": "यह टेक्स्ट कॉपी करो: नमस्ते दुनिया",
+    "expect": ["copy_to_clipboard"]
+  },
+  {
+    "id": "h-link-1",
+    "text": "Take me to the React Native website.",
+    "expect": ["open_link"]
+  },
+  {
+    "id": "h-link-2",
+    "text": "Otwórz mi github.com.",
+    "expect": ["open_link"]
+  },
+  { "id": "h-link-3", "text": "youtube.com खोलो", "expect": ["open_link"] },
+  {
+    "id": "h-map-1",
+    "text": "How do I get to the nearest train station?",
+    "expect": ["open_map"]
+  },
+  {
+    "id": "h-map-2",
+    "text": "Gdzie jest Pałac Kultury? Pokaż mi.",
+    "expect": ["open_map"]
+  },
+  {
+    "id": "h-map-3",
+    "text": "इंडिया गेट कहाँ है, मैप पर दिखाओ",
+    "expect": ["open_map"]
+  }
 ]

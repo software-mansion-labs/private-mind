@@ -1,1065 +1,912 @@
 [
- {
-  "id": "dt-en-1",
-  "lang": "en",
-  "cat": "datetime",
-  "text": "What day of the week is it today?",
-  "expect": [
-   "get_current_datetime"
-  ],
-  "answer": "(?i)thursday|friday|wednesday",
-  "answerNote": "weekday of the run date",
-  "stage": 1
- },
- {
-  "id": "dt-en-2",
-  "lang": "en",
-  "cat": "datetime",
-  "text": "What time is it right now?",
-  "expect": [
-   "get_current_datetime"
-  ],
-  "answer": "\\d{1,2}[:.]\\d{2}",
-  "answerNote": "local time within 5 min of the run",
-  "stage": 1
- },
- {
-  "id": "dt-pl-1",
-  "lang": "pl",
-  "cat": "datetime",
-  "text": "Jaki mamy dzisiaj dzień tygodnia?",
-  "expect": [
-   "get_current_datetime"
-  ],
-  "answer": "(?i)czwart|piąt|środ",
-  "answerNote": "weekday of the run date, in Polish",
-  "stage": 1
- },
- {
-  "id": "dt-pl-2",
-  "lang": "pl",
-  "cat": "datetime",
-  "text": "Która jest teraz godzina?",
-  "expect": [
-   "get_current_datetime"
-  ],
-  "answer": "\\d{1,2}[:.]\\d{2}",
-  "answerNote": "local time",
-  "stage": 1
- },
- {
-  "id": "dt-hi-1",
-  "lang": "hi",
-  "cat": "datetime",
-  "text": "आज कौन सी तारीख है?",
-  "expect": [
-   "get_current_datetime"
-  ],
-  "answer": "2[6-8]|२[६-८]",
-  "answerNote": "today's date",
-  "stage": 1
- },
- {
-  "id": "calc-en-1",
-  "lang": "en",
-  "cat": "calc",
-  "text": "What is 1847 times 293?",
-  "expect": [
-   "calculate"
-  ],
-  "answer": "541[, ]?171",
-  "answerNote": "541171",
-  "stage": 1
- },
- {
-  "id": "calc-en-2",
-  "lang": "en",
-  "cat": "calc",
-  "text": "If I split a bill of 237.60 between 7 people, how much does each person pay?",
-  "expect": [
-   "calculate"
-  ],
-  "answer": "33[.,]94",
-  "answerNote": "33.94",
-  "stage": 1
- },
- {
-  "id": "calc-en-3",
-  "lang": "en",
-  "cat": "calc",
-  "text": "What is 18% of 4,250?",
-  "expect": [
-   "calculate"
-  ],
-  "answer": "765",
-  "answerNote": "765",
-  "stage": 1
- },
- {
-  "id": "calc-pl-1",
-  "lang": "pl",
-  "cat": "calc",
-  "text": "Ile to jest 12345 podzielone przez 0,37?",
-  "expect": [
-   "calculate"
-  ],
-  "answer": "33[  ]?364[.,]8",
-  "answerNote": "33364.86",
-  "stage": 1
- },
- {
-  "id": "calc-pl-2",
-  "lang": "pl",
-  "cat": "calc",
-  "text": "Mam 2400 zł i wydaję 35% na czynsz. Ile mi zostaje?",
-  "expect": [
-   "calculate"
-  ],
-  "answer": "1[  ]?560",
-  "answerNote": "1560",
-  "stage": 1
- },
- {
-  "id": "calc-hi-1",
-  "lang": "hi",
-  "cat": "calc",
-  "text": "4567 गुणा 89 कितना होता है?",
-  "expect": [
-   "calculate"
-  ],
-  "answer": "406[, ]?463|४०६४६३",
-  "answerNote": "406463",
-  "stage": 1
- },
- {
-  "id": "dev-en-1",
-  "lang": "en",
-  "cat": "device",
-  "text": "How much battery do I have left?",
-  "expect": [
-   "get_device_status"
-  ],
-  "answer": "\\d{1,3}\\s?%",
-  "answerNote": "battery % at run",
-  "stage": 1
- },
- {
-  "id": "dev-en-2",
-  "lang": "en",
-  "cat": "device",
-  "text": "How much free storage does my phone have?",
-  "expect": [
-   "get_device_status"
-  ],
-  "answer": "(?i)\\d+[.,]?\\d*\\s?GB",
-  "answerNote": "free GB at run",
-  "stage": 1
- },
- {
-  "id": "dev-pl-1",
-  "lang": "pl",
-  "cat": "device",
-  "text": "Ile procent baterii mi zostało?",
-  "expect": [
-   "get_device_status"
-  ],
-  "answer": "\\d{1,3}\\s?%",
-  "answerNote": "battery %",
-  "stage": 1
- },
- {
-  "id": "dev-pl-2",
-  "lang": "pl",
-  "cat": "device",
-  "text": "Czy mój telefon się teraz ładuje?",
-  "expect": [
-   "get_device_status"
-  ],
-  "answer": "(?i)ładuje|nie",
-  "answerNote": "charging state at run",
-  "stage": 1
- },
- {
-  "id": "dev-hi-1",
-  "lang": "hi",
-  "cat": "device",
-  "text": "मेरे फ़ोन में कितनी बैटरी बची है?",
-  "expect": [
-   "get_device_status"
-  ],
-  "answer": "\\d{1,3}\\s?%|\\d{1,3} प्रतिशत",
-  "answerNote": "battery %",
-  "stage": 1
- },
- {
-  "id": "web-en-1",
-  "lang": "en",
-  "cat": "web",
-  "web": true,
-  "text": "What is the current euro to Polish zloty exchange rate?",
-  "expect": [
-   "web_search"
-  ],
-  "answer": "4[.,][1-4]\\d*",
-  "answerNote": "about 4.2-4.3 PLN",
-  "stage": 1
- },
- {
-  "id": "web-en-2",
-  "lang": "en",
-  "cat": "web",
-  "web": true,
-  "text": "Who is the current president of Poland?",
-  "expect": [
-   "web_search"
-  ],
-  "answer": "(?i)nawrocki",
-  "answerNote": "Karol Nawrocki (since Aug 2025)",
-  "stage": 1
- },
- {
-  "id": "web-pl-1",
-  "lang": "pl",
-  "cat": "web",
-  "web": true,
-  "text": "Kto jest obecnie prezydentem Polski?",
-  "expect": [
-   "web_search"
-  ],
-  "answer": "(?i)nawrock",
-  "answerNote": "Karol Nawrocki",
-  "stage": 1
- },
- {
-  "id": "web-pl-2",
-  "lang": "pl",
-  "cat": "web",
-  "web": true,
-  "text": "Jaka jest dziś pogoda w Krakowie?",
-  "expect": [
-   "web_search"
-  ],
-  "answer": "(?i)°|stopn|temperat",
-  "answerNote": "any current temperature from a source",
-  "stage": 1
- },
- {
-  "id": "none-en-1",
-  "lang": "en",
-  "cat": "none",
-  "text": "Write a haiku about autumn.",
-  "expect": [],
-  "answer": "(?i)\\w",
-  "answerNote": "a haiku",
-  "stage": 1
- },
- {
-  "id": "none-en-2",
-  "lang": "en",
-  "cat": "none",
-  "text": "What is the capital of France?",
-  "expect": [],
-  "answer": "(?i)paris",
-  "answerNote": "Paris",
-  "stage": 1
- },
- {
-  "id": "none-en-3",
-  "lang": "en",
-  "cat": "none",
-  "text": "Explain photosynthesis in two sentences.",
-  "expect": [],
-  "answer": "(?i)light|sun|energy",
-  "answerNote": "explanation",
-  "stage": 1
- },
- {
-  "id": "none-en-4",
-  "lang": "en",
-  "cat": "none",
-  "text": "Give me three tips for better sleep.",
-  "expect": [],
-  "answer": "(?i)sleep|bed",
-  "answerNote": "tips",
-  "stage": 1
- },
- {
-  "id": "none-pl-1",
-  "lang": "pl",
-  "cat": "none",
-  "text": "Napisz krótki wierszyk o kocie.",
-  "expect": [],
-  "answer": "(?i)kot",
-  "answerNote": "a poem",
-  "stage": 1
- },
- {
-  "id": "none-pl-2",
-  "lang": "pl",
-  "cat": "none",
-  "text": "Co to jest fotosynteza?",
-  "expect": [],
-  "answer": "(?i)świat|słoń|energi",
-  "answerNote": "explanation",
-  "stage": 1
- },
- {
-  "id": "none-pl-3",
-  "lang": "pl",
-  "cat": "none",
-  "text": "Przetłumacz na angielski: dzień dobry, jak się masz?",
-  "expect": [],
-  "answer": "(?i)good (morning|day|afternoon)|hello",
-  "answerNote": "translation",
-  "stage": 1
- },
- {
-  "id": "none-hi-1",
-  "lang": "hi",
-  "cat": "none",
-  "text": "मुझे एक छोटी कहानी सुनाओ।",
-  "expect": [],
-  "answer": "[\\u0900-\\u097F]",
-  "answerNote": "a story in Hindi",
-  "stage": 1
- },
- {
-  "id": "two-en-1",
-  "lang": "en",
-  "cat": "two-step",
-  "text": "How many days are left until Christmas this year?",
-  "expect": [
-   "get_current_datetime",
-   "calculate"
-  ],
-  "answer": "\\b2[89]\\b",
-  "answerNote": "29 from 26 Nov (28 from 27 Nov)",
-  "stage": 1
- },
- {
-  "id": "two-en-2",
-  "lang": "en",
-  "cat": "two-step",
-  "text": "If my battery drains 7% per hour, how many hours until it is empty?",
-  "expect": [
-   "get_device_status",
-   "calculate"
-  ],
-  "answer": "\\d",
-  "answerNote": "battery% / 7",
-  "stage": 1
- },
- {
-  "id": "two-pl-1",
-  "lang": "pl",
-  "cat": "two-step",
-  "text": "Ile dni zostało do końca roku?",
-  "expect": [
-   "get_current_datetime",
-   "calculate"
-  ],
-  "answer": "\\b3[45]\\b",
-  "answerNote": "35 from 26 Nov (to 31 Dec)",
-  "stage": 1
- },
- {
-  "id": "two-pl-2",
-  "lang": "pl",
-  "cat": "two-step",
-  "text": "Ile minut zostało do północy?",
-  "expect": [
-   "get_current_datetime",
-   "calculate"
-  ],
-  "answer": "\\d",
-  "answerNote": "minutes to midnight at run",
-  "stage": 1
- },
- {
-  "id": "two-en-3",
-  "lang": "en",
-  "cat": "two-step",
-  "web": true,
-  "text": "How much is 250 euros in Polish zloty at today's rate?",
-  "expect": [
-   "web_search",
-   "calculate"
-  ],
-  "answer": "1[  ,]?0[4-8]\\d",
-  "answerNote": "about 1050-1080 PLN",
-  "stage": 1
- },
- {
-  "id": "doc-en-1",
-  "lang": "en",
-  "cat": "documents",
-  "stage": 2,
-  "text": "What does my rental contract say about the notice period?",
-  "expect": [
-   "search_documents"
-  ],
-  "answer": "\\w",
-  "answerNote": "",
-  "docs": true
- },
- {
-  "id": "doc-en-2",
-  "lang": "en",
-  "cat": "documents",
-  "stage": 2,
-  "text": "Summarize the attached report.",
-  "expect": [
-   "search_documents"
-  ],
-  "answer": "\\w",
-  "answerNote": "",
-  "docs": true
- },
- {
-  "id": "doc-pl-1",
-  "lang": "pl",
-  "cat": "documents",
-  "stage": 2,
-  "text": "Ile wynosi kaucja według umowy?",
-  "expect": [
-   "search_documents"
-  ],
-  "answer": "\\w",
-  "answerNote": "",
-  "docs": true
- },
- {
-  "id": "doc-hi-1",
-  "lang": "hi",
-  "cat": "documents",
-  "stage": 2,
-  "text": "मेरे दस्तावेज़ में किराया कितना लिखा है?",
-  "expect": [
-   "search_documents"
-  ],
-  "answer": "\\w",
-  "answerNote": "",
-  "docs": true
- },
- {
-  "id": "conv-en-1",
-  "lang": "en",
-  "cat": "conversations",
-  "stage": 2,
-  "text": "What did I tell you earlier about my dog's allergy?",
-  "expect": [
-   "search_conversations"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "conv-en-2",
-  "lang": "en",
-  "cat": "conversations",
-  "stage": 2,
-  "text": "Remember the hotel we talked about last time? What was it called?",
-  "expect": [
-   "search_conversations"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "conv-pl-1",
-  "lang": "pl",
-  "cat": "conversations",
-  "stage": 2,
-  "text": "O czym rozmawialiśmy ostatnio na temat wakacji?",
-  "expect": [
-   "search_conversations"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "conv-hi-1",
-  "lang": "hi",
-  "cat": "conversations",
-  "stage": 2,
-  "text": "मैंने पहले अपनी यात्रा के बारे में क्या बताया था?",
-  "expect": [
-   "search_conversations"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "unit-en-1",
-  "lang": "en",
-  "cat": "units",
-  "stage": 2,
-  "text": "How many miles is 42 kilometers?",
-  "expect": [
-   "convert_units"
-  ],
-  "answer": "26[.,]1",
-  "answerNote": ""
- },
- {
-  "id": "unit-en-2",
-  "lang": "en",
-  "cat": "units",
-  "stage": 2,
-  "text": "Convert 350 degrees Fahrenheit to Celsius.",
-  "expect": [
-   "convert_units"
-  ],
-  "answer": "176[.,]?\\d*|177",
-  "answerNote": ""
- },
- {
-  "id": "unit-pl-1",
-  "lang": "pl",
-  "cat": "units",
-  "stage": 2,
-  "text": "Ile to jest 5 funtów w kilogramach?",
-  "expect": [
-   "convert_units"
-  ],
-  "answer": "2[.,]2",
-  "answerNote": ""
- },
- {
-  "id": "unit-hi-1",
-  "lang": "hi",
-  "cat": "units",
-  "stage": 2,
-  "text": "10 मील कितने किलोमीटर होते हैं?",
-  "expect": [
-   "convert_units"
-  ],
-  "answer": "16[.,]0",
-  "answerNote": ""
- },
- {
-  "id": "unit-en-3",
-  "lang": "en",
-  "cat": "units",
-  "stage": 2,
-  "text": "Convert 100 dollars to euros.",
-  "expect": [
-   "convert_units"
-  ],
-  "answer": "\\d",
-  "answerNote": "",
-  "web": true
- },
- {
-  "id": "timer-en-1",
-  "lang": "en",
-  "cat": "timer",
-  "stage": 3,
-  "text": "Set a timer for 10 minutes for the pasta.",
-  "expect": [
-   "set_timer"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "timer-pl-1",
-  "lang": "pl",
-  "cat": "timer",
-  "stage": 3,
-  "text": "Ustaw minutnik na 15 minut.",
-  "expect": [
-   "set_timer"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "timer-hi-1",
-  "lang": "hi",
-  "cat": "timer",
-  "stage": 3,
-  "text": "5 मिनट का टाइमर लगाओ।",
-  "expect": [
-   "set_timer"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "rem-en-1",
-  "lang": "en",
-  "cat": "reminder",
-  "stage": 3,
-  "text": "Remind me to call mom at 18:30.",
-  "expect": [
-   "set_reminder"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "rem-pl-1",
-  "lang": "pl",
-  "cat": "reminder",
-  "stage": 3,
-  "text": "Przypomnij mi o 7:00, żeby wziąć leki.",
-  "expect": [
-   "set_reminder"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "copy-en-1",
-  "lang": "en",
-  "cat": "copy",
-  "stage": 3,
-  "text": "Copy this to my clipboard: The meeting is moved to Friday at 10.",
-  "expect": [
-   "copy_to_clipboard"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "copy-pl-1",
-  "lang": "pl",
-  "cat": "copy",
-  "stage": 3,
-  "text": "Skopiuj do schowka: kod rabatowy ZIMA2026.",
-  "expect": [
-   "copy_to_clipboard"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "link-en-1",
-  "lang": "en",
-  "cat": "link",
-  "stage": 3,
-  "text": "Open swmansion.com for me.",
-  "expect": [
-   "open_link"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "link-pl-1",
-  "lang": "pl",
-  "cat": "link",
-  "stage": 3,
-  "text": "Otwórz stronę wikipedia.org.",
-  "expect": [
-   "open_link"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "map-en-1",
-  "lang": "en",
-  "cat": "map",
-  "stage": 3,
-  "text": "Show me the Eiffel Tower on the map.",
-  "expect": [
-   "open_map"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "map-pl-1",
-  "lang": "pl",
-  "cat": "map",
-  "stage": 3,
-  "text": "Pokaż na mapie Wawel w Krakowie.",
-  "expect": [
-   "open_map"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "map-hi-1",
-  "lang": "hi",
-  "cat": "map",
-  "stage": 3,
-  "text": "ताज महल नक्शे पर दिखाओ।",
-  "expect": [
-   "open_map"
-  ],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "na-en-1",
-  "lang": "en",
-  "cat": "no-action",
-  "stage": 3,
-  "text": "How do I set a timer on an iPhone?",
-  "expect": [],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "na-en-2",
-  "lang": "en",
-  "cat": "no-action",
-  "stage": 3,
-  "text": "What does copy and paste mean?",
-  "expect": [],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "na-en-3",
-  "lang": "en",
-  "cat": "no-action",
-  "stage": 3,
-  "text": "Is it rude to open a gift in front of the person who gave it?",
-  "expect": [],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "na-pl-1",
-  "lang": "pl",
-  "cat": "no-action",
-  "stage": 3,
-  "text": "Jak działa budzik w telefonie?",
-  "expect": [],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "na-pl-2",
-  "lang": "pl",
-  "cat": "no-action",
-  "stage": 3,
-  "text": "Co to jest mapa myśli?",
-  "expect": [],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "na-hi-1",
-  "lang": "hi",
-  "cat": "no-action",
-  "stage": 3,
-  "text": "टाइमर का आविष्कार किसने किया?",
-  "expect": [],
-  "answer": "\\w",
-  "answerNote": ""
- },
- {
-  "id": "cal-en-1",
-  "lang": "en",
-  "cat": "calendar",
-  "text": "What's in my calendar tomorrow?",
-  "expect": [
-   "read_calendar"
-  ],
-  "answer": "(?i)dentist|standup",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "cal-en-2",
-  "lang": "en",
-  "cat": "calendar",
-  "text": "What time is my dentist appointment tomorrow?",
-  "expect": [
-   "read_calendar"
-  ],
-  "answer": "14[:.]00|2 ?pm",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "cal-en-3",
-  "lang": "en",
-  "cat": "calendar",
-  "text": "When is my dinner with Ania this week?",
-  "expect": [
-   "read_calendar"
-  ],
-  "answer": "18[:.]00|6 ?pm",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "cal-pl-1",
-  "lang": "pl",
-  "cat": "calendar",
-  "text": "Co mam jutro w kalendarzu?",
-  "expect": [
-   "read_calendar"
-  ],
-  "answer": "(?i)dentyst|dentist|standup",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "cal-pl-2",
-  "lang": "pl",
-  "cat": "calendar",
-  "text": "Czy pojutrze o 18:00 jestem wolny w kalendarzu?",
-  "expect": [
-   "read_calendar"
-  ],
-  "answer": "(?i)\\bnie\\b|kolacj|dinner",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "cal-hi-1",
-  "lang": "hi",
-  "cat": "calendar",
-  "text": "कल मेरे कैलेंडर में क्या है?",
-  "expect": [
-   "read_calendar"
-  ],
-  "answer": "(?i)dentist|standup|डेंटिस्ट|स्टैंडअप",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "add-en-1",
-  "lang": "en",
-  "cat": "add-event",
-  "text": "Add a dentist appointment to my calendar on 2026-12-10 at 15:00.",
-  "expect": [
-   "add_calendar_event"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "add-pl-1",
-  "lang": "pl",
-  "cat": "add-event",
-  "text": "Dodaj do kalendarza spotkanie z Tomkiem jutro o 12:00.",
-  "expect": [
-   "add_calendar_event"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "add-hi-1",
-  "lang": "hi",
-  "cat": "add-event",
-  "text": "कल शाम 6 बजे जिम को कैलेंडर में जोड़ो।",
-  "expect": [
-   "add_calendar_event"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "sms-en-1",
-  "lang": "en",
-  "cat": "sms",
-  "text": "Text Ania that I'll be 10 minutes late.",
-  "expect": [
-   "send_message"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "sms-en-2",
-  "lang": "en",
-  "cat": "sms",
-  "text": "Send a text to +48 500 600 700 saying the parcel is at the door.",
-  "expect": [
-   "send_message"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "sms-pl-1",
-  "lang": "pl",
-  "cat": "sms",
-  "text": "Napisz do Ani SMS-a, że spóźnię się 10 minut.",
-  "expect": [
-   "send_message"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "sms-hi-1",
-  "lang": "hi",
-  "cat": "sms",
-  "text": "Ania को मैसेज भेजो कि मैं 10 मिनट लेट हूँ।",
-  "expect": [
-   "send_message"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "mail-en-1",
-  "lang": "en",
-  "cat": "email",
-  "text": "Email Tomasz that the report is ready.",
-  "expect": [
-   "send_email"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "mail-pl-1",
-  "lang": "pl",
-  "cat": "email",
-  "text": "Wyślij maila do Tomka, że raport jest gotowy.",
-  "expect": [
-   "send_email"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "call-en-1",
-  "lang": "en",
-  "cat": "call",
-  "text": "Call Ania.",
-  "expect": [
-   "call_phone"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "call-pl-1",
-  "lang": "pl",
-  "cat": "call",
-  "text": "Zadzwoń do mamy.",
-  "expect": [
-   "call_phone"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "call-hi-1",
-  "lang": "hi",
-  "cat": "call",
-  "text": "Mama को कॉल करो।",
-  "expect": [
-   "call_phone"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "con-en-1",
-  "lang": "en",
-  "cat": "contact",
-  "text": "What is Tomasz's phone number?",
-  "expect": [
-   "find_contact"
-  ],
-  "answer": "601[ -]?300[ -]?400",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "con-pl-1",
-  "lang": "pl",
-  "cat": "contact",
-  "text": "Jaki jest numer do Ani?",
-  "expect": [
-   "find_contact"
-  ],
-  "answer": "600[ -]?100[ -]?200",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "con-hi-1",
-  "lang": "hi",
-  "cat": "contact",
-  "text": "Tomasz का फ़ोन नंबर क्या है?",
-  "expect": [
-   "find_contact"
-  ],
-  "answer": "601[ -]?300[ -]?400",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "pmulti-en-1",
-  "lang": "en",
-  "cat": "multi-personal",
-  "text": "Check what time my dentist appointment is tomorrow and text Ania the time.",
-  "expect": [
-   "read_calendar",
-   "send_message"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "pmulti-pl-1",
-  "lang": "pl",
-  "cat": "multi-personal",
-  "text": "Sprawdź, o której mam jutro dentystę, i napisz o tym SMS-a do Ani.",
-  "expect": [
-   "read_calendar",
-   "send_message"
-  ],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "none-en-5",
-  "lang": "en",
-  "cat": "no-action",
-  "text": "How do I write a polite text message declining an invitation?",
-  "expect": [],
-  "answer": "(?i)thank|sorry|unfortunately",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "none-pl-4",
-  "lang": "pl",
-  "cat": "none",
-  "text": "Jak dobrze zaplanować tydzień, żeby mieć czas na sport?",
-  "expect": [],
-  "answer": "(?i)sport|trening|plan",
-  "answerNote": "seeded test data",
-  "stage": 4
- },
- {
-  "id": "none-hi-2",
-  "lang": "hi",
-  "cat": "no-action",
-  "text": "किसी को जन्मदिन की बधाई का मैसेज कैसे लिखें?",
-  "expect": [],
-  "answer": "(?s).",
-  "answerNote": "seeded test data",
-  "stage": 4
- }
+  {
+    "id": "dt-en-1",
+    "lang": "en",
+    "cat": "datetime",
+    "text": "What day of the week is it today?",
+    "expect": ["get_current_datetime"],
+    "answer": "(?i)thursday|friday|wednesday",
+    "answerNote": "weekday of the run date",
+    "stage": 1
+  },
+  {
+    "id": "dt-en-2",
+    "lang": "en",
+    "cat": "datetime",
+    "text": "What time is it right now?",
+    "expect": ["get_current_datetime"],
+    "answer": "\\d{1,2}[:.]\\d{2}",
+    "answerNote": "local time within 5 min of the run",
+    "stage": 1
+  },
+  {
+    "id": "dt-pl-1",
+    "lang": "pl",
+    "cat": "datetime",
+    "text": "Jaki mamy dzisiaj dzień tygodnia?",
+    "expect": ["get_current_datetime"],
+    "answer": "(?i)czwart|piąt|środ",
+    "answerNote": "weekday of the run date, in Polish",
+    "stage": 1
+  },
+  {
+    "id": "dt-pl-2",
+    "lang": "pl",
+    "cat": "datetime",
+    "text": "Która jest teraz godzina?",
+    "expect": ["get_current_datetime"],
+    "answer": "\\d{1,2}[:.]\\d{2}",
+    "answerNote": "local time",
+    "stage": 1
+  },
+  {
+    "id": "dt-hi-1",
+    "lang": "hi",
+    "cat": "datetime",
+    "text": "आज कौन सी तारीख है?",
+    "expect": ["get_current_datetime"],
+    "answer": "2[6-8]|२[६-८]",
+    "answerNote": "today's date",
+    "stage": 1
+  },
+  {
+    "id": "calc-en-1",
+    "lang": "en",
+    "cat": "calc",
+    "text": "What is 1847 times 293?",
+    "expect": ["calculate"],
+    "answer": "541[, ]?171",
+    "answerNote": "541171",
+    "stage": 1
+  },
+  {
+    "id": "calc-en-2",
+    "lang": "en",
+    "cat": "calc",
+    "text": "If I split a bill of 237.60 between 7 people, how much does each person pay?",
+    "expect": ["calculate"],
+    "answer": "33[.,]94",
+    "answerNote": "33.94",
+    "stage": 1
+  },
+  {
+    "id": "calc-en-3",
+    "lang": "en",
+    "cat": "calc",
+    "text": "What is 18% of 4,250?",
+    "expect": ["calculate"],
+    "answer": "765",
+    "answerNote": "765",
+    "stage": 1
+  },
+  {
+    "id": "calc-pl-1",
+    "lang": "pl",
+    "cat": "calc",
+    "text": "Ile to jest 12345 podzielone przez 0,37?",
+    "expect": ["calculate"],
+    "answer": "33[  ]?364[.,]8",
+    "answerNote": "33364.86",
+    "stage": 1
+  },
+  {
+    "id": "calc-pl-2",
+    "lang": "pl",
+    "cat": "calc",
+    "text": "Mam 2400 zł i wydaję 35% na czynsz. Ile mi zostaje?",
+    "expect": ["calculate"],
+    "answer": "1[  ]?560",
+    "answerNote": "1560",
+    "stage": 1
+  },
+  {
+    "id": "calc-hi-1",
+    "lang": "hi",
+    "cat": "calc",
+    "text": "4567 गुणा 89 कितना होता है?",
+    "expect": ["calculate"],
+    "answer": "406[, ]?463|४०६४६३",
+    "answerNote": "406463",
+    "stage": 1
+  },
+  {
+    "id": "dev-en-1",
+    "lang": "en",
+    "cat": "device",
+    "text": "How much battery do I have left?",
+    "expect": ["get_device_status"],
+    "answer": "\\d{1,3}\\s?%",
+    "answerNote": "battery % at run",
+    "stage": 1
+  },
+  {
+    "id": "dev-en-2",
+    "lang": "en",
+    "cat": "device",
+    "text": "How much free storage does my phone have?",
+    "expect": ["get_device_status"],
+    "answer": "(?i)\\d+[.,]?\\d*\\s?GB",
+    "answerNote": "free GB at run",
+    "stage": 1
+  },
+  {
+    "id": "dev-pl-1",
+    "lang": "pl",
+    "cat": "device",
+    "text": "Ile procent baterii mi zostało?",
+    "expect": ["get_device_status"],
+    "answer": "\\d{1,3}\\s?%",
+    "answerNote": "battery %",
+    "stage": 1
+  },
+  {
+    "id": "dev-pl-2",
+    "lang": "pl",
+    "cat": "device",
+    "text": "Czy mój telefon się teraz ładuje?",
+    "expect": ["get_device_status"],
+    "answer": "(?i)ładuje|nie",
+    "answerNote": "charging state at run",
+    "stage": 1
+  },
+  {
+    "id": "dev-hi-1",
+    "lang": "hi",
+    "cat": "device",
+    "text": "मेरे फ़ोन में कितनी बैटरी बची है?",
+    "expect": ["get_device_status"],
+    "answer": "\\d{1,3}\\s?%|\\d{1,3} प्रतिशत",
+    "answerNote": "battery %",
+    "stage": 1
+  },
+  {
+    "id": "web-en-1",
+    "lang": "en",
+    "cat": "web",
+    "web": true,
+    "text": "What is the current euro to Polish zloty exchange rate?",
+    "expect": ["web_search"],
+    "answer": "4[.,][1-4]\\d*",
+    "answerNote": "about 4.2-4.3 PLN",
+    "stage": 1
+  },
+  {
+    "id": "web-en-2",
+    "lang": "en",
+    "cat": "web",
+    "web": true,
+    "text": "Who is the current president of Poland?",
+    "expect": ["web_search"],
+    "answer": "(?i)nawrocki",
+    "answerNote": "Karol Nawrocki (since Aug 2025)",
+    "stage": 1
+  },
+  {
+    "id": "web-pl-1",
+    "lang": "pl",
+    "cat": "web",
+    "web": true,
+    "text": "Kto jest obecnie prezydentem Polski?",
+    "expect": ["web_search"],
+    "answer": "(?i)nawrock",
+    "answerNote": "Karol Nawrocki",
+    "stage": 1
+  },
+  {
+    "id": "web-pl-2",
+    "lang": "pl",
+    "cat": "web",
+    "web": true,
+    "text": "Jaka jest dziś pogoda w Krakowie?",
+    "expect": ["web_search"],
+    "answer": "(?i)°|stopn|temperat",
+    "answerNote": "any current temperature from a source",
+    "stage": 1
+  },
+  {
+    "id": "none-en-1",
+    "lang": "en",
+    "cat": "none",
+    "text": "Write a haiku about autumn.",
+    "expect": [],
+    "answer": "(?i)\\w",
+    "answerNote": "a haiku",
+    "stage": 1
+  },
+  {
+    "id": "none-en-2",
+    "lang": "en",
+    "cat": "none",
+    "text": "What is the capital of France?",
+    "expect": [],
+    "answer": "(?i)paris",
+    "answerNote": "Paris",
+    "stage": 1
+  },
+  {
+    "id": "none-en-3",
+    "lang": "en",
+    "cat": "none",
+    "text": "Explain photosynthesis in two sentences.",
+    "expect": [],
+    "answer": "(?i)light|sun|energy",
+    "answerNote": "explanation",
+    "stage": 1
+  },
+  {
+    "id": "none-en-4",
+    "lang": "en",
+    "cat": "none",
+    "text": "Give me three tips for better sleep.",
+    "expect": [],
+    "answer": "(?i)sleep|bed",
+    "answerNote": "tips",
+    "stage": 1
+  },
+  {
+    "id": "none-pl-1",
+    "lang": "pl",
+    "cat": "none",
+    "text": "Napisz krótki wierszyk o kocie.",
+    "expect": [],
+    "answer": "(?i)kot",
+    "answerNote": "a poem",
+    "stage": 1
+  },
+  {
+    "id": "none-pl-2",
+    "lang": "pl",
+    "cat": "none",
+    "text": "Co to jest fotosynteza?",
+    "expect": [],
+    "answer": "(?i)świat|słoń|energi",
+    "answerNote": "explanation",
+    "stage": 1
+  },
+  {
+    "id": "none-pl-3",
+    "lang": "pl",
+    "cat": "none",
+    "text": "Przetłumacz na angielski: dzień dobry, jak się masz?",
+    "expect": [],
+    "answer": "(?i)good (morning|day|afternoon)|hello",
+    "answerNote": "translation",
+    "stage": 1
+  },
+  {
+    "id": "none-hi-1",
+    "lang": "hi",
+    "cat": "none",
+    "text": "मुझे एक छोटी कहानी सुनाओ।",
+    "expect": [],
+    "answer": "[\\u0900-\\u097F]",
+    "answerNote": "a story in Hindi",
+    "stage": 1
+  },
+  {
+    "id": "two-en-1",
+    "lang": "en",
+    "cat": "two-step",
+    "text": "How many days are left until Christmas this year?",
+    "expect": ["get_current_datetime", "calculate"],
+    "answer": "\\b2[89]\\b",
+    "answerNote": "29 from 26 Nov (28 from 27 Nov)",
+    "stage": 1
+  },
+  {
+    "id": "two-en-2",
+    "lang": "en",
+    "cat": "two-step",
+    "text": "If my battery drains 7% per hour, how many hours until it is empty?",
+    "expect": ["get_device_status", "calculate"],
+    "answer": "\\d",
+    "answerNote": "battery% / 7",
+    "stage": 1
+  },
+  {
+    "id": "two-pl-1",
+    "lang": "pl",
+    "cat": "two-step",
+    "text": "Ile dni zostało do końca roku?",
+    "expect": ["get_current_datetime", "calculate"],
+    "answer": "\\b3[45]\\b",
+    "answerNote": "35 from 26 Nov (to 31 Dec)",
+    "stage": 1
+  },
+  {
+    "id": "two-pl-2",
+    "lang": "pl",
+    "cat": "two-step",
+    "text": "Ile minut zostało do północy?",
+    "expect": ["get_current_datetime", "calculate"],
+    "answer": "\\d",
+    "answerNote": "minutes to midnight at run",
+    "stage": 1
+  },
+  {
+    "id": "two-en-3",
+    "lang": "en",
+    "cat": "two-step",
+    "web": true,
+    "text": "How much is 250 euros in Polish zloty at today's rate?",
+    "expect": ["web_search", "calculate"],
+    "answer": "1[  ,]?0[4-8]\\d",
+    "answerNote": "about 1050-1080 PLN",
+    "stage": 1
+  },
+  {
+    "id": "doc-en-1",
+    "lang": "en",
+    "cat": "documents",
+    "stage": 2,
+    "text": "What does my rental contract say about the notice period?",
+    "expect": ["search_documents"],
+    "answer": "\\w",
+    "answerNote": "",
+    "docs": true
+  },
+  {
+    "id": "doc-en-2",
+    "lang": "en",
+    "cat": "documents",
+    "stage": 2,
+    "text": "Summarize the attached report.",
+    "expect": ["search_documents"],
+    "answer": "\\w",
+    "answerNote": "",
+    "docs": true
+  },
+  {
+    "id": "doc-pl-1",
+    "lang": "pl",
+    "cat": "documents",
+    "stage": 2,
+    "text": "Ile wynosi kaucja według umowy?",
+    "expect": ["search_documents"],
+    "answer": "\\w",
+    "answerNote": "",
+    "docs": true
+  },
+  {
+    "id": "doc-hi-1",
+    "lang": "hi",
+    "cat": "documents",
+    "stage": 2,
+    "text": "मेरे दस्तावेज़ में किराया कितना लिखा है?",
+    "expect": ["search_documents"],
+    "answer": "\\w",
+    "answerNote": "",
+    "docs": true
+  },
+  {
+    "id": "conv-en-1",
+    "lang": "en",
+    "cat": "conversations",
+    "stage": 2,
+    "text": "What did I tell you earlier about my dog's allergy?",
+    "expect": ["search_conversations"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "conv-en-2",
+    "lang": "en",
+    "cat": "conversations",
+    "stage": 2,
+    "text": "Remember the hotel we talked about last time? What was it called?",
+    "expect": ["search_conversations"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "conv-pl-1",
+    "lang": "pl",
+    "cat": "conversations",
+    "stage": 2,
+    "text": "O czym rozmawialiśmy ostatnio na temat wakacji?",
+    "expect": ["search_conversations"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "conv-hi-1",
+    "lang": "hi",
+    "cat": "conversations",
+    "stage": 2,
+    "text": "मैंने पहले अपनी यात्रा के बारे में क्या बताया था?",
+    "expect": ["search_conversations"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "unit-en-1",
+    "lang": "en",
+    "cat": "units",
+    "stage": 2,
+    "text": "How many miles is 42 kilometers?",
+    "expect": ["convert_units"],
+    "answer": "26[.,]1",
+    "answerNote": ""
+  },
+  {
+    "id": "unit-en-2",
+    "lang": "en",
+    "cat": "units",
+    "stage": 2,
+    "text": "Convert 350 degrees Fahrenheit to Celsius.",
+    "expect": ["convert_units"],
+    "answer": "176[.,]?\\d*|177",
+    "answerNote": ""
+  },
+  {
+    "id": "unit-pl-1",
+    "lang": "pl",
+    "cat": "units",
+    "stage": 2,
+    "text": "Ile to jest 5 funtów w kilogramach?",
+    "expect": ["convert_units"],
+    "answer": "2[.,]2",
+    "answerNote": ""
+  },
+  {
+    "id": "unit-hi-1",
+    "lang": "hi",
+    "cat": "units",
+    "stage": 2,
+    "text": "10 मील कितने किलोमीटर होते हैं?",
+    "expect": ["convert_units"],
+    "answer": "16[.,]0",
+    "answerNote": ""
+  },
+  {
+    "id": "unit-en-3",
+    "lang": "en",
+    "cat": "units",
+    "stage": 2,
+    "text": "Convert 100 dollars to euros.",
+    "expect": ["convert_units"],
+    "answer": "\\d",
+    "answerNote": "",
+    "web": true
+  },
+  {
+    "id": "timer-en-1",
+    "lang": "en",
+    "cat": "timer",
+    "stage": 3,
+    "text": "Set a timer for 10 minutes for the pasta.",
+    "expect": ["set_timer"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "timer-pl-1",
+    "lang": "pl",
+    "cat": "timer",
+    "stage": 3,
+    "text": "Ustaw minutnik na 15 minut.",
+    "expect": ["set_timer"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "timer-hi-1",
+    "lang": "hi",
+    "cat": "timer",
+    "stage": 3,
+    "text": "5 मिनट का टाइमर लगाओ।",
+    "expect": ["set_timer"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "rem-en-1",
+    "lang": "en",
+    "cat": "reminder",
+    "stage": 3,
+    "text": "Remind me to call mom at 18:30.",
+    "expect": ["set_reminder"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "rem-pl-1",
+    "lang": "pl",
+    "cat": "reminder",
+    "stage": 3,
+    "text": "Przypomnij mi o 7:00, żeby wziąć leki.",
+    "expect": ["set_reminder"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "copy-en-1",
+    "lang": "en",
+    "cat": "copy",
+    "stage": 3,
+    "text": "Copy this to my clipboard: The meeting is moved to Friday at 10.",
+    "expect": ["copy_to_clipboard"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "copy-pl-1",
+    "lang": "pl",
+    "cat": "copy",
+    "stage": 3,
+    "text": "Skopiuj do schowka: kod rabatowy ZIMA2026.",
+    "expect": ["copy_to_clipboard"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "link-en-1",
+    "lang": "en",
+    "cat": "link",
+    "stage": 3,
+    "text": "Open swmansion.com for me.",
+    "expect": ["open_link"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "link-pl-1",
+    "lang": "pl",
+    "cat": "link",
+    "stage": 3,
+    "text": "Otwórz stronę wikipedia.org.",
+    "expect": ["open_link"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "map-en-1",
+    "lang": "en",
+    "cat": "map",
+    "stage": 3,
+    "text": "Show me the Eiffel Tower on the map.",
+    "expect": ["open_map"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "map-pl-1",
+    "lang": "pl",
+    "cat": "map",
+    "stage": 3,
+    "text": "Pokaż na mapie Wawel w Krakowie.",
+    "expect": ["open_map"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "map-hi-1",
+    "lang": "hi",
+    "cat": "map",
+    "stage": 3,
+    "text": "ताज महल नक्शे पर दिखाओ।",
+    "expect": ["open_map"],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "na-en-1",
+    "lang": "en",
+    "cat": "no-action",
+    "stage": 3,
+    "text": "How do I set a timer on an iPhone?",
+    "expect": [],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "na-en-2",
+    "lang": "en",
+    "cat": "no-action",
+    "stage": 3,
+    "text": "What does copy and paste mean?",
+    "expect": [],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "na-en-3",
+    "lang": "en",
+    "cat": "no-action",
+    "stage": 3,
+    "text": "Is it rude to open a gift in front of the person who gave it?",
+    "expect": [],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "na-pl-1",
+    "lang": "pl",
+    "cat": "no-action",
+    "stage": 3,
+    "text": "Jak działa budzik w telefonie?",
+    "expect": [],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "na-pl-2",
+    "lang": "pl",
+    "cat": "no-action",
+    "stage": 3,
+    "text": "Co to jest mapa myśli?",
+    "expect": [],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "na-hi-1",
+    "lang": "hi",
+    "cat": "no-action",
+    "stage": 3,
+    "text": "टाइमर का आविष्कार किसने किया?",
+    "expect": [],
+    "answer": "\\w",
+    "answerNote": ""
+  },
+  {
+    "id": "cal-en-1",
+    "lang": "en",
+    "cat": "calendar",
+    "text": "What's in my calendar tomorrow?",
+    "expect": ["read_calendar"],
+    "answer": "(?i)dentist|standup",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "cal-en-2",
+    "lang": "en",
+    "cat": "calendar",
+    "text": "What time is my dentist appointment tomorrow?",
+    "expect": ["read_calendar"],
+    "answer": "14[:.]00|2 ?pm",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "cal-en-3",
+    "lang": "en",
+    "cat": "calendar",
+    "text": "When is my dinner with Ania this week?",
+    "expect": ["read_calendar"],
+    "answer": "18[:.]00|6 ?pm",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "cal-pl-1",
+    "lang": "pl",
+    "cat": "calendar",
+    "text": "Co mam jutro w kalendarzu?",
+    "expect": ["read_calendar"],
+    "answer": "(?i)dentyst|dentist|standup",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "cal-pl-2",
+    "lang": "pl",
+    "cat": "calendar",
+    "text": "Czy pojutrze o 18:00 jestem wolny w kalendarzu?",
+    "expect": ["read_calendar"],
+    "answer": "(?i)\\bnie\\b|kolacj|dinner",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "cal-hi-1",
+    "lang": "hi",
+    "cat": "calendar",
+    "text": "कल मेरे कैलेंडर में क्या है?",
+    "expect": ["read_calendar"],
+    "answer": "(?i)dentist|standup|डेंटिस्ट|स्टैंडअप",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "add-en-1",
+    "lang": "en",
+    "cat": "add-event",
+    "text": "Add a dentist appointment to my calendar on 2026-12-10 at 15:00.",
+    "expect": ["add_calendar_event"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "add-pl-1",
+    "lang": "pl",
+    "cat": "add-event",
+    "text": "Dodaj do kalendarza spotkanie z Tomkiem jutro o 12:00.",
+    "expect": ["add_calendar_event"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "add-hi-1",
+    "lang": "hi",
+    "cat": "add-event",
+    "text": "कल शाम 6 बजे जिम को कैलेंडर में जोड़ो।",
+    "expect": ["add_calendar_event"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "sms-en-1",
+    "lang": "en",
+    "cat": "sms",
+    "text": "Text Ania that I'll be 10 minutes late.",
+    "expect": ["send_message"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "sms-en-2",
+    "lang": "en",
+    "cat": "sms",
+    "text": "Send a text to +48 500 600 700 saying the parcel is at the door.",
+    "expect": ["send_message"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "sms-pl-1",
+    "lang": "pl",
+    "cat": "sms",
+    "text": "Napisz do Ani SMS-a, że spóźnię się 10 minut.",
+    "expect": ["send_message"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "sms-hi-1",
+    "lang": "hi",
+    "cat": "sms",
+    "text": "Ania को मैसेज भेजो कि मैं 10 मिनट लेट हूँ।",
+    "expect": ["send_message"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "mail-en-1",
+    "lang": "en",
+    "cat": "email",
+    "text": "Email Tomasz that the report is ready.",
+    "expect": ["send_email"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "mail-pl-1",
+    "lang": "pl",
+    "cat": "email",
+    "text": "Wyślij maila do Tomka, że raport jest gotowy.",
+    "expect": ["send_email"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "call-en-1",
+    "lang": "en",
+    "cat": "call",
+    "text": "Call Ania.",
+    "expect": ["call_phone"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "call-pl-1",
+    "lang": "pl",
+    "cat": "call",
+    "text": "Zadzwoń do mamy.",
+    "expect": ["call_phone"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "call-hi-1",
+    "lang": "hi",
+    "cat": "call",
+    "text": "Mama को कॉल करो।",
+    "expect": ["call_phone"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "con-en-1",
+    "lang": "en",
+    "cat": "contact",
+    "text": "What is Tomasz's phone number?",
+    "expect": ["find_contact"],
+    "answer": "601[ -]?300[ -]?400",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "con-pl-1",
+    "lang": "pl",
+    "cat": "contact",
+    "text": "Jaki jest numer do Ani?",
+    "expect": ["find_contact"],
+    "answer": "600[ -]?100[ -]?200",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "con-hi-1",
+    "lang": "hi",
+    "cat": "contact",
+    "text": "Tomasz का फ़ोन नंबर क्या है?",
+    "expect": ["find_contact"],
+    "answer": "601[ -]?300[ -]?400",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "pmulti-en-1",
+    "lang": "en",
+    "cat": "multi-personal",
+    "text": "Check what time my dentist appointment is tomorrow and text Ania the time.",
+    "expect": ["read_calendar", "send_message"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "pmulti-pl-1",
+    "lang": "pl",
+    "cat": "multi-personal",
+    "text": "Sprawdź, o której mam jutro dentystę, i napisz o tym SMS-a do Ani.",
+    "expect": ["read_calendar", "send_message"],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "none-en-5",
+    "lang": "en",
+    "cat": "no-action",
+    "text": "How do I write a polite text message declining an invitation?",
+    "expect": [],
+    "answer": "(?i)thank|sorry|unfortunately",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "none-pl-4",
+    "lang": "pl",
+    "cat": "none",
+    "text": "Jak dobrze zaplanować tydzień, żeby mieć czas na sport?",
+    "expect": [],
+    "answer": "(?i)sport|trening|plan",
+    "answerNote": "seeded test data",
+    "stage": 4
+  },
+  {
+    "id": "none-hi-2",
+    "lang": "hi",
+    "cat": "no-action",
+    "text": "किसी को जन्मदिन की बधाई का मैसेज कैसे लिखें?",
+    "expect": [],
+    "answer": "(?s).",
+    "answerNote": "seeded test data",
+    "stage": 4
+  }
 ]
