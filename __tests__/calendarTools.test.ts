@@ -165,6 +165,7 @@ describe('add_calendar_event', () => {
     ],
     ['closed', /^Not saved: the user closed the calendar form/],
     ['failed', /^Failed: no calendar app/],
+    [ACCESS_DENIED, /may not add events to the calendar/],
   ] as const)(
     'tells the model what the form reported: %s',
     async (outcome, reply) => {

@@ -19,7 +19,8 @@ export interface NewCalendarEntry {
 
 export const ACCESS_DENIED = 'denied';
 
-export type EventFormOutcome = 'saved' | 'closed' | 'unknown' | 'failed';
+export type EventFormOutcome =
+  'saved' | 'closed' | 'unknown' | 'failed' | typeof ACCESS_DENIED;
 
 export interface CalendarToolDeps {
   now: () => Date;
@@ -127,6 +128,9 @@ export const describeCalendar = (
 const NO_CALENDAR_ACCESS =
   'Error: Private Mind may not read the calendar. The user can allow it in the phone settings.';
 
+const NO_CALENDAR_ACCESS_TO_ADD =
+  'Error: Private Mind may not add events to the calendar. The user can allow calendar access in the phone settings.';
+
 const readCalendarTool = (deps: CalendarToolDeps): ChatTool => ({
   label: 'Checked the calendar',
   kind: 'info',
@@ -225,6 +229,8 @@ const eventFormReply = (
       return `Not saved yet: the calendar app opened "${entry.title}" on ${describeNewEntry(entry)}. Only the user can save it there; do not say it was added.`;
     case 'failed':
       return 'Failed: no calendar app could open the event.';
+    case ACCESS_DENIED:
+      return NO_CALENDAR_ACCESS_TO_ADD;
   }
 };
 

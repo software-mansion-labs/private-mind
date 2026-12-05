@@ -106,7 +106,7 @@ const OUTCOME_OF_FORM_ACTION: Record<string, EventFormOutcome> = {
 
 const addEvent = async (entry: NewCalendarEntry): Promise<EventFormOutcome> => {
   try {
-    if (!(await calendarAllowed())) return 'failed';
+    if (!(await calendarAllowed())) return ACCESS_DENIED;
     const calendar = await writableCalendar();
     if (!calendar) return 'failed';
     const { action } = await calendar.addEventWithForm({

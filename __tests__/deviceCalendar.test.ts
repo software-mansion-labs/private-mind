@@ -35,6 +35,15 @@ describe('deviceCalendar().addEvent on iOS', () => {
     await expect(deviceCalendar().addEvent(ENTRY)).resolves.toBe(outcome);
   });
 
+  it('tells the tool when calendar access is refused', async () => {
+    (getDefaultCalendarSync as jest.Mock).mockClear();
+    (requestCalendarPermissions as jest.Mock).mockResolvedValueOnce({
+      granted: false,
+    });
+    await expect(deviceCalendar().addEvent(ENTRY)).resolves.toBe('denied');
+    expect(getDefaultCalendarSync).not.toHaveBeenCalled();
+  });
+
   it('fails when the form cannot open', async () => {
     (getDefaultCalendarSync as jest.Mock).mockReturnValueOnce({
       addEventWithForm: jest.fn(async () => {
