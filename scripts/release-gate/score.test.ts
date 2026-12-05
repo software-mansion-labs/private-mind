@@ -127,7 +127,7 @@ describe('PM Gate Score parity between the app and the Mac side', () => {
     expect(run.score).toEqual(
       gateScore(report as unknown as BenchmarkRun, judged)
     );
-    expect(run.score.scoreVersion).toBe(2);
+    expect(run.score.scoreVersion).toBe(3);
     expect(judged).toHaveLength(1);
     expect(run.score.total).toBeGreaterThan(0);
   });

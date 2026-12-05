@@ -150,7 +150,7 @@ stability   = 100 * models that loaded and finished without error or kill
 
 Score v2 changes against v1:
 
-- **Reference models.** The headline `total` is computed on `REFERENCE_MODEL_IDS` only (`qwen2.5-0.5b`, `lfm2.5-1.2b`, `bielik-v3.0`: three families that load on a 4 GB iPhone SE), so devices that run a different number of models stay comparable. The score of every model that ran is kept as `allModels` (informational); `basis` is `reference`, or `all` when no reference model ran. The list is pinned per `scoreVersion`.
+- **Reference models.** The headline `total` is computed on `REFERENCE_MODEL_IDS` only (`qwen2.5-0.5b`, `lfm2.5-1.2b`, `qwen3.5-0.8b`: three models, the 0.5B and 0.8B from different Qwen generations, that load on a 4 GB iPhone SE), so devices that run a different number of models stay comparable. The score of every model that ran is kept as `allModels` (informational); `basis` is `reference`, or `all` when no reference model ran. The list is pinned per `scoreVersion`: score v3 replaced `bielik-v3.0` with `qwen3.5-0.8b` (Bielik runs at 8.7 tok/s and Polish is 3.6% of users), so v2 totals do not compare with v3.
 - **Retry.** A pass after the retry is worth 0.5; `firstTryPassRate` is reported apart.
 - **Smoke turns.** Turns that nearly every model passes (`smoke: true` in `scenarios.ts`) do not weigh in quality.
 - **Web.** The web scenarios count only when they ran against the recorded search results (`webSource: "fixture"`, the default). A run started with `web=live` in the launch link (`private-mind:///dev-benchmark?mode=full&web=live`) searches the real web and leaves the web scenarios out of the score. Reports without `webSource` ran live.

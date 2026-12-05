@@ -32,12 +32,12 @@ export const modelCatalogId = (
   model: Pick<ModelResult, 'modelName' | 'catalogId'>
 ): string => model.catalogId ?? catalogIdOf(model.modelName);
 
-export const REFERENCE_SCORE_VERSION = 2;
+export const REFERENCE_SCORE_VERSION = 3;
 
 export const REFERENCE_MODEL_IDS: readonly string[] = [
   'qwen2.5-0.5b',
   'lfm2.5-1.2b',
-  'bielik-v3.0',
+  'qwen3.5-0.8b',
 ];
 
 export const isReferenceModel = (

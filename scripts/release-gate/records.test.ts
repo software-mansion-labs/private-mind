@@ -50,7 +50,7 @@ describe('release gate records', () => {
     );
 
     expect(committed.devices).toEqual({});
-    expect(committed).toMatchObject({ scoreVersion: 2, scenarioSetVersion: 2 });
+    expect(committed).toMatchObject({ scoreVersion: 3, scenarioSetVersion: 2 });
   });
 
   it('re-keys a legacy record book by device key and catalog model id', () => {

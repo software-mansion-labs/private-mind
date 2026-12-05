@@ -142,7 +142,7 @@ describe('model keys', () => {
     expect(isReferenceModel({ modelName: 'LFM 2.5 - 1.2B' })).toBe(true);
     expect(isReferenceModel({ modelName: 'LFM 3 - 1.7B' })).toBe(false);
     expect(
-      isReferenceModel({ modelName: 'Renamed', catalogId: 'bielik-v3.0' })
+      isReferenceModel({ modelName: 'Renamed', catalogId: 'qwen3.5-0.8b' })
     ).toBe(true);
   });
 });

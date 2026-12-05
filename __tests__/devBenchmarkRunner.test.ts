@@ -1654,7 +1654,7 @@ describe('runDevBenchmark in extended mode', () => {
     standard.STANDARD_SCENARIOS.splice(0);
     mockAnswerFor = answers;
     mockModelState.models = [
-      baseModel({ id: 1, modelName: 'Bielik - v3.0' }),
+      baseModel({ id: 1, modelName: 'Qwen 3.5 - 0.8B' }),
       baseModel({ id: 2, modelName: 'Small' }),
     ];
     rememberModelContextCapacity(1, 8192);
@@ -1682,7 +1682,7 @@ describe('runDevBenchmark in extended mode', () => {
       useDevBenchmarkStore
         .getState()
         .run!.models.map((model) => model.modelName)
-    ).toEqual(['Bielik - v3.0']);
+    ).toEqual(['Qwen 3.5 - 0.8B']);
   });
 
   it('runs the speed protocol with a discarded warm-up and three timed repeats per step', async () => {

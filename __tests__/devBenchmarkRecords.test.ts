@@ -181,12 +181,12 @@ describe('records across score and scenario versions', () => {
     expect(book.scenarioSetVersion).toBe(1);
   });
 
-  it('never mixes a score v1 book into a score v2 record', () => {
+  it('never mixes a score v1 book into a score v3 record', () => {
     const legacy = parseRecordBook(legacyText)!;
 
     const { book } = applyRunToRecords(legacy, good());
 
-    expect(book.scoreVersion).toBe(2);
+    expect(book.scoreVersion).toBe(3);
     expect(Object.keys(book.devices)).toEqual([runDeviceKey(good())]);
     expect(book.devices[runDeviceKey(good())]!.score).toBeGreaterThan(0);
   });

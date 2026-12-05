@@ -117,7 +117,7 @@ const runOf = (models: ModelResult[], reverb?: ReverbResult): BenchmarkRun => ({
 describe('gateScore', () => {
   it('carries the score version', () => {
     expect(gateScore(runOf([modelOf()])).scoreVersion).toBe(SCORE_VERSION);
-    expect(SCORE_VERSION).toBe(2);
+    expect(SCORE_VERSION).toBe(3);
   });
 
   it('scores the reference device at 50 for performance', () => {
@@ -331,7 +331,7 @@ describe('PM Gate Score v2', () => {
   const REFERENCE_NAMES = [
     'Qwen 2.5 - 0.5B',
     'LFM 2.5 - 1.2B',
-    'Bielik - v3.0',
+    'Qwen 3.5 - 0.8B',
   ];
 
   const withVerdicts = (
@@ -412,7 +412,7 @@ describe('PM Gate Score v2', () => {
     expect(score.referenceModels).toEqual([
       'qwen2.5-0.5b',
       'lfm2.5-1.2b',
-      'bielik-v3.0',
+      'qwen3.5-0.8b',
     ]);
     expect(score.quality).toBe(100);
     expect(score.allModels!.quality).toBeLessThan(score.quality);

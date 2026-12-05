@@ -8,7 +8,7 @@ import type {
   TurnResult,
 } from './types';
 
-export const SCORE_VERSION = 2;
+export const SCORE_VERSION = 3;
 export const RETRY_PASS_CREDIT = 0.5;
 export const REFERENCE_DECODE_TPS = 20;
 export const REFERENCE_TTFT_MS = 1500;

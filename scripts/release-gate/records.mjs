@@ -132,7 +132,7 @@ export const raiseRecords = (rawBook, runs, catalog) => {
   }
   return {
     book: {
-      scoreVersion: scoreVersion ?? catalog?.scoreVersion ?? 2,
+      scoreVersion: scoreVersion ?? catalog?.scoreVersion ?? 3,
       scenarioSetVersion:
         scenarioSetVersion ?? catalog?.scenarioSetVersion ?? 1,
       devices,
@@ -145,7 +145,7 @@ export const raiseRecords = (rawBook, runs, catalog) => {
 export const loadRecords = (file = RECORDS_FILE) =>
   fs.existsSync(file)
     ? JSON.parse(fs.readFileSync(file, 'utf8'))
-    : { scoreVersion: 2, scenarioSetVersion: 2, devices: {} };
+    : { scoreVersion: 3, scenarioSetVersion: 2, devices: {} };
 
 export const updateRecords = (judgedFile, recordsFile = RECORDS_FILE) => {
   const { runs, catalog } = JSON.parse(fs.readFileSync(judgedFile, 'utf8'));
