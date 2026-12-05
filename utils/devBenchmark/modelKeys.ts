@@ -13,6 +13,7 @@ export const MODEL_CATALOG_IDS: Record<string, string> = {
   'LFM 2.5 VL - 450M': 'lfm2.5-vl-450m',
   'LFM 3 - 1.7B': 'lfm3-1.7b',
   'LFM 3 VL - 2B': 'lfm3-vl-2b',
+  'Qwen 3.5 - 0.8B': 'qwen3.5-0.8b',
   'Bielik - v3.0': 'bielik-v3.0',
   'Gemma 4 - 2B': 'gemma4-2b',
   'Gemma 4 VL - 2B': 'gemma4-vl-2b',
