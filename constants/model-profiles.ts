@@ -28,6 +28,7 @@ export interface ModelProfile {
   webSearchReady: boolean;
   webSearchMinDeviceMemoryGB?: number;
   thinkingSwitch: ThinkingSwitch;
+  toolCalling: boolean;
 }
 
 export type ThinkingSwitch = 'suffix' | 'template';
@@ -80,6 +81,7 @@ export const DEFAULT_PROFILE: ModelProfile = {
   webEmbeddingRetrieval: true,
   webSearchReady: true,
   thinkingSwitch: 'suffix',
+  toolCalling: false,
 };
 
 export const WEB_PLANNER_MATRIX: Record<string, WebPlannerMode> = {
@@ -172,7 +174,7 @@ export const WEB_ANSWER_EVIDENCE: Record<string, string> = {
 };
 
 export const PROFILE_BY_FAMILY: Record<string, Partial<ModelProfile>> = {
-  'LFM 3': { thinkingSwitch: 'template' },
+  'LFM 3': { thinkingSwitch: 'template', toolCalling: true },
 };
 
 export const PROFILE_BY_MODEL: Record<string, Partial<ModelProfile>> = {
@@ -236,6 +238,10 @@ export const usesLlmPlanner = (
 export const isWebSearchReady = (
   model: ProfileTarget | null | undefined
 ): boolean => getModelProfile(model).webSearchReady;
+
+export const isToolCallingReady = (
+  model: ProfileTarget | null | undefined
+): boolean => getModelProfile(model).toolCalling;
 
 export const usesTemplateThinkingSwitch = (
   model: ProfileTarget | null | undefined

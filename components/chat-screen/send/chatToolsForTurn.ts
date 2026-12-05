@@ -1,0 +1,86 @@
+import type { Model } from '../../../database/modelRepository';
+import { getMessagesFromOtherChats } from '../../../database/chatRepository';
+import {
+  isToolCallingReady,
+  isWebSearchReady,
+} from '../../../constants/model-profiles';
+import { useLLMStore } from '../../../store/llmStore';
+import { useSettingsStore } from '../../../store/settingsStore';
+import {
+  createChatTools,
+  type ChatToolSet,
+} from '../../../utils/tools/chatTools';
+import {
+  CONVERSATION_SEARCH_POOL,
+  describeConversationHits,
+  searchConversationMessages,
+} from '../../../utils/tools/conversationSearch';
+import { deviceActions } from '../../../utils/tools/deviceActions';
+import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
+import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
+import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
+
+export interface ToolTurnParams {
+  question: string;
+  chatId: number;
+  model: Model | null;
+  thinkingEnabled: boolean;
+  imagePath?: string;
+  webSearchEnabled: boolean;
+  searchWeb: (query: string, signal?: AbortSignal) => Promise<string>;
+  searchDocuments?: (query: string, signal?: AbortSignal) => Promise<string>;
+}
+
+const toolsAllowedThisTurn = ({
+  model,
+  thinkingEnabled,
+  imagePath,
+}: Pick<ToolTurnParams, 'model' | 'thinkingEnabled' | 'imagePath'>): boolean =>
+  useSettingsStore.getState().toolCallingEnabled &&
+  isToolCallingReady(model) &&
+  !thinkingEnabled &&
+  !imagePath;
+
+const searchOtherChats = (chatId: number) => async (query: string) => {
+  const db = useLLMStore.getState().db;
+  if (!db) return 'Earlier chats are not available right now.';
+  const messages = await getMessagesFromOtherChats(
+    db,
+    chatId,
+    CONVERSATION_SEARCH_POOL
+  );
+  return describeConversationHits(
+    query,
+    searchConversationMessages(query, messages)
+  );
+};
+
+const convertCurrencyOnline = async (
+  amount: number,
+  from: string,
+  to: string,
+  signal?: AbortSignal
+) =>
+  (await resolveCurrencyQuote(`${amount} ${from} to ${to}`, { signal }))?.text;
+
+export const chatToolsForTurn = (
+  params: ToolTurnParams
+): ChatToolSet | undefined => {
+  if (!toolsAllowedThisTurn(params)) return undefined;
+  const online = params.webSearchEnabled && isWebSearchReady(params.model);
+  const all = createChatTools({
+    now: () => new Date(),
+    readDeviceStatus,
+    searchWeb: online ? params.searchWeb : undefined,
+    searchDocuments: params.searchDocuments,
+    searchConversations: searchOtherChats(params.chatId),
+    convertCurrency: online ? convertCurrencyOnline : undefined,
+    actions: deviceActions(),
+  });
+  const tools = selectToolsForTurn(
+    params.question,
+    { hasDocuments: !!params.searchDocuments, webEnabled: online },
+    all.tools
+  );
+  return tools.length > 0 ? { ...all, tools } : undefined;
+};

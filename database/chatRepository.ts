@@ -101,11 +101,22 @@ export type ConversationMemoryStats = {
 
 export type WindowStats = { tokens: number; reason: string };
 
+export type ToolUseStatus = 'running' | 'ok' | 'error' | 'cancelled';
+
+export type ToolUseStat = {
+  name: string;
+  label: string;
+  argument?: string;
+  status: ToolUseStatus;
+  ms: number;
+};
+
 export type RetrievalStats = {
   rag?: RagStats;
   web?: WebStats;
   memory?: ConversationMemoryStats;
   window?: WindowStats;
+  tools?: ToolUseStat[];
 };
 
 export type SourceKind = 'document' | 'web';
@@ -222,6 +233,40 @@ const readWindowStats = (value: unknown): WindowStats | undefined => {
 };
 
 const TIMING_ENTRIES_MAX = 40;
+const TOOL_USES_MAX = 8;
+const TOOL_USE_STATUSES: readonly ToolUseStatus[] = [
+  'running',
+  'ok',
+  'error',
+  'cancelled',
+];
+
+const readToolUse = (value: unknown): ToolUseStat | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const { name, label, argument, status, ms } = value as Record<
+    string,
+    unknown
+  >;
+  if (typeof name !== 'string' || typeof label !== 'string') return undefined;
+  if (!TOOL_USE_STATUSES.includes(status as ToolUseStatus)) return undefined;
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return undefined;
+  return {
+    name,
+    label,
+    ...(typeof argument === 'string' ? { argument } : {}),
+    status: status as ToolUseStatus,
+    ms,
+  };
+};
+
+const readToolUses = (value: unknown): ToolUseStat[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const uses = value
+    .slice(0, TOOL_USES_MAX)
+    .map(readToolUse)
+    .filter((use): use is ToolUseStat => use !== undefined);
+  return uses.length > 0 ? uses : undefined;
+};
 
 const isMs = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -288,7 +333,8 @@ const parseRetrievalStats = (
     );
     const memory = readMemoryStats((parsed as Record<string, unknown>).memory);
     const window = readWindowStats((parsed as Record<string, unknown>).window);
-    if (!rag && !web && !memory && !window) return undefined;
+    const tools = readToolUses((parsed as Record<string, unknown>).tools);
+    if (!rag && !web && !memory && !window && !tools) return undefined;
 
     const timings = web
       ? readWebTimings(
@@ -301,6 +347,7 @@ const parseRetrievalStats = (
       ...(web ? { web: { ...web, ...(timings ? { timings } : {}) } } : {}),
       ...(memory ? { memory } : {}),
       ...(window ? { window } : {}),
+      ...(tools ? { tools } : {}),
     };
   } catch {
     return undefined;
@@ -313,7 +360,8 @@ const serializeRetrievalStats = (
   retrievalStats?.rag ||
   retrievalStats?.web ||
   retrievalStats?.memory ||
-  retrievalStats?.window
+  retrievalStats?.window ||
+  retrievalStats?.tools?.length
     ? JSON.stringify(retrievalStats)
     : null;
 
@@ -446,6 +494,27 @@ export const getChatMessages = async (
     cutShortReason: parseCutShortReason(message.cutShortReason),
   }));
 };
+
+export type SearchableMessage = {
+  chatId: number;
+  chatTitle: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number | string;
+};
+
+export const getMessagesFromOtherChats = async (
+  db: SQLiteDatabase,
+  excludeChatId: number,
+  limit: number
+): Promise<SearchableMessage[]> =>
+  db.getAllAsync<SearchableMessage>(
+    `SELECT m.chatId AS chatId, COALESCE(c.title, '') AS chatTitle, m.role AS role, m.content AS content, m.timestamp AS timestamp
+     FROM messages m JOIN chats c ON c.id = m.chatId
+     WHERE m.chatId != ? AND m.role IN ('user', 'assistant') AND m.content != ''
+     ORDER BY m.id DESC LIMIT ?`,
+    [excludeChatId, limit]
+  );
 
 export const markMessageStopped = async (
   db: SQLiteDatabase,
