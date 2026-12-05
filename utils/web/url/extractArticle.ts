@@ -1,4 +1,9 @@
-import type { ExtractedArticle, StructuredProduct } from '../types';
+import type {
+  ExtractedArticle,
+  PageLink,
+  StructuredProduct,
+  StructuredProductItem,
+} from '../types';
 import {
   URL_FETCH_ACCEPTED_CONTENT_TYPE,
   URL_FETCH_MAX_BYTES,
@@ -6,6 +11,10 @@ import {
   URL_FETCH_USER_AGENT,
   URL_PARSE_MAX_CHARS,
   WEB_CONTENT_MIN_CHARS,
+  WEB_PAGE_LINKS_MAX,
+  WEB_PRODUCT_LIST_MAX_ITEMS,
+  WEB_PRODUCT_VARIANTS_MAX,
+  WEB_PAGE_LINK_TEXT_MAX_CHARS,
 } from '../../../constants/web';
 import { hostname } from '../hostname';
 import {
@@ -21,6 +30,7 @@ import {
   scanTags,
   stripTags,
 } from './htmlScan';
+import { resolveHref } from './resolveHref';
 
 const fromCodePoint = (code: number): string => {
   if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return '';
@@ -279,6 +289,41 @@ export const linkTexts = (html: string): Set<string> =>
       decodeEntities(match[1]!).replace(/\s+/g, ' ').trim().toLowerCase()
     )
   );
+
+const ANCHOR = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+const HREF_ATTR = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const LABEL_ATTR = /\b(?:aria-label|title)\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const IMAGE_ALT = /<img\b[^>]*\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+
+const firstGroup = (match: RegExpMatchArray | null): string =>
+  match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
+
+const anchorLabel = (attributes: string, inner: string): string =>
+  [
+    stripTags(inner),
+    firstGroup(attributes.match(LABEL_ATTR)),
+    firstGroup(inner.match(IMAGE_ALT)),
+  ]
+    .map((candidate) => singleLine(decodeEntities(candidate)))
+    .find((candidate) => candidate.length > 0) ?? '';
+
+export const extractPageLinks = (html: string, pageUrl: string): PageLink[] => {
+  const page = pageUrl.replace(/#.*$/, '');
+  const links = new Map<string, PageLink>();
+  for (const match of html.matchAll(ANCHOR)) {
+    if (links.size >= WEB_PAGE_LINKS_MAX) break;
+    const attributes = match[1]!;
+    const href = decodeEntities(firstGroup(attributes.match(HREF_ATTR)));
+    const url = href ? resolveHref(href, page) : null;
+    if (!url || url === page || links.has(url)) continue;
+    const text = anchorLabel(attributes, match[2]!).slice(
+      0,
+      WEB_PAGE_LINK_TEXT_MAX_CHARS
+    );
+    if (text) links.set(url, { url, text });
+  }
+  return [...links.values()];
+};
 
 const dropMenuRuns = (text: string, links: Set<string> = new Set()): string => {
   const lines = text.split('\n');
@@ -616,39 +661,151 @@ const parseOfferNode = (node: unknown): ParsedOffer | null => {
   return { price, currency, availability };
 };
 
-const JSON_LD_PRODUCT_MAX_DEPTH = 6;
+const JSON_LD_PRODUCT_MAX_DEPTH = 8;
+const PRODUCT_UNWRAP_KEYS = [
+  '@graph',
+  'mainEntity',
+  'object',
+  'potentialAction',
+  'itemListElement',
+  'item',
+] as const;
 
-const collectProductNodes = (html: string): Record<string, unknown>[] => {
-  const products: Record<string, unknown>[] = [];
-  const visit = (node: unknown, depth: number): void => {
+interface CollectedProducts {
+  direct: Record<string, unknown>[];
+  listed: Record<string, unknown>[];
+  groups: Record<string, unknown>[];
+}
+
+const collectProductNodes = (html: string): CollectedProducts => {
+  const collected: CollectedProducts = { direct: [], listed: [], groups: [] };
+  const visit = (node: unknown, depth: number, inList: boolean): void => {
     if (depth > JSON_LD_PRODUCT_MAX_DEPTH) return;
     if (Array.isArray(node)) {
-      node.forEach((item) => visit(item, depth + 1));
+      node.forEach((item) => visit(item, depth + 1, inList));
       return;
     }
     if (!node || typeof node !== 'object') return;
     const record = node as Record<string, unknown>;
-    if (typeIncludes(record, 'Product')) products.push(record);
-    if (record['@graph'] !== undefined) visit(record['@graph'], depth + 1);
+    if (typeIncludes(record, 'Product')) {
+      (inList ? collected.listed : collected.direct).push(record);
+      if (record['@graph'] !== undefined) {
+        visit(record['@graph'], depth + 1, inList);
+      }
+      return;
+    }
+    if (typeIncludes(record, 'ProductGroup')) {
+      collected.groups.push(record);
+      return;
+    }
+    for (const key of PRODUCT_UNWRAP_KEYS) {
+      if (record[key] === undefined) continue;
+      visit(record[key], depth + 1, inList || key === 'itemListElement');
+    }
   };
 
   for (const script of jsonLdScripts(html)) {
     try {
-      visit(JSON.parse(script), 0);
+      visit(JSON.parse(script), 0, false);
     } catch {
       continue;
     }
   }
-  return products;
+  return collected;
 };
 
-const extractJsonLdProduct = (html: string): StructuredProduct | undefined => {
-  const products = collectProductNodes(html);
-  if (products.length !== 1) return undefined;
+const textOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
-  const product = products[0]!;
-  const name =
-    typeof product.name === 'string' ? product.name.trim() : undefined;
+const productUrlOf = (product: Record<string, unknown>): string | undefined => {
+  const url = textOf(product.url) ?? textOf(product['@id']);
+  return url && /^https?:\/\//i.test(url) ? url : undefined;
+};
+
+const firstOfferOf = (product: Record<string, unknown>): ParsedOffer | null =>
+  asArray(product.offers as unknown)
+    .map(parseOfferNode)
+    .find((offer): offer is ParsedOffer => offer !== null) ?? null;
+
+const productItemOf = (
+  product: Record<string, unknown>
+): StructuredProductItem | undefined => {
+  const offer = firstOfferOf(product);
+  const item: StructuredProductItem = {
+    name: textOf(product.name),
+    price: offer?.price,
+    currency: offer?.currency,
+    availability: offer?.availability,
+    url: productUrlOf(product),
+  };
+  return item.name || item.price ? item : undefined;
+};
+
+const extractProductItems = (
+  products: Record<string, unknown>[]
+): StructuredProductItem[] =>
+  products
+    .map(productItemOf)
+    .filter((item): item is StructuredProductItem => item !== undefined)
+    .slice(0, WEB_PRODUCT_LIST_MAX_ITEMS);
+
+const VARIANT_ATTRIBUTE_KEYS = ['size', 'color', 'colour', 'material'] as const;
+
+const attributeText = (value: unknown): string | undefined =>
+  textOf(value) ??
+  (typeof value === 'number' ? String(value) : undefined) ??
+  textOf((value as Record<string, unknown> | null)?.name);
+
+const variantLabelOf = (
+  variant: Record<string, unknown>
+): string | undefined => {
+  const name = textOf(variant.name);
+  const attributes = [
+    ...VARIANT_ATTRIBUTE_KEYS.map((key) => attributeText(variant[key])),
+    ...asArray(variant.additionalProperty as unknown).map((property) =>
+      attributeText((property as Record<string, unknown> | null)?.value)
+    ),
+  ].filter((value): value is string => !!value && !name?.includes(value));
+  if (!name && attributes.length === 0) return undefined;
+  const joined = attributes.join(', ');
+  return name ? (joined ? `${name} (${joined})` : name) : joined;
+};
+
+const variantCountOf = (group: Record<string, unknown>): number =>
+  asArray(group.hasVariant as unknown).length;
+
+const largestGroupOf = (
+  groups: Record<string, unknown>[]
+): Record<string, unknown> =>
+  groups.reduce((best, group) =>
+    variantCountOf(group) > variantCountOf(best) ? group : best
+  );
+
+const extractProductGroup = (
+  group: Record<string, unknown>
+): StructuredProduct | undefined => {
+  const variants = asArray(group.hasVariant as unknown).filter(
+    (variant): variant is Record<string, unknown> =>
+      !!variant && typeof variant === 'object'
+  );
+  const name = textOf(group.name);
+  const priced = extractProductItems(variants).filter((item) => item.price);
+  if (priced.length > 0) return { name, items: priced };
+  const labels = [
+    ...new Set(
+      variants
+        .map(variantLabelOf)
+        .filter((label): label is string => label !== undefined)
+    ),
+  ].slice(0, WEB_PRODUCT_VARIANTS_MAX);
+  if (labels.length === 0) return name ? { name } : undefined;
+  return { name, variants: labels };
+};
+
+const extractSingleJsonLdProduct = (
+  product: Record<string, unknown>
+): StructuredProduct | undefined => {
+  const name = textOf(product.name);
 
   const offers = asArray(product.offers as unknown)
     .map(parseOfferNode)
@@ -672,6 +829,17 @@ const extractJsonLdProduct = (html: string): StructuredProduct | undefined => {
   };
 };
 
+const extractJsonLdProduct = (html: string): StructuredProduct | undefined => {
+  const { direct, listed, groups } = collectProductNodes(html);
+  const singles =
+    direct.length > 0 ? direct : listed.length === 1 ? listed : [];
+  if (singles.length === 1) return extractSingleJsonLdProduct(singles[0]!);
+  if (direct.length > 1) return undefined;
+  if (groups.length > 0) return extractProductGroup(largestGroupOf(groups));
+  const items = extractProductItems(listed);
+  return items.length > 0 ? { items } : undefined;
+};
+
 const extractOpenGraphProduct = (
   metaTags: Map<string, string>
 ): StructuredProduct | undefined => {
@@ -684,7 +852,11 @@ const extractOpenGraphProduct = (
 };
 
 const declaresNonProductPage = (metaTags: Map<string, string>): boolean => {
-  const type = metaTags.get('og:type')?.trim().toLowerCase();
+  const type = metaTags
+    .get('og:type')
+    ?.trim()
+    .toLowerCase()
+    .replace(/^og:/, '');
   return !!type && type !== 'product' && !type.startsWith('product.');
 };
 
@@ -692,8 +864,10 @@ const extractStructuredProductFromMeta = (
   html: string,
   metaTags: Map<string, string>
 ): StructuredProduct | undefined => {
+  const jsonLd = extractJsonLdProduct(html);
+  if (jsonLd?.items || jsonLd?.variants) return jsonLd;
   if (declaresNonProductPage(metaTags)) return undefined;
-  return extractJsonLdProduct(html) ?? extractOpenGraphProduct(metaTags);
+  return jsonLd ?? extractOpenGraphProduct(metaTags);
 };
 
 export const extractStructuredProduct = (
@@ -737,6 +911,16 @@ export const fetchHtml = async (
   });
 };
 
+const sanitizeProductItem = (
+  item: StructuredProductItem
+): StructuredProductItem => ({
+  name: item.name && sanitizeUntrustedText(item.name),
+  price: item.price && sanitizeUntrustedText(item.price),
+  currency: item.currency && sanitizeUntrustedText(item.currency),
+  availability: item.availability,
+  url: item.url && sanitizeUntrustedText(item.url),
+});
+
 const sanitizeProduct = (
   product: StructuredProduct | undefined
 ): StructuredProduct | undefined =>
@@ -745,7 +929,29 @@ const sanitizeProduct = (
     name: product.name && sanitizeUntrustedText(product.name),
     price: product.price && sanitizeUntrustedText(product.price),
     currency: product.currency && sanitizeUntrustedText(product.currency),
+    items: product.items?.map(sanitizeProductItem),
+    variants: product.variants?.map(sanitizeUntrustedText),
   };
+
+const TRAILING_JSON_LD_MAX_CHARS = 200_000;
+
+const productBeyondParseLimit = (
+  fetched: string,
+  metaTags: Parameters<typeof extractStructuredProductFromMeta>[1]
+): StructuredProduct | undefined => {
+  if (fetched.length <= URL_PARSE_MAX_CHARS) return undefined;
+  let budget = TRAILING_JSON_LD_MAX_CHARS;
+  const kept = jsonLdScripts(fetched).filter((script) => {
+    if (script.length > budget) return false;
+    budget -= script.length;
+    return true;
+  });
+  if (kept.length === 0) return undefined;
+  const scriptsOnly = kept
+    .map((script) => `<script type="application/ld+json">${script}</script>`)
+    .join('');
+  return extractStructuredProductFromMeta(scriptsOnly, metaTags);
+};
 
 export const extractArticle = async (
   url: string,
@@ -764,7 +970,8 @@ export const extractArticle = async (
     extractTitle(html, metaTags) ?? hostname(url)
   );
   const product = sanitizeProduct(
-    extractStructuredProductFromMeta(html, metaTags)
+    extractStructuredProductFromMeta(html, metaTags) ??
+      productBeyondParseLimit(fetched, metaTags)
   );
 
   let text = heuristicExtractText(html);
@@ -785,5 +992,12 @@ export const extractArticle = async (
     return { url, title, text: '', siteName: hostname(url) };
   }
 
-  return { url, title, text, siteName: hostname(url), product };
+  return {
+    url,
+    title,
+    text,
+    siteName: hostname(url),
+    product,
+    links: extractPageLinks(html, url),
+  };
 };

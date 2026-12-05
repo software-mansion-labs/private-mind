@@ -606,6 +606,270 @@ describe('extractArticle — structured product data', () => {
       availability: undefined,
     });
   });
+
+  it('unwraps a Product nested under BuyAction.object', async () => {
+    mockFetch(
+      productPage({
+        '@context': 'https://schema.org',
+        '@type': 'BuyAction',
+        'object': {
+          '@type': 'Product',
+          'name': 'iPhone 17 Pro 256GB',
+          'offers': { price: '5964.26', priceCurrency: 'PLN' },
+        },
+      })
+    );
+    const article = await extractArticle('https://shop.example/iphone');
+    expect(article.product).toMatchObject({
+      name: 'iPhone 17 Pro 256GB',
+      price: '5964.26',
+      currency: 'PLN',
+    });
+  });
+
+  it('trusts a Product on a page whose og:type is written og:product', async () => {
+    mockFetch(
+      `<html><head><meta property="og:type" content="og:product" />
+      <script type="application/ld+json">${JSON.stringify({
+        '@type': 'BuyAction',
+        'object': {
+          '@type': 'Product',
+          'name': 'iPhone 17 Pro',
+          'offers': { price: '5964', priceCurrency: 'PLN' },
+        },
+      })}</script></head><body><article><p>${'Smartfon. '.repeat(30)}</p></article></body></html>`
+    );
+    const article = await extractArticle('https://shop.example/iphone');
+    expect(article.product).toMatchObject({
+      name: 'iPhone 17 Pro',
+      price: '5964',
+    });
+  });
+
+  it('takes the ProductGroup with the most variants when a page carries several', async () => {
+    mockFetch(
+      productPage([
+        { '@type': 'ProductGroup', 'name': 'Reviews only' },
+        {
+          '@type': 'ProductGroup',
+          'name': 'Galaxy S25 Ultra',
+          'hasVariant': [
+            { '@type': 'Product', 'name': '256GB' },
+            { '@type': 'Product', 'name': '512GB' },
+          ],
+        },
+      ])
+    );
+    const article = await extractArticle('https://shop.example/s25');
+    expect(article.product?.variants).toEqual(['256GB', '512GB']);
+  });
+
+  it('unwraps a Product held by a WebPage mainEntity', async () => {
+    mockFetch(
+      productPage({
+        '@type': 'WebPage',
+        'mainEntity': {
+          '@type': 'Product',
+          'name': 'RTX 4070',
+          'offers': { price: '2199', priceCurrency: 'PLN' },
+        },
+      })
+    );
+    const article = await extractArticle('https://shop.example/rtx');
+    expect(article.product).toMatchObject({ name: 'RTX 4070', price: '2199' });
+  });
+
+  it('reads a Product from a potentialAction inside a @graph', async () => {
+    mockFetch(
+      productPage({
+        '@graph': [
+          {
+            '@type': 'WebPage',
+            'potentialAction': {
+              '@type': 'BuyAction',
+              'object': {
+                '@type': 'Product',
+                'name': 'Pegasus 41',
+                'offers': { price: '352.6', priceCurrency: 'PLN' },
+              },
+            },
+          },
+        ],
+      })
+    );
+    const article = await extractArticle('https://shop.example/pegasus');
+    expect(article.product).toMatchObject({ name: 'Pegasus 41' });
+  });
+
+  const listProduct = (n: number, withOffer = true) => ({
+    '@type': 'ListItem',
+    'position': n,
+    'item': {
+      '@type': 'Product',
+      'name': `Jacket ${n}`,
+      'url': `https://shop.example/p/${n}`,
+      ...(withOffer
+        ? {
+            offers: {
+              '@type': 'Offer',
+              'price': String(100 + n),
+              'priceCurrency': 'PLN',
+              'availability': 'https://schema.org/InStock',
+            },
+          }
+        : {}),
+    },
+  });
+
+  it('reads the Products of an ItemList into a compact list', async () => {
+    mockFetch(
+      productPage({
+        '@type': 'ItemList',
+        'itemListElement': [1, 2, 3].map((n) => listProduct(n)),
+      })
+    );
+    const article = await extractArticle('https://shop.example/jackets');
+    expect(article.product?.price).toBeUndefined();
+    expect(article.product?.items).toEqual([
+      {
+        name: 'Jacket 1',
+        price: '101',
+        currency: 'PLN',
+        availability: 'in stock',
+        url: 'https://shop.example/p/1',
+      },
+      expect.objectContaining({ name: 'Jacket 2', price: '102' }),
+      expect.objectContaining({ name: 'Jacket 3', price: '103' }),
+    ]);
+  });
+
+  it('caps an ItemList at ten products', async () => {
+    mockFetch(
+      productPage({
+        '@type': 'ItemList',
+        'itemListElement': Array.from({ length: 25 }, (_, n) =>
+          listProduct(n + 1)
+        ),
+      })
+    );
+    const article = await extractArticle('https://shop.example/jackets');
+    expect(article.product?.items).toHaveLength(10);
+  });
+
+  it('reads an ItemList found in a @graph even when the page says og:type website', async () => {
+    mockFetch(
+      `<html><head><meta property="og:type" content="website" />
+      <script type="application/ld+json">${JSON.stringify({
+        '@graph': [
+          { '@type': 'WebPage' },
+          {
+            '@type': 'ItemList',
+            'itemListElement': [listProduct(1), listProduct(2)],
+          },
+        ],
+      })}</script></head><body><article><p>${'Katalog kurtek. '.repeat(20)}</p></article></body></html>`
+    );
+    const article = await extractArticle('https://shop.example/jackets');
+    expect(article.product?.items).toHaveLength(2);
+  });
+
+  it('keeps a lone Product in an ItemList on the single-product path', async () => {
+    mockFetch(
+      productPage({
+        '@type': 'ItemList',
+        'itemListElement': [listProduct(1)],
+      })
+    );
+    const article = await extractArticle('https://shop.example/jackets');
+    expect(article.product).toMatchObject({ name: 'Jacket 1', price: '101' });
+    expect(article.product?.items).toBeUndefined();
+  });
+
+  it('lists the variants of a ProductGroup when none carries a price', async () => {
+    mockFetch(
+      productPage({
+        '@type': 'ProductGroup',
+        'name': 'Galaxy S25 Ultra',
+        'hasVariant': [
+          { '@type': 'Product', 'name': 'Galaxy S25 Ultra 256GB Black' },
+          { '@type': 'Product', 'size': '512GB', 'color': 'Silver' },
+          { '@type': 'Product', 'name': 'Galaxy S25 Ultra 256GB Black' },
+        ],
+      })
+    );
+    const article = await extractArticle('https://shop.example/s25');
+    expect(article.product).toEqual(
+      expect.objectContaining({
+        name: 'Galaxy S25 Ultra',
+        variants: ['Galaxy S25 Ultra 256GB Black', '512GB, Silver'],
+      })
+    );
+    expect(article.product?.price).toBeUndefined();
+  });
+
+  it('still reads product data placed past the parse limit of a long page', async () => {
+    const group = {
+      '@type': 'ProductGroup',
+      'name': 'Galaxy S25 Ultra',
+      'hasVariant': [
+        { '@type': 'Product', 'name': 'Galaxy S25 Ultra 256GB Black' },
+        { '@type': 'Product', 'name': 'Galaxy S25 Ultra 512GB Silver' },
+      ],
+    };
+    mockFetch(
+      `<html><head><title>Galaxy S25 Ultra</title></head><body><article><p>${'Smartfon z dużym ekranem i aparatem. '.repeat(20_000)}</p></article><script type="application/ld+json">${JSON.stringify(group)}</script></body></html>`
+    );
+    const article = await extractArticle('https://shop.example/s25-long');
+    expect(article.product?.variants).toEqual([
+      'Galaxy S25 Ultra 256GB Black',
+      'Galaxy S25 Ultra 512GB Silver',
+    ]);
+  });
+
+  it('lists priced variants of a ProductGroup as items', async () => {
+    mockFetch(
+      productPage({
+        '@type': 'ProductGroup',
+        'name': 'Samba OG',
+        'hasVariant': [
+          {
+            '@type': 'Product',
+            'name': 'Samba OG 42',
+            'offers': { price: '449', priceCurrency: 'PLN' },
+          },
+          {
+            '@type': 'Product',
+            'name': 'Samba OG 43',
+            'offers': { price: '449', priceCurrency: 'PLN' },
+          },
+        ],
+      })
+    );
+    const article = await extractArticle('https://shop.example/samba');
+    expect(article.product?.items).toHaveLength(2);
+  });
+
+  it('sanitizes names, prices and urls in lists and variants', async () => {
+    mockFetch(
+      productPage({
+        '@type': 'ItemList',
+        'itemListElement': [
+          {
+            '@type': 'Product',
+            'name': 'Jack\u202eet',
+            'offers': { price: '10', priceCurrency: 'PLN' },
+          },
+          {
+            '@type': 'Product',
+            'name': 'Coat',
+            'offers': { price: '20', priceCurrency: 'PLN' },
+          },
+        ],
+      })
+    );
+    const article = await extractArticle('https://shop.example/jackets');
+    expect(article.product?.items?.[0]?.name).toBe('Jacket');
+  });
 });
 
 describe('looksLikeBotWall', () => {
