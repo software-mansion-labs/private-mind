@@ -13,7 +13,7 @@ const NOW = new Date(2026, 11, 3, 10, 15);
 const makeDeps = (overrides: Partial<CalendarToolDeps> = {}) => ({
   now: () => NOW,
   readEvents: jest.fn(async () => []),
-  addEvent: jest.fn(async () => true),
+  addEvent: jest.fn(async () => 'unknown' as const),
   ...overrides,
 });
 
@@ -157,6 +157,26 @@ describe('add_calendar_event', () => {
       location: undefined,
     });
   });
+
+  it.each([
+    [
+      'saved',
+      /^Saved: the user added "Call" on Friday, 4 December 2026, 09:00–10:00/,
+    ],
+    ['closed', /^Not saved: the user closed the calendar form/],
+    ['failed', /^Failed: no calendar app/],
+  ] as const)(
+    'tells the model what the form reported: %s',
+    async (outcome, reply) => {
+      const add = toolNamed(
+        createCalendarTools(makeDeps({ addEvent: async () => outcome })),
+        'add_calendar_event'
+      );
+      await expect(
+        add.execute({ title: 'Call', start: 'tomorrow 9:00' })
+      ).resolves.toMatch(reply);
+    }
+  );
 
   it('refuses a start it cannot place', async () => {
     const add = toolNamed(

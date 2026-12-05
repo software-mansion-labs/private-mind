@@ -19,13 +19,15 @@ export interface NewCalendarEntry {
 
 export const ACCESS_DENIED = 'denied';
 
+export type EventFormOutcome = 'saved' | 'closed' | 'unknown' | 'failed';
+
 export interface CalendarToolDeps {
   now: () => Date;
   readEvents: (
     from: Date,
     to: Date
   ) => Promise<CalendarEntry[] | typeof ACCESS_DENIED>;
-  addEvent: (entry: NewCalendarEntry) => Promise<boolean>;
+  addEvent: (entry: NewCalendarEntry) => Promise<EventFormOutcome>;
 }
 
 const MS_PER_MINUTE = 60_000;
@@ -210,6 +212,22 @@ const describeNewEntry = (entry: NewCalendarEntry): string =>
     .filter(Boolean)
     .join(' · ');
 
+const eventFormReply = (
+  outcome: EventFormOutcome,
+  entry: NewCalendarEntry
+): string => {
+  switch (outcome) {
+    case 'saved':
+      return `Saved: the user added "${entry.title}" on ${describeNewEntry(entry)} to the calendar.`;
+    case 'closed':
+      return `Not saved: the user closed the calendar form without saving "${entry.title}".`;
+    case 'unknown':
+      return `Not saved yet: the calendar app opened "${entry.title}" on ${describeNewEntry(entry)}. Only the user can save it there; do not say it was added.`;
+    case 'failed':
+      return 'Failed: no calendar app could open the event.';
+  }
+};
+
 const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
   label: 'Calendar event',
   kind: 'action',
@@ -243,10 +261,7 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
   execute: async (args) => {
     const entry = newEntryOf(args, deps.now());
     if ('error' in entry) return entry.error;
-    const opened = await deps.addEvent(entry);
-    return opened
-      ? `Not saved yet: the calendar app opened "${entry.title}" on ${describeNewEntry(entry)}. Only the user can save it there; do not say it was added.`
-      : 'Failed: no calendar app could open the event.';
+    return eventFormReply(await deps.addEvent(entry), entry);
   },
 });
 

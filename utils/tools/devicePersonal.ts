@@ -11,6 +11,7 @@ import {
   ACCESS_DENIED,
   type CalendarEntry,
   type CalendarToolDeps,
+  type EventFormOutcome,
   type NewCalendarEntry,
 } from './calendarTools';
 import type { Channel, ContactCard, ContactToolDeps } from './contactTools';
@@ -97,20 +98,26 @@ const writableCalendar = async () => {
   return calendars.find((calendar) => calendar.isPrimary) ?? calendars[0];
 };
 
-const addEvent = async (entry: NewCalendarEntry): Promise<boolean> => {
+const OUTCOME_OF_FORM_ACTION: Record<string, EventFormOutcome> = {
+  saved: 'saved',
+  canceled: 'closed',
+  deleted: 'closed',
+};
+
+const addEvent = async (entry: NewCalendarEntry): Promise<EventFormOutcome> => {
   try {
-    if (!(await calendarAllowed())) return false;
+    if (!(await calendarAllowed())) return 'failed';
     const calendar = await writableCalendar();
-    if (!calendar) return false;
-    await calendar.addEventWithForm({
+    if (!calendar) return 'failed';
+    const { action } = await calendar.addEventWithForm({
       title: entry.title,
       startDate: entry.start,
       endDate: entry.end,
       location: entry.location,
     });
-    return true;
+    return OUTCOME_OF_FORM_ACTION[action] ?? 'unknown';
   } catch {
-    return false;
+    return 'failed';
   }
 };
 
