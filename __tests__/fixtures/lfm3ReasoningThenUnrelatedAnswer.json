@@ -1,0 +1,17 @@
+[
+  {
+    "question": "calendar tomorrow (Polish)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, plain chat",
+    "raw": "Pytanie: \"Co mam jutro w kalendarzu?\" (What do I have on the calendar tomorrow?)\n\nZ podanego kontekstu:\n- Dzisiaj: niedziela, 6 grudnia 2026 (2026-12-06)\n- Jutro: poniedziałek, 7 grudnia 2026 (2026-12-07)\n\nOdpowiedź: Jutro to poniedziałek, 7 grudnia 2026.</think>**Jutro to poniedziałek, 7 grudnia 2026 (2026-12-07).**"
+  },
+  {
+    "question": "current time (Polish)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, after a tool result",
+    "raw": "Niejzednie: system podaje datę i godzinę jako \"Sunday, 6 December 2026 (2026-12-06) ... local time 16:35, UTC+01:00\". Zatem aktualna godzina to 16:35.</think>Obecna godzina to **16:35** (16:35 w formacie 24‑godzinny, na czas lokalnym UTC+1)."
+  },
+  {
+    "question": "message to a missing contact (Hindi)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, after a tool result",
+    "raw": "I need to ask the user for the phone number of \"अनिया\" to send the message. However, the user didn't provide it. The tool `send_message` requires the `to` field to be a name or number, and it seems it needs a contact's phone number. Since I don't have that info, I should inform the user or maybe I can infer? But the tool error says no contact named \"अनिया\" has a phone number. So I need to ask the user for the phone number. But the user asked to write the whole answer in Hindi, Devanagari script, and I must not switch language or script. I need to respond in Hindi (Devanagari) and mention that I need the phone number.\n\nThus, I will reply: \"मैसेज भेजने के लिए, कृपया अनिया का फोन नंबर दें।\" or something like that. But also, I should note that I attempted to send but missing number. I'll ask.</think>मैसेज भेजने के लिए, कृपया अनिया का फोन नंबर प्रदान करें। (मैंने \"अनिया\" को सेंड करने का प्रयास किया, परम कि उसे कोई संपर्क नंबर नहीं है।)"
+  }
+]

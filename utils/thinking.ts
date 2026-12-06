@@ -53,7 +53,7 @@ interface HeldTail {
   nextListMarker: string | null;
 }
 
-type TailVerdict = 'undecided' | 'new' | 'restated';
+type TailVerdict = 'undecided' | 'answer' | 'restated' | 'continuation';
 
 const SENTENCE_END = /[.!?…。！？।॥۔؟]["'”’»)\]*_`]*$/u;
 const SENTENCE_BREAK = /[.!?…。！？।॥۔؟]["'”’»)\]*_`]*(?=\s)/gu;
@@ -179,20 +179,21 @@ const judgeTail = (
   tail: string,
   finished: boolean
 ): TailVerdict => {
-  if (continuesHeadsList(held, tail)) return 'new';
+  if (continuesHeadsList(held, tail)) return 'continuation';
   const words = wordsOf(tail);
+  if (finished && words.length === 0) return 'continuation';
   if (!finished && words.length <= held.openingWords) return 'undecided';
   if (repeatsHeadsFirstSentence(held, tail)) return 'restated';
   const opening = words.slice(0, held.openingWords);
   if (paraphrasesWholeHead(held, opening)) return 'restated';
-  if (!saysMostlyWhatHeadSaid(held, opening)) return 'new';
+  if (!saysMostlyWhatHeadSaid(held, opening)) return 'answer';
   if (!finished && words.length <= SECOND_ANSWER_WINDOW_WORDS) {
     return 'undecided';
   }
   return startsOverFromHeadsOpening(held, tail) &&
     saysMostlyWhatHeadSaid(held, words.slice(0, SECOND_ANSWER_WINDOW_WORDS))
     ? 'restated'
-    : 'new';
+    : 'answer';
 };
 
 const tailAfter = (head: string): HeldTail => {
@@ -254,7 +255,7 @@ export const createStrayThinkCloseFilter = (): StrayThinkCloseFilter => {
           pending = '';
           return out;
         }
-        if (verdict === 'restated') {
+        if (verdict !== 'continuation') {
           keptFrom = emitted + out.length;
           said = '';
         }
