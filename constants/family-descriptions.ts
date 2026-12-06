@@ -3,6 +3,8 @@ export const FAMILY_DESCRIPTIONS: Record<string, string> = {
     "Alibaba's third generation of Qwen language models. The small variants here are optimized for mobile inference while keeping strong reasoning. They support an optional thinking mode for step-by-step problem solving.",
   'Qwen 2.5':
     'The previous Qwen generation, still a solid all-rounder for chat, summarization, and coding on-device. Available in several sizes so you can trade off quality against speed. Reliable pick when you want a well-rounded assistant.',
+  'Qwen 3.5':
+    "Alibaba's Qwen 3.5 generation with a hybrid architecture and broad multilingual coverage. The 0.8B variant is small enough for phones with 4 GB of memory. Currently experimental in this app.",
   'LLaMA 3.2':
     "Meta's LLaMA 3.2 family, released alongside the Llama 3 lineup and tuned for efficient on-device use. SpinQuant variants compress the model for faster inference with minimal quality loss. Good general chat and coding performance at a small footprint.",
   'LFM 2.5':
@@ -17,6 +19,7 @@ export const FAMILY_DESCRIPTIONS: Record<string, string> = {
 
 export const FAMILY_SUMMARIES: Record<string, string> = {
   'Qwen 3': 'Alibaba · reasoning, optional thinking',
+  'Qwen 3.5': 'Alibaba · small and multilingual',
   'Qwen 2.5': 'Alibaba · chat, writing and code',
   'LLaMA 3.2': 'Meta · general chat and coding',
   'LFM 2.5': 'Liquid AI · fast, some with vision',
@@ -26,6 +29,7 @@ export const FAMILY_SUMMARIES: Record<string, string> = {
 
 export const FAMILY_PROVIDERS: Record<string, string> = {
   'Qwen 3': 'Alibaba',
+  'Qwen 3.5': 'Alibaba',
   'Qwen 2.5': 'Alibaba',
   'LLaMA 3.2': 'Meta',
   'LFM 2.5': 'Liquid AI',

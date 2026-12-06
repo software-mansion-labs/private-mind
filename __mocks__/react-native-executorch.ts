@@ -44,6 +44,9 @@ export const QWEN2_5_1_5B = makeModelConstants('qwen2.5-1.5b');
 export const QWEN2_5_1_5B_QUANTIZED = makeModelConstants(
   'qwen2.5-1.5b-quantized'
 );
+export const QWEN3_5_0_8B_QUANTIZED = makeModelConstants(
+  'qwen3.5-0.8b-quantized'
+);
 export const QWEN2_5_3B = makeModelConstants('qwen2.5-3b');
 export const QWEN2_5_3B_QUANTIZED = makeModelConstants('qwen2.5-3b-quantized');
 export const PHI_4_MINI_4B = makeModelConstants('phi4-mini-4b');
