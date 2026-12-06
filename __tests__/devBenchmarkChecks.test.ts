@@ -525,6 +525,25 @@ describe('checkCutOff', () => {
     ).toMatchObject({ actual: expect.stringContaining('mid-sentence') });
   });
 
+  it('accepts an answer that ends on the sign-off the user asked for', () => {
+    expect(
+      checkCutOff(
+        answering('One planet is Earth. Cheers', {
+          turn: {
+            id: 'ext.multiturn.signoff.t2',
+            prompt: 'Name one planet.',
+            language: 'en',
+            extended: {
+              suite: 'multiturn',
+              item: 'signoff',
+              rules: [{ type: 'endsWith', text: 'Cheers' }],
+            },
+          },
+        })
+      )
+    ).toBeNull();
+  });
+
   it('fails an answer that stops on a comma', () => {
     expect(checkCutOff(answering('The green fades,'))).not.toBeNull();
   });

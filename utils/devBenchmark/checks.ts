@@ -27,6 +27,7 @@ import type {
   CheckFinding,
   CheckId,
   FindingSeverity,
+  ScenarioTurn,
   TurnAttempt,
   TurnObservation,
   Verdict,
@@ -390,10 +391,18 @@ const cutOffReason = (visible: string, expected: string[]): string | null => {
     : null;
 };
 
+const requestedEndings = (turn: ScenarioTurn): string[] =>
+  (turn.extended?.rules ?? []).flatMap((rule) =>
+    rule.type === 'endsWith' ? [rule.text] : []
+  );
+
 export const checkCutOff: TurnCheck = ({ final, turn }) => {
   const visible = visibleText(final);
   if (!visible) return null;
-  const reason = cutOffReason(visible, turn.expectAnyOf ?? []);
+  const reason = cutOffReason(visible, [
+    ...(turn.expectAnyOf ?? []),
+    ...requestedEndings(turn),
+  ]);
   return reason
     ? finding('cut-off', 'fail', 'a finished answer', reason)
     : null;
