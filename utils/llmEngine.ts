@@ -59,6 +59,8 @@ const WIDE_TOP_K = 1000;
 const DEFAULT_STALL_PASS_COUNT = 2;
 const NO_STALL_WATCH: StallWatch = { passMs: 0, passCount: 1 };
 
+const END_OF_MESSAGE_TOKENS = ['<|eom_id|>'];
+
 const LFM_IMAGE_SHAPE = [1, 3, 512, 512] as const;
 const GEMMA_IMAGE_SHAPE = [1, 3, 448, 640] as const;
 
@@ -71,10 +73,12 @@ const generateTurnWorklet = (
   const { config, stopTokens, stall, onToken } = options;
   let response = '';
   let stalled = false;
+  let ended = false;
   let slowPasses = 0;
   let lastPassAt = 0;
 
   const stats = runner.generate(prompt, config, (token) => {
+    if (ended) return;
     const now = Date.now();
     if (stall.passMs > 0 && lastPassAt > 0) {
       slowPasses = now - lastPassAt >= stall.passMs ? slowPasses + 1 : 0;
@@ -85,6 +89,7 @@ const generateTurnWorklet = (
     }
     lastPassAt = now;
     if (stopTokens.includes(token)) {
+      ended = true;
       runner.stop();
       return;
     }
@@ -307,7 +312,7 @@ export class LLMEngine {
       runner,
       preprocessor,
       { chatTemplate, bosToken, eosToken },
-      stopTokens,
+      [...new Set([...stopTokens, ...END_OF_MESSAGE_TOKENS])],
       preprocessorConfig ? imageSideFor(preprocessorConfig) : null,
       onToken
     );

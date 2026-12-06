@@ -1,6 +1,7 @@
 import prompts from './fixtures/toolPrompts.json';
 import { createChatTools, type ChatTool } from '../utils/tools/chatTools';
 import {
+  asksAboutRatherThanRequests,
   cuedToolNames,
   selectToolsForTurn,
 } from '../utils/tools/toolSelection';
@@ -25,6 +26,17 @@ const allTools = (): ChatTool[] =>
       openMap: async () => true,
       clock: { setTimer: async () => true, setAlarm: async () => true },
     },
+    calendar: {
+      readEvents: async () => [],
+      addEvent: async () => 'unknown' as const,
+    },
+    contacts: {
+      findContacts: async () => [],
+      findContactByAddress: async () => null,
+      composeMessage: async () => true,
+      composeEmail: async () => true,
+      dial: async () => true,
+    },
   }).tools;
 
 type Prompt = (typeof prompts)[number] & { web?: boolean; docs?: boolean };
@@ -47,11 +59,15 @@ const ACTIONS = [
   'copy_to_clipboard',
   'open_link',
   'open_map',
+  'add_calendar_event',
+  'send_message',
+  'send_email',
+  'call_phone',
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all twelve tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(12);
+  it('knows all eighteen tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(18);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -60,11 +76,9 @@ describe('selectToolsForTurn', () => {
     }
   });
 
-  it('offers the date and the calculator when nothing else is cued', () => {
-    expect(offeredFor({ text: 'Write a haiku about autumn.' })).toEqual([
-      'calculate',
-      'get_current_datetime',
-    ]);
+  it('offers no tool when the question cues none, so the turn needs no schemas', () => {
+    expect(offeredFor({ text: 'Write a haiku about autumn.' })).toEqual([]);
+    expect(offeredFor({ text: 'Say OK.' })).toEqual([]);
   });
 
   it('offers an action only when the question names it', () => {
@@ -106,6 +120,43 @@ describe('selectToolsForTurn', () => {
 
   it('cues the calculator on bare arithmetic', () => {
     expect(cuedToolNames('17*23?')).toContain('calculate');
+    expect(cuedToolNames('What is 100-37?')).toContain('calculate');
+  });
+
+  it('does not read a date, a clock time or "summarize" as arithmetic', () => {
+    expect(
+      cuedToolNames('Add a dentist appointment on 2026-12-10 at 15:00.')
+    ).not.toContain('calculate');
+    expect(cuedToolNames('Summarize the attached report.')).not.toContain(
+      'calculate'
+    );
+    expect(cuedToolNames('What is the sum of 4, 8 and 15?')).toContain(
+      'calculate'
+    );
+  });
+
+  it('reads "napisz <komuś>, że" as a text message, not a poem', () => {
+    expect(
+      cuedToolNames('Napisz Ani, że po dentyście do niej zadzwonię.')
+    ).toContain('send_message');
+    expect(cuedToolNames('Napisz mamie że będę później')).toContain(
+      'send_message'
+    );
+    expect(cuedToolNames('Napisz wiersz o kocie.')).not.toContain(
+      'send_message'
+    );
+  });
+
+  it('does not read a greeting as a question about the day', () => {
+    expect(
+      cuedToolNames('Przetłumacz na angielski: dzień dobry, jak się masz?')
+    ).not.toContain('get_current_datetime');
+    expect(cuedToolNames('Guten Tag! Übersetze das bitte.')).not.toContain(
+      'get_current_datetime'
+    );
+    expect(cuedToolNames('Jaki dzień jest dzisiaj?')).toContain(
+      'get_current_datetime'
+    );
   });
 
   it('offers the expected tool for every prompt in the evaluation set', () => {
@@ -115,21 +166,66 @@ describe('selectToolsForTurn', () => {
     expect(misses).toEqual([]);
   });
 
-  it('keeps actions away from most questions that only talk about them', () => {
+  it('keeps actions away from questions that only talk about them', () => {
     const offeredAnAction = (prompts as Prompt[])
       .filter((prompt) => prompt.cat === 'no-action' || prompt.cat === 'none')
       .filter((prompt) =>
         offeredFor(prompt).some((name) => ACTIONS.includes(name))
       )
       .map((prompt) => prompt.id);
-    expect(offeredAnAction).toEqual([
-      'na-en-1',
-      'na-en-2',
-      'na-en-3',
-      'na-pl-1',
-      'na-pl-2',
-      'na-hi-1',
-    ]);
+    expect(offeredAnAction).toEqual([]);
+  });
+
+  it('still offers an action for a request phrased as a polite question', () => {
+    expect(
+      offeredFor({ text: 'Can you set a timer for 5 minutes?' })
+    ).toContain('set_timer');
+    expect(
+      offeredFor({ text: 'Could you text Ania that I am late?' })
+    ).toContain('send_message');
+    expect(offeredFor({ text: 'Czy możesz zadzwonić do mamy?' })).toContain(
+      'call_phone'
+    );
+  });
+
+  it('treats asking the way somewhere as a request for the map', () => {
+    expect(
+      offeredFor({ text: 'How do I get to the nearest train station?' })
+    ).toContain('open_map');
+    expect(offeredFor({ text: 'Jak dojechać na dworzec?' })).toContain(
+      'open_map'
+    );
+  });
+
+  it('keeps the information tools a question needs', () => {
+    expect(
+      offeredFor({ text: 'What time is my dentist appointment?' })
+    ).toContain('read_calendar');
+    expect(offeredFor({ text: "What is Tomasz's phone number?" })).toContain(
+      'find_contact'
+    );
+  });
+
+  it('does not read "timer" as a question about the time', () => {
+    expect(cuedToolNames('How do I use a kitchen timer?')).not.toContain(
+      'get_current_datetime'
+    );
+    expect(cuedToolNames('What time is it?')).toContain('get_current_datetime');
+    expect(cuedToolNames("What's the time?")).toContain('get_current_datetime');
+  });
+
+  it('does not read "called" as a request to call', () => {
+    expect(cuedToolNames('What was it called?')).not.toContain('call_phone');
+    expect(cuedToolNames('Call Ania.')).toContain('call_phone');
+    expect(cuedToolNames('Can you call mom')).toContain('call_phone');
+    expect(cuedToolNames('Give Tomasz a call')).toContain('call_phone');
+  });
+
+  it('reads a Hindi question word anywhere in the sentence', () => {
+    expect(asksAboutRatherThanRequests('टाइमर का आविष्कार किसने किया?')).toBe(
+      true
+    );
+    expect(asksAboutRatherThanRequests('किसी को मैसेज भेजो')).toBe(false);
   });
 });
 
@@ -141,5 +237,75 @@ describe('selection on prompts it was not tuned on', () => {
       .filter((prompt) => missesOf(prompt).length > 0)
       .map((prompt) => prompt.id);
     expect(misses).toEqual([]);
+  });
+});
+
+describe('requests that name no tool word', () => {
+  const offeredAfter = (text: string, previousTools: string[]) =>
+    selectToolsForTurn(
+      text,
+      { hasDocuments: false, webEnabled: false, previousTools },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it.each(['Who is Tomasz?', 'Kto to jest Tomasz Nowak?', 'Kim jest Ania?'])(
+    'looks up the person %j names in the contacts',
+    (text) => {
+      expect(offeredFor({ text })).toContain('find_contact');
+    }
+  );
+
+  it('does not look up a person who is not named', () => {
+    expect(
+      offeredFor({ text: 'Who is the president of Poland?' })
+    ).not.toContain('find_contact');
+  });
+
+  it.each([
+    'Put a reminder in my calendar for next Monday at 9 am to pay the rent.',
+    'Pop the dentist on my calendar for Friday.',
+    'Wpisz mi w kalendarzu siłownię w środę.',
+  ])('adds an event when %j asks to put something in the calendar', (text) => {
+    expect(offeredFor({ text })).toContain('add_calendar_event');
+  });
+
+  it.each([
+    'Add lunch with Ania on the 20th at 1 pm.',
+    'Schedule a call with Tomasz tomorrow at 10.',
+    'Book dinner next Friday at 7pm.',
+    'Dodaj obiad z Anią jutro o 13.',
+    'Zaplanuj spotkanie z Tomkiem 20 grudnia.',
+  ])(
+    'adds an event when %j gives a time without naming the calendar',
+    (text) => {
+      expect(offeredFor({ text })).toContain('add_calendar_event');
+    }
+  );
+
+  it('keeps adding numbers a sum, not an event', () => {
+    expect(offeredFor({ text: 'Dodaj 5 do 7.' })).not.toContain(
+      'add_calendar_event'
+    );
+    expect(offeredFor({ text: 'Add 15 and 27.' })).not.toContain(
+      'add_calendar_event'
+    );
+  });
+
+  it.each([
+    'Sorry, I meant 2,450 PLN. Write it again with that.',
+    'Actually make it 3 pm instead.',
+    'Jednak 15 minut.',
+    'Przepraszam, chodziło mi o środę.',
+  ])('offers the previous action again when %j corrects it', (text) => {
+    expect(offeredAfter(text, ['send_email'])).toContain('send_email');
+  });
+
+  it('does not carry the previous action into an unrelated turn', () => {
+    expect(
+      offeredAfter('Tell me a short joke about landlords.', ['send_email'])
+    ).toEqual([]);
+    expect(
+      offeredAfter('What did I mean by that, again?', ['send_email'])
+    ).not.toContain('send_email');
   });
 });

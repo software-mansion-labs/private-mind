@@ -57,7 +57,10 @@ import {
   focusedRetrySystemPrompt,
   prepareMessagesForLLM,
 } from '../utils/promptUtils';
-import { type QuestionLanguage } from '../utils/questionLanguage';
+import {
+  isRequestedLanguage,
+  type QuestionLanguage,
+} from '../utils/questionLanguage';
 import {
   detectGroundingCaveats,
   claimsMissingEvidenceItHas,
@@ -131,7 +134,13 @@ import {
   createToolCallGate,
   type ToolCallGate,
 } from '../utils/tools/toolCallFormat';
-import { runToolLoop, type ToolUse } from '../utils/tools/runToolLoop';
+import {
+  passagesFromToolResults,
+  runToolLoop,
+  type ToolUse,
+} from '../utils/tools/runToolLoop';
+import { declinedReplyIn } from '../utils/tools/declinedReply';
+import { deviceLanguage } from '../utils/deviceLanguage';
 import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
@@ -1731,6 +1740,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       } = built;
       let memoryStats: ConversationMemoryStats | undefined;
       let toolUses: ToolUse[] = [];
+      let toolPassages: string | null = null;
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
       };
@@ -1902,6 +1912,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 request,
                 abortController.signal
               ),
+          answerDeclined: () => {
+            const chatLanguage = answerLanguageOf(get().activeChatMessages);
+            const reply = declinedReplyIn(
+              (isRequestedLanguage(chatLanguage)
+                ? deviceLanguage()
+                : (chatLanguage ?? deviceLanguage())
+              )?.code
+            );
+            return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
+          },
           signal: abortController.signal,
         });
         if (loop.outcome === 'malformed') {
@@ -1911,6 +1931,10 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         effectivePrepared = [...guided, ...loop.exchange];
         toolUses = loop.uses;
+        toolPassages =
+          loop.uses.length > 0
+            ? passagesFromToolResults(loop.exchange, activeToolSet)
+            : null;
         if (toolTurnVisibleAt > 0) streamFirstTokenTime = toolTurnVisibleAt;
         return loop.result;
       };
@@ -2014,15 +2038,19 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       const priorAnswerText = get()
         .activeChatMessages.slice(0, -1)
         .findLast((msg) => msg.role === 'assistant')?.content;
-      const promptContext = sourcesBlockOf(
-        ((last) =>
-          typeof last?.content === 'string'
-            ? last.content
-            : JSON.stringify(last?.content ?? ''))(effectivePrepared.at(-1))
-      );
+      const promptContext =
+        toolPassages ??
+        sourcesBlockOf(
+          ((last) =>
+            typeof last?.content === 'string'
+              ? last.content
+              : JSON.stringify(last?.content ?? ''))(effectivePrepared.at(-1))
+        );
 
       const welcomeTakesNoNudge = openingWelcome !== null;
-      let nudged = welcomeTakesNoNudge;
+      const answeredFromToolsWithoutPassages =
+        toolUses.length > 0 && !toolPassages;
+      let nudged = welcomeTakesNoNudge || answeredFromToolsWithoutPassages;
       const answerRetries: AnswerRetry[] = [];
 
       const answerLanguage = answerLanguageOf(get().activeChatMessages);
@@ -2112,6 +2140,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       };
 
       if (
+        !answeredFromToolsWithoutPassages &&
         get().isGenerating &&
         finalResponse &&
         isAnswerInOtherLanguage(finalResponse, answerLanguage)

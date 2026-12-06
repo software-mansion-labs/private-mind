@@ -5,6 +5,7 @@ import type { ChatTool } from './chatTools';
 export interface ToolTurnState {
   hasDocuments: boolean;
   webEnabled: boolean;
+  previousTools?: string[];
 }
 
 type ToolName =
@@ -19,15 +20,27 @@ type ToolName =
   | 'set_reminder'
   | 'copy_to_clipboard'
   | 'open_link'
-  | 'open_map';
+  | 'open_map'
+  | 'read_calendar'
+  | 'add_calendar_event'
+  | 'find_contact'
+  | 'send_message'
+  | 'send_email'
+  | 'call_phone';
 
 const TOOL_ORDER: ToolName[] = [
+  'send_message',
+  'send_email',
+  'call_phone',
+  'add_calendar_event',
   'set_timer',
   'set_reminder',
   'copy_to_clipboard',
   'open_map',
   'open_link',
   'search_documents',
+  'read_calendar',
+  'find_contact',
   'web_search',
   'search_conversations',
   'convert_units',
@@ -36,24 +49,22 @@ const TOOL_ORDER: ToolName[] = [
   'get_current_datetime',
 ];
 
-const DEFAULT_TOOLS: ReadonlySet<ToolName> = new Set([
-  'calculate',
-  'get_current_datetime',
-]);
-
 const STATE_GATED: ReadonlySet<ToolName> = new Set([
   'web_search',
   'search_documents',
 ]);
 
-const SCORE = { actionCue: 3, infoCue: 2, chatState: 2, fallback: 1 } as const;
+const SCORE = { actionCue: 3, infoCue: 2, chatState: 2 } as const;
 
 const CUES: Record<ToolName, string[]> = {
   get_current_datetime: [
     'today',
     'date',
     'day',
-    'time',
+    'time ',
+    'time?',
+    'time.',
+    'time,',
     'now',
     'tonight',
     'tomorrow',
@@ -108,13 +119,20 @@ const CUES: Record<ToolName, string[]> = {
     'وقت',
   ],
   calculate: [
+    'how many',
+    'ile ',
+    'wie viele',
+    'cuantos',
+    'कितने',
     'plus',
     'minus',
     'times',
-    'divided',
+    'divide',
     'multiply',
     'percent',
-    'sum',
+    'sum of',
+    'the sum',
+    'sum up',
     'average',
     'split',
     'calculate',
@@ -138,7 +156,6 @@ const CUES: Record<ToolName, string[]> = {
     'dividido',
     'गुणा',
     'भाग',
-    'जोड़',
     'घटा',
     'प्रतिशत',
     'कितना होता',
@@ -305,6 +322,115 @@ const CUES: Record<ToolName, string[]> = {
     'सेल्सियस',
     'फ़ारेनहाइट',
   ],
+  read_calendar: [
+    'calendar',
+    'schedule',
+    'agenda',
+    'meeting',
+    'appointment',
+    'busy',
+    'free time',
+    'am i free',
+    'what do i have',
+    'do i have',
+    'when is my',
+    "when's my",
+    'kalendarz',
+    'kalendarzu',
+    'spotkani',
+    'terminarz',
+    'wizyt',
+    'zajet',
+    'wolne',
+    'wolny',
+    'wolna',
+    'co mam',
+    'o ktorej mam',
+    'mam jutro',
+    'mam dzis',
+    'termin',
+    'kalender',
+    'termine',
+    'calendario',
+    'agenda',
+    'reunion',
+    'कैलेंडर',
+    'मीटिंग',
+    'शेड्यूल',
+    'अपॉइंटमेंट',
+  ],
+  add_calendar_event: [
+    'add to my calendar',
+    'add to calendar',
+    'to my calendar',
+    'to the calendar',
+    'put in my calendar',
+    'schedule a',
+    'create an event',
+    'new event',
+    'dodaj do kalendarza',
+    'do kalendarza',
+    'wpisz do kalendarza',
+    'zapisz w kalendarzu',
+    'zaplanuj',
+    'umow',
+    'in den kalender',
+    'eintragen',
+    'agrega',
+    'anade',
+    'कैलेंडर में',
+    'जोड़',
+  ],
+  find_contact: [
+    'contact',
+    'phone number',
+    "'s number",
+    'email address',
+    'kontakt',
+    'numer',
+    'telefon do',
+    'adres email',
+    'adres e-mail',
+    'mail do',
+    'nummer',
+    'numero',
+    'contacto',
+    'नंबर',
+    'संपर्क',
+  ],
+  send_message: [
+    'text ',
+    'sms',
+    'message',
+    'napisz do',
+    'wyslij',
+    'esemes',
+    'wiadomosc',
+    'daj znac',
+    'przekaz',
+    'nachricht',
+    'mensaje',
+    'मैसेज',
+    'संदेश',
+    'एसएमएस',
+    'भेज',
+  ],
+  send_email: ['email', 'e-mail', 'mail', 'maila', 'mejla', 'correo', 'ईमेल'],
+  call_phone: [
+    'call ',
+    'call.',
+    'a call',
+    'dial',
+    'ring ',
+    'zadzwon',
+    'polacz',
+    'wybierz numer',
+    'anrufen',
+    'llamar',
+    'कॉल',
+    'फ़ोन',
+    'फोन',
+  ],
   set_timer: [
     'timer',
     'countdown',
@@ -387,6 +513,104 @@ const CUES: Record<ToolName, string[]> = {
   ],
 };
 
+const QUESTION_OPENERS = [
+  'how',
+  'what',
+  'why',
+  'who',
+  'which',
+  'whose',
+  'is it',
+  'is there',
+  'are there',
+  'does',
+  'jak',
+  'co to',
+  'co oznacza',
+  'czym',
+  'dlaczego',
+  'czemu',
+  'kto',
+  'po co',
+  'wie',
+  'was',
+  'warum',
+  'wer',
+  'como',
+  'que',
+  'por que',
+  'quien',
+];
+const QUESTION_WORDS_ANYWHERE = [
+  'कैसे',
+  'क्यों',
+  'किसने',
+  'किसका',
+  'किसकी',
+  'किसके',
+  'कौन',
+];
+const DIRECTIONS_REQUESTS = [
+  'how do i get to',
+  'how can i get to',
+  'how to get to',
+  'jak dojechac',
+  'jak dojsc',
+  'jak trafic',
+  'wie komme ich',
+  'como llego',
+  'como llegar',
+];
+
+const GREETINGS = ['dzien dobry', 'guten tag', 'good day', 'शुभ दिन'];
+
+const CORRECTION_CUES = [
+  'meant',
+  'instead',
+  'actually',
+  'make it',
+  'change it',
+  'change the',
+  'again',
+  'sorry',
+  'rather',
+  'correction',
+  'jednak',
+  'zmien',
+  'popraw',
+  'mialem na mysli',
+  'mialam na mysli',
+  'chodzilo mi',
+  'zamiast',
+  'przepraszam',
+  'jeszcze raz',
+  'raczej',
+  'stattdessen',
+  'eigentlich',
+  'nochmal',
+  'ich meinte',
+  'en vez',
+  'quise decir',
+  'otra vez',
+  'बल्कि',
+  'फिर से',
+  'मेरा मतलब',
+];
+
+const NAMES_A_PERSON =
+  /^[\s\p{P}]*(?:[Ww]ho\s+is|[Ww]ho's|[Kk]to\s+to(?:\s+jest)?|[Kk]im\s+jest|[Ww]er\s+ist|[Qq]ui[eé]n\s+es)\s+\p{Lu}/u;
+
+const PUTS_IN_CALENDAR =
+  /(?<![\p{L}\p{M}\p{N}])(?:put|add|set|create|make|schedule|book|save|note|enter|pop|wpisz|zapisz|dodaj|wstaw|umiesc)(?![\p{L}\p{M}\p{N}])[^.?!]{0,50}?(?<![\p{L}\p{M}\p{N}])(?:in|on|into|to|w|do)\s+(?:(?:my|the|moim|mi)\s+)?(?:calendar|kalendarz)/u;
+
+const OPENS_WITH_BOOKING_VERB =
+  /^[\s\p{P}]*(?:add|schedule|book|put|plan|arrange|set up|dodaj|zapisz|wpisz|zaplanuj|umow)(?![\p{L}\p{M}\p{N}])/u;
+
+const NAMES_A_DAY_OR_HOUR =
+  /(?<![\p{L}\p{M}\p{N}])(?:on\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?|at\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:am|pm)|tomorrow|tonight|today|next\s+(?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|o\s+\d{1,2}|jutro|pojutrze|dzis|w\s+(?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)|\d{1,2}\s+(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia))(?![\p{L}\p{M}\p{N}])/u;
+
+const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
+const MESSAGE_TO_SOMEONE = /(?<![\p{L}\p{M}\p{N}])napisz\s+\p{L}+\s*,?\s+ze\b/u;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -402,12 +626,44 @@ const CUE_PATTERNS = Object.fromEntries(
   Object.entries(CUES).map(([name, cues]) => [name, cuePattern(cues)])
 ) as Record<ToolName, RegExp>;
 
-export const cuedToolNames = (question: string): Set<string> => {
+const OPENS_WITH_QUESTION_WORD = new RegExp(
+  `^[\\s\\p{P}]*(?:${QUESTION_OPENERS.map((word) =>
+    foldForMatching(word).replace(ESCAPE, '\\$&')
+  ).join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
+  'u'
+);
+const HAS_QUESTION_WORD = cuePattern(QUESTION_WORDS_ANYWHERE);
+const GREETING = new RegExp(cuePattern(GREETINGS).source, 'gu');
+const ASKS_FOR_DIRECTIONS = cuePattern(DIRECTIONS_REQUESTS);
+const CORRECTS_PREVIOUS_TURN = cuePattern(CORRECTION_CUES);
+
+const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
+  OPENS_WITH_BOOKING_VERB.test(folded) && NAMES_A_DAY_OR_HOUR.test(folded);
+
+export const asksAboutRatherThanRequests = (question: string): boolean => {
   const folded = foldForMatching(question);
+  if (ASKS_FOR_DIRECTIONS.test(folded)) return false;
+  return (
+    OPENS_WITH_QUESTION_WORD.test(folded) || HAS_QUESTION_WORD.test(folded)
+  );
+};
+
+export const cuedToolNames = (question: string): Set<string> => {
+  const folded = foldForMatching(question).replace(GREETING, ' ');
   const cued = new Set<string>(
     TOOL_ORDER.filter((name) => CUE_PATTERNS[name].test(folded))
   );
-  if (ARITHMETIC.test(folded)) cued.add('calculate');
+  if (ARITHMETIC.test(folded.replace(DATE_OR_CLOCK, ' '))) {
+    cued.add('calculate');
+  }
+  if (MESSAGE_TO_SOMEONE.test(folded)) cued.add('send_message');
+  if (NAMES_A_PERSON.test(question)) cued.add('find_contact');
+  if (
+    PUTS_IN_CALENDAR.test(folded) ||
+    asksToBookWithoutNamingCalendar(folded)
+  ) {
+    cued.add('add_calendar_event');
+  }
   return cued;
 };
 
@@ -418,16 +674,17 @@ const stateOffers = (name: string, state: ToolTurnState): boolean =>
 const scoreOf = (
   tool: ChatTool,
   cued: Set<string>,
-  state: ToolTurnState
+  state: ToolTurnState,
+  isQuestion: boolean
 ): number => {
   const name = tool.schema.name;
+  if (tool.kind === 'action' && isQuestion) return 0;
   if (STATE_GATED.has(name as ToolName) && !stateOffers(name, state)) return 0;
   if (cued.has(name)) {
     return tool.kind === 'action' ? SCORE.actionCue : SCORE.infoCue;
   }
   if (tool.kind === 'action') return 0;
-  if (stateOffers(name, state)) return SCORE.chatState;
-  return DEFAULT_TOOLS.has(name as ToolName) ? SCORE.fallback : 0;
+  return stateOffers(name, state) ? SCORE.chatState : 0;
 };
 
 const orderOf = (tool: ChatTool): number => {
@@ -441,8 +698,12 @@ export const selectToolsForTurn = (
   available: ChatTool[]
 ): ChatTool[] => {
   const cued = cuedToolNames(question);
+  if (CORRECTS_PREVIOUS_TURN.test(foldForMatching(question))) {
+    for (const name of state.previousTools ?? []) cued.add(name);
+  }
+  const isQuestion = asksAboutRatherThanRequests(question);
   return available
-    .map((tool) => ({ tool, score: scoreOf(tool, cued, state) }))
+    .map((tool) => ({ tool, score: scoreOf(tool, cued, state, isQuestion) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || orderOf(a.tool) - orderOf(b.tool))
     .slice(0, MAX_TOOLS_PER_TURN)
