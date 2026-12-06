@@ -6,6 +6,14 @@ import {
 import { deviceContacts } from '../utils/tools/devicePersonal';
 
 const MAMA = { fullName: 'Mama', phones: [{ number: '+48 602 500 600' }] };
+const ANIA = {
+  fullName: 'Ania Kowalska',
+  phones: [{ number: '+48 600 100 200' }],
+};
+const PRIYA = {
+  fullName: 'प्रिया शर्मा',
+  phones: [{ number: '+91 98100 00000' }],
+};
 const TOMASZ = {
   fullName: 'Tomasz Nowak',
   phones: [{ number: '+48 601 300 400' }],
@@ -31,6 +39,33 @@ describe('deviceContacts', () => {
       .mockResolvedValueOnce([MAMA, TOMASZ]);
     const found = await deviceContacts().findContacts('Tomka');
     expect(found).toEqual([expect.objectContaining({ name: 'Tomasz Nowak' })]);
+  });
+
+  it('finds a contact saved in Latin letters when asked in Devanagari', async () => {
+    (Contact.getAllDetails as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([MAMA, ANIA, TOMASZ]);
+    const found = await deviceContacts().findContacts('अनिया');
+    expect(found).toEqual([expect.objectContaining({ name: 'Ania Kowalska' })]);
+  });
+
+  it('finds a contact saved in Devanagari when asked in Latin letters', async () => {
+    (Contact.getAllDetails as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([MAMA, PRIYA, TOMASZ]);
+    const found = await deviceContacts().findContacts('Priya');
+    expect(found).toEqual([expect.objectContaining({ name: 'प्रिया शर्मा' })]);
+  });
+
+  it('finds Mama, not a name that starts like it, when asked for माँ', async () => {
+    (Contact.getAllDetails as jest.Mock)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { fullName: 'Manoj Kumar', phones: [{ number: '+91 98111 11111' }] },
+        MAMA,
+      ]);
+    const found = await deviceContacts().findContacts('माँ');
+    expect(found).toEqual([expect.objectContaining({ name: 'Mama' })]);
   });
 
   it('finds the contact saved as Mama when asked for mom', async () => {

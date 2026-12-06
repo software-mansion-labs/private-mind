@@ -7,6 +7,7 @@ import {
 } from 'expo-contacts';
 import { Linking, Platform } from 'react-native';
 import { foldForMatching } from '../queryTerms';
+import { devanagariToLatin } from './devanagariToLatin';
 import {
   ACCESS_DENIED,
   type CalendarEntry,
@@ -141,10 +142,24 @@ const toCard = (details: ContactDetails): ContactCard => ({
     })),
 });
 
+const familyWordsFor = (query: string): Set<string> | undefined => {
+  const folded = foldForMatching(query).trim();
+  const group = FAMILY_NAMES.find((words) =>
+    words.some((word) => foldForMatching(word) === folded)
+  );
+  return group ? new Set(group.map(foldForMatching)) : undefined;
+};
+
+const nameKey = (text: string): string =>
+  foldForMatching(devanagariToLatin(text));
+
+const queryKey = (query: string): string =>
+  familyWordsFor(query) ? foldForMatching(query) : nameKey(query);
+
 const nameMatches = (query: string) => {
-  const wanted = foldForMatching(query).split(/\s+/).filter(Boolean);
+  const wanted = queryKey(query).split(/\s+/).filter(Boolean);
   return (card: ContactCard) => {
-    const words = foldForMatching(card.name).split(/\s+/);
+    const words = nameKey(card.name).split(/\s+/);
     return wanted.every((term) =>
       words.some(
         (word) =>
@@ -154,14 +169,6 @@ const nameMatches = (query: string) => {
       )
     );
   };
-};
-
-const familyWordsFor = (query: string): Set<string> | undefined => {
-  const folded = foldForMatching(query).trim();
-  const group = FAMILY_NAMES.find((words) =>
-    words.some((word) => foldForMatching(word) === folded)
-  );
-  return group ? new Set(group.map(foldForMatching)) : undefined;
 };
 
 const isNamedOneOf = (words: Set<string>) => (card: ContactCard) =>
