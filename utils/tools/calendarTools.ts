@@ -38,7 +38,46 @@ const DEFAULT_EVENT_MINUTES = 60;
 const MAX_LISTED_EVENTS = 40;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DAY_AND_TIME = /^(.+?)[ T,]+(\d{1,2})[:.](\d{2})$/;
+const DAY_AND_TIME =
+  /^(.+?)[ T,]+(?:(?:o|at|um|godz\.?)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/i;
+const TRAILING_TIME =
+  /[ ,]+(?:(?:o|at|um|godz\.?)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?$/i;
+const WEEKDAY_PREFIX = /^(?:on|this|w|we|na)\s+/;
+const WEEKDAY_NUMBERS: Record<string, number> = {
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+  niedziela: 0,
+  niedzielę: 0,
+  poniedziałek: 1,
+  wtorek: 2,
+  środa: 3,
+  środę: 3,
+  czwartek: 4,
+  piątek: 5,
+  sobota: 6,
+  sobotę: 6,
+  रविवार: 0,
+  सोमवार: 1,
+  मंगलवार: 2,
+  बुधवार: 3,
+  गुरुवार: 4,
+  शुक्रवार: 5,
+  शनिवार: 6,
+};
+const DAYS_FROM_TODAY: Record<string, (today: Date) => number> = {
+  'this week': () => 0,
+  'w tym tygodniu': () => 0,
+  'next week': (today) => 7 - ((today.getDay() + 6) % 7),
+  'w przyszłym tygodniu': (today) => 7 - ((today.getDay() + 6) % 7),
+  'this weekend': (today) => (today.getDay() === 0 ? 0 : 6 - today.getDay()),
+  'weekend': (today) => (today.getDay() === 0 ? 0 : 6 - today.getDay()),
+  'w weekend': (today) => (today.getDay() === 0 ? 0 : 6 - today.getDay()),
+};
 const RELATIVE_DAYS: Record<string, number> = {
   'today': 0,
   'tonight': 0,
@@ -66,10 +105,21 @@ const startOfDay = (date: Date): Date =>
 const addDays = (date: Date, days: number): Date =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
+const daysUntilWeekday = (today: Date, weekday: number): number =>
+  (weekday - today.getDay() + 7) % 7;
+
+const withoutTrailingTime = (text: string): string =>
+  text.replace(TRAILING_TIME, '').trim() || text;
+
 export const parseCalendarDay = (raw: string, now: Date): Date | null => {
-  const text = raw.trim().toLowerCase();
-  if (text in RELATIVE_DAYS)
-    return addDays(startOfDay(now), RELATIVE_DAYS[text]);
+  const text = withoutTrailingTime(raw.trim().toLowerCase());
+  const today = startOfDay(now);
+  if (text in RELATIVE_DAYS) return addDays(today, RELATIVE_DAYS[text]);
+  if (text in DAYS_FROM_TODAY)
+    return addDays(today, DAYS_FROM_TODAY[text](today));
+  const weekday = WEEKDAY_NUMBERS[text.replace(WEEKDAY_PREFIX, '')];
+  if (weekday !== undefined)
+    return addDays(today, daysUntilWeekday(today, weekday));
   const iso = ISO_DAY.exec(text);
   if (!iso) return dayFromDescription(text);
   const day = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
@@ -79,9 +129,15 @@ export const parseCalendarDay = (raw: string, now: Date): Date | null => {
 export const parseCalendarStart = (raw: string, now: Date): Date | null => {
   const match = DAY_AND_TIME.exec(raw.trim());
   if (!match) return null;
-  const day = parseCalendarDay(match[1], now);
-  const hour = Number(match[2]);
-  const minute = Number(match[3]);
+  const [, dayText, hourText, minuteText, meridiem] = match;
+  if (minuteText === undefined && meridiem === undefined) return null;
+  const day = parseCalendarDay(dayText, now);
+  const clockHour = Number(hourText);
+  const minute = Number(minuteText ?? 0);
+  if (meridiem && (clockHour < 1 || clockHour > 12)) return null;
+  const hour = !meridiem
+    ? clockHour
+    : (clockHour % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0);
   if (!day || hour > 23 || minute > 59) return null;
   return new Date(
     day.getFullYear(),

@@ -32,12 +32,24 @@ describe('calendar days and starts', () => {
     ['übermorgen', new Date(2026, 11, 5)],
     ['5 December 2026', new Date(2026, 11, 5)],
     ['Friday, 4 December 2026', new Date(2026, 11, 4)],
+    ['Friday', new Date(2026, 11, 4)],
+    ['thursday', new Date(2026, 11, 3)],
+    ['Wednesday', new Date(2026, 11, 9)],
+    ['w piątek', new Date(2026, 11, 4)],
+    ['niedzielę', new Date(2026, 11, 6)],
+    ['सोमवार', new Date(2026, 11, 7)],
+    ['this week', new Date(2026, 11, 3)],
+    ['next week', new Date(2026, 11, 7)],
+    ['w przyszłym tygodniu', new Date(2026, 11, 7)],
+    ['this weekend', new Date(2026, 11, 5)],
+    ['pojutrze o 18:00', new Date(2026, 11, 5)],
+    ['tomorrow at 6 pm', new Date(2026, 11, 4)],
   ])('reads %s', (raw, expected) => {
     expect(parseCalendarDay(raw, NOW)).toEqual(expected);
   });
 
   it.each([
-    'next week',
+    'next month',
     '2026-02-30',
     '12/05/2026',
     '30 February 2026',
@@ -62,6 +74,24 @@ describe('calendar days and starts', () => {
     );
     expect(parseCalendarStart('2026-12-05T25:00', NOW)).toBeNull();
   });
+
+  it.each([
+    ['jutro o 18:00', new Date(2026, 11, 4, 18, 0)],
+    ['Tomorrow 6:00 PM', new Date(2026, 11, 4, 18, 0)],
+    ['tomorrow 6 pm', new Date(2026, 11, 4, 18, 0)],
+    ['Friday at 7:30 am', new Date(2026, 11, 4, 7, 30)],
+    ['सोमवार 7:00', new Date(2026, 11, 7, 7, 0)],
+    ['tomorrow 12 am', new Date(2026, 11, 4, 0, 0)],
+  ])('reads the start %s', (raw, expected) => {
+    expect(parseCalendarStart(raw, NOW)).toEqual(expected);
+  });
+
+  it.each(['6 PM', 'tomorrow 18', 'tomorrow 13 pm', 'next month 9:00'])(
+    'refuses the start %s',
+    (raw) => {
+      expect(parseCalendarStart(raw, NOW)).toBeNull();
+    }
+  );
 });
 
 describe('describeCalendar', () => {
