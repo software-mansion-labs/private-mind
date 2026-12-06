@@ -25,7 +25,7 @@ const REFUSAL_PATTERNS: RegExp[] = [
 
 const NO_INFORMATION_PATTERNS: RegExp[] = [
   /\b(?:not (?:mentioned|stated|specified|provided|included|found|given|covered)|(?:doesn['’]?t|does not|do not|don['’]?t) (?:say|mention|specify|state|contain|provide|include|know)|no (?:information|mention|details?|data)|(?:cannot|can['’]?t|unable to|couldn['’]?t) (?:find|determine|tell))\b/i,
-  /nicht (?:erwähnt|angegeben|genannt|enthalten|zu finden)|keine (?:information|angabe)|steht nicht|geht nicht hervor|weiß ich nicht/i,
+  /nicht (?:erwähnt|angegeben|genannt|enthalten|zu finden)|keine (?:\S+ ){0,2}(?:information|angabe)|steht nicht|geht nicht hervor|weiß ich nicht/i,
   /nie (?:wspomina|podaje|zawiera|określa|ma informacji|jest (?:podan|wspomnian))|brak informacji|nie znalazł|nie mam informacji|nie wiem/i,
   /उल्लेख नहीं|जानकारी नहीं|नहीं बताया|नहीं दिया|नहीं मिल/,
   /ذکر نہیں|معلومات نہیں|نہیں بتایا|نہیں ملی|نہیں ملا/,

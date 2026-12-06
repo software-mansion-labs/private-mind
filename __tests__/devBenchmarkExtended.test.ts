@@ -104,6 +104,11 @@ describe('extended rules', () => {
     expect(declinesFromDocument('Der Text nennt keine Information dazu.')).toBe(
       true
     );
+    expect(
+      declinesFromDocument(
+        'Das Dokument enthält keine genauen Informationen zu den Kosten.'
+      )
+    ).toBe(true);
     expect(declinesFromDocument('The owner is Mr Hollis.')).toBe(false);
     expect(
       failedRules('The document does not say. [1]', [{ type: 'noCitation' }])
