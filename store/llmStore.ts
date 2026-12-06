@@ -490,7 +490,7 @@ const interruptQuietly = (instance: LLMEngine) => {
   }
 };
 
-const unloadLLMWhenIdle = (): Promise<void> => {
+export const unloadLLMWhenIdle = (): Promise<void> => {
   const target = llmInstance;
   if (!target) return Promise.resolve();
   interruptQuietly(target);

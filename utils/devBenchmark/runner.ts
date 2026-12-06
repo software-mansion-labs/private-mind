@@ -23,6 +23,7 @@ import {
   isModelBusy,
   setGenerationSeed,
   setGenerationTemperature,
+  unloadLLMWhenIdle,
   useLLMStore,
   type BenchmarkOptions,
 } from '../../store/llmStore';
@@ -921,6 +922,7 @@ const benchmarkModel = async (
   await publish(run);
 
   if (runsExtended(run.mode)) await coolDownBeforeModel(result);
+  await unloadLLMWhenIdle();
   const memoryBeforeLoad = getMemoryFootprintBytes();
   const loadStartedAt = performance.now();
   await useLLMStore.getState().loadModel(model, true);

@@ -351,8 +351,19 @@ const mockTemperaturesAtSend: Array<number | undefined> = [];
 const mockMemoriesAtSend: string[] = [];
 const mockSearchProvidersAtSend: Array<string | null> = [];
 
+let mockFootprintBytes: number | null = null;
+const mockUnload = jest.fn(async () => {
+  if (mockFootprintBytes !== null) mockFootprintBytes = 100;
+});
+
+jest.mock('../modules/memory-probe', () => ({
+  ...jest.requireActual('../modules/memory-probe'),
+  getMemoryFootprintBytes: () => mockFootprintBytes,
+}));
+
 jest.mock('../store/llmStore', () => ({
   useLLMStore: { getState: () => mockLlm },
+  unloadLLMWhenIdle: () => mockUnload(),
   isModelBusy: () => mockModelBusy(),
   setGenerationSeed: (seed = 0) => {
     mockSeed = seed;
@@ -1683,6 +1694,18 @@ describe('runDevBenchmark in extended mode', () => {
         .getState()
         .run!.models.map((model) => model.modelName)
     ).toEqual(['Qwen 3.5 - 0.8B']);
+  });
+
+  it('reads the footprint before load only after the previous model is released', async () => {
+    mockFootprintBytes = 900;
+    try {
+      await runDevBenchmark({ db, mode: 'extended' });
+    } finally {
+      mockFootprintBytes = null;
+    }
+
+    const model = useDevBenchmarkStore.getState().run!.models[0]!;
+    expect(model.memoryLedger!.beforeLoadBytes).toBe(100);
   });
 
   it('runs the speed protocol with a discarded warm-up and three timed repeats per step', async () => {
