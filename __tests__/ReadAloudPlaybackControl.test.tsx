@@ -139,15 +139,15 @@ describe('ReadAloudPlaybackControl', () => {
     ).toBeNull();
   });
 
-  it('paints a solid surface inside its glass so a stale glass backdrop cannot cover it', () => {
+  it('paints an opaque surface inside its glass so no answer text shows through', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
     const backing = within(
       screen.getByTestId('read-aloud-control-pill')
     ).getByTestId('read-aloud-control-backing');
-    expect(StyleSheet.flatten(backing.props.style).backgroundColor).toBe(
-      lightTheme.bg.glassFallback
-    );
+    const { backgroundColor } = StyleSheet.flatten(backing.props.style);
+    expect(backgroundColor).toBe(lightTheme.bg.popover);
+    expect(backgroundColor).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
   it.each([

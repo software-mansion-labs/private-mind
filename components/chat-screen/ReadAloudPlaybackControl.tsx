@@ -251,7 +251,7 @@ const createStyles = (theme: Theme) =>
       left: 0,
       borderRadius: PILL_HEIGHT / 2,
       borderCurve: 'continuous',
-      backgroundColor: theme.bg.glassFallback,
+      backgroundColor: theme.bg.popover,
     },
     pill: {
       height: PILL_HEIGHT,
