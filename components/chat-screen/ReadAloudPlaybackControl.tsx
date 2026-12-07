@@ -6,7 +6,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import Reanimated from 'react-native-reanimated';
+import Reanimated, { useAnimatedRef } from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { READ_ALOUD_PREVIEW_SLOT } from '../../constants/read-aloud';
@@ -35,6 +35,7 @@ import { Glass } from '../Glass';
 import CloseIcon from '../../assets/icons/close.svg';
 import VolumeIcon from '../../assets/icons/volume.svg';
 import PillActionIcon from './read-aloud-pill/PillActionIcon';
+import PillGlowRing from './read-aloud-pill/PillGlowRing';
 import PillProgressTrack from './read-aloud-pill/PillProgressTrack';
 import PillStatus from './read-aloud-pill/PillStatus';
 import {
@@ -42,6 +43,7 @@ import {
   FILL_TONES,
   MAIN_ACTION,
   PILL_HEIGHT,
+  RING_MODES,
   SHOWS_SWEEP,
   STATUS_KIND,
   fillFractionOf,
@@ -83,6 +85,8 @@ export default function ReadAloudPlaybackControl({
   const replay = useReadAloudStore((state) => state.replay);
   const dismiss = useReadAloudStore((state) => state.dismiss);
   const { width: windowWidth } = useWindowDimensions();
+  const shellRef = useAnimatedRef<Reanimated.View>();
+  const maxPillWidth = windowWidth - 2 * space.four;
 
   const visible =
     phase !== 'idle' &&
@@ -121,9 +125,11 @@ export default function ReadAloudPlaybackControl({
 
   return (
     <Reanimated.View
+      ref={shellRef}
+      collapsable={false}
       style={[
         styles.shell,
-        { maxWidth: windowWidth - 2 * space.four },
+        { maxWidth: maxPillWidth },
         { top: offset },
         presenceStyle,
       ]}
@@ -207,6 +213,11 @@ export default function ReadAloudPlaybackControl({
           />
         </Pressable>
       </Glass>
+      <PillGlowRing
+        mode={visible ? RING_MODES[shownPhase] : 'hidden'}
+        pillRef={shellRef}
+        maxPillWidth={maxPillWidth}
+      />
     </Reanimated.View>
   );
 }

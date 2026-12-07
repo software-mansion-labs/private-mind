@@ -33,6 +33,13 @@ jest.mock('react-native-reanimated', () => ({
   useReducedMotion: jest.fn(() => false),
 }));
 
+jest.mock('../components/chat-screen/read-aloud-pill/PillGlowRing', () => {
+  const { View } = jest.requireActual('react-native');
+  return (props: Record<string, unknown>) => (
+    <View testID="read-aloud-control-glow-ring" {...props} />
+  );
+});
+
 jest.mock('../store/readAloudStore', () => {
   const { create } = jest.requireActual('zustand');
   return {
@@ -72,6 +79,8 @@ const fill = () =>
 
 const toggleValue = () =>
   screen.getByTestId('read-aloud-control-toggle').props.accessibilityValue;
+
+const glowRing = () => screen.getByTestId('read-aloud-control-glow-ring');
 
 const status = () => screen.getByTestId('read-aloud-control-status');
 const statusDetail = () =>
@@ -120,6 +129,28 @@ describe('ReadAloudPlaybackControl', () => {
     expect(
       screen.queryByLabelText('Stop', { includeHiddenElements: true })
     ).toBeNull();
+  });
+
+  it.each([
+    ['downloading', 'loading'],
+    ['preparing', 'loading'],
+    ['synthesizing', 'loading'],
+    ['buffering', 'loading'],
+    ['speaking', 'playing'],
+    ['paused', 'paused'],
+    ['finished', 'finished'],
+  ])('runs the glow ring as %s → %s', (phase, mode) => {
+    setStore({ messageId: 5, phase });
+    renderControl();
+    expect(glowRing().props.mode).toBe(mode);
+  });
+
+  it('sizes the glow ring canvas for the widest pill the screen allows', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(glowRing().props.maxPillWidth).toBe(
+      Dimensions.get('window').width - 32
+    );
   });
 
   it('creates its glass with the material on instead of animating it in from none', () => {

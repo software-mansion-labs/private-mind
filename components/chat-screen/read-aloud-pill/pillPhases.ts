@@ -4,6 +4,7 @@ export type MainAction = 'spinner' | 'pause' | 'play' | 'replay';
 export type FillSource = 'none' | 'download' | 'playback' | 'full';
 export type FillTone = 'accent' | 'neutral' | 'finished';
 export type StatusKind = 'word' | 'clock';
+export type RingMode = 'hidden' | 'loading' | 'playing' | 'paused' | 'finished';
 
 export const PILL_HEIGHT = 56;
 export const PILL_RESIZE_MS = 220;
@@ -29,6 +30,17 @@ export const MAIN_ACTION: Record<ReadAloudPhase, MainAction> = {
   buffering: 'spinner',
   paused: 'play',
   finished: 'replay',
+};
+
+export const RING_MODES: Record<ReadAloudPhase, RingMode> = {
+  idle: 'hidden',
+  downloading: 'loading',
+  preparing: 'loading',
+  synthesizing: 'loading',
+  speaking: 'playing',
+  buffering: 'loading',
+  paused: 'paused',
+  finished: 'finished',
 };
 
 export const FILL_SOURCES: Record<ReadAloudPhase, FillSource> = {
