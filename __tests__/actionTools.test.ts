@@ -7,6 +7,8 @@ import {
 } from '../utils/tools/actionTools';
 import type { ChatTool } from '../utils/tools/chatTools';
 
+const MONDAY_AFTERNOON = new Date(2026, 11, 7, 16, 35);
+
 const makeDeps = (overrides: Partial<ActionToolDeps> = {}) => {
   const deps = {
     copyText: jest.fn(async () => {}),
@@ -16,6 +18,7 @@ const makeDeps = (overrides: Partial<ActionToolDeps> = {}) => {
       setTimer: jest.fn(async () => true),
       setAlarm: jest.fn(async () => true),
     },
+    now: () => MONDAY_AFTERNOON,
     ...overrides,
   };
   return deps;
@@ -127,16 +130,59 @@ describe('action tools', () => {
     ).resolves.toBe('Failed: the Clock app did not accept the alarm.');
   });
 
-  it('sets the alarm at the hour and minute asked', async () => {
+  it('sets the alarm at the hour and minute asked and names the day it rings', async () => {
     const deps = makeDeps();
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
     expect(
       reminder.confirmation!({ time: '7 pm', text: 'Leki' })
     ).toMatchObject({
-      detail: '19:00 · Leki',
+      detail: '19:00, Monday, 7 December 2026 · Leki',
     });
-    await reminder.execute({ time: '7 pm', text: 'Leki' });
+    await expect(
+      reminder.execute({ time: '7 pm', text: 'Leki' })
+    ).resolves.toBe(
+      'Done: an alarm "Leki" will ring at 19:00 on Monday, 7 December 2026 in the Clock app.'
+    );
     expect(deps.clock.setAlarm).toHaveBeenCalledWith(19, 0, 'Leki');
+  });
+
+  it('shows a time already past today as tomorrow, where the alarm really rings', () => {
+    const reminder = toolNamed(createActionTools(makeDeps()), 'set_reminder');
+    expect(
+      reminder.confirmation!({ time: '09:00', text: 'Czynsz' })
+    ).toMatchObject({ detail: '09:00, Tuesday, 8 December 2026 · Czynsz' });
+  });
+
+  it('accepts a dated time within 24 hours', async () => {
+    const deps = makeDeps();
+    const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+    await reminder.execute({ time: '2026-12-08 08:00', text: 'Bank' });
+    expect(deps.clock.setAlarm).toHaveBeenCalledWith(8, 0, 'Bank');
+  });
+
+  it('refuses a later day instead of ringing tomorrow, and points at the calendar', async () => {
+    const deps = makeDeps();
+    const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+    const refusal = {
+      error: expect.stringContaining('Use add_calendar_event'),
+    };
+    expect(
+      reminder.confirmation!({ time: 'friday 09:00', text: 'Czynsz' })
+    ).toEqual(refusal);
+    expect(
+      reminder.confirmation!({ time: '2026-12-14 08:00', text: 'Bank' })
+    ).toEqual(refusal);
+    await expect(
+      reminder.execute({ time: 'friday 09:00', text: 'Czynsz' })
+    ).resolves.toMatch(/^Error: .*Friday, 11 December 2026/);
+    expect(deps.clock.setAlarm).not.toHaveBeenCalled();
+  });
+
+  it('refuses a dated time that has already passed', () => {
+    const reminder = toolNamed(createActionTools(makeDeps()), 'set_reminder');
+    expect(
+      reminder.confirmation!({ time: '2026-12-07 08:00', text: 'x' })
+    ).toEqual({ error: expect.stringContaining('has already passed') });
   });
 
   it('turns a bad argument into an error before asking the user', () => {
