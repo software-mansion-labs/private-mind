@@ -53,6 +53,7 @@ import { NewChatBackground } from './NewChatBackground';
 import UserMessageActionMenu from './UserMessageActionMenu';
 import ModelUpdateBanner from './ModelUpdateBanner';
 import ReadAloudPlaybackControl from './ReadAloudPlaybackControl';
+import ReadAloudDownloadSheet from '../bottomSheets/ReadAloudDownloadSheet';
 import { needsUpdate, requiresUpdate } from '../../utils/modelUpdate';
 import { space } from '../../constants/design-system';
 import ModelSelectSheet from '../bottomSheets/ModelSelectSheet';
@@ -212,13 +213,16 @@ export default function ChatScreen({
   // attachment sheet) is presented so keyboard dismiss → sheet open doesn't
   // cause an intermediate content jump.
   const [modelSheetOpen, setModelSheetOpen] = useState(false);
-  const [attachmentSheetOpen, setAttachmentSheetOpen] = useState(false);
-  const overlayOpen = modelSheetOpen || attachmentSheetOpen;
+  const attachmentSheetOpen = useSharedValue(false);
+  const handleAttachmentSheetStateChange = useCallback(
+    (open: boolean) => attachmentSheetOpen.set(open),
+    [attachmentSheetOpen]
+  );
 
   useEffect(() => {
     setModelSheetOpen(false);
-    setAttachmentSheetOpen(false);
-  }, [model?.id]);
+    attachmentSheetOpen.set(false);
+  }, [model?.id, attachmentSheetOpen]);
 
   const handlePresentModelSheet = useCallback(() => {
     Keyboard.dismiss();
@@ -459,7 +463,8 @@ export default function ChatScreen({
           turnFooter={memoryStallCard}
           bottomOffset={scrollBottomOffset}
           barHeight={barHeight}
-          freeze={overlayOpen}
+          freeze={modelSheetOpen}
+          frozenWhile={attachmentSheetOpen}
           revealFromTop={revealFromTop}
           branchMarkers={branchMarkers}
           onForkMessage={handleForkMessage}
@@ -514,11 +519,11 @@ export default function ChatScreen({
           hasMessages={hasMessages}
           disabled={isModelLoading && !isSwitching}
           modelSwitching={isSwitching}
-          onAttachmentSheetStateChange={setAttachmentSheetOpen}
+          onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
           onHeightChange={handleChatBarHeightChange}
           onBarGrow={handleBarGrow}
           onSpeechInputChange={setSpeechInputOpen}
-          promptsPaused={overlayOpen || whatsNewOpen || !isPhantomChat}
+          promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
           promptsShown={emptyStateShown}
         />
       </Animated.View>
@@ -576,6 +581,7 @@ export default function ChatScreen({
         onSheetStateChange={handleModelSheetStateChange}
         currentModelId={model?.id}
       />
+      <ReadAloudDownloadSheet />
     </View>
   );
 }

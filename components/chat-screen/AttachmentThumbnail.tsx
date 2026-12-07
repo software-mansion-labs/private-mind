@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -31,6 +31,11 @@ interface Props {
 
 const AttachmentThumbnail = ({ attachment, onRemove }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
+  const [decodedUri, setDecodedUri] = useState(() =>
+    attachment.status === 'ready' ? attachment.uri : null
+  );
+  const imagePending =
+    attachment.status === 'loading' || decodedUri !== attachment.uri;
 
   const fill = useSharedValue(0);
   useEffect(() => {
@@ -50,15 +55,16 @@ const AttachmentThumbnail = ({ attachment, onRemove }: Props) => {
       return (
         <>
           <Image
-            source={attachment.uri}
+            source={attachment.uri || null}
             recyclingKey={attachment.id}
             contentFit="cover"
             cachePolicy="memory-disk"
             transition={0}
             style={styles.thumbnail}
             testID="attachment-image-preview"
+            onLoad={() => setDecodedUri(attachment.uri)}
           />
-          {attachment.status === 'loading' && (
+          {imagePending && (
             <View style={[styles.thumbnail, styles.imageLoading]}>
               <ActivityIndicator color={theme.text.contrastPrimary} />
             </View>

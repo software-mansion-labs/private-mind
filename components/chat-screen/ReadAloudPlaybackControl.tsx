@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -6,7 +6,10 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import Reanimated from 'react-native-reanimated';
+import Reanimated, {
+  useAnimatedRef,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useReadAloudStore } from '../../store/readAloudStore';
 import { READ_ALOUD_PREVIEW_SLOT } from '../../constants/read-aloud';
@@ -16,6 +19,7 @@ import {
   PILL_PHASE_ANNOUNCEMENTS,
   PILL_SPOKEN_STATUS,
   PILL_STATUS,
+  PILL_STATUS_DETAIL,
   playbackPositionCopy,
 } from '../../constants/copy/read-aloud';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
@@ -26,10 +30,15 @@ import {
   formatPlaybackClock,
 } from '../../utils/read-aloud/readAloudProgress';
 import { pressedOpacity } from '../../styles/pressable';
+import {
+  formatDownloadPercent,
+  hasDownloadStarted,
+} from '../../utils/downloadProgress';
 import { Glass } from '../Glass';
 import CloseIcon from '../../assets/icons/close.svg';
-import VolumeIcon from '../../assets/icons/volume.svg';
 import PillActionIcon from './read-aloud-pill/PillActionIcon';
+import PillGlowRing from './read-aloud-pill/PillGlowRing';
+import PillSpeaker, { type SpeakerWaves } from './read-aloud-pill/PillSpeaker';
 import PillProgressTrack from './read-aloud-pill/PillProgressTrack';
 import PillStatus from './read-aloud-pill/PillStatus';
 import {
@@ -37,9 +46,11 @@ import {
   FILL_TONES,
   MAIN_ACTION,
   PILL_HEIGHT,
+  RING_MODES,
   SHOWS_SWEEP,
   STATUS_KIND,
   fillFractionOf,
+  type RingMode,
 } from './read-aloud-pill/pillPhases';
 import { usePillPresence } from './read-aloud-pill/usePillPresence';
 import { usePlaybackFraction } from './read-aloud-pill/usePlaybackFraction';
@@ -47,14 +58,18 @@ import { usePlaybackFraction } from './read-aloud-pill/usePlaybackFraction';
 const TOGGLE_SEGMENT_WIDTH = 56;
 const CLOSE_SEGMENT_WIDTH = 44;
 const CLOSE_ICON_SIZE = 16;
-const SPEAKER_ICON_SIZE = 20;
-const SPEAKER_SEGMENT_WIDTH = 36;
 const ANNOUNCER_SIZE = 1;
 
 const positionOf = (elapsed: string, totalSeconds: number | null) =>
   totalSeconds
     ? playbackPositionCopy(elapsed, formatPlaybackClock(totalSeconds))
     : elapsed;
+
+const speakerWavesOf = (mode: RingMode, canEmit: boolean): SpeakerWaves => {
+  if (mode === 'playing' && canEmit) return 'emitted';
+  if (mode === 'paused') return 'resting';
+  return 'still';
+};
 
 interface Props {
   messageIds: number[];
@@ -69,6 +84,7 @@ export default function ReadAloudPlaybackControl({
   const messageId = useReadAloudStore((state) => state.messageId);
   const phase = useReadAloudStore((state) => state.phase);
   const totalSeconds = useReadAloudStore((state) => state.totalSeconds);
+  const downloadProgress = useReadAloudStore((state) => state.downloadProgress);
   const getPlaybackFraction = useReadAloudStore(
     (state) => state.getPlaybackFraction
   );
@@ -77,6 +93,8 @@ export default function ReadAloudPlaybackControl({
   const replay = useReadAloudStore((state) => state.replay);
   const dismiss = useReadAloudStore((state) => state.dismiss);
   const { width: windowWidth } = useWindowDimensions();
+  const shellRef = useAnimatedRef<Reanimated.View>();
+  const maxPillWidth = windowWidth - 2 * space.four;
 
   const visible =
     phase !== 'idle' &&
@@ -98,20 +116,33 @@ export default function ReadAloudPlaybackControl({
   const elapsed = formatPlaybackClock(
     elapsedSecondsOf(playbackFraction, totalSeconds)
   );
-  const clock = { elapsed, position: positionOf(elapsed, totalSeconds) };
+  const clock = {
+    elapsed,
+    position: positionOf(elapsed, totalSeconds),
+    downloaded: hasDownloadStarted(downloadProgress)
+      ? formatDownloadPercent(downloadProgress)
+      : null,
+  };
 
   const mainHandlers = { pause, play: resume, replay };
   const action = MAIN_ACTION[shownPhase];
   const isSpinner = action === 'spinner';
+  const reducedMotion = useReducedMotion();
+  const [ringReady, setRingReady] = useState(false);
+  const handleRingReady = useCallback(() => setRingReady(true), []);
+  const ringMode = visible ? RING_MODES[shownPhase] : 'hidden';
+  const speakerWaves = speakerWavesOf(ringMode, ringReady && !reducedMotion);
   const handleMainPress = isSpinner ? undefined : mainHandlers[action];
 
   if (!visible && !mounted) return null;
 
   return (
     <Reanimated.View
+      ref={shellRef}
+      collapsable={false}
       style={[
         styles.shell,
-        { maxWidth: windowWidth - 2 * space.four },
+        { maxWidth: maxPillWidth },
         { top: offset },
         presenceStyle,
       ]}
@@ -138,7 +169,11 @@ export default function ReadAloudPlaybackControl({
           testID="read-aloud-control-frame"
         />
         <PillProgressTrack
-          fillFraction={fillFractionOf(fillSource, playbackFraction)}
+          fillFraction={fillFractionOf(
+            fillSource,
+            playbackFraction,
+            downloadProgress
+          )}
           fillTone={FILL_TONES[shownPhase]}
           sweeping={visible && SHOWS_SWEEP[shownPhase]}
         />
@@ -154,15 +189,10 @@ export default function ReadAloudPlaybackControl({
           accessibilityValue={{ text: PILL_SPOKEN_STATUS[shownPhase](clock) }}
           testID="read-aloud-control-toggle"
         >
-          <View style={styles.speaker}>
-            <VolumeIcon
-              width={SPEAKER_ICON_SIZE}
-              height={SPEAKER_ICON_SIZE}
-              style={styles.icon}
-            />
-          </View>
+          <PillSpeaker waves={speakerWaves} />
           <PillStatus
             text={PILL_STATUS[shownPhase](clock)}
+            detail={PILL_STATUS_DETAIL[shownPhase](clock)}
             kind={STATUS_KIND[shownPhase]}
           />
           <Text
@@ -195,6 +225,12 @@ export default function ReadAloudPlaybackControl({
           />
         </Pressable>
       </Glass>
+      <PillGlowRing
+        mode={ringMode}
+        pillRef={shellRef}
+        maxPillWidth={maxPillWidth}
+        onReady={handleRingReady}
+      />
     </Reanimated.View>
   );
 }
@@ -235,13 +271,6 @@ const createStyles = (theme: Theme) =>
       borderRadius: PILL_HEIGHT / 2,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border.popover,
-    },
-    speaker: {
-      flexShrink: 0,
-      width: SPEAKER_SEGMENT_WIDTH,
-      height: PILL_HEIGHT,
-      paddingLeft: space.three,
-      justifyContent: 'center',
     },
     announcer: {
       position: 'absolute',

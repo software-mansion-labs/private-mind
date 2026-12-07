@@ -11,6 +11,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { Glass } from '../components/Glass';
+import PillSpeaker from '../components/chat-screen/read-aloud-pill/PillSpeaker';
 import { useReadAloudStore } from '../store/readAloudStore';
 import {
   READ_ALOUD_PLAYBACK_POLL_MS,
@@ -32,6 +33,13 @@ jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual('react-native-reanimated'),
   useReducedMotion: jest.fn(() => false),
 }));
+
+jest.mock('../components/chat-screen/read-aloud-pill/PillGlowRing', () => {
+  const { View } = jest.requireActual('react-native');
+  return (props: Record<string, unknown>) => (
+    <View testID="read-aloud-control-glow-ring" {...props} />
+  );
+});
 
 jest.mock('../store/readAloudStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -73,7 +81,13 @@ const fill = () =>
 const toggleValue = () =>
   screen.getByTestId('read-aloud-control-toggle').props.accessibilityValue;
 
+const glowRing = () => screen.getByTestId('read-aloud-control-glow-ring');
+
+const speakerWaves = () => screen.UNSAFE_getByType(PillSpeaker).props.waves;
+
 const status = () => screen.getByTestId('read-aloud-control-status');
+const statusDetail = () =>
+  screen.getByTestId('read-aloud-control-status-detail');
 
 const queryShell = () =>
   screen.queryByTestId('read-aloud-control-shell', {
@@ -129,6 +143,67 @@ describe('ReadAloudPlaybackControl', () => {
     );
   });
 
+  it.each([
+    ['downloading', 'loading'],
+    ['preparing', 'loading'],
+    ['synthesizing', 'loading'],
+    ['buffering', 'loading'],
+    ['speaking', 'playing'],
+    ['paused', 'paused'],
+    ['finished', 'finished'],
+  ])('runs the glow ring as %s → %s', (phase, mode) => {
+    setStore({ messageId: 5, phase });
+    renderControl();
+    expect(glowRing().props.mode).toBe(mode);
+  });
+
+  it('lets the glow ring emit the speaker waves while speaking', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(speakerWaves()).toBe('still');
+    act(() => glowRing().props.onReady());
+    expect(speakerWaves()).toBe('emitted');
+  });
+
+  it('keeps the speaker waves drawn when the glow ring cannot start', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(speakerWaves()).toBe('still');
+  });
+
+  it('keeps the speaker waves drawn while speaking when motion is reduced', () => {
+    (useReducedMotion as jest.Mock).mockReturnValue(true);
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    act(() => glowRing().props.onReady());
+    expect(speakerWaves()).toBe('still');
+  });
+
+  it('dims the speaker waves while paused', () => {
+    setStore({ messageId: 5, phase: 'paused' });
+    renderControl();
+    act(() => glowRing().props.onReady());
+    expect(speakerWaves()).toBe('resting');
+  });
+
+  it.each(['downloading', 'preparing', 'finished'])(
+    'shows the whole speaker icon while %s',
+    (phase) => {
+      setStore({ messageId: 5, phase });
+      renderControl();
+      act(() => glowRing().props.onReady());
+      expect(speakerWaves()).toBe('still');
+    }
+  );
+
+  it('sizes the glow ring canvas for the widest pill the screen allows', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(glowRing().props.maxPillWidth).toBe(
+      Dimensions.get('window').width - 32
+    );
+  });
+
   it('creates its glass with the material on instead of animating it in from none', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
@@ -178,7 +253,32 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.queryByLabelText('Pause')).toBeNull();
   });
 
-  it.each(['downloading', 'preparing', 'synthesizing'])(
+  it('shows how much of the voice has downloaded and fills the pill up to it', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
+    renderControl();
+    expect(status().props.children).toBe('Downloading…');
+    expect(statusDetail().props.children).toBe('42%');
+    expect(fill().width).toBe('42%');
+    expect(toggleValue()).toEqual({ text: 'Downloading voice, 42%' });
+  });
+
+  it('says it is downloading without a percentage before the first bytes arrive', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0 });
+    renderControl();
+    expect(status().props.children).toBe('Downloading…');
+    expect(screen.queryByTestId('read-aloud-control-status-detail')).toBeNull();
+    expect(screen.queryByTestId('read-aloud-control-fill')).toBeNull();
+    expect(toggleValue()).toEqual({ text: 'Downloading voice' });
+  });
+
+  it('keeps the pill width steady while the download percentage ticks', () => {
+    setStore({ messageId: 5, phase: 'downloading', downloadProgress: 0.42 });
+    renderControl();
+    const measured = screen.getByText('00%', { includeHiddenElements: true });
+    expect(measured).toBeTruthy();
+  });
+
+  it.each(['preparing', 'synthesizing'])(
     'says it is preparing without a percentage or animation while %s',
     (phase) => {
       setStore({
