@@ -292,6 +292,26 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('391.');
   });
 
+  it('does not ask for the call when the reply ran out of tokens, since replaying it would overflow the window', async () => {
+    const runaway = `Maybe the calculate tool? ${'Let me count again. '.repeat(50)}`;
+    const generate = jest.fn(async () => ({
+      response: runaway,
+      reachedTokenLimit: true,
+    }));
+    const result = await runToolLoop<ToolRoundResult>({
+      messages: QUESTION,
+      toolSet: toolSet(),
+      maxRounds: 3,
+      generate,
+      isStopped: () => false,
+      now: () => 0,
+    });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.outcome).toBe('no-call');
+    expect(result.exchange).toEqual([]);
+  });
+
   it('takes an answer that names a tool after it already ran, without asking again', async () => {
     const { generate, calls } = scripted([
       CALCULATE_CALL,

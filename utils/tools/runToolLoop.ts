@@ -24,6 +24,7 @@ export type ToolLoopOutcome =
 export interface ToolRoundResult {
   response: string | null;
   writtenText?: string | null;
+  reachedTokenLimit?: boolean;
 }
 
 export interface RunToolLoopOptions<R extends ToolRoundResult> {
@@ -177,6 +178,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       if (
         nudgedAt < 0 &&
         uses.length === 0 &&
+        !result.reachedTokenLimit &&
         mentionedToolNames(written, toolSet).size > 0
       ) {
         nudgedAt = exchange.length;
