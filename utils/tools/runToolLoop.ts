@@ -177,7 +177,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       if (
         nudgedAt < 0 &&
         uses.length === 0 &&
-        mentionedToolNames(response, toolSet).size > 0
+        mentionedToolNames(written, toolSet).size > 0
       ) {
         nudgedAt = exchange.length;
         exchange.push(

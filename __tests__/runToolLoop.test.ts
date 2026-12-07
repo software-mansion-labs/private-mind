@@ -265,6 +265,33 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('391.');
   });
 
+  it('asks once for the call when the tool is named only before a stray close tag', async () => {
+    const replies: ToolRoundResult[] = [
+      {
+        response: 'It is about 400.',
+        writtenText: "I'll use the `calculate` tool.</think>It is about 400.",
+      },
+      { response: CALCULATE_CALL },
+      { response: '391.' },
+    ];
+    const seen: LLMMessage[][] = [];
+    const result = await runToolLoop({
+      messages: QUESTION,
+      toolSet: toolSet(),
+      maxRounds: 3,
+      generate: async (messages) => {
+        seen.push(messages);
+        return replies.shift() ?? { response: '' };
+      },
+      isStopped: () => false,
+      now: () => 0,
+    });
+
+    expect(seen[1].at(-1)?.content).toBe(CALL_NOW_NUDGE);
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('391.');
+  });
+
   it('takes an answer that names a tool after it already ran, without asking again', async () => {
     const { generate, calls } = scripted([
       CALCULATE_CALL,
