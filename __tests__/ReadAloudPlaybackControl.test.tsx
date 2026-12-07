@@ -11,6 +11,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { Glass } from '../components/Glass';
+import PillSpeaker from '../components/chat-screen/read-aloud-pill/PillSpeaker';
 import { useReadAloudStore } from '../store/readAloudStore';
 import {
   READ_ALOUD_PLAYBACK_POLL_MS,
@@ -82,6 +83,8 @@ const toggleValue = () =>
 
 const glowRing = () => screen.getByTestId('read-aloud-control-glow-ring');
 
+const speakerWaves = () => screen.UNSAFE_getByType(PillSpeaker).props.waves;
+
 const status = () => screen.getByTestId('read-aloud-control-status');
 const statusDetail = () =>
   screen.getByTestId('read-aloud-control-status-detail');
@@ -144,6 +147,45 @@ describe('ReadAloudPlaybackControl', () => {
     renderControl();
     expect(glowRing().props.mode).toBe(mode);
   });
+
+  it('lets the glow ring emit the speaker waves while speaking', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(speakerWaves()).toBe('still');
+    act(() => glowRing().props.onReady());
+    expect(speakerWaves()).toBe('emitted');
+  });
+
+  it('keeps the speaker waves drawn when the glow ring cannot start', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    expect(speakerWaves()).toBe('still');
+  });
+
+  it('keeps the speaker waves drawn while speaking when motion is reduced', () => {
+    (useReducedMotion as jest.Mock).mockReturnValue(true);
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    act(() => glowRing().props.onReady());
+    expect(speakerWaves()).toBe('still');
+  });
+
+  it('dims the speaker waves while paused', () => {
+    setStore({ messageId: 5, phase: 'paused' });
+    renderControl();
+    act(() => glowRing().props.onReady());
+    expect(speakerWaves()).toBe('resting');
+  });
+
+  it.each(['downloading', 'preparing', 'finished'])(
+    'shows the whole speaker icon while %s',
+    (phase) => {
+      setStore({ messageId: 5, phase });
+      renderControl();
+      act(() => glowRing().props.onReady());
+      expect(speakerWaves()).toBe('still');
+    }
+  );
 
   it('sizes the glow ring canvas for the widest pill the screen allows', () => {
     setStore({ messageId: 5, phase: 'speaking' });

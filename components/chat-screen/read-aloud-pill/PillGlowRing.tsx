@@ -17,6 +17,7 @@ import {
   type GlowRingPalette,
 } from '../../swarm/glowRingShader';
 import { PILL_HEIGHT, type RingMode } from './pillPhases';
+import { SPEAKER_WAVES_CENTER } from './PillSpeaker';
 
 const MARGIN = 14;
 const MS_PER_SECOND = 1000;
@@ -36,6 +37,7 @@ interface Look {
   strength: number;
   halo: number;
   breathe: number;
+  emit: number;
 }
 
 const LOOKS: Record<RingMode, Look> = {
@@ -46,6 +48,7 @@ const LOOKS: Record<RingMode, Look> = {
     strength: 0,
     halo: 0,
     breathe: 0,
+    emit: 0,
   },
   loading: {
     lapsPerSecond: 1 / 1.4,
@@ -54,6 +57,7 @@ const LOOKS: Record<RingMode, Look> = {
     strength: 1,
     halo: 0.25,
     breathe: 0,
+    emit: 0,
   },
   playing: {
     lapsPerSecond: 1 / 4,
@@ -62,6 +66,7 @@ const LOOKS: Record<RingMode, Look> = {
     strength: 1,
     halo: 0.5,
     breathe: 1,
+    emit: 1,
   },
   paused: {
     lapsPerSecond: 0,
@@ -70,6 +75,7 @@ const LOOKS: Record<RingMode, Look> = {
     strength: 1,
     halo: 0,
     breathe: 0,
+    emit: 0,
   },
   finished: {
     lapsPerSecond: 0,
@@ -78,6 +84,7 @@ const LOOKS: Record<RingMode, Look> = {
     strength: 0.45,
     halo: 0,
     breathe: 0,
+    emit: 0,
   },
 };
 
@@ -87,12 +94,13 @@ const STILL_LOADING: Look = {
   strength: 0.6,
   halo: 0,
   breathe: 0,
+  emit: 0,
 };
 
 const stillLookOf = (mode: RingMode): Look =>
   mode === 'loading'
     ? STILL_LOADING
-    : { ...LOOKS[mode], lapsPerSecond: 0, breathe: 0 };
+    : { ...LOOKS[mode], lapsPerSecond: 0, breathe: 0, emit: 0 };
 
 const PALETTE_ON_LIGHT: GlowRingPalette = [
   [61, 97, 214, 1],
@@ -120,9 +128,10 @@ interface Props {
   mode: RingMode;
   pillRef: AnimatedRef<Reanimated.View>;
   maxPillWidth: number;
+  onReady: () => void;
 }
 
-const PillGlowRing = ({ mode, pillRef, maxPillWidth }: Props) => {
+const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
   const palette = isDarkTheme(theme) ? PALETTE_ON_DARK : PALETTE_ON_LIGHT;
@@ -165,6 +174,10 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth }: Props) => {
     built?.writePalette(palette);
   }, [built, palette]);
 
+  useEffect(() => {
+    if (built) onReady();
+  }, [built, onReady]);
+
   const look = useSharedValue<Look>(LOOKS[mode]);
   useEffect(() => {
     look.set(reducedMotion ? stillLookOf(mode) : LOOKS[mode]);
@@ -192,6 +205,7 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth }: Props) => {
       Math.abs(was.strength - target.strength) < SETTLED_BELOW &&
       Math.abs(was.halo - target.halo) < SETTLED_BELOW &&
       Math.abs(was.breathe - target.breathe) < SETTLED_BELOW &&
+      Math.abs(was.emit - target.emit) < SETTLED_BELOW &&
       was.lapsPerSecond === 0 &&
       target.lapsPerSecond === 0;
     const hiding = target.strength === 0;
@@ -238,6 +252,7 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth }: Props) => {
       strength: toward(was.strength, target.strength),
       halo: toward(was.halo, target.halo),
       breathe: toward(was.breathe, target.breathe),
+      emit: toward(was.emit, target.emit),
     };
     shown.set(next);
     spin.set((spin.get() + next.lapsPerSecond * dt) % 1);
@@ -259,6 +274,10 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth }: Props) => {
     frameValues[9] = next.strength;
     frameValues[10] = halo;
     frameValues[11] = COMET_TAIL;
+    frameValues[12] = SPEAKER_WAVES_CENTER.x;
+    frameValues[13] = SPEAKER_WAVES_CENTER.y;
+    frameValues[14] = next.emit;
+    frameValues[15] = clock.get();
     built.device.queue.writeBuffer(built.frameBuffer, 0, frameValues);
 
     const encoder = built.device.createCommandEncoder();

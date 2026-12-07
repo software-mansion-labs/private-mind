@@ -11,9 +11,12 @@ const Frame = d.struct({
   strength: d.f32,
   halo: d.f32,
   tail: d.f32,
+  emitCenter: d.vec2f,
+  emit: d.f32,
+  emitTime: d.f32,
 });
 
-export const GLOW_RING_FRAME_FLOATS = 12;
+export const GLOW_RING_FRAME_FLOATS = 16;
 
 const PALETTE_SIZE = 4;
 const Palette = d.arrayOf(d.vec4f, PALETTE_SIZE);
@@ -29,6 +32,12 @@ const layout = tgpu.bindGroupLayout({
 const RING_WIDTH = 2;
 const HALO_FALLOFF = 5;
 const GRADIENT_STOPS = 3;
+const EMIT_WAVES = 3;
+const EMIT_PERIOD = 1.5;
+const EMIT_FROM = 2.5;
+const EMIT_TO = 12;
+const EMIT_STROKE = 1.7;
+const EMIT_SPREAD = 0.92;
 
 const ringColor = (k: number): d.v3f => {
   'use gpu';
@@ -52,6 +61,39 @@ const alongStadium = (q: d.v2f, run: number, r: number): number => {
   return (
     4 * run + Math.PI * r + (std.atan2(-q.y, -(q.x + run)) + Math.PI / 2) * r
   );
+};
+
+const emittedWaves = (point: d.v2f): d.v4f => {
+  'use gpu';
+  const f = layout.$.frame;
+  const p = point.sub(
+    d.vec2f(f.canvas.x - f.margin - f.pill.x, f.margin).add(f.emitCenter)
+  );
+  const dist = std.length(p);
+  const angle = std.atan2(std.abs(p.y), p.x);
+  const within = std.clamp(
+    (EMIT_SPREAD - angle) * dist * f.pixelScale + 0.5,
+    0,
+    1
+  );
+  let color = d.vec3f(0);
+  let alpha = d.f32(0);
+  for (let i = 0; i < EMIT_WAVES; i++) {
+    const t = std.fract(f.emitTime / EMIT_PERIOD + d.f32(i) / EMIT_WAVES);
+    const grown = 1 - (1 - t) * (1 - t);
+    const radius = std.mix(EMIT_FROM, EMIT_TO, grown);
+    const life = std.smoothstep(0, 0.2, t) * (1 - std.smoothstep(0.35, 1, t));
+    const line = std.clamp(
+      (EMIT_STROKE / 2 - std.abs(dist - radius)) * f.pixelScale + 0.5,
+      0,
+      1
+    );
+    const a = line * within * life * f.emit;
+    const tint = std.mix(layout.$.palette[0].xyz, layout.$.palette[1].xyz, t);
+    color = tint.mul(a).add(color.mul(1 - a));
+    alpha = a + alpha * (1 - a);
+  }
+  return d.vec4f(color, alpha);
 };
 
 const createPipeline = (root: TgpuRoot, format: GPUTextureFormat) =>
@@ -112,7 +154,11 @@ const createPipeline = (root: TgpuRoot, format: GPUTextureFormat) =>
         (1 - std.smoothstep(f.margin * 0.6, f.margin, haloReach));
 
       const alpha = ringAlpha + haloAlpha * (1 - ringAlpha);
-      return d.vec4f(color.mul(alpha), alpha);
+      const waves = emittedWaves(point);
+      return d.vec4f(
+        waves.xyz.add(color.mul(alpha * (1 - waves.w))),
+        waves.w + alpha * (1 - waves.w)
+      );
     },
     targets: {
       format,
