@@ -140,6 +140,7 @@ import {
   type ToolUse,
 } from '../utils/tools/runToolLoop';
 import { declinedReplyIn } from '../utils/tools/declinedReply';
+import { withAnswerLanguageAfterToolResults } from '../utils/tools/toolResultLanguage';
 import { deviceLanguage } from '../utils/deviceLanguage';
 import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
@@ -1902,9 +1903,13 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           toolSet: activeToolSet,
           maxRounds: MAX_TOOL_ROUNDS,
           generate: (messages, withTools) =>
-            generateTurnAnswer(messages, {
-              tools: withTools ? schemas : undefined,
-            }),
+            generateTurnAnswer(
+              withAnswerLanguageAfterToolResults(
+                messages,
+                answerLanguageOf(get().activeChatMessages)
+              ),
+              { tools: withTools ? schemas : undefined }
+            ),
           isStopped: () => abortController.signal.aborted,
           onToolUses: showToolUses,
           confirmAction: (request) =>
