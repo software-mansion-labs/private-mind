@@ -1,4 +1,5 @@
 import { THINK_CLOSE, THINK_OPEN } from '../constants/citations';
+import { TOOL_CALL_OPEN } from '../constants/tool-calling';
 import { isRepetitionFromTheStart } from './loopDetection';
 import {
   extractQueryTerms,
@@ -174,12 +175,15 @@ const repeatsHeadsFirstSentence = (held: HeldTail, tail: string): boolean =>
   held.headFirstSentence !== '' &&
   firstSentenceWords(tail) === held.headFirstSentence;
 
+const opensAToolCall = (tail: string): boolean =>
+  tail.trimStart().startsWith(TOOL_CALL_OPEN);
+
 const judgeTail = (
   held: HeldTail,
   tail: string,
   finished: boolean
 ): TailVerdict => {
-  if (continuesHeadsList(held, tail)) return 'new';
+  if (continuesHeadsList(held, tail) || opensAToolCall(tail)) return 'new';
   const words = wordsOf(tail);
   if (!finished && words.length <= held.openingWords) return 'undecided';
   if (repeatsHeadsFirstSentence(held, tail)) return 'restated';
