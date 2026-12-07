@@ -24,6 +24,7 @@ type ToolName =
   | 'read_calendar'
   | 'add_calendar_event'
   | 'find_contact'
+  | 'read_messages'
   | 'send_message'
   | 'send_email'
   | 'call_phone';
@@ -40,6 +41,7 @@ const TOOL_ORDER: ToolName[] = [
   'open_link',
   'search_documents',
   'read_calendar',
+  'read_messages',
   'find_contact',
   'web_search',
   'search_conversations',
@@ -397,6 +399,30 @@ const CUES: Record<ToolName, string[]> = {
     'contacto',
     'नंबर',
     'संपर्क',
+  ],
+  read_messages: [
+    'messages',
+    'texts',
+    'texted',
+    'text me',
+    'sms',
+    'inbox',
+    'unread',
+    'whatsapp',
+    'messenger',
+    'telegram',
+    'wiadomosc',
+    'esemes',
+    'napisal',
+    'pisal',
+    'odpisal',
+    'przyszlo',
+    'nachricht',
+    'mensaje',
+    'संदेश',
+    'मैसेज',
+    'एसएमएस',
+    'व्हाट्सएप',
   ],
   send_message: [
     'text ',

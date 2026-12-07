@@ -20,6 +20,7 @@ import {
   deviceCalendar,
   deviceContacts,
 } from '../../../utils/tools/devicePersonal';
+import { deviceMessages } from '../../../utils/tools/deviceMessages';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
@@ -91,6 +92,7 @@ export const chatToolsForTurn = (
     actions: deviceActions(),
     calendar: deviceCalendar(),
     contacts: deviceContacts(),
+    messages: deviceMessages(),
   });
   const tools = selectToolsForTurn(
     params.question,

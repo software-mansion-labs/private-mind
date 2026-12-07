@@ -37,6 +37,10 @@ const allTools = (): ChatTool[] =>
       composeEmail: async () => true,
       dial: async () => true,
     },
+    messages: {
+      readMessages: async () => [],
+      askForAccess: async () => true,
+    },
   }).tools;
 
 type Prompt = (typeof prompts)[number] & { web?: boolean; docs?: boolean };
@@ -66,8 +70,8 @@ const ACTIONS = [
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all eighteen tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(18);
+  it('knows all nineteen tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(19);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -116,6 +120,24 @@ describe('selectToolsForTurn', () => {
   it('reads cues in Polish and Hindi', () => {
     expect(cuedToolNames('Ustaw minutnik na 15 minut')).toContain('set_timer');
     expect(cuedToolNames('ताज महल नक्शे पर दिखाओ')).toContain('open_map');
+  });
+
+  it('offers reading messages for a question about what someone wrote', () => {
+    expect(offeredFor({ text: 'Co napisała mi Ania?' })).toContain(
+      'read_messages'
+    );
+    expect(offeredFor({ text: 'Did I get any new texts?' })).toContain(
+      'read_messages'
+    );
+    expect(offeredFor({ text: 'क्या मेरे पास कोई नया संदेश है?' })).toContain(
+      'read_messages'
+    );
+  });
+
+  it('offers both reading and sending when the user asks to answer a message', () => {
+    const offered = offeredFor({ text: 'Odpisz na wiadomość od Ani, że będę' });
+    expect(offered).toContain('read_messages');
+    expect(offered).toContain('send_message');
   });
 
   it('cues the calculator on bare arithmetic', () => {

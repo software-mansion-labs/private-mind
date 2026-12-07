@@ -7,8 +7,8 @@ export const TOOL_CALL_CLOSE = '</tool_call>';
 export const TOOL_USE_GUIDANCE =
   'You can call the tools below. Call one only when the question needs ' +
   'live information or exact arithmetic that you cannot know or work out ' +
-  "reliably yourself, or the user's own calendar and contacts. Otherwise " +
-  'answer directly. Call a tool that acts (timer, reminder, copy, open, ' +
+  "reliably yourself, or the user's own calendar, contacts and messages. " +
+  'Otherwise answer directly. Call a tool that acts (timer, reminder, copy, open, ' +
   'message, email, call, calendar event) only when the user asks you to do ' +
   'it now; the user confirms it first. After a tool result, answer in the ' +
   'language the user wrote in, or the one they asked for, even when the ' +
