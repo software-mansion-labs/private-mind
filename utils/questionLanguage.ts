@@ -312,6 +312,31 @@ const spelledAsListed = (code: string, token: string): boolean => {
   return false;
 };
 
+const LETTERS_IN_OWN_WORDS: Record<string, Set<string>> = Object.fromEntries(
+  Object.entries(WORDS).map(([code, value]) => [
+    code,
+    new Set(value.toLowerCase().normalize('NFC')),
+  ])
+);
+
+const usesLetter = (code: string, letter: string): boolean =>
+  !!LETTER_INDEX.get(letter)?.has(code) ||
+  !!LETTERS_IN_OWN_WORDS[code]?.has(letter);
+
+const withoutLanguagesLackingItsLetters = (
+  langs: Set<string> | undefined,
+  word: string
+): Set<string> | undefined => {
+  if (!langs) return langs;
+  const distinctive = [...word].filter((char) => LETTER_INDEX.has(char));
+  if (distinctive.length === 0) return langs;
+  return new Set(
+    [...langs].filter((code) =>
+      distinctive.every((letter) => usesLetter(code, letter))
+    )
+  );
+};
+
 const wordLanguages = (token: string): Set<string> | undefined =>
   WORD_INDEX.get(token) ??
   (token.length > STEM_LENGTH ? inflectedLanguages(token) : undefined);
@@ -388,7 +413,7 @@ const pickCandidate = (
     for (const token of fold(raw).split(/[^\p{L}]+/u)) {
       if (token.length >= 2) {
         credit(
-          wordLanguages(token),
+          withoutLanguagesLackingItsLetters(wordLanguages(token), raw),
           decisive(token),
           token.length,
           token,

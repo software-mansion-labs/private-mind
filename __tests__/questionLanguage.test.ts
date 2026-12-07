@@ -31,6 +31,16 @@ describe('detectQuestionLanguage', () => {
     expect(codeOf('najświeższe wiadomości ze świata')).toBe('pl');
   });
 
+  it('does not count a word spelled with a letter only Polish has towards Czech', () => {
+    expect(codeOf('Co napisała mi Ania?')).toBe('pl');
+    expect(codeOf('Co mi napisała Ania?')).toBe('pl');
+    expect(codeOf('Co napisał mi Tomek?')).toBe('pl');
+  });
+
+  it('still names Czech written with its own letters', () => {
+    expect(codeOf('Kdo je prezidentem České republiky?')).toBe('cs');
+  });
+
   it('never mistakes diacritic-free Polish for Portuguese', () => {
     for (const question of [
       'Znajdz najdrozsza oferte karty graficznej rtx 5080 na xkom',
