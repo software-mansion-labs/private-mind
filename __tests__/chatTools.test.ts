@@ -59,6 +59,15 @@ describe('chat tools', () => {
           composeEmail: async () => true,
           dial: async () => true,
         },
+        messages: {
+          readMessages: async () => [],
+          askForAccess: async () => true,
+        },
+        phone: {
+          playMusic: async () => true,
+          setFlashlight: async () => true,
+          apps: { list: () => [], open: async () => true },
+        },
       })
     )
       .map((schema) => JSON.stringify(schema).length)

@@ -101,13 +101,13 @@ const readMessagesTool = (deps: MessageToolDeps): ChatTool => ({
   schema: {
     name: 'read_messages',
     description:
-      'Read recent messages (SMS, WhatsApp and other chat apps) that arrived as notifications on this phone.',
+      "Recent messages (SMS, chat apps) from this phone's notifications.",
     parameters: {
       type: 'object',
       properties: {
         from: {
           type: 'string',
-          description: "sender's name; leave out for all messages",
+          description: 'sender; omit for all',
         },
       },
       required: [],
