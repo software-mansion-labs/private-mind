@@ -151,11 +151,6 @@ export default function ReadAloudPlaybackControl({
       importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
       testID="read-aloud-control-shell"
     >
-      <View
-        pointerEvents="none"
-        style={styles.backing}
-        testID="read-aloud-control-backing"
-      />
       <Glass
         key={glassKey}
         materialOnMount
@@ -163,6 +158,11 @@ export default function ReadAloudPlaybackControl({
         style={styles.pill}
         testID="read-aloud-control-pill"
       >
+        <View
+          pointerEvents="none"
+          style={styles.backing}
+          testID="read-aloud-control-backing"
+        />
         <View
           pointerEvents="none"
           style={styles.frame}

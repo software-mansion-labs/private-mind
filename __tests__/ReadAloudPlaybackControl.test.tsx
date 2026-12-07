@@ -7,7 +7,13 @@ import {
   Platform,
   StyleSheet,
 } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { Glass } from '../components/Glass';
@@ -134,10 +140,12 @@ describe('ReadAloudPlaybackControl', () => {
     ).toBeNull();
   });
 
-  it('paints a solid surface under its glass so it never shows as a see-through outline', () => {
+  it('paints a solid surface inside its glass so a stale glass backdrop cannot cover it', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
-    const backing = screen.getByTestId('read-aloud-control-backing');
+    const backing = within(
+      screen.getByTestId('read-aloud-control-pill')
+    ).getByTestId('read-aloud-control-backing');
     expect(StyleSheet.flatten(backing.props.style).backgroundColor).toBe(
       lightTheme.bg.glassFallback
     );
