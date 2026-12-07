@@ -413,9 +413,6 @@ const CUES: Record<ToolName, string[]> = {
     'telegram',
     'wiadomosc',
     'esemes',
-    'napisal',
-    'pisal',
-    'odpisal',
     'przyszlo',
     'nachricht',
     'mensaje',
@@ -637,6 +634,8 @@ const NAMES_A_DAY_OR_HOUR =
 
 const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
 const MESSAGE_TO_SOMEONE = /(?<![\p{L}\p{M}\p{N}])napisz\s+\p{L}+\s*,?\s+ze\b/u;
+const ASKS_WHAT_SOMEONE_WROTE =
+  /(?<![\p{L}\p{M}\p{N}])(?:(?:did|has|have)\s+\p{L}+(?:\s+\p{L}+)?\s+(?:write|written|send|sent)|(?:co|czy)\s+(?:\p{L}+\s+){0,2}(?:na|od)?pisal\p{L}*|(?:na|od)?pisal\p{L}*\s+(?:mi|do\s+mnie))(?![\p{L}\p{M}\p{N}])/u;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -683,6 +682,7 @@ export const cuedToolNames = (question: string): Set<string> => {
     cued.add('calculate');
   }
   if (MESSAGE_TO_SOMEONE.test(folded)) cued.add('send_message');
+  if (ASKS_WHAT_SOMEONE_WROTE.test(folded)) cued.add('read_messages');
   if (NAMES_A_PERSON.test(question)) cued.add('find_contact');
   if (
     PUTS_IN_CALENDAR.test(folded) ||

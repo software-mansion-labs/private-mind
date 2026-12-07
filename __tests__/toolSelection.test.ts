@@ -129,9 +129,22 @@ describe('selectToolsForTurn', () => {
     expect(offeredFor({ text: 'Did I get any new texts?' })).toContain(
       'read_messages'
     );
+    expect(
+      offeredFor({ text: 'What did Tomek write in the family group?' })
+    ).toContain('read_messages');
+    expect(offeredFor({ text: 'Has the landlord sent anything?' })).toContain(
+      'read_messages'
+    );
     expect(offeredFor({ text: 'क्या मेरे पास कोई नया संदेश है?' })).toContain(
       'read_messages'
     );
+  });
+
+  it('does not offer reading messages for a question about who wrote a book', () => {
+    expect(cuedToolNames('Who wrote Pan Tadeusz?')).not.toContain(
+      'read_messages'
+    );
+    expect(cuedToolNames('Kto napisał Lalkę?')).not.toContain('read_messages');
   });
 
   it('offers both reading and sending when the user asks to answer a message', () => {
