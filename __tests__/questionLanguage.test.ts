@@ -37,6 +37,12 @@ describe('detectQuestionLanguage', () => {
     expect(codeOf('Co napisał mi Tomek?')).toBe('pl');
   });
 
+  it('names Polish from a request that opens with an imperative', () => {
+    expect(codeOf('Ustaw minutnik na 15 minut.')).toBe('pl');
+    expect(codeOf('Zadzwoń do Tomka')).toBe('pl');
+    expect(codeOf('Dodaj obiad z Anią jutro o 13.')).toBe('pl');
+  });
+
   it('still names Czech written with its own letters', () => {
     expect(codeOf('Kdo je prezidentem České republiky?')).toBe('cs');
   });
