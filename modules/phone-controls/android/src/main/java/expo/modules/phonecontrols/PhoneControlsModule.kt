@@ -23,7 +23,15 @@ class PhoneControlsModule : Module() {
     }
 
     AsyncFunction("playFromSearch") { query: String, promise: Promise ->
-      promise.resolve(launch(playIntent(query)))
+      val intent = playIntent(query)
+      val asksWhichApp = context()?.packageManager?.let { asksWhichApp(intent, it) } ?: false
+      promise.resolve(
+        when {
+          !launch(intent) -> "failed"
+          asksWhichApp -> "choosing-app"
+          else -> "playing"
+        }
+      )
     }.runOnQueue(Queues.MAIN)
 
     Function("hasFlashlight") { torchCamera() != null }
@@ -64,6 +72,14 @@ class PhoneControlsModule : Module() {
     Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
       .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
       .putExtra(SearchManager.QUERY, query)
+
+  private fun asksWhichApp(intent: Intent, packageManager: PackageManager): Boolean {
+    val handlers = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+      .map { it.activityInfo.packageName }
+    val chosen = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+      ?.activityInfo?.packageName
+    return handlers.size > 1 && chosen !in handlers
+  }
 
   private fun torchCamera(): String? {
     val context = context() ?: return null

@@ -1,3 +1,4 @@
+import type { PlayOutcome } from '../../modules/phone-controls';
 import { foldForMatching } from '../queryTerms';
 import type { ChatTool, ToolConfirmation } from './chatTools';
 import { clippedText, missingArgument, stringArgument } from './toolArguments';
@@ -8,7 +9,7 @@ export interface InstalledApp {
 }
 
 export interface PhoneControlDeps {
-  playMusic?: (query: string) => Promise<boolean>;
+  playMusic?: (query: string) => Promise<PlayOutcome>;
   setFlashlight?: (on: boolean) => Promise<boolean>;
   apps?: {
     list: () => InstalledApp[];
@@ -30,6 +31,14 @@ const outcome = (done: boolean, success: string, failure: string) =>
 const musicQueryOf = (args: Record<string, unknown>): string | null => {
   const query = stringArgument(args, 'query');
   return query ? clippedText(query, MUSIC_QUERY_MAX_CHARS) : null;
+};
+
+const describePlayOutcome = (result: PlayOutcome, query: string): string => {
+  if (result === 'playing')
+    return `Done: the music app was asked to play "${query}".`;
+  if (result === 'choosing-app')
+    return `Not playing yet: Android asked the user which app should play "${query}". Tell them to pick one.`;
+  return 'Failed: no music app accepted the request.';
 };
 
 const playMusicTool = (deps: PhoneControlDeps): ChatTool => ({
@@ -59,11 +68,7 @@ const playMusicTool = (deps: PhoneControlDeps): ChatTool => ({
     if (!deps.playMusic) return NO_MUSIC_APP;
     const query = musicQueryOf(args);
     if (!query) return missingArgument('play_music', 'query');
-    return outcome(
-      await deps.playMusic(query),
-      `the music app was asked to play "${query}".`,
-      'no music app accepted the request.'
-    );
+    return describePlayOutcome(await deps.playMusic(query), query);
   },
 });
 

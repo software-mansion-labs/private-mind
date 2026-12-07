@@ -64,7 +64,7 @@ describe('chat tools', () => {
           askForAccess: async () => true,
         },
         phone: {
-          playMusic: async () => true,
+          playMusic: async () => 'playing' as const,
           setFlashlight: async () => true,
           apps: { list: () => [], open: async () => true },
         },

@@ -5,9 +5,11 @@ export interface LaunchableApp {
   packageName: string;
 }
 
+export type PlayOutcome = 'playing' | 'choosing-app' | 'failed';
+
 interface NativePhoneControls {
   canPlayFromSearch: () => boolean;
-  playFromSearch: (query: string) => Promise<boolean>;
+  playFromSearch: (query: string) => Promise<PlayOutcome>;
   hasFlashlight: () => boolean;
   setFlashlight: (on: boolean) => Promise<boolean>;
   launchableApps: () => LaunchableApp[];
@@ -28,8 +30,8 @@ const safely = <T>(read: () => T, fallback: T): T => {
 export const canPlayMusic = (): boolean =>
   safely(() => nativeModule?.canPlayFromSearch() ?? false, false);
 
-export const playMusic = async (query: string): Promise<boolean> =>
-  (await nativeModule?.playFromSearch(query)) ?? false;
+export const playMusic = async (query: string): Promise<PlayOutcome> =>
+  (await nativeModule?.playFromSearch(query)) ?? 'failed';
 
 export const hasFlashlight = (): boolean =>
   safely(() => nativeModule?.hasFlashlight() ?? false, false);

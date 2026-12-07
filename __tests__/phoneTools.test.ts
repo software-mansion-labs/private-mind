@@ -22,7 +22,7 @@ const toolsWith = (deps: PhoneControlDeps) =>
 
 describe('play_music', () => {
   it('asks before playing and passes the request on as it was written', async () => {
-    const playMusic = jest.fn(async () => true);
+    const playMusic = jest.fn(async () => 'playing' as const);
     const { play_music } = toolsWith({ playMusic });
     expect(play_music.kind).toBe('action');
     expect(
@@ -46,8 +46,17 @@ describe('play_music', () => {
   });
 
   it('reports a request no app accepted as failed', async () => {
-    const { play_music } = toolsWith({ playMusic: async () => false });
+    const { play_music } = toolsWith({ playMusic: async () => 'failed' });
     expect(await play_music.execute({ query: 'jazz' })).toMatch(/^Failed: /);
+  });
+
+  it('does not claim music is playing while Android asks which app to use', async () => {
+    const { play_music } = toolsWith({
+      playMusic: async () => 'choosing-app',
+    });
+    const result = await play_music.execute({ query: 'jazz' });
+    expect(result).toMatch(/^Not playing yet: /);
+    expect(result).toContain('which app');
   });
 });
 
