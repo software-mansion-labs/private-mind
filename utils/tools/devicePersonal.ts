@@ -7,7 +7,6 @@ import {
 } from 'expo-contacts';
 import { Linking, Platform } from 'react-native';
 import { foldForMatching } from '../queryTerms';
-import { devanagariToLatin } from './devanagariToLatin';
 import {
   ACCESS_DENIED,
   type CalendarEntry,
@@ -16,6 +15,7 @@ import {
   type NewCalendarEntry,
 } from './calendarTools';
 import type { Channel, ContactCard, ContactToolDeps } from './contactTools';
+import { familyWordsFor, nameMatchesQuery } from './personName';
 
 const CONTACT_FIELDS = [
   ContactField.FULL_NAME,
@@ -24,41 +24,7 @@ const CONTACT_FIELDS = [
 ] as const;
 const NAME_MATCH_LIMIT = 20;
 const FULL_SCAN_LIMIT = 2000;
-const MIN_PREFIX_CHARS = 3;
 const PHONE_TAIL_DIGITS = 9;
-const FAMILY_NAMES: string[][] = [
-  [
-    'mom',
-    'mum',
-    'mother',
-    'mommy',
-    'mama',
-    'mamy',
-    'mamie',
-    'mamo',
-    'mamusia',
-    'mutter',
-    'mamá',
-    'माँ',
-    'मम्मी',
-    'माता',
-  ],
-  [
-    'dad',
-    'father',
-    'daddy',
-    'tata',
-    'taty',
-    'tacie',
-    'tato',
-    'tatus',
-    'vater',
-    'papá',
-    'papa',
-    'पापा',
-    'पिता',
-  ],
-];
 
 const openWithSystem = async (url: string): Promise<boolean> => {
   try {
@@ -142,33 +108,9 @@ const toCard = (details: ContactDetails): ContactCard => ({
     })),
 });
 
-const familyWordsFor = (query: string): Set<string> | undefined => {
-  const folded = foldForMatching(query).trim();
-  const group = FAMILY_NAMES.find((words) =>
-    words.some((word) => foldForMatching(word) === folded)
-  );
-  return group ? new Set(group.map(foldForMatching)) : undefined;
-};
-
-const nameKey = (text: string): string =>
-  foldForMatching(devanagariToLatin(text));
-
-const queryKey = (query: string): string =>
-  familyWordsFor(query) ? foldForMatching(query) : nameKey(query);
-
-const nameMatches = (query: string) => {
-  const wanted = queryKey(query).split(/\s+/).filter(Boolean);
-  return (card: ContactCard) => {
-    const words = nameKey(card.name).split(/\s+/);
-    return wanted.every((term) =>
-      words.some(
-        (word) =>
-          word.startsWith(term) ||
-          (term.length > MIN_PREFIX_CHARS &&
-            word.startsWith(term.slice(0, MIN_PREFIX_CHARS)))
-      )
-    );
-  };
+const isNamed = (query: string) => {
+  const matches = nameMatchesQuery(query);
+  return (card: ContactCard) => matches(card.name);
 };
 
 const isNamedOneOf = (words: Set<string>) => (card: ContactCard) =>
@@ -185,13 +127,13 @@ const findContacts = async (
     limit: NAME_MATCH_LIMIT,
   });
   const directCards = direct.map(toCard);
-  const atWordStart = directCards.filter(nameMatches(name));
+  const atWordStart = directCards.filter(isNamed(name));
   if (atWordStart.length > 0) return atWordStart;
   if (directCards.length > 0) return directCards;
   const everyone = (
     await Contact.getAllDetails(CONTACT_FIELDS, { limit: FULL_SCAN_LIMIT })
   ).map(toCard);
-  const byName = everyone.filter(nameMatches(name));
+  const byName = everyone.filter(isNamed(name));
   if (byName.length > 0) return byName;
   const family = familyWordsFor(name);
   return family ? everyone.filter(isNamedOneOf(family)) : [];
