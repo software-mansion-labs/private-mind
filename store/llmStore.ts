@@ -1047,16 +1047,20 @@ interface TurnWindowChoice {
   ceilingTokens?: number;
 }
 
+const toolSchemaTextOf = (tools: ToolSchema[] | undefined): string =>
+  tools?.length ? ` ${JSON.stringify(tools)}` : '';
+
 const answerTokenLimitFor = (
   model: Model | null,
   messages: ExecutorchMessage[],
-  window: TurnWindowChoice
+  window: TurnWindowChoice,
+  tools?: ToolSchema[]
 ): number | undefined =>
   model
     ? getAnswerTokenLimit(
         model,
         conversationWindowFor(model, window),
-        estimatePromptTokens(promptTextOf(messages))
+        estimatePromptTokens(promptTextOf(messages) + toolSchemaTextOf(tools))
       )
     : undefined;
 
@@ -1087,6 +1091,7 @@ const reportPromptEstimateAccuracy = (
 type LLMGenerationResult = {
   response: string | null;
   writtenText?: string | null;
+  reachedTokenLimit?: boolean;
   performance: {
     timeToFirstToken: number;
     tokensPerSecond: number;
@@ -1189,6 +1194,8 @@ const generateLLMResponse = (
       return {
         response,
         writtenText: thinkClosedByTemplate ? finalResponse : response,
+        reachedTokenLimit:
+          answerTokenLimit !== undefined && tokenCount >= answerTokenLimit,
         performance: { timeToFirstToken, tokensPerSecond, tokenCount },
         stalled,
       };
@@ -1883,12 +1890,17 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           get,
           turnGenerationConfig,
           chatTemplateFlagsFor(currentModel, !!settings.thinkingEnabled),
-          answerTokenLimitFor(currentModel, messages, {
-            memory: conversationMemory,
-            thinkingEnabled: settings.thinkingEnabled,
-            carriesSources: turnCarriesSources,
-            ceilingTokens,
-          }),
+          answerTokenLimitFor(
+            currentModel,
+            messages,
+            {
+              memory: conversationMemory,
+              thinkingEnabled: settings.thinkingEnabled,
+              carriesSources: turnCarriesSources,
+              ceilingTokens,
+            },
+            toolGeneration?.tools
+          ),
           toolGeneration
         );
       const generateWithTools = async (activeToolSet: ChatToolSet) => {

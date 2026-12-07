@@ -6,6 +6,7 @@ import { useSettingsStore } from '../store/settingsStore';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import { useToolConfirmationStore } from '../store/toolConfirmationStore';
 import { getLocales } from 'expo-localization';
+import { estimatePromptTokens } from '../constants/context-window';
 
 jest.mock('../modules/memory-probe', () => ({
   isPhysFootprintAvailable: () => false,
@@ -291,6 +292,27 @@ describe('sendChatMessage with tools', () => {
     expect(instance.generate.mock.calls[1][1].tools).toBeUndefined();
     expect(persistedAnswer()?.content).toBe('It is 391.');
     expect(useLLMStore.getState().isGenerating).toBe(false);
+  });
+
+  it('leaves room in the window for the tool schemas when it caps a tool round', async () => {
+    instance.generate
+      .mockImplementationOnce(
+        streamed('<tool_call>{"name": "calculate", "arguments": {</tool_call>')
+      )
+      .mockImplementationOnce(streamed('It is 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is 17*23?', 1, sourcesWith(toolSet()), settings);
+
+    const [toolRound, plainRound] = instance.generate.mock.calls;
+    const schemaTokens = estimatePromptTokens(
+      ` ${JSON.stringify(toolRound[1].tools)}`
+    );
+    expect(plainRound[0]).toEqual(toolRound[0]);
+    expect(plainRound[1].maxNewTokens - toolRound[1].maxNewTokens).toBe(
+      schemaTokens
+    );
   });
 
   it('streams a direct answer once, with the tools listed but none called', async () => {
