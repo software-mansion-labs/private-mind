@@ -23,6 +23,7 @@ export type ToolLoopOutcome =
 
 export interface ToolRoundResult {
   response: string | null;
+  writtenText?: string | null;
 }
 
 export interface RunToolLoopOptions<R extends ToolRoundResult> {
@@ -170,7 +171,8 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
     }
     const response = result.response ?? '';
-    const parsed = parsedOrRecovered(response, toolSet);
+    const written = result.writtenText ?? response;
+    const parsed = parsedOrRecovered(written, toolSet);
     if (parsed.kind === 'none') {
       if (
         nudgedAt < 0 &&

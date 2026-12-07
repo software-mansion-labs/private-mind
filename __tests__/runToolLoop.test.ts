@@ -2,6 +2,8 @@ import {
   CALL_NOW_NUDGE,
   passagesFromToolResults,
   runToolLoop,
+  type RunToolLoopOptions,
+  type ToolRoundResult,
 } from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import type { LLMMessage } from '../types/llmMessage';
@@ -40,9 +42,9 @@ const scripted = (replies: (string | null)[]) => {
 
 const loop = (
   generate: ReturnType<typeof scripted>['generate'],
-  overrides: Partial<Parameters<typeof runToolLoop>[0]> = {}
+  overrides: Partial<RunToolLoopOptions<ToolRoundResult>> = {}
 ) =>
-  runToolLoop({
+  runToolLoop<ToolRoundResult>({
     messages: QUESTION,
     toolSet: toolSet(),
     maxRounds: 3,
@@ -90,6 +92,50 @@ describe('runToolLoop', () => {
         ms: 0,
       },
     ]);
+  });
+
+  it('runs a call the display filter cut from the answer it shows', async () => {
+    const replies: ToolRoundResult[] = [
+      {
+        response: 'It is 391.',
+        writtenText: `${CALCULATE_CALL}</think>It is 391.`,
+      },
+      { response: '17 × 23 = 391.' },
+    ];
+    const result = await runToolLoop<ToolRoundResult>({
+      messages: QUESTION,
+      toolSet: toolSet(),
+      maxRounds: 3,
+      generate: async () => replies.shift() ?? { response: '' },
+      isStopped: () => false,
+      now: () => 0,
+    });
+
+    expect(result.outcome).toBe('answered');
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('17 × 23 = 391.');
+  });
+
+  it('recovers bare arguments when the tool is named only before a stray close tag', async () => {
+    const bareArguments = '```json\n{"expression": "17*23"}\n```';
+    const replies: ToolRoundResult[] = [
+      {
+        response: bareArguments,
+        writtenText: `I will use \`calculate\`.</think>${bareArguments}`,
+      },
+      { response: '17 × 23 = 391.' },
+    ];
+    const result = await runToolLoop({
+      messages: QUESTION,
+      toolSet: toolSet(),
+      maxRounds: 3,
+      generate: async () => replies.shift() ?? { response: '' },
+      isStopped: () => false,
+      now: () => 0,
+    });
+
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('17 × 23 = 391.');
   });
 
   it('chains two tools across rounds', async () => {

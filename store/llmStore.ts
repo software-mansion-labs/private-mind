@@ -1085,6 +1085,7 @@ const reportPromptEstimateAccuracy = (
 
 type LLMGenerationResult = {
   response: string | null;
+  writtenText?: string | null;
   performance: {
     timeToFirstToken: number;
     tokensPerSecond: number;
@@ -1179,12 +1180,14 @@ const generateLLMResponse = (
         tokenCount
       );
 
+      const response = thinkOpenedByTemplate
+        ? withTemplateThinkOpener(finalResponse)
+        : thinkClosedByTemplate
+          ? cutThinkingOffAnswer(finalResponse).text
+          : finalResponse;
       return {
-        response: thinkOpenedByTemplate
-          ? withTemplateThinkOpener(finalResponse)
-          : thinkClosedByTemplate
-            ? cutThinkingOffAnswer(finalResponse).text
-            : finalResponse,
+        response,
+        writtenText: thinkClosedByTemplate ? finalResponse : response,
         performance: { timeToFirstToken, tokensPerSecond, tokenCount },
         stalled,
       };
