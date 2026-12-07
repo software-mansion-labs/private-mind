@@ -34,9 +34,10 @@ describe('withAnswerLanguageAfterToolResults', () => {
     expect(anchored[3].content).toContain('the language the user asks for');
   });
 
-  it('asks to mirror the message when its language is unknown', () => {
+  it('points at the question, not at the result, when the language is unknown', () => {
     const anchored = withAnswerLanguageAfterToolResults(exchange, null);
-    expect(anchored[3].content).toContain('same language as this message');
+    expect(anchored[3].content).toContain("language of the user's question");
+    expect(anchored[3].content).not.toContain('this message');
   });
 
   it('does not change the messages it was given', () => {
