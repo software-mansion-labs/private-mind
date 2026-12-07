@@ -53,6 +53,7 @@ import {
   LOGO_TOP,
   LOGO_VIEWBOX_HEIGHT,
   OWNER_BASELINE,
+  OWNER_LINE_HEIGHT,
   OWNER_SIZE,
   PADDING,
   PAGES_BASELINE,
@@ -271,16 +272,22 @@ export const ShareCard = ({ ref, content, width }: Props) => {
       >
         {CARD_BADGE}
       </Text>
-      <Text
-        x={CARD_CENTER}
-        y={OWNER_BASELINE}
-        textAnchor="middle"
-        fontFamily={fontFamily.medium}
-        fontSize={OWNER_SIZE}
-        fill={palette.secondary}
-      >
-        {content.owner}
-      </Text>
+      {content.ownerLines.map((line, index) => (
+        <Text
+          key={line}
+          x={CARD_CENTER}
+          y={
+            OWNER_BASELINE -
+            (content.ownerLines.length - 1 - index) * OWNER_LINE_HEIGHT
+          }
+          textAnchor="middle"
+          fontFamily={fontFamily.medium}
+          fontSize={OWNER_SIZE}
+          fill={palette.secondary}
+        >
+          {line}
+        </Text>
+      ))}
       <Text
         x={CARD_CENTER}
         y={PAGES_BASELINE}
@@ -350,7 +357,9 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         palette={palette}
       />
       <G
-        transform={`translate(${CARD_CENTER - LOCK_ICON_WIDTH / 2} ${PRIVACY_GROUP_TOP})`}
+        transform={`translate(${
+          CARD_CENTER - LOCK_ICON_WIDTH / 2
+        } ${PRIVACY_GROUP_TOP})`}
       >
         {glyphPath(LockIcon, palette.accent)}
       </G>
