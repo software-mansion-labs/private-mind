@@ -20,7 +20,7 @@ jest.mock('../store/readAloudStore', () => {
       messageId: null,
       phase: 'idle',
       downloadProgress: 0,
-      toggle: jest.fn(),
+      listen: jest.fn(),
     })),
   };
 });
@@ -39,10 +39,10 @@ beforeEach(() => {
 });
 
 describe('ReadAloudButton', () => {
-  it('offers to read the answer when idle and starts it on press', () => {
+  it('offers to read the answer when idle and asks to listen on press', () => {
     render(<ReadAloudButton messageId={5} plan={PLAN} />);
     fireEvent.press(screen.getByLabelText('Listen'));
-    expect(useReadAloudStore.getState().toggle).toHaveBeenCalledWith(5, PLAN);
+    expect(useReadAloudStore.getState().listen).toHaveBeenCalledWith(5, PLAN);
   });
 
   it.each([
@@ -56,20 +56,20 @@ describe('ReadAloudButton', () => {
     'is labelled from the phase and ignores presses while its answer is %s',
     (phase, label) => {
       setStore({ messageId: 5, phase });
-      (useReadAloudStore.getState().toggle as jest.Mock).mockClear();
+      (useReadAloudStore.getState().listen as jest.Mock).mockClear();
       render(<ReadAloudButton messageId={5} plan={PLAN} />);
       fireEvent.press(screen.getByLabelText(label));
-      expect(useReadAloudStore.getState().toggle).not.toHaveBeenCalled();
+      expect(useReadAloudStore.getState().listen).not.toHaveBeenCalled();
       expect(screen.queryByLabelText('Stop')).toBeNull();
     }
   );
 
   it('is enabled and labelled Listen again when its answer has finished', () => {
     setStore({ messageId: 5, phase: 'finished' });
-    (useReadAloudStore.getState().toggle as jest.Mock).mockClear();
+    (useReadAloudStore.getState().listen as jest.Mock).mockClear();
     render(<ReadAloudButton messageId={5} plan={PLAN} />);
     fireEvent.press(screen.getByLabelText('Listen again'));
-    expect(useReadAloudStore.getState().toggle).toHaveBeenCalledWith(5, PLAN);
+    expect(useReadAloudStore.getState().listen).toHaveBeenCalledWith(5, PLAN);
   });
 
   it('stays idle on a message that is not the one being read', () => {

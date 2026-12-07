@@ -16,6 +16,7 @@ import {
   PILL_PHASE_ANNOUNCEMENTS,
   PILL_SPOKEN_STATUS,
   PILL_STATUS,
+  PILL_STATUS_DETAIL,
   playbackPositionCopy,
 } from '../../constants/copy/read-aloud';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
@@ -26,6 +27,10 @@ import {
   formatPlaybackClock,
 } from '../../utils/read-aloud/readAloudProgress';
 import { pressedOpacity } from '../../styles/pressable';
+import {
+  formatDownloadPercent,
+  hasDownloadStarted,
+} from '../../utils/downloadProgress';
 import { Glass } from '../Glass';
 import CloseIcon from '../../assets/icons/close.svg';
 import VolumeIcon from '../../assets/icons/volume.svg';
@@ -69,6 +74,7 @@ export default function ReadAloudPlaybackControl({
   const messageId = useReadAloudStore((state) => state.messageId);
   const phase = useReadAloudStore((state) => state.phase);
   const totalSeconds = useReadAloudStore((state) => state.totalSeconds);
+  const downloadProgress = useReadAloudStore((state) => state.downloadProgress);
   const getPlaybackFraction = useReadAloudStore(
     (state) => state.getPlaybackFraction
   );
@@ -98,7 +104,13 @@ export default function ReadAloudPlaybackControl({
   const elapsed = formatPlaybackClock(
     elapsedSecondsOf(playbackFraction, totalSeconds)
   );
-  const clock = { elapsed, position: positionOf(elapsed, totalSeconds) };
+  const clock = {
+    elapsed,
+    position: positionOf(elapsed, totalSeconds),
+    downloaded: hasDownloadStarted(downloadProgress)
+      ? formatDownloadPercent(downloadProgress)
+      : null,
+  };
 
   const mainHandlers = { pause, play: resume, replay };
   const action = MAIN_ACTION[shownPhase];
@@ -133,7 +145,11 @@ export default function ReadAloudPlaybackControl({
           testID="read-aloud-control-frame"
         />
         <PillProgressTrack
-          fillFraction={fillFractionOf(fillSource, playbackFraction)}
+          fillFraction={fillFractionOf(
+            fillSource,
+            playbackFraction,
+            downloadProgress
+          )}
           fillTone={FILL_TONES[shownPhase]}
           sweeping={visible && SHOWS_SWEEP[shownPhase]}
         />
@@ -158,6 +174,7 @@ export default function ReadAloudPlaybackControl({
           </View>
           <PillStatus
             text={PILL_STATUS[shownPhase](clock)}
+            detail={PILL_STATUS_DETAIL[shownPhase](clock)}
             kind={STATUS_KIND[shownPhase]}
           />
           <Text
