@@ -45,7 +45,7 @@ describe('chat tools', () => {
         actions: {
           copyText: async () => {},
           openUrl: async () => true,
-          openMap: async () => true,
+          openMap: async () => 'launched' as const,
           clock: { setTimer: async () => true, setAlarm: async () => true },
         },
         calendar: {
@@ -64,7 +64,7 @@ describe('chat tools', () => {
           askForAccess: async () => true,
         },
         phone: {
-          playMusic: async () => 'playing' as const,
+          playMusic: async () => 'launched' as const,
           setFlashlight: async () => true,
           apps: { list: () => [], open: async () => true },
         },

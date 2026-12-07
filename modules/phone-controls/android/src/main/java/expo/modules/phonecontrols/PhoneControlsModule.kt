@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.net.Uri
 import android.provider.MediaStore
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Queues
@@ -23,15 +24,11 @@ class PhoneControlsModule : Module() {
     }
 
     AsyncFunction("playFromSearch") { query: String, promise: Promise ->
-      val intent = playIntent(query)
-      val asksWhichApp = context()?.packageManager?.let { asksWhichApp(intent, it) } ?: false
-      promise.resolve(
-        when {
-          !launch(intent) -> "failed"
-          asksWhichApp -> "choosing-app"
-          else -> "playing"
-        }
-      )
+      promise.resolve(launchWithOutcome(playIntent(query)))
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("openUri") { uri: String, promise: Promise ->
+      promise.resolve(launchWithOutcome(Intent(Intent.ACTION_VIEW, Uri.parse(uri))))
     }.runOnQueue(Queues.MAIN)
 
     Function("hasFlashlight") { torchCamera() != null }
@@ -72,6 +69,15 @@ class PhoneControlsModule : Module() {
     Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
       .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
       .putExtra(SearchManager.QUERY, query)
+
+  private fun launchWithOutcome(intent: Intent): String {
+    val asksWhichApp = context()?.packageManager?.let { asksWhichApp(intent, it) } ?: false
+    return when {
+      !launch(intent) -> "failed"
+      asksWhichApp -> "choosing-app"
+      else -> "launched"
+    }
+  }
 
   private fun asksWhichApp(intent: Intent, packageManager: PackageManager): Boolean {
     val handlers = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)

@@ -6,6 +6,11 @@ import {
   setClockAlarm,
   setClockTimer,
 } from '../../modules/clock-intents';
+import {
+  canOpenUris,
+  openUri,
+  type LaunchOutcome,
+} from '../../modules/phone-controls';
 import type { ActionToolDeps } from './actionTools';
 
 const openInBrowser = async (url: string): Promise<boolean> => {
@@ -26,6 +31,11 @@ const openWithSystem = async (url: string): Promise<boolean> => {
   }
 };
 
+const openMapUrl = async (url: string): Promise<LaunchOutcome> => {
+  if (Platform.OS === 'android' && canOpenUris()) return openUri(url);
+  return (await openWithSystem(url)) ? 'launched' : 'failed';
+};
+
 const mapUrlFor = (place: string): string => {
   const query = encodeURIComponent(place);
   return Platform.OS === 'ios'
@@ -38,7 +48,7 @@ export const deviceActions = (): ActionToolDeps => ({
     await Clipboard.setStringAsync(text);
   },
   openUrl: openInBrowser,
-  openMap: (place) => openWithSystem(mapUrlFor(place)),
+  openMap: (place) => openMapUrl(mapUrlFor(place)),
   clock: hasClockApp()
     ? { setTimer: setClockTimer, setAlarm: setClockAlarm }
     : undefined,

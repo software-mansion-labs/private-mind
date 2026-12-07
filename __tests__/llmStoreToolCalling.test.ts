@@ -353,7 +353,7 @@ describe('sendChatMessage with tools', () => {
         actions: {
           copyText: async () => {},
           openUrl: async () => true,
-          openMap: async () => true,
+          openMap: async () => 'launched' as const,
           clock: { setTimer, setAlarm: async () => true },
         },
       });

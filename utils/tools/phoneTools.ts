@@ -1,4 +1,4 @@
-import type { PlayOutcome } from '../../modules/phone-controls';
+import type { LaunchOutcome } from '../../modules/phone-controls';
 import { foldForMatching } from '../queryTerms';
 import type { ChatTool, ToolConfirmation } from './chatTools';
 import { clippedText, missingArgument, stringArgument } from './toolArguments';
@@ -9,7 +9,7 @@ export interface InstalledApp {
 }
 
 export interface PhoneControlDeps {
-  playMusic?: (query: string) => Promise<PlayOutcome>;
+  playMusic?: (query: string) => Promise<LaunchOutcome>;
   setFlashlight?: (on: boolean) => Promise<boolean>;
   apps?: {
     list: () => InstalledApp[];
@@ -33,8 +33,8 @@ const musicQueryOf = (args: Record<string, unknown>): string | null => {
   return query ? clippedText(query, MUSIC_QUERY_MAX_CHARS) : null;
 };
 
-const describePlayOutcome = (result: PlayOutcome, query: string): string => {
-  if (result === 'playing')
+const describePlayOutcome = (result: LaunchOutcome, query: string): string => {
+  if (result === 'launched')
     return `Done: the music app was asked to play "${query}".`;
   if (result === 'choosing-app')
     return `Not playing yet: Android asked the user which app should play "${query}". Tell them to pick one.`;

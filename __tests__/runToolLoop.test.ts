@@ -477,7 +477,7 @@ describe('runToolLoop with actions', () => {
       actions: {
         copyText: async () => {},
         openUrl: async () => true,
-        openMap: async () => true,
+        openMap: async () => 'launched' as const,
         clock: { setTimer, setAlarm: async () => true },
       },
     });

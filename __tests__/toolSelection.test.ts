@@ -23,7 +23,7 @@ const allTools = (): ChatTool[] =>
     actions: {
       copyText: async () => {},
       openUrl: async () => true,
-      openMap: async () => true,
+      openMap: async () => 'launched' as const,
       clock: { setTimer: async () => true, setAlarm: async () => true },
     },
     calendar: {
@@ -42,7 +42,7 @@ const allTools = (): ChatTool[] =>
       askForAccess: async () => true,
     },
     phone: {
-      playMusic: async () => 'playing' as const,
+      playMusic: async () => 'launched' as const,
       setFlashlight: async () => true,
       apps: { list: () => [], open: async () => true },
     },

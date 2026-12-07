@@ -1,3 +1,4 @@
+import type { LaunchOutcome } from '../../modules/phone-controls';
 import { parseCalendarStart } from './calendarTools';
 import type { ChatTool, ToolConfirmation } from './chatTools';
 import { clockTextOf, describeDay } from './dateText';
@@ -11,7 +12,7 @@ export interface ClockActions {
 export interface ActionToolDeps {
   copyText: (text: string) => Promise<void>;
   openUrl: (url: string) => Promise<boolean>;
-  openMap: (place: string) => Promise<boolean>;
+  openMap: (place: string) => Promise<LaunchOutcome>;
   clock?: ClockActions;
   now?: () => Date;
 }
@@ -297,6 +298,13 @@ const openLinkTool = (deps: ActionToolDeps): ChatTool => ({
   },
 });
 
+const describeMapOutcome = (result: LaunchOutcome, place: string): string => {
+  if (result === 'launched') return `Done: showing "${place}" in the maps app.`;
+  if (result === 'choosing-app')
+    return `Not shown yet: Android asked the user which app should show "${place}". Tell them to pick one.`;
+  return 'Failed: no maps app could open it.';
+};
+
 const openMapTool = (deps: ActionToolDeps): ChatTool => ({
   label: 'Open map',
   kind: 'action',
@@ -317,11 +325,7 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
   execute: async (args) => {
     const place = stringArgument(args, 'place');
     if (!place) return missingArgument('open_map', 'place');
-    return outcome(
-      await deps.openMap(place),
-      `showing "${place}" in the maps app.`,
-      'no maps app could open it.'
-    );
+    return describeMapOutcome(await deps.openMap(place), place);
   },
 });
 

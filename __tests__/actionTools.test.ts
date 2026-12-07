@@ -5,6 +5,7 @@ import {
   parseTimerMinutes,
   type ActionToolDeps,
 } from '../utils/tools/actionTools';
+import type { LaunchOutcome } from '../modules/phone-controls';
 import type { ChatTool } from '../utils/tools/chatTools';
 
 const MONDAY_AFTERNOON = new Date(2026, 11, 7, 16, 35);
@@ -13,7 +14,7 @@ const makeDeps = (overrides: Partial<ActionToolDeps> = {}) => {
   const deps = {
     copyText: jest.fn(async () => {}),
     openUrl: jest.fn(async () => true),
-    openMap: jest.fn(async () => true),
+    openMap: jest.fn(async (): Promise<LaunchOutcome> => 'launched'),
     clock: {
       setTimer: jest.fn(async () => true),
       setAlarm: jest.fn(async () => true),
@@ -222,5 +223,25 @@ describe('action tools', () => {
       toolNamed(tools, 'open_map').execute({ place: 'Wawel, Kraków' })
     ).resolves.toBe('Done: showing "Wawel, Kraków" in the maps app.');
     expect(deps.openMap).toHaveBeenCalledWith('Wawel, Kraków');
+  });
+
+  it('does not claim the map is shown while Android asks which app to use', async () => {
+    const tools = createActionTools(
+      makeDeps({ openMap: async () => 'choosing-app' })
+    );
+    const result = await toolNamed(tools, 'open_map').execute({
+      place: 'Wawel',
+    });
+    expect(result).toMatch(/^Not shown yet: /);
+    expect(result).toContain('which app');
+  });
+
+  it('reports a place no maps app could open as failed', async () => {
+    const tools = createActionTools(
+      makeDeps({ openMap: async () => 'failed' })
+    );
+    await expect(
+      toolNamed(tools, 'open_map').execute({ place: 'Wawel' })
+    ).resolves.toBe('Failed: no maps app could open it.');
   });
 });

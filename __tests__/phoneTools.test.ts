@@ -22,7 +22,7 @@ const toolsWith = (deps: PhoneControlDeps) =>
 
 describe('play_music', () => {
   it('asks before playing and passes the request on as it was written', async () => {
-    const playMusic = jest.fn(async () => 'playing' as const);
+    const playMusic = jest.fn(async () => 'launched' as const);
     const { play_music } = toolsWith({ playMusic });
     expect(play_music.kind).toBe('action');
     expect(
