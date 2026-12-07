@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import {
   Easing,
   interpolate,
@@ -24,19 +24,7 @@ export const usePillPresence = (visible: boolean, phase: ReadAloudPhase) => {
   const [lastVisiblePhase, setLastVisiblePhase] =
     useState<ReadAloudPhase>('speaking');
   const [mounted, setMounted] = useState(visible);
-  const [glassKey, setGlassKey] = useState(0);
-  const mountedNow = useRef(mounted);
-  mountedNow.current = mounted;
-  const wasVisible = useRef(visible);
   const shownPhase = visible ? phase : lastVisiblePhase;
-  const renewGlass = () => setGlassKey((key) => key + 1);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') renewGlass();
-    });
-    return () => subscription.remove();
-  }, []);
 
   useEffect(() => {
     if (visible) setLastVisiblePhase(phase);
@@ -51,8 +39,6 @@ export const usePillPresence = (visible: boolean, phase: ReadAloudPhase) => {
   const leaving = useSharedValue(0);
   useEffect(() => {
     if (visible) {
-      if (!wasVisible.current && mountedNow.current) renewGlass();
-      wasVisible.current = true;
       setMounted(true);
       leaving.set(0);
       shown.set(
@@ -63,7 +49,6 @@ export const usePillPresence = (visible: boolean, phase: ReadAloudPhase) => {
       );
       return;
     }
-    wasVisible.current = false;
     leaving.set(1);
     shown.set(
       withTiming(
@@ -90,5 +75,5 @@ export const usePillPresence = (visible: boolean, phase: ReadAloudPhase) => {
     };
   });
 
-  return { mounted, shownPhase, presenceStyle, glassKey };
+  return { mounted, shownPhase, presenceStyle };
 };

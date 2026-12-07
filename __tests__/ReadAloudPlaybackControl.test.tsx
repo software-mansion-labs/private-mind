@@ -2,12 +2,17 @@ import React from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  AppState,
   Dimensions,
   Platform,
   StyleSheet,
 } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import ReadAloudPlaybackControl from '../components/chat-screen/ReadAloudPlaybackControl';
 import { Glass } from '../components/Glass';
@@ -134,6 +139,17 @@ describe('ReadAloudPlaybackControl', () => {
     ).toBeNull();
   });
 
+  it('paints a solid surface inside its glass so a stale glass backdrop cannot cover it', () => {
+    setStore({ messageId: 5, phase: 'speaking' });
+    renderControl();
+    const backing = within(
+      screen.getByTestId('read-aloud-control-pill')
+    ).getByTestId('read-aloud-control-backing');
+    expect(StyleSheet.flatten(backing.props.style).backgroundColor).toBe(
+      lightTheme.bg.glassFallback
+    );
+  });
+
   it.each([
     ['downloading', 'loading'],
     ['preparing', 'loading'],
@@ -195,26 +211,10 @@ describe('ReadAloudPlaybackControl', () => {
     );
   });
 
-  it('creates its glass with the material on instead of animating it in from none', () => {
+  it('draws the pill without the liquid glass material, whose backdrop can go stale on iPhone', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
-    expect(screen.UNSAFE_getByType(Glass).props.materialOnMount).toBe(true);
-  });
-
-  it('builds its glass again when the app comes back to the foreground', () => {
-    let onAppState: (state: string) => void = () => {};
-    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce(((
-      _type: string,
-      handler: (state: string) => void
-    ) => {
-      onAppState = handler;
-      return { remove: jest.fn() };
-    }) as never);
-    setStore({ messageId: 5, phase: 'speaking' });
-    renderControl();
-    const before = screen.getByTestId('read-aloud-control-pill');
-    act(() => onAppState('active'));
-    expect(screen.getByTestId('read-aloud-control-pill')).not.toBe(before);
+    expect(screen.UNSAFE_getByType(Glass).props.active).toBe(false);
   });
 
   it('mounts again when reading starts after having been hidden', () => {
