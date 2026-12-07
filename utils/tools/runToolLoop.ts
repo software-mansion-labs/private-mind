@@ -16,6 +16,7 @@ export type ToolLoopOutcome =
 
 export interface ToolRoundResult {
   response: string | null;
+  writtenText?: string | null;
 }
 
 export interface RunToolLoopOptions<R extends ToolRoundResult> {
@@ -141,7 +142,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         outcome: 'stopped',
       };
     }
-    const parsed = parseToolCalls(result.response ?? '');
+    const parsed = parseToolCalls(result.writtenText ?? result.response ?? '');
     if (parsed.kind === 'none') {
       return {
         result,
