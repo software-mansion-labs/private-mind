@@ -41,6 +41,11 @@ const allTools = (): ChatTool[] =>
       readMessages: async () => [],
       askForAccess: async () => true,
     },
+    phone: {
+      playMusic: async () => true,
+      setFlashlight: async () => true,
+      apps: { list: () => [], open: async () => true },
+    },
   }).tools;
 
 type Prompt = (typeof prompts)[number] & { web?: boolean; docs?: boolean };
@@ -70,8 +75,8 @@ const ACTIONS = [
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all nineteen tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(19);
+  it('knows all twenty-two tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(22);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -151,6 +156,31 @@ describe('selectToolsForTurn', () => {
     const offered = offeredFor({ text: 'Odpisz na wiadomość od Ani, że będę' });
     expect(offered).toContain('read_messages');
     expect(offered).toContain('send_message');
+  });
+
+  it('offers music, the flashlight and apps for the requests people make most', () => {
+    expect(offeredFor({ text: 'Play some jazz' })).toContain('play_music');
+    expect(offeredFor({ text: 'Puść coś Dawida Podsiadło' })).toContain(
+      'play_music'
+    );
+    expect(offeredFor({ text: 'कोई गाना बजाओ' })).toContain('play_music');
+    expect(offeredFor({ text: 'Włącz latarkę' })).toContain('set_flashlight');
+    expect(offeredFor({ text: 'Turn off the flashlight' })).toContain(
+      'set_flashlight'
+    );
+    expect(offeredFor({ text: 'Otwórz Spotify' })).toContain('open_app');
+  });
+
+  it('offers a calendar event for a reminder on a later day', () => {
+    expect(
+      offeredFor({ text: 'Przypomnij mi w piątek o 9, żeby zapłacić czynsz' })
+    ).toEqual(expect.arrayContaining(['set_reminder', 'add_calendar_event']));
+    expect(
+      offeredFor({ text: 'Remind me on Monday at 8 to call the bank' })
+    ).toEqual(expect.arrayContaining(['set_reminder', 'add_calendar_event']));
+    expect(
+      offeredFor({ text: 'Remind me at 18:30 to call mom' })
+    ).not.toContain('add_calendar_event');
   });
 
   it('cues the calculator on bare arithmetic', () => {

@@ -8,6 +8,7 @@ import { createActionTools, type ActionToolDeps } from './actionTools';
 import { createCalendarTools, type CalendarToolDeps } from './calendarTools';
 import { createContactTools, type ContactToolDeps } from './contactTools';
 import { createMessageTools, type MessageToolDeps } from './messageTools';
+import { createPhoneTools, type PhoneControlDeps } from './phoneTools';
 
 export type ToolParameterSchema = {
   type: 'string';
@@ -64,6 +65,7 @@ export interface ChatToolDeps extends KnowledgeToolDeps {
   calendar?: Omit<CalendarToolDeps, 'now'>;
   contacts?: ContactToolDeps;
   messages?: MessageToolDeps;
+  phone?: PhoneControlDeps;
 }
 
 const BYTES_PER_GB = 1024 ** 3;
@@ -203,6 +205,7 @@ export const createChatTools = (deps: ChatToolDeps): ChatToolSet => ({
       : []),
     ...(deps.contacts ? createContactTools(deps.contacts) : []),
     ...(deps.messages ? createMessageTools(deps.messages) : []),
+    ...(deps.phone ? createPhoneTools(deps.phone) : []),
   ],
   guidance: TOOL_USE_GUIDANCE,
 });

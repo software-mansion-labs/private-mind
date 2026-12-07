@@ -1,0 +1,182 @@
+import { foldForMatching } from '../queryTerms';
+import type { ChatTool, ToolConfirmation } from './chatTools';
+import { clippedText, missingArgument, stringArgument } from './toolArguments';
+
+export interface InstalledApp {
+  label: string;
+  packageName: string;
+}
+
+export interface PhoneControlDeps {
+  playMusic?: (query: string) => Promise<boolean>;
+  setFlashlight?: (on: boolean) => Promise<boolean>;
+  apps?: {
+    list: () => InstalledApp[];
+    open: (packageName: string) => Promise<boolean>;
+  };
+}
+
+const MUSIC_QUERY_MAX_CHARS = 120;
+const MAX_LISTED_APPS = 5;
+
+const NO_MUSIC_APP =
+  'This phone has no music app that takes play requests, so nothing is playing. Say so in one sentence and suggest installing or opening a music app.';
+const ON_WORDS = new Set(['on', 'true', '1', 'yes', 'wlacz', 'wlaczona']);
+const OFF_WORDS = new Set(['off', 'false', '0', 'no', 'wylacz', 'wylaczona']);
+
+const outcome = (done: boolean, success: string, failure: string) =>
+  done ? `Done: ${success}` : `Failed: ${failure}`;
+
+const musicQueryOf = (args: Record<string, unknown>): string | null => {
+  const query = stringArgument(args, 'query');
+  return query ? clippedText(query, MUSIC_QUERY_MAX_CHARS) : null;
+};
+
+const playMusicTool = (deps: PhoneControlDeps): ChatTool => ({
+  label: 'Play music',
+  kind: 'action',
+  schema: {
+    name: 'play_music',
+    description: 'Play music in the music app.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'song, artist, album, playlist or genre',
+        },
+      },
+      required: ['query'],
+    },
+  },
+  confirmation: (args): ToolConfirmation => {
+    if (!deps.playMusic) return { error: NO_MUSIC_APP };
+    const query = musicQueryOf(args);
+    if (!query) return { error: missingArgument('play_music', 'query') };
+    return { title: 'Play music?', detail: query, confirmLabel: 'Play' };
+  },
+  execute: async (args) => {
+    if (!deps.playMusic) return NO_MUSIC_APP;
+    const query = musicQueryOf(args);
+    if (!query) return missingArgument('play_music', 'query');
+    return outcome(
+      await deps.playMusic(query),
+      `the music app was asked to play "${query}".`,
+      'no music app accepted the request.'
+    );
+  },
+});
+
+export const flashlightStateOf = (raw: string | null): boolean | null => {
+  if (!raw) return null;
+  const word = foldForMatching(raw).trim();
+  if (ON_WORDS.has(word)) return true;
+  if (OFF_WORDS.has(word)) return false;
+  return null;
+};
+
+const flashlightTool = (
+  setFlashlight: (on: boolean) => Promise<boolean>
+): ChatTool => ({
+  label: 'Flashlight',
+  kind: 'action',
+  schema: {
+    name: 'set_flashlight',
+    description: "Turn the phone's flashlight on or off.",
+    parameters: {
+      type: 'object',
+      properties: { state: { type: 'string', description: 'on or off' } },
+      required: ['state'],
+    },
+  },
+  confirmation: (args): ToolConfirmation => {
+    const on = flashlightStateOf(stringArgument(args, 'state'));
+    if (on === null)
+      return { error: missingArgument('set_flashlight', 'state') };
+    return on
+      ? { title: 'Flashlight', detail: 'On', confirmLabel: 'Turn on' }
+      : { title: 'Flashlight', detail: 'Off', confirmLabel: 'Turn off' };
+  },
+  execute: async (args) => {
+    const on = flashlightStateOf(stringArgument(args, 'state'));
+    if (on === null) return missingArgument('set_flashlight', 'state');
+    return outcome(
+      await setFlashlight(on),
+      `the flashlight is ${on ? 'on' : 'off'}.`,
+      'the flashlight could not be switched; the camera may be in use.'
+    );
+  },
+});
+
+const appKey = (text: string): string =>
+  foldForMatching(text).replace(/[^\p{L}\p{N}]+/gu, '');
+
+export const appsNamed = (
+  name: string,
+  apps: InstalledApp[]
+): InstalledApp[] => {
+  const wanted = appKey(name);
+  if (!wanted) return [];
+  const exact = apps.filter((app) => appKey(app.label) === wanted);
+  if (exact.length > 0) return exact;
+  const starting = apps.filter((app) => appKey(app.label).startsWith(wanted));
+  if (starting.length > 0) return starting;
+  return apps.filter((app) => appKey(app.label).includes(wanted));
+};
+
+const resolveApp = (
+  args: Record<string, unknown>,
+  apps: NonNullable<PhoneControlDeps['apps']>
+): InstalledApp | { error: string } => {
+  const name = stringArgument(args, 'name');
+  if (!name) return { error: missingArgument('open_app', 'name') };
+  const found = appsNamed(name, apps.list());
+  if (found.length === 0) {
+    return { error: `Error: no app named "${name}" is installed.` };
+  }
+  if (found.length > 1) {
+    return {
+      error: `Error: several apps match "${name}": ${found
+        .slice(0, MAX_LISTED_APPS)
+        .map((app) => app.label)
+        .join(', ')}. Ask the user which one.`,
+    };
+  }
+  return found[0];
+};
+
+const openAppTool = (
+  apps: NonNullable<PhoneControlDeps['apps']>
+): ChatTool => ({
+  label: 'Open app',
+  kind: 'action',
+  schema: {
+    name: 'open_app',
+    description: 'Open an app installed on this phone.',
+    parameters: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'app name' } },
+      required: ['name'],
+    },
+  },
+  confirmation: (args): ToolConfirmation => {
+    const app = resolveApp(args, apps);
+    if ('error' in app) return app;
+    return { title: 'Open this app?', detail: app.label, confirmLabel: 'Open' };
+  },
+  execute: async (args) => {
+    const app = resolveApp(args, apps);
+    if ('error' in app) return app.error;
+    return outcome(
+      await apps.open(app.packageName),
+      `${app.label} is open.`,
+      `${app.label} could not be opened.`
+    );
+  },
+});
+
+export const createPhoneTools = (deps: PhoneControlDeps): ChatTool[] => [
+  playMusicTool(deps),
+  ...(deps.setFlashlight ? [flashlightTool(deps.setFlashlight)] : []),
+  ...(deps.apps ? [openAppTool(deps.apps)] : []),
+];

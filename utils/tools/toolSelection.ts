@@ -21,6 +21,9 @@ type ToolName =
   | 'copy_to_clipboard'
   | 'open_link'
   | 'open_map'
+  | 'play_music'
+  | 'set_flashlight'
+  | 'open_app'
   | 'read_calendar'
   | 'add_calendar_event'
   | 'find_contact'
@@ -36,9 +39,12 @@ const TOOL_ORDER: ToolName[] = [
   'add_calendar_event',
   'set_timer',
   'set_reminder',
+  'play_music',
+  'set_flashlight',
   'copy_to_clipboard',
   'open_map',
   'open_link',
+  'open_app',
   'search_documents',
   'read_calendar',
   'read_messages',
@@ -479,6 +485,55 @@ const CUES: Record<ToolName, string[]> = {
     'रिमाइंडर',
     'अलार्म',
   ],
+  play_music: [
+    'play ',
+    'music',
+    'song',
+    'playlist',
+    'album',
+    'pusc',
+    'zagraj',
+    'odtworz',
+    'muzyk',
+    'piosenk',
+    'utwor',
+    'playliste',
+    'spiel',
+    'musik',
+    'lied',
+    'reproduce',
+    'pon musica',
+    'cancion',
+    'गाना',
+    'गाने',
+    'बजाओ',
+    'संगीत',
+    'म्यूज़िक',
+  ],
+  set_flashlight: [
+    'flashlight',
+    'torch',
+    'latark',
+    'taschenlampe',
+    'linterna',
+    'टॉर्च',
+    'फ्लैशलाइट',
+  ],
+  open_app: [
+    'open',
+    'launch',
+    'app ',
+    'app.',
+    'otworz',
+    'uruchom',
+    'wlacz',
+    'aplikacj',
+    'offne',
+    'abrir',
+    'खोलो',
+    'खोलें',
+    'ऐप',
+  ],
   copy_to_clipboard: [
     'copy',
     'clipboard',
@@ -632,6 +687,9 @@ const OPENS_WITH_BOOKING_VERB =
 const NAMES_A_DAY_OR_HOUR =
   /(?<![\p{L}\p{M}\p{N}])(?:on\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?|at\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:am|pm)|tomorrow|tonight|today|next\s+(?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|o\s+\d{1,2}|jutro|pojutrze|dzis|w\s+(?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)|\d{1,2}\s+(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia))(?![\p{L}\p{M}\p{N}])/u;
 
+const NAMES_A_LATER_DAY =
+  /(?<![\p{L}\p{M}\p{N}])(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+(?:week|month)|day after tomorrow|on\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?|pojutrze|w\s+(?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)|w\s+przyszl\p{L}*|za\s+(?:tydzien|miesiac|\d+\s+dni)|\d{1,2}\s+(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia)|\d{4}-\d{1,2}-\d{1,2})(?![\p{L}\p{M}\p{N}])/u;
+
 const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
 const MESSAGE_TO_SOMEONE = /(?<![\p{L}\p{M}\p{N}])napisz\s+\p{L}+\s*,?\s+ze\b/u;
 const ASKS_WHAT_SOMEONE_WROTE =
@@ -684,6 +742,9 @@ export const cuedToolNames = (question: string): Set<string> => {
   if (MESSAGE_TO_SOMEONE.test(folded)) cued.add('send_message');
   if (ASKS_WHAT_SOMEONE_WROTE.test(folded)) cued.add('read_messages');
   if (NAMES_A_PERSON.test(question)) cued.add('find_contact');
+  if (cued.has('set_reminder') && NAMES_A_LATER_DAY.test(folded)) {
+    cued.add('add_calendar_event');
+  }
   if (
     PUTS_IN_CALENDAR.test(folded) ||
     asksToBookWithoutNamingCalendar(folded)
