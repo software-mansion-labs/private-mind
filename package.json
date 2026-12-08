@@ -7,12 +7,6 @@
       "buildFromSource": [
         "expo-camera"
       ],
-      "android": {
-        "buildFromSource": [
-          "expo-camera",
-          "expo-file-system"
-        ]
-      },
       "ios": {
         "exclude": [
           "expo-image-picker"
