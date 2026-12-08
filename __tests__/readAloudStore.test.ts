@@ -182,6 +182,7 @@ const fakePlayer = () => {
 
 const pendingDownload = () => {
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+  (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
   const download = {
     finish: (() => {}) as (model: unknown) => void,
     report: (() => {}) as (progress: number) => void,
@@ -2403,6 +2404,7 @@ describe('listening to an answer from its speaker button', () => {
 describe('downloading the voice before the first reading', () => {
   const failingDownload = () => {
     (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
     const download = { fail: (() => {}) as (error: Error) => void };
     (localReadAloudModel as jest.Mock).mockImplementationOnce(
       () =>
