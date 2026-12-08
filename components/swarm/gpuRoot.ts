@@ -1,3 +1,4 @@
+import 'react-native-webgpu';
 import { useEffect, useSyncExternalStore } from 'react';
 import tgpu, { type TgpuRoot } from 'typegpu';
 
