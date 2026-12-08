@@ -9,6 +9,8 @@ import {
   type FakeWebGpuOptions,
 } from './helpers/fakeWebGpu';
 
+jest.mock('react-native-webgpu');
+
 jest.mock('typegpu', () => ({
   __esModule: true,
   default: {
