@@ -103,12 +103,16 @@ export type WindowStats = { tokens: number; reason: string };
 
 export type ToolUseStatus = 'running' | 'ok' | 'error' | 'cancelled';
 
+export type ToolAccess = 'calendar' | 'contacts' | 'messages';
+
 export type ToolUseStat = {
   name: string;
   label: string;
   argument?: string;
   status: ToolUseStatus;
   ms: number;
+  detail?: string;
+  access?: ToolAccess;
 };
 
 export type RetrievalStats = {

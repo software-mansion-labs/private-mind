@@ -9,6 +9,7 @@ import type { ChatTool, ChatToolSet } from './chatTools';
 import { CANCELLED_PREFIX } from './actionTools';
 import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
 import { mentionedToolNames, recoverNarratedCall } from './narratedToolCall';
+import { toolResultForPeople } from './toolResultForPeople';
 
 export type ToolUse = ToolUseStat;
 
@@ -77,7 +78,11 @@ const withoutLeftoverCall = <R extends ToolRoundResult>(result: R): R =>
     ? result
     : { ...result, response: withoutToolCallMarkup(result.response) };
 
-type ToolRun = { content: string; status: ToolUse['status'] };
+type ToolRun = {
+  content: string;
+  status: ToolUse['status'];
+  access?: ToolUse['access'];
+};
 
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
 
@@ -111,10 +116,15 @@ const executeTool = async (
   signal?: AbortSignal
 ): Promise<ToolRun> => {
   try {
-    const content = await tool.execute(call.arguments, signal);
+    const output = await tool.execute(call.arguments, signal);
+    const { content, access } =
+      typeof output === 'string'
+        ? { content: output, access: undefined }
+        : output;
     return {
       content: clipped(content, tool.maxResultChars ?? TOOL_RESULT_MAX_CHARS),
       status: statusOf(content),
+      access,
     };
   } catch (error) {
     return {
@@ -132,8 +142,12 @@ const runTool = async (
 ): Promise<ToolRun> => {
   if (!tool.confirmation) return executeTool(tool, call, signal);
   const request = await tool.confirmation(call.arguments);
-  if ('error' in request) return { content: request.error, status: 'error' };
-  const confirmed = confirmAction ? await confirmAction(request) : false;
+  if ('error' in request) {
+    return { content: request.error, status: 'error', access: request.access };
+  }
+  const confirmed = confirmAction
+    ? await confirmAction({ ...request, toolName: call.name })
+    : false;
   if (!confirmed) {
     return {
       content: `${CANCELLED_PREFIX} the user tapped Cancel. ${call.name} did not run and nothing was done. Tell the user it was not done, and do not try it again.`,
@@ -238,7 +252,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
       uses.push(use);
       publish();
-      const { content, status } = await runTool(
+      const { content, status, access } = await runTool(
         tool,
         call,
         confirmAction,
@@ -246,6 +260,8 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       );
       use.status = status;
       use.ms = now() - startedAt;
+      use.detail = toolResultForPeople(content, status);
+      if (access) use.access = access;
       publish();
       exchange.push({ role: 'tool', content, toolName: call.name });
     }

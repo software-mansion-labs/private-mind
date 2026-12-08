@@ -7,18 +7,17 @@ import { Feedback } from '../../utils/Feedback';
 import ActivityAnimation from './activity/ActivityAnimation';
 import ReplyDetailLine from './ReplyDetailLine';
 import StepIcon, { STEP_ICON_SIZE } from './StepIcon';
-import WebSearchSheet from './WebSearchSheet';
-import { toolUseRows, toolUseTitle } from './toolUseTrace';
+import ToolAccessCard from './ToolAccessCard';
+import ToolUseSheet from './ToolUseSheet';
+import { missingAccessOf, toolSheetTitle, toolUseTitle } from './toolUseTrace';
 
 interface Props {
   uses?: ToolUseStat[];
 }
 
-const ignoreLink = () => {};
-
 const ToolUseBlock = memo(({ uses }: Props) => {
   const sheetRef = useRef<BottomSheetModal>(null);
-  const rows = useMemo(() => toolUseRows(uses ?? []), [uses]);
+  const missingAccess = useMemo(() => missingAccessOf(uses ?? []), [uses]);
 
   if (!uses?.length) return null;
 
@@ -47,14 +46,10 @@ const ToolUseBlock = memo(({ uses }: Props) => {
         testID="tool-use-block"
         titleTestID="tool-use-title"
       />
-      <WebSearchSheet
-        ref={sheetRef}
-        title={title}
-        rows={rows}
-        isSearching={running}
-        onOpen={ignoreLink}
-        onOpenChallenge={ignoreLink}
-      />
+      {missingAccess.map((access) => (
+        <ToolAccessCard key={access} access={access} />
+      ))}
+      <ToolUseSheet ref={sheetRef} title={toolSheetTitle(uses)} uses={uses} />
     </View>
   );
 });

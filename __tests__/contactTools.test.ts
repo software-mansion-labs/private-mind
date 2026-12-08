@@ -81,6 +81,7 @@ describe('send_message', () => {
     );
     expect(await send.confirmation!({ to: 'Ania', text: 'Hi' })).toEqual({
       error: expect.stringMatching(/may not read the contacts/),
+      access: 'contacts',
     });
   });
 });

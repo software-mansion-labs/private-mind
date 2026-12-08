@@ -1,11 +1,23 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react-native';
-import ToolUseBlock from '../components/chat-screen/ToolUseBlock';
 import {
-  toolUseRows,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import ToolUseBlock from '../components/chat-screen/ToolUseBlock';
+import ToolUseSheet from '../components/chat-screen/ToolUseSheet';
+import {
+  missingAccessOf,
+  toolSheetTitle,
   toolUseTitle,
 } from '../components/chat-screen/toolUseTrace';
 import type { ToolUseStat } from '../database/chatRepository';
+import { openAccessSettings } from '../utils/tools/deviceAccess';
+
+jest.mock('../utils/tools/deviceAccess', () => ({
+  openAccessSettings: jest.fn(async () => undefined),
+}));
 
 jest.mock('../components/chat-screen/activity/ActivityAnimation', () => {
   const { View } = require('react-native');
@@ -56,38 +68,65 @@ describe('tool use title', () => {
   });
 });
 
-describe('tool use rows', () => {
-  it('marks finished tools done and turns failures and cancels into notes', () => {
+describe('tool use sheet', () => {
+  it('titles the sheet by how many tools the answer used', () => {
+    expect(toolSheetTitle([use({})])).toBe('Tool used for this answer');
+    expect(toolSheetTitle([use({}), use({ name: 'calculate' })])).toBe(
+      '2 tools used for this answer'
+    );
+  });
+
+  it('gives each tool its own title, what it was given, its outcome and what it returned', () => {
+    render(
+      <ToolUseSheet
+        title="Tool used for this answer"
+        uses={[
+          use({
+            argument: 'tomorrow',
+            detail: 'Tuesday, 8 December 2026:\n- 09:00–09:15: Standup',
+          }),
+          use({
+            name: 'send_message',
+            label: 'Text message',
+            status: 'cancelled',
+            detail: 'You tapped Cancel, so nothing was done.',
+          }),
+        ]}
+      />
+    );
+    const [calendar, message] = screen.getAllByTestId('tool-use-row');
+    expect(within(calendar).getByText('Checked the calendar')).toBeTruthy();
+    expect(within(calendar).getByText('tomorrow')).toBeTruthy();
+    expect(within(calendar).getByText('Done')).toBeTruthy();
     expect(
-      toolUseRows([
-        use({}),
-        use({ name: 'calculate', label: 'Calculated', status: 'error' }),
-        use({
-          name: 'send_message',
-          label: 'Text message',
-          status: 'cancelled',
-        }),
+      within(calendar).getByText(
+        'Tuesday, 8 December 2026:\n- 09:00–09:15: Standup'
+      )
+    ).toBeTruthy();
+    expect(within(message).getByText('Cancelled')).toBeTruthy();
+  });
+});
+
+describe('missing access', () => {
+  it('asks once per kind of access, whatever number of tools hit it', () => {
+    expect(
+      missingAccessOf([
+        use({ status: 'error', access: 'calendar' }),
+        use({ name: 'find_contact', status: 'error', access: 'contacts' }),
+        use({ status: 'error', access: 'calendar' }),
+        use({ name: 'calculate' }),
       ])
-    ).toEqual([
-      {
-        type: 'step',
-        key: 'read_calendar-0',
-        label: 'Checked the calendar',
-        done: true,
-      },
-      {
-        type: 'note',
-        key: 'calculate-1',
-        label: 'Calculated — failed',
-        tone: 'warn',
-      },
-      {
-        type: 'note',
-        key: 'send_message-2',
-        label: 'Text message — cancelled',
-        tone: 'muted',
-      },
-    ]);
+    ).toEqual(['calendar', 'contacts']);
+  });
+
+  it('shows an Open Settings card under the answer that opens the phone settings', () => {
+    render(
+      <ToolUseBlock uses={[use({ status: 'error', access: 'calendar' })]} />
+    );
+    const card = screen.getByTestId('tool-access-card-calendar');
+    expect(within(card).getByText('Calendar access is off')).toBeTruthy();
+    fireEvent.press(within(card).getByText('Open Settings'));
+    expect(openAccessSettings).toHaveBeenCalledWith('calendar');
   });
 });
 

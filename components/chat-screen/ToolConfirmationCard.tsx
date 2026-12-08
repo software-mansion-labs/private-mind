@@ -2,13 +2,19 @@ import React, { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
-import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
-import { radius, space } from '../../constants/design-system';
+import {
+  radius,
+  space,
+  stroke,
+  textStyles,
+} from '../../constants/design-system';
 import PrimaryButton from '../PrimaryButton';
 import SecondaryButton from '../SecondaryButton';
 import { useToolConfirmationStore } from '../../store/toolConfirmationStore';
+import ToolIcon from './ToolIcon';
 
-const DETAIL_MAX_LINES = 4;
+const DETAIL_MAX_LINES = 6;
+const BUTTON_HEIGHT = 44;
 
 type ToolConfirmationCardProps = {
   messageLocalId?: number;
@@ -35,10 +41,19 @@ export default function ToolConfirmationCard({
       testID="tool-confirmation-card"
       accessibilityLiveRegion="polite"
     >
-      <Text style={styles.title}>{pending.title}</Text>
-      <Text style={styles.detail} numberOfLines={DETAIL_MAX_LINES}>
-        {pending.detail}
-      </Text>
+      <View style={styles.header}>
+        <ToolIcon toolName={pending.toolName} />
+        <View style={styles.texts}>
+          <Text style={styles.title} accessibilityRole="header">
+            {pending.title}
+          </Text>
+          {pending.detail ? (
+            <Text style={styles.detail} numberOfLines={DETAIL_MAX_LINES}>
+              {pending.detail}
+            </Text>
+          ) : null}
+        </View>
+      </View>
       <View style={styles.actions}>
         <SecondaryButton
           text="Cancel"
@@ -58,30 +73,37 @@ export default function ToolConfirmationCard({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     card: {
-      gap: space.two,
+      gap: space.four,
       padding: space.four,
       marginBottom: space.three,
       borderRadius: radius.eighteen,
-      backgroundColor: theme.bg.softSecondary,
+      borderWidth: stroke.soft,
+      borderColor: theme.border.group,
+      backgroundColor: theme.bg.group,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: space.three,
+    },
+    texts: {
+      flex: 1,
+      gap: space.one,
     },
     title: {
-      fontFamily: fontFamily.bold,
-      fontSize: fontSizes.md,
-      lineHeight: lineHeights.md,
+      ...textStyles.bodyPrimaryBold,
       color: theme.text.primary,
     },
     detail: {
-      fontFamily: fontFamily.regular,
-      fontSize: fontSizes.sm,
-      lineHeight: lineHeights.sm,
+      ...textStyles.bodySecondaryRegular,
       color: theme.text.defaultSecondary,
     },
     actions: {
       flexDirection: 'row',
       gap: space.two,
-      marginTop: space.one,
     },
     button: {
       flex: 1,
+      height: BUTTON_HEIGHT,
     },
   });

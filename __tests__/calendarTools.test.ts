@@ -150,9 +150,10 @@ describe('read_calendar', () => {
       createCalendarTools(makeDeps({ readEvents: async () => ACCESS_DENIED })),
       'read_calendar'
     );
-    await expect(read.execute({ date: 'today' })).resolves.toMatch(
-      /may not read the calendar/
-    );
+    await expect(read.execute({ date: 'today' })).resolves.toEqual({
+      content: expect.stringMatching(/may not read the calendar/),
+      access: 'calendar',
+    });
   });
 });
 
@@ -195,7 +196,6 @@ describe('add_calendar_event', () => {
     ],
     ['closed', /^Not saved: the user closed the calendar form/],
     ['failed', /^Failed: no calendar app/],
-    [ACCESS_DENIED, /may not add events to the calendar/],
   ] as const)(
     'tells the model what the form reported: %s',
     async (outcome, reply) => {
@@ -208,6 +208,19 @@ describe('add_calendar_event', () => {
       ).resolves.toMatch(reply);
     }
   );
+
+  it('asks for calendar access through the Open Settings card when the form may not open', async () => {
+    const add = toolNamed(
+      createCalendarTools(makeDeps({ addEvent: async () => ACCESS_DENIED })),
+      'add_calendar_event'
+    );
+    await expect(
+      add.execute({ title: 'Call', start: 'tomorrow 9:00' })
+    ).resolves.toEqual({
+      content: expect.stringMatching(/may not add events to the calendar/),
+      access: 'calendar',
+    });
+  });
 
   it('refuses a start it cannot place', async () => {
     const add = toolNamed(

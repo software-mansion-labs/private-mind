@@ -31,7 +31,6 @@ const MAMA: ReceivedMessage = {
 const toolWith = (overrides: Partial<MessageToolDeps> = {}) =>
   createMessageTools({
     readMessages: async () => [ANIA, TOMEK, MAMA],
-    askForAccess: async () => true,
     ...overrides,
   })[0];
 
@@ -103,25 +102,17 @@ describe('read_messages', () => {
 
   it('lists everything when no sender is given', async () => {
     const result = await toolWith().execute({});
-    expect(result.split('\n')).toHaveLength(4);
+    expect(String(result).split('\n')).toHaveLength(4);
   });
 
-  it('opens the access switch and says so when notifications may not be read', async () => {
-    const askForAccess = jest.fn(async () => true);
+  it('asks for notification access through the Open Settings card instead of opening settings on its own', async () => {
     const result = await toolWith({
       readMessages: async () => ACCESS_DENIED,
-      askForAccess,
     }).execute({});
-    expect(askForAccess).toHaveBeenCalled();
-    expect(result).toMatch(/^Error: .*settings are now open/);
-  });
-
-  it('tells the user where to allow it when the settings could not be opened', async () => {
-    const result = await toolWith({
-      readMessages: async () => ACCESS_DENIED,
-      askForAccess: async () => false,
-    }).execute({});
-    expect(result).toMatch(/^Error: .*notification access/);
+    expect(result).toEqual({
+      content: expect.stringMatching(/^Error: .*Open Settings button/),
+      access: 'messages',
+    });
   });
 
   it('is an information tool, so it never asks for confirmation', () => {

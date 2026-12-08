@@ -1,4 +1,9 @@
-import type { ChatTool, ToolConfirmation } from './chatTools';
+import {
+  needsAccess,
+  type ChatTool,
+  type ToolConfirmation,
+  type ToolOutput,
+} from './chatTools';
 import { clockTextOf, dayFromDescription, describeDay } from './dateText';
 import { missingArgument, stringArgument } from './toolArguments';
 
@@ -182,10 +187,10 @@ export const describeCalendar = (
 };
 
 const NO_CALENDAR_ACCESS =
-  'Error: Private Mind may not read the calendar. The user can allow it in the phone settings.';
+  'Error: Private Mind may not read the calendar. The user can allow it with the Open Settings button under this answer.';
 
 const NO_CALENDAR_ACCESS_TO_ADD =
-  'Error: Private Mind may not add events to the calendar. The user can allow calendar access in the phone settings.';
+  'Error: Private Mind may not add events to the calendar. The user can allow calendar access with the Open Settings button under this answer.';
 
 const readCalendarTool = (deps: CalendarToolDeps): ChatTool => ({
   label: 'Checked the calendar',
@@ -216,7 +221,9 @@ const readCalendarTool = (deps: CalendarToolDeps): ChatTool => ({
       Math.max(1, Math.round(Number(stringArgument(args, 'days') ?? 1)) || 1)
     );
     const entries = await deps.readEvents(from, addDays(from, days));
-    if (entries === ACCESS_DENIED) return NO_CALENDAR_ACCESS;
+    if (entries === ACCESS_DENIED) {
+      return needsAccess('calendar', NO_CALENDAR_ACCESS);
+    }
     return describeCalendar(entries, from, days);
   },
 });
@@ -275,7 +282,7 @@ const describeNewEntry = (entry: NewCalendarEntry): string =>
 const eventFormReply = (
   outcome: EventFormOutcome,
   entry: NewCalendarEntry
-): string => {
+): string | ToolOutput => {
   switch (outcome) {
     case 'saved':
       return `Saved: the user added "${entry.title}" on ${describeNewEntry(entry)} to the calendar.`;
@@ -286,7 +293,7 @@ const eventFormReply = (
     case 'failed':
       return 'Failed: no calendar app could open the event.';
     case ACCESS_DENIED:
-      return NO_CALENDAR_ACCESS_TO_ADD;
+      return needsAccess('calendar', NO_CALENDAR_ACCESS_TO_ADD);
   }
 };
 

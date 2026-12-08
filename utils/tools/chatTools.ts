@@ -1,4 +1,5 @@
 import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
+import type { ToolAccess } from '../../database/chatRepository';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import { calculate } from './calculator';
 import { stringArgument } from './toolArguments';
@@ -27,7 +28,15 @@ export type ToolSchema = {
 
 export type ToolKind = 'info' | 'action';
 
-export type ToolConfirmation = ToolConfirmationRequest | { error: string };
+export type ToolOutput = { content: string; access?: ToolAccess };
+
+export const needsAccess = (
+  access: ToolAccess,
+  content: string
+): ToolOutput => ({ content, access });
+
+export type ToolConfirmation =
+  ToolConfirmationRequest | { error: string; access?: ToolAccess };
 
 export interface ChatTool {
   schema: ToolSchema;
@@ -42,7 +51,7 @@ export interface ChatTool {
   execute: (
     args: Record<string, unknown>,
     signal?: AbortSignal
-  ) => Promise<string>;
+  ) => Promise<string | ToolOutput>;
 }
 
 export interface ChatToolSet {

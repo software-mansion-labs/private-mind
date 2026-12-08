@@ -1,5 +1,4 @@
-import type { ToolUseStat } from '../../database/chatRepository';
-import type { Row } from './webSearchTrace';
+import type { ToolAccess, ToolUseStat } from '../../database/chatRepository';
 
 const OUTCOME_SUFFIX: Partial<Record<ToolUseStat['status'], string>> = {
   error: ' (failed)',
@@ -18,24 +17,13 @@ export const toolUseTitle = (uses: ToolUseStat[]): string => {
   return `Used ${uses.length} tools`;
 };
 
-const rowOf = (use: ToolUseStat, index: number): Row => {
-  const key = `${use.name}-${index}`;
-  const label = describeUse(use);
-  switch (use.status) {
-    case 'error':
-      return { type: 'note', key, label: `${label} — failed`, tone: 'warn' };
-    case 'cancelled':
-      return {
-        type: 'note',
-        key,
-        label: `${label} — cancelled`,
-        tone: 'muted',
-      };
-    case 'running':
-      return { type: 'step', key, label, active: true };
-    case 'ok':
-      return { type: 'step', key, label, done: true };
-  }
-};
+export const missingAccessOf = (uses: ToolUseStat[]): ToolAccess[] => [
+  ...new Set(uses.flatMap((use) => (use.access ? [use.access] : []))),
+];
 
-export const toolUseRows = (uses: ToolUseStat[]): Row[] => uses.map(rowOf);
+export const toolSheetTitle = (uses: ToolUseStat[]): string => {
+  if (uses.some((use) => use.status === 'running')) return 'Using tools…';
+  return uses.length === 1
+    ? 'Tool used for this answer'
+    : `${uses.length} tools used for this answer`;
+};

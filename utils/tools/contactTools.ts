@@ -1,5 +1,11 @@
 import { ACCESS_DENIED } from './calendarTools';
-import type { ChatTool, ToolConfirmation } from './chatTools';
+import type { ToolAccess } from '../../database/chatRepository';
+import {
+  needsAccess,
+  type ChatTool,
+  type ToolConfirmation,
+  type ToolOutput,
+} from './chatTools';
 import { clippedText, missingArgument, stringArgument } from './toolArguments';
 
 export interface ContactCard {
@@ -43,7 +49,7 @@ const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NOT_IN_CONTACTS = 'Not in your contacts';
 
 const NO_CONTACTS_ACCESS =
-  'Error: Private Mind may not read the contacts. The user can allow it in the phone settings, or give the number.';
+  'Error: Private Mind may not read the contacts. The user can allow it with the Open Settings button under this answer, or give the number.';
 
 const isPhoneNumber = (text: string) =>
   PHONE_NUMBER.test(text) && text.replace(/\D/g, '').length >= MIN_PHONE_DIGITS;
@@ -74,11 +80,18 @@ const recipientAt = async (
     : { name: address, address, outsideContacts: true };
 };
 
+type RecipientError = { error: string; access?: ToolAccess };
+
+const asToolOutput = ({ error, access }: RecipientError): ToolOutput => ({
+  content: error,
+  access,
+});
+
 const resolveRecipient = async (
   to: string,
   channel: Channel,
   deps: ContactToolDeps
-): Promise<Recipient | { error: string }> => {
+): Promise<Recipient | RecipientError> => {
   if (channel === 'phone' && isPhoneNumber(to)) {
     return recipientAt(to, channel, deps);
   }
@@ -86,7 +99,9 @@ const resolveRecipient = async (
     return recipientAt(to, channel, deps);
   }
   const found = await deps.findContacts(to);
-  if (found === ACCESS_DENIED) return { error: NO_CONTACTS_ACCESS };
+  if (found === ACCESS_DENIED) {
+    return { error: NO_CONTACTS_ACCESS, access: 'contacts' };
+  }
   const reachable = found.filter((card) => addressOn(card, channel));
   if (reachable.length === 0) {
     return {
@@ -139,7 +154,9 @@ const findContactTool = (deps: ContactToolDeps): ChatTool => ({
     const name = stringArgument(args, 'name');
     if (!name) return missingArgument('find_contact', 'name');
     const found = await deps.findContacts(name);
-    if (found === ACCESS_DENIED) return NO_CONTACTS_ACCESS;
+    if (found === ACCESS_DENIED) {
+      return needsAccess('contacts', NO_CONTACTS_ACCESS);
+    }
     if (found.length === 0) return `No contact matches "${name}".`;
     return found.slice(0, MAX_LISTED_CONTACTS).map(contactLine).join('\n');
   },
@@ -150,7 +167,7 @@ const recipientConfirmation = async (
   tool: string,
   channel: Channel,
   deps: ContactToolDeps
-): Promise<Recipient | { error: string }> => {
+): Promise<Recipient | RecipientError> => {
   const to = stringArgument(args, 'to');
   if (!to) return { error: missingArgument(tool, 'to') };
   return resolveRecipient(to, channel, deps);
@@ -197,7 +214,7 @@ const sendMessageTool = (deps: ContactToolDeps): ChatTool => ({
       'phone',
       deps
     );
-    if ('error' in recipient) return recipient.error;
+    if ('error' in recipient) return asToolOutput(recipient);
     const opened = await deps.composeMessage(
       recipient.address,
       clippedText(text, MESSAGE_MAX_CHARS)
@@ -252,7 +269,7 @@ const sendEmailTool = (deps: ContactToolDeps): ChatTool => ({
       'email',
       deps
     );
-    if ('error' in recipient) return recipient.error;
+    if ('error' in recipient) return asToolOutput(recipient);
     const opened = await deps.composeEmail(
       recipient.address,
       stringArgument(args, 'subject') ?? '',
@@ -300,7 +317,7 @@ const callTool = (deps: ContactToolDeps): ChatTool => ({
       'phone',
       deps
     );
-    if ('error' in recipient) return recipient.error;
+    if ('error' in recipient) return asToolOutput(recipient);
     return (await deps.dial(recipient.address))
       ? `Not called yet: the phone app opened with ${describeRecipient(recipient)}. Only the user can start the call there; do not say the call was made.`
       : 'Failed: no phone app could open.';

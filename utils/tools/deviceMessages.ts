@@ -1,6 +1,5 @@
 import {
   canReadMessageNotifications,
-  openMessageAccessSettings,
   readMessageNotifications,
 } from '../../modules/message-notifications';
 import { ACCESS_DENIED } from './calendarTools';
@@ -21,6 +20,4 @@ const readMessages = async (): Promise<
 };
 
 export const deviceMessages = (): MessageToolDeps | undefined =>
-  canReadMessageNotifications()
-    ? { readMessages, askForAccess: openMessageAccessSettings }
-    : undefined;
+  canReadMessageNotifications() ? { readMessages } : undefined;

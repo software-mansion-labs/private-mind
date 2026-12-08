@@ -88,6 +88,7 @@ describe('runToolLoop', () => {
         name: 'calculate',
         label: 'Calculated',
         argument: '17*23',
+        detail: '17*23 = 391',
         status: 'ok',
         ms: 0,
       },
@@ -513,6 +514,7 @@ describe('runToolLoop with actions', () => {
       title: 'Start a timer?',
       detail: '10 min',
       confirmLabel: 'Start timer',
+      toolName: 'set_timer',
     });
     expect(setTimer).toHaveBeenCalledWith(600, 'Timer');
     expect(result.uses[0].status).toBe('ok');
