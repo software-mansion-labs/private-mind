@@ -70,6 +70,7 @@ describe('the card text', () => {
   it('lays out the totals the card shows', () => {
     expect(shareCardContent(summary, 'Pixel 10')).toEqual({
       owner: 'My Pixel 10 has written',
+      ownerLines: ['My Pixel 10 has written'],
       pages: '412',
       pagesUnit: 'A4 pages',
       tokens: '267,800',
@@ -87,6 +88,21 @@ describe('the card text', () => {
     );
     expect(content.mostUsedModel.length).toBeLessThanOrEqual(20);
     expect(content.mostUsedModel.endsWith('…')).toBe(true);
+  });
+});
+
+describe('the owner line on the card', () => {
+  it('stays on one line for a short phone name', () => {
+    expect(shareCardContent(summary, 'Pixel 10').ownerLines).toEqual([
+      'My Pixel 10 has written',
+    ]);
+  });
+
+  it('puts the phone name on its own line when the whole line would not fit the card', () => {
+    const estimated = { ...summary, approximate: true };
+    expect(shareCardContent(estimated, 'iPhone 16 Pro Max').ownerLines).toEqual(
+      ['My iPhone 16 Pro Max', 'has written about']
+    );
   });
 });
 
