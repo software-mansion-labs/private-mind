@@ -6,7 +6,7 @@ import { useLLMStore } from '../store/llmStore';
 import { useSTTStore } from '../store/sttStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { deviceReadAloudLanguage } from '../store/readAloudVoicesLanguageStore';
+import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 import { showNotEnoughStorage } from '../utils/storageSpace';
 import { LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES } from '../constants/embedding-model';
 import {
@@ -17,7 +17,10 @@ import {
   isReadAloudDownloaded,
   readAloudDownloadBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
-import { chosenVoiceKey } from '../utils/read-aloud/readAloudVoices';
+import {
+  chosenVoiceKey,
+  readAloudLanguageLabel,
+} from '../utils/read-aloud/readAloudVoices';
 import {
   READ_ALOUD_STARTING_FEATURE_DESCRIPTION,
   READ_ALOUD_STARTING_FEATURE_NAME,
@@ -38,6 +41,7 @@ export interface StartingFeature {
   sizeGb: number;
   status: StartingFeatureStatus;
   progress: number;
+  languageLabel?: string;
 }
 
 export const STARTING_FEATURE_KEYS: StartingFeatureKey[] = [
@@ -79,10 +83,10 @@ export const useStartingFeatures = () => {
   const speechProgress = useSTTStore((state) => state.filesProgress);
   const [speechOnDisk, setSpeechOnDisk] = useState(false);
   const voiceChoices = useSettingsStore((state) => state.readAloudVoices);
-  const readAloudVoice = chosenVoiceKey(
-    deviceReadAloudLanguage(),
-    voiceChoices
+  const readAloudLanguage = useReadAloudVoicesLanguageStore(
+    (state) => state.language
   );
+  const readAloudVoice = chosenVoiceKey(readAloudLanguage, voiceChoices);
   const voiceDownload = useReadAloudStore((state) =>
     state.voiceDownload?.voice === readAloudVoice ? state.voiceDownload : null
   );
@@ -143,6 +147,7 @@ export const useStartingFeatures = () => {
       sizeGb: readAloudDownloadBytes() / BYTES_PER_GB,
       status: fileFeatureStatus(voiceOnDisk, voiceDownload !== null),
       progress: voiceOnDisk ? 1 : (voiceDownload?.progress ?? 0),
+      languageLabel: readAloudLanguageLabel(readAloudLanguage),
     },
   ];
 
