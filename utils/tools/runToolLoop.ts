@@ -1,5 +1,4 @@
 import {
-  ALLOWED_TOOLS_NOTE_PATTERN,
   TOOL_ARGUMENT_PREVIEW_MAX_CHARS,
   TOOL_RESULT_MAX_CHARS,
   TURN_INSTRUCTIONS_OPEN,
@@ -185,10 +184,9 @@ const executeTool = async (
 const USER_WORDS_TURNS = 3;
 
 const wordsTheUserWrote = (content: string): string => {
-  const withoutNote = content.replace(ALLOWED_TOOLS_NOTE_PATTERN, '');
-  if (!withoutNote.startsWith(TURN_INSTRUCTIONS_OPEN)) return withoutNote;
-  const end = withoutNote.indexOf(']\n\n');
-  return end < 0 ? withoutNote : withoutNote.slice(end + 3);
+  if (!content.startsWith(TURN_INSTRUCTIONS_OPEN)) return content;
+  const end = content.indexOf(']\n\n');
+  return end < 0 ? content : content.slice(end + 3);
 };
 
 const recentUserWords = (messages: LLMMessage[]): string =>

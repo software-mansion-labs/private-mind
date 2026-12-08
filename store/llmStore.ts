@@ -146,11 +146,7 @@ import {
 import { declinedReplyIn } from '../utils/tools/declinedReply';
 import { withAnswerLanguageAfterToolResults } from '../utils/tools/toolResultLanguage';
 import { deviceLanguage } from '../utils/deviceLanguage';
-import {
-  ALLOWED_TOOLS_NOTE,
-  MAX_TOOL_ROUNDS,
-  toolPromptLayout,
-} from '../constants/tool-calling';
+import { MAX_TOOL_ROUNDS, toolPromptLayout } from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
@@ -1314,18 +1310,6 @@ const withToolUses = (
       }
     : stats;
 
-const withAllowedToolsNote = (
-  messages: ExecutorchMessage[],
-  allowed: string[] | undefined
-): ExecutorchMessage[] => {
-  const last = messages.at(-1);
-  if (!allowed || last?.role !== 'user') return messages;
-  return [
-    ...messages.slice(0, -1),
-    { ...last, content: `${last.content}\n\n${ALLOWED_TOOLS_NOTE(allowed)}` },
-  ];
-};
-
 const withToolGuidance = (
   messages: ExecutorchMessage[],
   guidance: string
@@ -2022,9 +2006,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           toolGeneration
         );
       const generateWithTools = async (activeToolSet: ChatToolSet) => {
-        const guided = withAllowedToolsNote(
-          withToolGuidance(messagesWithSystemPrompt, activeToolSet.guidance),
-          activeToolSet.allowed
+        const guided = withToolGuidance(
+          messagesWithSystemPrompt,
+          activeToolSet.guidance
         );
         const schemas = toolSchemasOf(activeToolSet);
         const loop = await runToolLoop({

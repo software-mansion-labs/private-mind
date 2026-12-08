@@ -22,9 +22,3 @@ export const toolPromptLayout: { stablePrefix: boolean } = {
   stablePrefix: false,
 };
 export const TURN_INSTRUCTIONS_OPEN = '[For this answer: ';
-export const ALLOWED_TOOLS_NOTE_PATTERN =
-  /\n*\((?:Tools for this message: [^)]*|Answer this message without calling a tool\.)\)\s*$/;
-export const ALLOWED_TOOLS_NOTE = (names: string[]) =>
-  names.length > 0
-    ? `(Tools for this message: ${names.join(', ')}. Call no other tool.)`
-    : '(Answer this message without calling a tool.)';

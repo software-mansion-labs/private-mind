@@ -98,6 +98,9 @@ const convertCurrencyOnline = async (
 ) =>
   (await resolveCurrencyQuote(`${amount} ${from} to ${to}`, { signal }))?.text;
 
+const noDocumentsInThisChat = async () =>
+  'No documents are attached to this chat.';
+
 export const chatToolsForTurn = (
   params: ToolTurnParams
 ): ChatToolSet | undefined => {
@@ -111,7 +114,9 @@ export const chatToolsForTurn = (
     readDeviceStatus,
     searchWeb: online || webOnRequest ? params.searchWeb : undefined,
     webSearchNeedsConsent: webOnRequest,
-    searchDocuments: params.searchDocuments,
+    searchDocuments:
+      params.searchDocuments ??
+      (toolPromptLayout.stablePrefix ? noDocumentsInThisChat : undefined),
     searchConversations: searchOtherChats(params.chatId),
     convertCurrency: online ? convertCurrencyOnline : undefined,
     actions: deviceActions(),
