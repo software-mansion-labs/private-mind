@@ -80,7 +80,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "Private Mind reads your calendar on this phone when you ask about your schedule. Nothing leaves the device."
+          "calendarPermission": "Private Mind reads your calendar on this phone when you ask about your schedule, and moves an event only after you confirm it. Nothing leaves the device."
         }
       ],
       [
@@ -102,7 +102,6 @@
     "android": {
       "blockedPermissions": [
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.WRITE_CALENDAR",
         "android.permission.WRITE_CONTACTS"
       ],
       "adaptiveIcon": {
