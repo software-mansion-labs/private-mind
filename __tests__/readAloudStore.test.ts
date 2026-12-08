@@ -18,6 +18,7 @@ import {
 import { saveCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
 import { useSettingsStore } from '../store/settingsStore';
 import { createPcmPlayer } from '../utils/read-aloud/pcmPlayer';
+import { pauseModelDownloadsWhile } from '../store/modelStore';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
@@ -94,6 +95,7 @@ jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   isReadAloudModelDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(async () => ({ name: 'reverb' })),
   readAloudDownloadBytes: jest.fn(() => 400_000_000),
+  remoteReadAloudBytes: jest.fn(async () => 400_000_000),
 }));
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -180,6 +182,7 @@ const fakePlayer = () => {
 
 const pendingDownload = () => {
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+  (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
   const download = {
     finish: (() => {}) as (model: unknown) => void,
     report: (() => {}) as (progress: number) => void,
@@ -2395,5 +2398,163 @@ describe('listening to an answer from its speaker button', () => {
     await store().listen(7, PLAN);
     store().closeDownloadPrompt();
     expect(store().downloadPrompt).toBeNull();
+  });
+});
+
+describe('downloading the voice before the first reading', () => {
+  const failingDownload = () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
+    const download = { fail: (() => {}) as (error: Error) => void };
+    (localReadAloudModel as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          download.fail = reject;
+        })
+    );
+    return download;
+  };
+
+  beforeEach(() => {
+    useReadAloudStore.setState({ downloadPrompt: null, voiceDownload: null });
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('fetches the voice next to the chat model downloads instead of pausing them', async () => {
+    const download = pendingDownload();
+
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    expect(localReadAloudModel).toHaveBeenCalledWith(
+      PLAN.voice,
+      expect.any(Function)
+    );
+    expect(pauseModelDownloadsWhile).not.toHaveBeenCalled();
+
+    download.finish({ name: 'reverb' });
+    await expect(fetched).resolves.toBe(true);
+  });
+
+  it('still puts a voice a reading waits for ahead of the chat model downloads', async () => {
+    const download = pendingDownload();
+
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    expect(pauseModelDownloadsWhile).toHaveBeenCalledTimes(1);
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await flush();
+  });
+
+  it('shows its progress and clears it once the files are in', async () => {
+    const download = pendingDownload();
+
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    expect(store().voiceDownload).toEqual({ voice: PLAN.voice, progress: 0 });
+    download.report(0.4);
+    expect(store().voiceDownload).toEqual({
+      voice: PLAN.voice,
+      progress: 0.4,
+    });
+
+    download.finish({ name: 'reverb' });
+    await fetched;
+    expect(store().voiceDownload).toBeNull();
+  });
+
+  it('downloads nothing when the voice is already on the phone', async () => {
+    await expect(store().downloadVoice(PLAN.voice)).resolves.toBe(true);
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+    expect(store().voiceDownload).toBeNull();
+  });
+
+  it('lets the speaker button join the download instead of asking for it again', async () => {
+    const download = pendingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+
+    const reading = store().listen(7, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(store().phase).toBe('downloading');
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await fetched;
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels the fetch and reports the voice as not downloaded', async () => {
+    const download = failingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+
+    await store().cancelVoiceDownload();
+    expect(cancelReadAloudFetch).toHaveBeenCalledWith(
+      PLAN.voice,
+      expect.any(Function)
+    );
+    expect(store().voiceDownload).toBeNull();
+
+    download.fail(new Error('cancelled'));
+    await expect(fetched).resolves.toBe(false);
+    expect(Toast.show).not.toHaveBeenCalled();
+  });
+
+  it('asks for the voice again from the speaker button after a cancelled download', async () => {
+    const download = failingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    await store().cancelVoiceDownload();
+
+    await store().listen(7, PLAN);
+    expect(store().downloadPrompt).toEqual({ messageId: 7, plan: PLAN });
+
+    download.fail(new Error('cancelled'));
+    await fetched;
+  });
+
+  it('leaves the fetch running when a reading is waiting for it', async () => {
+    const download = pendingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    const reading = store().toggle(7, PLAN);
+    await flush();
+
+    await store().cancelVoiceDownload();
+    expect(cancelReadAloudFetch).not.toHaveBeenCalled();
+    expect(store().phase).toBe('downloading');
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await fetched;
+  });
+
+  it('says how much space is missing when the phone runs out of it', async () => {
+    const download = failingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+
+    download.fail(new Error('No space left on device'));
+    await expect(fetched).resolves.toBe(false);
+    await flush();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'defaultToast' })
+    );
+  });
+
+  it('downloads nothing on a CPU the model cannot run on', async () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    (refuseOnUnsupportedCpu as jest.Mock).mockRejectedValueOnce(
+      new UnsupportedCpuError()
+    );
+
+    await expect(store().downloadVoice(PLAN.voice)).resolves.toBe(false);
+    expect(localReadAloudModel).not.toHaveBeenCalled();
   });
 });

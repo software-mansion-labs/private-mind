@@ -282,6 +282,16 @@ describe('select starting model', () => {
     expect(screen.getByTestId('starting-feature-dictation')).toBeTruthy();
   });
 
+  it('keeps the folded section to its title and size, without listing every feature', async () => {
+    await renderScreen();
+
+    expect(screen.queryByText(/Documents & web search/)).toBeNull();
+    expect(screen.queryByText(/Voice dictation/)).toBeNull();
+    expect(
+      screen.getByTestId('starting-features-expand').props.accessibilityHint
+    ).toBe('Documents & web search · Voice dictation');
+  });
+
   it('drops every feature from the download with the section checkbox', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('card-Gemma'));
