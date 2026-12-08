@@ -10,10 +10,6 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({
   readFile: jest.fn(),
 }));
 
-jest.mock('../modules/cpu-features', () => ({
-  readLseAtomicsFromHwcap: jest.fn(),
-}));
-
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GATE_FILE = 'utils/gatedExecutorch.ts';
 const SKIPPED_DIRS = new Set([
@@ -30,7 +26,6 @@ const SCANNED_CALLERS = [
   'app/_layout.tsx',
   'components/chat-screen/ChatSpeechInput.tsx',
   'context/VectorStoreContext.tsx',
-  'modules/cpu-features/index.ts',
   'store/customVoiceStore.ts',
   'store/readAloudStore.ts',
   'store/sttStore.ts',
@@ -56,6 +51,8 @@ const NAMES_THAT_BUILD_NO_MODULE = new Set([
 
 const ARMV80_CPUINFO =
   'processor\t: 0\nFeatures\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid\n';
+const ARMV82_CPUINFO =
+  'processor\t: 0\nFeatures\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics cpuid\n';
 
 interface ExecutorchUse {
   entry: string;
@@ -149,15 +146,10 @@ type Factory = (...args: unknown[]) => Promise<unknown>;
 
 const factoryNames = Object.keys(gated);
 
-const loadGate = (hwcap: string) => {
+const loadGate = (cpuinfo: string) => {
   jest.resetModules();
   (require('react-native').Platform as { OS: string }).OS = 'android';
-  require('../modules/cpu-features').readLseAtomicsFromHwcap.mockReturnValue(
-    hwcap
-  );
-  require('@dr.pogodin/react-native-fs').readFile.mockResolvedValue(
-    ARMV80_CPUINFO
-  );
+  require('@dr.pogodin/react-native-fs').readFile.mockResolvedValue(cpuinfo);
   return {
     gate: require('../utils/gatedExecutorch') as Record<string, Factory>,
     ungated: {
@@ -246,7 +238,7 @@ describe('the one place that may build an ExecuTorch module', () => {
   it.each(factoryNames)(
     '%s refuses on a CPU without LSE atomics before ExecuTorch sees the call',
     async (name) => {
-      const { gate, ungated, UnsupportedCpuError } = loadGate('absent');
+      const { gate, ungated, UnsupportedCpuError } = loadGate(ARMV80_CPUINFO);
 
       await expect(gate[name]('/model.pte')).rejects.toBeInstanceOf(
         UnsupportedCpuError
@@ -258,7 +250,7 @@ describe('the one place that may build an ExecuTorch module', () => {
   it.each(factoryNames)(
     '%s hands its arguments to ExecuTorch on a CPU with LSE atomics',
     async (name) => {
-      const { gate, ungated } = loadGate('present');
+      const { gate, ungated } = loadGate(ARMV82_CPUINFO);
       const built = { name };
       ungated[name].mockResolvedValueOnce(built);
 

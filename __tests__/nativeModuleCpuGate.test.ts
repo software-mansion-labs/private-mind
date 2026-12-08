@@ -24,10 +24,6 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({
   readFile: jest.fn(),
 }));
 
-jest.mock('../modules/cpu-features', () => ({
-  readLseAtomicsFromHwcap: jest.fn(() => 'unknown'),
-}));
-
 jest.mock('../store/modelStore', () => ({
   pauseModelDownloadsWhile: jest.fn((work: () => Promise<unknown>) => work()),
 }));
