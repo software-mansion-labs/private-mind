@@ -22,6 +22,7 @@ export interface FakeResourceFetcher {
   fail: (source: string, error: unknown) => Promise<void>;
   finishEverything: () => Promise<void>;
   putOnDisk: (...sources: string[]) => void;
+  removeFromDisk: (...sources: string[]) => void;
   setSize: (source: string, bytes: number) => void;
   isOnDisk: (source: string) => boolean;
   timesDownloaded: (source: string) => number;
@@ -124,6 +125,8 @@ export const installFakeResourceFetcher = (): FakeResourceFetcher => {
       }
     },
     putOnDisk: (...sources) => sources.forEach((source) => onDisk.add(source)),
+    removeFromDisk: (...sources) =>
+      sources.forEach((source) => onDisk.delete(source)),
     setSize: (source, bytes) => sizes.set(source, bytes),
     isOnDisk: (source) => onDisk.has(source),
     timesDownloaded: (source) => downloadCounts.get(source) ?? 0,

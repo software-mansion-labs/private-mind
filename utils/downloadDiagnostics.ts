@@ -17,7 +17,8 @@ export type DownloadPhase =
   | 'resumed-in-foreground'
   | 'resume-failed'
   | 'waiting-for-network'
-  | 'reconnected';
+  | 'reconnected'
+  | 'refetching-damaged';
 
 interface DownloadEvent {
   at: number;

@@ -64,6 +64,7 @@ import {
   verificationNeedOf,
   type ModelFileCheck,
 } from '../utils/modelFileIntegrity';
+import { DamagedDownloadError } from '../utils/damagedDownload';
 
 export enum ModelState {
   Downloaded = 'downloaded',
@@ -287,13 +288,6 @@ const stopFetching = async (model: Model, attempt: DownloadAttempt) => {
     await wait(CANCEL_POLL_MS);
   }
 };
-
-class DamagedDownloadError extends Error {
-  constructor(source: string) {
-    super(`The downloaded file does not match the published one: ${source}`);
-    this.name = 'DamagedDownloadError';
-  }
-}
 
 export const damagedDownloadCopy = (modelName: string) =>
   `${modelName} download was damaged, so it was removed. Try again.`;
@@ -561,9 +555,39 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
         return;
       }
 
-      const weightsFile = await checkDownloadedModelFile(model.modelPath, {
-        onHashing: publishVerifying,
-      });
+      const checkWeights = () =>
+        checkDownloadedModelFile(model.modelPath, {
+          onHashing: publishVerifying,
+        });
+
+      let weightsFile = await checkWeights();
+      if (weightsFile === 'damaged') {
+        await deleteRemoteResources(model.modelPath);
+        recordDownloadEvent(
+          model.id,
+          model.modelName,
+          'refetching-damaged',
+          model.modelPath
+        );
+        lastReportedProgress = 0;
+        attempt.resumedSinceLastProgress = true;
+        publish(0, ModelState.Downloading);
+        const refetched = await fetchSurvivingDisconnects(
+          attempt,
+          model.modelPath,
+          reportProgress
+        );
+        if (!refetched || !isCurrent()) {
+          recordDownloadEvent(
+            model.id,
+            model.modelName,
+            'abandoned',
+            'cancelled while fetching the damaged file again'
+          );
+          return;
+        }
+        weightsFile = await checkWeights();
+      }
       if (weightsFile === 'damaged') {
         await deleteRemoteResources(model.modelPath);
         throw new DamagedDownloadError(model.modelPath);

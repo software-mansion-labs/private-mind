@@ -14,6 +14,7 @@ import {
   ModelState,
   damagedDownloadCopy,
   damagedModelCopy,
+  pauseModelDownloadsWhile,
   resetDownloadAttempts,
   useModelStore,
 } from '../store/modelStore';
@@ -122,6 +123,7 @@ beforeEach(async () => {
       sources.forEach((source) =>
         existingFiles.delete(downloadedCopyUri(source))
       );
+      fetcher.removeFromDisk(...sources);
     }
   );
   putWeightsOnDisk();
@@ -144,6 +146,16 @@ beforeEach(async () => {
     ],
   })) as unknown as typeof fetch;
   fetcher = installFakeResourceFetcher();
+  const fakeFetch = (
+    ResourceFetcher.fetch as jest.Mock
+  ).getMockImplementation()!;
+  (ResourceFetcher.fetch as jest.Mock).mockImplementation(
+    async (report: (progress: number) => void, ...sources: string[]) => {
+      const fetched = await fakeFetch(report, ...sources);
+      if (sources.includes(WEIGHTS_URL)) putWeightsOnDisk();
+      return fetched;
+    }
+  );
 });
 
 const storeActions = {
@@ -577,7 +589,9 @@ describe('Retry on a damaged-file toast', () => {
   });
 
   it('downloads the model again after a damaged download', async () => {
-    hash.mockResolvedValueOnce(DAMAGED_SHA256);
+    hash
+      .mockResolvedValueOnce(DAMAGED_SHA256)
+      .mockResolvedValueOnce(DAMAGED_SHA256);
     await finishDownload(useModelStore.getState().downloadModel(model));
     expect(lastToast()?.text1).toBe(damagedDownloadCopy(model.modelName));
 
@@ -585,11 +599,135 @@ describe('Retry on a damaged-file toast', () => {
     putWeightsOnDisk();
     await finishDownload(retry);
 
-    expect(weightsFetches()).toBe(2);
+    expect(weightsFetches()).toBe(3);
     expect(modelRepository.updateModelDownloaded).toHaveBeenLastCalledWith(
       expect.anything(),
       model.id,
       1
     );
+  });
+});
+
+describe('a download whose weights arrive damaged', () => {
+  const download = () => useModelStore.getState().downloadModel(model);
+  const downloadState = () => useModelStore.getState().downloadStates[model.id];
+  const damagedToasts = () =>
+    (Toast.show as jest.Mock).mock.calls.filter(
+      ([toast]) => toast.text1 === damagedDownloadCopy(model.modelName)
+    ).length;
+
+  const driveUntilRefetching = async () => {
+    for (let round = 0; round < 50; round++) {
+      await fetcher.releaseSizeLookups();
+      const refetching =
+        fetcher.timesDownloaded(WEIGHTS_URL) === 2 &&
+        fetcher.activeSources().includes(WEIGHTS_URL);
+      if (refetching) return;
+      for (const source of fetcher.activeSources()) {
+        await fetcher.finish(source);
+      }
+      await settle();
+    }
+    throw new Error('the damaged weights were never fetched again');
+  };
+
+  it('fetches them again from scratch by itself and counts the model as downloaded when the new copy matches', async () => {
+    hash.mockResolvedValueOnce(DAMAGED_SHA256);
+
+    await finishDownload(download());
+
+    expect(fetcher.timesDownloaded(WEIGHTS_URL)).toBe(2);
+    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledWith(
+      WEIGHTS_URL
+    );
+    expect(modelRepository.updateModelDownloaded).toHaveBeenCalledWith(
+      expect.anything(),
+      model.id,
+      1
+    );
+    expect(damagedToasts()).toBe(0);
+    expect(downloadState()?.status).toBe(ModelState.Downloaded);
+  });
+
+  it('fetches them only once more, then removes the second damaged copy and offers a retry', async () => {
+    hash.mockResolvedValue(DAMAGED_SHA256);
+
+    await finishDownload(download());
+
+    expect(fetcher.timesDownloaded(WEIGHTS_URL)).toBe(2);
+    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledTimes(2);
+    expect(existingFiles.has(weightsUri)).toBe(false);
+    expect(damagedToasts()).toBe(1);
+    expect(downloadState()?.status).toBe(ModelState.NotStarted);
+    expect(modelRepository.updateModelDownloaded).not.toHaveBeenCalledWith(
+      expect.anything(),
+      model.id,
+      1
+    );
+  });
+
+  it('shows the second fetch as a download starting from zero, not as a verifying step stuck at 100 %', async () => {
+    hash.mockResolvedValueOnce(DAMAGED_SHA256);
+    const downloading = download();
+
+    await driveUntilRefetching();
+    expect(downloadState()).toMatchObject({
+      status: ModelState.Downloading,
+      progress: 0,
+    });
+    expect(downloadState()?.verifying).toBeFalsy();
+
+    fetcher.reportProgress(WEIGHTS_URL, 0.5);
+    expect(downloadState()).toMatchObject({
+      status: ModelState.Downloading,
+      progress: 0.5,
+    });
+
+    await finishDownload(downloading);
+    expect(downloadState()?.status).toBe(ModelState.Downloaded);
+  });
+
+  it('stops when cancelled during the second fetch, without a toast and without a third fetch', async () => {
+    hash.mockResolvedValue(DAMAGED_SHA256);
+    const downloading = download();
+
+    await driveUntilRefetching();
+    await useModelStore.getState().cancelDownload(model);
+    await finishDownload(downloading);
+
+    expect(fetcher.timesDownloaded(WEIGHTS_URL)).toBe(2);
+    expect(damagedToasts()).toBe(0);
+    expect(downloadState()?.status).toBe(ModelState.NotStarted);
+    expect(modelRepository.updateModelDownloaded).not.toHaveBeenCalledWith(
+      expect.anything(),
+      model.id,
+      1
+    );
+  });
+
+  it('pauses and resumes the second fetch like any download while a priority download runs', async () => {
+    hash.mockResolvedValueOnce(DAMAGED_SHA256);
+    const downloading = download();
+    await driveUntilRefetching();
+
+    let finishPriorityWork = () => {};
+    const priority = pauseModelDownloadsWhile(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPriorityWork = resolve;
+        })
+    );
+    await settle();
+    expect(ExpoResourceFetcher.pauseFetching).toHaveBeenCalledWith(WEIGHTS_URL);
+    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+
+    finishPriorityWork();
+    await priority;
+    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
+      WEIGHTS_URL
+    );
+
+    await finishDownload(downloading);
+    expect(downloadState()?.status).toBe(ModelState.Downloaded);
   });
 });
