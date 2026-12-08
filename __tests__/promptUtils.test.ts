@@ -3481,7 +3481,7 @@ describe('prepareMessagesForLLM with a stable system prefix', () => {
       .trim();
     const last = prepared('Jaka jest stolica Francji?').at(-1)!.content;
     expect(added.length).toBeGreaterThan(0);
-    expect(last.startsWith(`[For this answer: ${added}]`)).toBe(true);
-    expect(last).toContain('Jaka jest stolica Francji?');
+    expect(last.startsWith('Jaka jest stolica Francji?')).toBe(true);
+    expect(last).toContain(`\n\n[For this answer: ${added}]`);
   });
 });

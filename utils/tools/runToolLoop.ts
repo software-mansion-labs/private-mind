@@ -184,9 +184,8 @@ const executeTool = async (
 const USER_WORDS_TURNS = 3;
 
 const wordsTheUserWrote = (content: string): string => {
-  if (!content.startsWith(TURN_INSTRUCTIONS_OPEN)) return content;
-  const end = content.indexOf(']\n\n');
-  return end < 0 ? content : content.slice(end + 3);
+  const start = content.lastIndexOf(`\n\n${TURN_INSTRUCTIONS_OPEN}`);
+  return start < 0 ? content : content.slice(0, start);
 };
 
 const recentUserWords = (messages: LLMMessage[]): string =>

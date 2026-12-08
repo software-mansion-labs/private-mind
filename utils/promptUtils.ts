@@ -851,7 +851,7 @@ export const prepareMessagesForLLM = (
   const lastMessage = messagesWithSystemPrompt.at(-1)!;
 
   if (turnInstructions) {
-    lastMessage.content = `${turnInstructions}\n\n${lastMessage.content}`;
+    lastMessage.content = `${lastMessage.content}\n\n${turnInstructions}`;
   }
   lastMessage.content += answerLanguageAnchor(language);
 

@@ -72,7 +72,7 @@ describe('the words the time check reads in a turn with turn instructions', () =
         {
           role: 'user',
           content:
-            '[For this answer: Today is Tuesday, 8 December 2026, 10:00.]\n\nAdd an event tomorrow',
+            'Add an event tomorrow\n\n[For this answer: Today is Tuesday, 8 December 2026, 10:00.]',
         },
       ],
       toolSet: { tools: createCalendarTools(calendar), guidance: '' },
