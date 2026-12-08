@@ -1,0 +1,83 @@
+diff --git a/node_modules/react-native-executorch/lib/module/fetcher/fetcher.js b/node_modules/react-native-executorch/lib/module/fetcher/fetcher.js
+index d70a479..a5f0c97 100644
+--- a/node_modules/react-native-executorch/lib/module/fetcher/fetcher.js
++++ b/node_modules/react-native-executorch/lib/module/fetcher/fetcher.js
+@@ -17,8 +17,14 @@ const IS_ANDROID = Platform.OS === 'android';
+ //        is gone, but every model already on disk lives here, so moving the
+ //        cache now would silently orphan all of them and re-download multi-GB
+ //        files. Falls back to DocumentDir if unmounted.
+-const ANDROID_DIRECTORY = RNBlobUtil.fs.dirs.SDCardDir || RNBlobUtil.fs.dirs.DocumentDir;
+-const RNE_DIRECTORY = IS_ANDROID ? `${ANDROID_DIRECTORY}/react-native-executorch` : `${RNBlobUtil.fs.dirs.DocumentDir}/react-native-executorch`;
++let cachedRneDirectory = null;
++const rneDirectory = () => {
++  if (cachedRneDirectory === null) {
++    const base = IS_ANDROID ? RNBlobUtil.fs.dirs.SDCardDir || RNBlobUtil.fs.dirs.DocumentDir : RNBlobUtil.fs.dirs.DocumentDir;
++    cachedRneDirectory = `${base}/react-native-executorch`;
++  }
++  return cachedRneDirectory;
++};
+ 
+ /**
+  * Options controlling a {@link download} call.
+@@ -38,7 +44,7 @@ function cachePathFor(url) {
+   const urlWithoutQuery = url.split('?')[0];
+   const basename = urlWithoutQuery.split('/').pop() || 'model';
+   // Hash guards against basename collisions across different repos/versions.
+-  return `${RNE_DIRECTORY}/${djb2(urlWithoutQuery)}_${basename}`;
++  return `${rneDirectory()}/${djb2(urlWithoutQuery)}_${basename}`;
+ }
+ async function fileSize(path) {
+   try {
+@@ -203,7 +209,7 @@ async function startDownload(url, dest, entry) {
+   // Count this actual (non-cached) fetch once, no matter how many callers share it.
+   telemetry.triggerHuggingFaceDownloadCounter(url);
+   telemetry.triggerDownloadEvent(url);
+-  await RNBlobUtil.fs.mkdir(RNE_DIRECTORY).catch(() => {});
++  await RNBlobUtil.fs.mkdir(rneDirectory()).catch(() => {});
+   const cb = {
+     signal: entry.controller.signal,
+     expectedBytes: entry.expectedBytes,
+diff --git a/node_modules/react-native-executorch/src/fetcher/fetcher.ts b/node_modules/react-native-executorch/src/fetcher/fetcher.ts
+index 1a2d29d..298d9e1 100644
+--- a/node_modules/react-native-executorch/src/fetcher/fetcher.ts
++++ b/node_modules/react-native-executorch/src/fetcher/fetcher.ts
+@@ -20,10 +20,17 @@ const IS_ANDROID = Platform.OS === 'android';
+ //        is gone, but every model already on disk lives here, so moving the
+ //        cache now would silently orphan all of them and re-download multi-GB
+ //        files. Falls back to DocumentDir if unmounted.
+-const ANDROID_DIRECTORY = RNBlobUtil.fs.dirs.SDCardDir || RNBlobUtil.fs.dirs.DocumentDir;
+-const RNE_DIRECTORY = IS_ANDROID
+-  ? `${ANDROID_DIRECTORY}/react-native-executorch`
+-  : `${RNBlobUtil.fs.dirs.DocumentDir}/react-native-executorch`;
++let cachedRneDirectory: string | null = null;
++
++const rneDirectory = (): string => {
++  if (cachedRneDirectory === null) {
++    const base = IS_ANDROID
++      ? RNBlobUtil.fs.dirs.SDCardDir || RNBlobUtil.fs.dirs.DocumentDir
++      : RNBlobUtil.fs.dirs.DocumentDir;
++    cachedRneDirectory = `${base}/react-native-executorch`;
++  }
++  return cachedRneDirectory;
++};
+ 
+ /**
+  * Options controlling a {@link download} call.
+@@ -60,7 +67,7 @@ function cachePathFor(url: string): string {
+   const urlWithoutQuery = url.split('?')[0]!;
+   const basename = urlWithoutQuery.split('/').pop() || 'model';
+   // Hash guards against basename collisions across different repos/versions.
+-  return `${RNE_DIRECTORY}/${djb2(urlWithoutQuery)}_${basename}`;
++  return `${rneDirectory()}/${djb2(urlWithoutQuery)}_${basename}`;
+ }
+ 
+ async function fileSize(path: string): Promise<number> {
+@@ -267,7 +274,7 @@ async function startDownload(url: string, dest: string, entry: InFlightDownload)
+   telemetry.triggerHuggingFaceDownloadCounter(url);
+   telemetry.triggerDownloadEvent(url);
+ 
+-  await RNBlobUtil.fs.mkdir(RNE_DIRECTORY).catch(() => {});
++  await RNBlobUtil.fs.mkdir(rneDirectory()).catch(() => {});
+ 
+   const cb: DownloadUrlCallbacks = {
+     signal: entry.controller.signal,
