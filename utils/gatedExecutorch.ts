@@ -9,18 +9,20 @@ import { refuseOnUnsupportedCpu } from './cpuSupport';
 type ModuleFactory = (...args: never[]) => Promise<unknown>;
 
 const behindCpuGate = <Factory extends ModuleFactory>(
-  create: Factory
+  factory: () => Factory
 ): Factory =>
   (async (...args: Parameters<Factory>) => {
     await refuseOnUnsupportedCpu();
-    return create(...args);
+    return factory()(...args);
   }) as Factory;
 
-export const createLLMRunner = behindCpuGate(createLLMRunnerUngated);
-export const createTextEmbedder = behindCpuGate(createTextEmbedderUngated);
+export const createLLMRunner = behindCpuGate(() => createLLMRunnerUngated);
+export const createTextEmbedder = behindCpuGate(
+  () => createTextEmbedderUngated
+);
 export const createWhisperSpeechToText = behindCpuGate(
-  createWhisperSpeechToTextUngated
+  () => createWhisperSpeechToTextUngated
 );
 export const createReverbTextToSpeech = behindCpuGate(
-  createReverbTextToSpeechUngated
+  () => createReverbTextToSpeechUngated
 );

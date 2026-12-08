@@ -235,6 +235,38 @@ describe('the one place that may build an ExecuTorch module', () => {
     }
   });
 
+  it('takes no factory from ExecuTorch until one is called, so loading it at startup reads nothing', async () => {
+    jest.resetModules();
+    (require('react-native').Platform as { OS: string }).OS = 'android';
+    require('@dr.pogodin/react-native-fs').readFile.mockResolvedValue(
+      ARMV82_CPUINFO
+    );
+    const read: string[] = [];
+    const recording = (actual: Record<string, unknown>) =>
+      new Proxy(actual, {
+        get: (target, key) => {
+          if (typeof key === 'string' && key.startsWith('create')) {
+            read.push(key);
+          }
+          return target[key as string];
+        },
+      });
+    jest.doMock('react-native-executorch', () =>
+      recording({ createTextEmbedder: jest.fn(async () => ({})) })
+    );
+    jest.doMock('react-native-executorch/llm', () =>
+      recording({ createLLMRunner: jest.fn(async () => ({})) })
+    );
+
+    const gate = require('../utils/gatedExecutorch') as Record<string, Factory>;
+    expect(read).toEqual([]);
+
+    await gate.createTextEmbedder('/model.pte');
+    expect(read).toEqual(['createTextEmbedder']);
+    jest.dontMock('react-native-executorch');
+    jest.dontMock('react-native-executorch/llm');
+  });
+
   it.each(factoryNames)(
     '%s refuses on a CPU without LSE atomics before ExecuTorch sees the call',
     async (name) => {
