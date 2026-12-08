@@ -14,8 +14,9 @@ import {
   ModelState,
   damagedDownloadCopy,
   damagedModelCopy,
-  pauseModelDownloadsWhile,
+  pauseDownloadsForBackground,
   resetDownloadAttempts,
+  resumeDownloadsAfterBackground,
   useModelStore,
 } from '../store/modelStore';
 import { useLLMStore } from '../store/llmStore';
@@ -705,24 +706,16 @@ describe('a download whose weights arrive damaged', () => {
     );
   });
 
-  it('pauses and resumes the second fetch like any download while a priority download runs', async () => {
+  it('pauses and resumes the second fetch like any download when the app goes to the background', async () => {
     hash.mockResolvedValueOnce(DAMAGED_SHA256);
     const downloading = download();
     await driveUntilRefetching();
 
-    let finishPriorityWork = () => {};
-    const priority = pauseModelDownloadsWhile(
-      () =>
-        new Promise<void>((resolve) => {
-          finishPriorityWork = resolve;
-        })
-    );
-    await settle();
+    await pauseDownloadsForBackground();
     expect(ExpoResourceFetcher.pauseFetching).toHaveBeenCalledWith(WEIGHTS_URL);
     expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
 
-    finishPriorityWork();
-    await priority;
+    await resumeDownloadsAfterBackground();
     expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
       WEIGHTS_URL
     );

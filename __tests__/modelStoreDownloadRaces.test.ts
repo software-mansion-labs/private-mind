@@ -9,6 +9,7 @@ import {
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher';
 import * as modelRepository from '../database/modelRepository';
 import Toast from 'react-native-toast-message';
+import { Platform } from 'react-native';
 import {
   installFakeResourceFetcher,
   flushMicrotasks,
@@ -28,6 +29,11 @@ const model = {
 };
 
 let fetcher: FakeResourceFetcher;
+
+const ORIGINAL_OS = Platform.OS;
+const setPlatform = (os: string) => {
+  Object.defineProperty(Platform, 'OS', { get: () => os, configurable: true });
+};
 
 const status = () =>
   useModelStore.getState().downloadStates[model.id]?.status ??
@@ -73,6 +79,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setPlatform(ORIGINAL_OS);
   jest.restoreAllMocks();
 });
 
@@ -210,7 +217,84 @@ describe('a download while the app is in the background (UW-22)', () => {
   });
 });
 
-describe('a download while something more urgent needs the connection', () => {
+describe('a download on Android while the app is in the background', () => {
+  beforeEach(() => setPlatform('android'));
+
+  it('is still paused when the app leaves and resumed on return', async () => {
+    const started = download();
+    await flushMicrotasks();
+    await fetcher.releaseSizeLookups();
+
+    await pauseDownloadsForBackground();
+    expect(ExpoResourceFetcher.pauseFetching).toHaveBeenCalledWith(
+      model.modelPath
+    );
+
+    await resumeDownloadsAfterBackground();
+    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
+      model.modelPath
+    );
+
+    await fetcher.finishEverything();
+    await started;
+    expect(status()).toBe(ModelState.Downloaded);
+  });
+});
+
+describe('a download on Android while something more urgent needs the connection', () => {
+  beforeEach(() => setPlatform('android'));
+
+  it('keeps downloading while the urgent work runs, because a resumed Android download can come out damaged', async () => {
+    const started = download();
+    await flushMicrotasks();
+    await fetcher.releaseSizeLookups();
+
+    const result = await pauseModelDownloadsWhile(async () => {
+      expect(fetcher.activeSources()).toContain(model.modelPath);
+      return 'loaded';
+    });
+
+    expect(result).toBe('loaded');
+    expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
+    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+
+    await fetcher.finishEverything();
+    await started;
+    expect(status()).toBe(ModelState.Downloaded);
+  });
+
+  it('still passes on the failure of the urgent work', async () => {
+    await expect(
+      pauseModelDownloadsWhile(async () => {
+        throw new Error('no model');
+      })
+    ).rejects.toThrow('no model');
+  });
+
+  it('leaves the background pause and resume to the app state alone', async () => {
+    const started = download();
+    await flushMicrotasks();
+    await fetcher.releaseSizeLookups();
+    await pauseDownloadsForBackground();
+    (ExpoResourceFetcher.pauseFetching as jest.Mock).mockClear();
+
+    await pauseModelDownloadsWhile(async () => 'loaded');
+
+    expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
+    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+
+    await resumeDownloadsAfterBackground();
+    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
+      model.modelPath
+    );
+    await fetcher.finishEverything();
+    await started;
+  });
+});
+
+describe('a download on iOS while something more urgent needs the connection', () => {
+  beforeEach(() => setPlatform('ios'));
+
   const downloadUnderway = async () => {
     const started = download();
     await flushMicrotasks();
