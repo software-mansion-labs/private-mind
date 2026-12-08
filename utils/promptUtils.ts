@@ -1,3 +1,4 @@
+import { TURN_INSTRUCTIONS_OPEN } from '../constants/tool-calling';
 import {
   ChatSettings,
   type ConversationMemoryStats,
@@ -713,7 +714,7 @@ const turnInstructionsOf = (...parts: string[]): string => {
     .map((part) => part.trim())
     .filter(Boolean)
     .join(' ');
-  return text ? `[For this answer: ${text}]` : '';
+  return text ? `${TURN_INSTRUCTIONS_OPEN}${text}]` : '';
 };
 
 export const prepareMessagesForLLM = (

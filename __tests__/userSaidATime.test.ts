@@ -53,3 +53,35 @@ describe('a calendar event at a time the user never gave', () => {
     );
   });
 });
+
+describe('the words the time check reads in a turn with turn instructions', () => {
+  it('still asks for the time when only the instructions carry digits', async () => {
+    const calendar = {
+      now: () => new Date(2026, 11, 8, 10, 0),
+      readEvents: jest.fn(async () => []),
+      addEvent: jest.fn(async () => 'saved' as const),
+      updateEvent: jest.fn(async () => 'saved' as const),
+    };
+    const confirmAction = jest.fn(async () => true);
+    const replies = [
+      '<tool_call>\n<function=add_calendar_event>\n<parameter=title>\nTomorrow\n</parameter>\n<parameter=start>\n2026-12-09 00:00\n</parameter>\n</function>\n</tool_call>',
+      'What time should it start?',
+    ];
+    const result = await runToolLoop<ToolRoundResult>({
+      messages: [
+        {
+          role: 'user',
+          content:
+            '[For this answer: Today is Tuesday, 8 December 2026, 10:00.]\n\nAdd an event tomorrow\n\n(Tools for this message: add_calendar_event. Call no other tool.)',
+        },
+      ],
+      toolSet: { tools: createCalendarTools(calendar), guidance: '' },
+      maxRounds: 3,
+      generate: async () => ({ response: replies.shift()! }),
+      isStopped: () => false,
+      confirmAction,
+    });
+    expect(confirmAction).not.toHaveBeenCalled();
+    expect(result.exchange.at(-1)?.content).toMatch(/has not said a time/);
+  });
+});

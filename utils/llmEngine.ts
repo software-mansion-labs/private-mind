@@ -115,6 +115,12 @@ interface TemplateParts {
   eosToken?: string;
 }
 
+export interface ToolPrefix {
+  system: ExecutorchMessage;
+  tools: ToolSchema[];
+  enableThinking?: boolean;
+}
+
 interface ToolSession {
   key: string;
   history: ChatMessage[];
@@ -278,6 +284,7 @@ export class LLMEngine {
     preprocessor: ChatPreprocessor;
   } | null = null;
   private toolSession: ToolSession | null = null;
+  private lastToolPrefix: ToolPrefix | null = null;
 
   private constructor(
     private readonly runner: LLMRunner,
@@ -413,6 +420,9 @@ export class LLMEngine {
     const { key, preprocessor } = this.toolPreprocessorFor(tools);
     const history = messages.map(toToolChatMessage);
     const enableThinking = enableThinkingFrom(this.templateFlags);
+    if (messages[0]?.role === 'system') {
+      this.lastToolPrefix = { system: messages[0], tools, enableThinking };
+    }
     const session = this.toolSession?.key === key ? this.toolSession : null;
     const kept = session ? sharedMessagePrefix(session.history, history) : 0;
     const messageEnds = session ? session.messageEnds.slice(0, kept) : [];
@@ -456,6 +466,33 @@ export class LLMEngine {
       this.promptTokens = prefilledTokens + stats.prefill.numTokens;
       this.stalled = stalled;
       return response;
+    } finally {
+      preprocessor.clear();
+    }
+  }
+
+  toolPrefix(): ToolPrefix | null {
+    return this.lastToolPrefix;
+  }
+
+  async primeToolPrefix(prefix: ToolPrefix): Promise<number> {
+    const { key, preprocessor } = this.toolPreprocessorFor(prefix.tools);
+    if (this.toolSession?.key === key) return 0;
+    const history = [toToolChatMessage(prefix.system)];
+    this.lastToolPrefix = prefix;
+    this.runner.reset(0);
+    try {
+      const prompt = preprocessor.process(history, 1, {
+        addGenPrompt: false,
+        enableThinking: prefix.enableThinking,
+      });
+      const primed = (await prefillTurn(this.runner, prompt))?.numTokens ?? 0;
+      this.toolSession = {
+        key,
+        history,
+        messageEnds: [this.runner.getKVCacheState().pos],
+      };
+      return primed;
     } finally {
       preprocessor.clear();
     }

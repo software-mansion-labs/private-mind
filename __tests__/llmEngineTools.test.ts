@@ -229,6 +229,29 @@ describe('LLMEngine with tools', () => {
     expect(prefilled()).toHaveLength(4);
   });
 
+  it('primes the system turn with the tools so the next tool turn prefills only its own messages', async () => {
+    const engine = await loadEngine();
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+    await engine.generate([{ role: 'user', content: 'Plan a search.' }]);
+    runner.prefill.mockClear();
+
+    expect(await engine.primeToolPrefix(engine.toolPrefix()!)).toBe(
+      'tools:1-1'.length
+    );
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+
+    expect(runner.reset).toHaveBeenLastCalledWith('tools:1-1'.length);
+    expect(prefilled()).toEqual(['tools:1-1', 'tools:2-1']);
+  });
+
+  it('does not prime again while the tool turn is still cached', async () => {
+    const engine = await loadEngine();
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+    runner.prefill.mockClear();
+    expect(await engine.primeToolPrefix(engine.toolPrefix()!)).toBe(0);
+    expect(runner.prefill).not.toHaveBeenCalled();
+  });
+
   it('keeps the plain path for a turn without tools', async () => {
     const engine = await loadEngine();
     await engine.generate(QUESTION);

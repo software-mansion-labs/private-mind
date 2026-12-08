@@ -1,6 +1,8 @@
 import {
+  ALLOWED_TOOLS_NOTE_PATTERN,
   TOOL_ARGUMENT_PREVIEW_MAX_CHARS,
   TOOL_RESULT_MAX_CHARS,
+  TURN_INSTRUCTIONS_OPEN,
 } from '../../constants/tool-calling';
 import type { ToolUseStat } from '../../database/chatRepository';
 import type { LLMMessage, LLMToolCall } from '../../types/llmMessage';
@@ -182,12 +184,21 @@ const executeTool = async (
 
 const USER_WORDS_TURNS = 3;
 
+const wordsTheUserWrote = (content: string): string => {
+  const withoutNote = content.replace(ALLOWED_TOOLS_NOTE_PATTERN, '');
+  if (!withoutNote.startsWith(TURN_INSTRUCTIONS_OPEN)) return withoutNote;
+  const end = withoutNote.indexOf(']\n\n');
+  return end < 0 ? withoutNote : withoutNote.slice(end + 3);
+};
+
 const recentUserWords = (messages: LLMMessage[]): string =>
   messages
     .filter((message) => message.role === 'user')
     .slice(-USER_WORDS_TURNS)
     .map((message) =>
-      typeof message.content === 'string' ? message.content : ''
+      typeof message.content === 'string'
+        ? wordsTheUserWrote(message.content)
+        : ''
     )
     .join('\n');
 

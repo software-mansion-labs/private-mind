@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   type ConversationMemory,
   estimatePromptTokens,
@@ -17,7 +18,7 @@ import {
   withTemplateThinkOpener,
 } from '../utils/thinking';
 import { create } from 'zustand';
-import { LLMEngine } from '../utils/llmEngine';
+import { LLMEngine, type ToolPrefix } from '../utils/llmEngine';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
 import { SQLiteDatabase } from 'expo-sqlite';
@@ -145,7 +146,11 @@ import {
 import { declinedReplyIn } from '../utils/tools/declinedReply';
 import { withAnswerLanguageAfterToolResults } from '../utils/tools/toolResultLanguage';
 import { deviceLanguage } from '../utils/deviceLanguage';
-import { ALLOWED_TOOLS_NOTE, MAX_TOOL_ROUNDS } from '../constants/tool-calling';
+import {
+  ALLOWED_TOOLS_NOTE,
+  MAX_TOOL_ROUNDS,
+  toolPromptLayout,
+} from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
@@ -598,13 +603,61 @@ const WARMUP_MESSAGES: ExecutorchMessage[] = [
   { role: 'user', content: 'hi' },
 ];
 
-const warmUpModel = (instance: LLMEngine): Promise<void> => {
+const TOOL_PREFIX_STORAGE_KEY = 'llm.toolPrefix.v1';
+
+type RememberedToolPrefix = ToolPrefix & { modelName: string };
+
+const rememberToolPrefix = (modelName: string, prefix: ToolPrefix) => {
+  void AsyncStorage.setItem(
+    TOOL_PREFIX_STORAGE_KEY,
+    JSON.stringify({ ...prefix, modelName })
+  ).catch(() => undefined);
+};
+
+const rememberedToolPrefixFor = async (
+  modelName: string | undefined
+): Promise<ToolPrefix | null> => {
+  if (!toolPromptLayout.stablePrefix || !modelName) return null;
+  try {
+    const stored = await AsyncStorage.getItem(TOOL_PREFIX_STORAGE_KEY);
+    const prefix = stored ? (JSON.parse(stored) as RememberedToolPrefix) : null;
+    return prefix?.modelName === modelName ? prefix : null;
+  } catch {
+    return null;
+  }
+};
+
+const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
+  const prefix = instance.toolPrefix();
+  if (!toolPromptLayout.stablePrefix || !prefix) return;
+  utilityChain = utilityChain
+    .then(() =>
+      withExclusiveRunner(async (isCancelled) => {
+        if (llmInstance !== instance || isCancelled()) return;
+        await instance.primeToolPrefix(prefix);
+      })
+    )
+    .then(
+      () => undefined,
+      () => undefined
+    );
+};
+
+const warmUpModel = (
+  instance: LLMEngine,
+  modelName?: string
+): Promise<void> => {
   if (appIsInBackground) return Promise.resolve();
   const generation = withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled()) return;
     warmingUp = instance;
     warmupStopRequested = false;
     try {
+      const prefix = await rememberedToolPrefixFor(modelName);
+      if (prefix) {
+        await instance.primeToolPrefix(prefix);
+        return;
+      }
       await instance.generate(WARMUP_MESSAGES);
     } catch (error) {
       console.warn('Model warm-up failed', error);
@@ -790,7 +843,7 @@ const loadModelInstance = async (
 
     applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
     rememberContextCapacityOf(model, llmInstance);
-    await warmUpModel(llmInstance);
+    await warmUpModel(llmInstance, model.modelName);
 
     set({ isLoading: false });
   } catch (e) {
@@ -2528,6 +2581,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
 
         const keepsTheToolPrefixCached =
           !!toolSet?.allowed && !memoryStats?.turnsDropped;
+        const turnPrefix =
+          keepsTheToolPrefixCached && llmInstance?.toolPrefix();
+        if (turnPrefix && llmInstance) {
+          rememberToolPrefix(currentModel.modelName, turnPrefix);
+          primeToolPrefixWhenIdle(llmInstance);
+        }
         if (!stoppedByUser && !openingWelcome && !keepsTheToolPrefixCached) {
           const previousDigest = digestForChat(get, chatId);
           updateConversationDigest(
