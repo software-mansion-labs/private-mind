@@ -632,6 +632,7 @@ export interface PrepareMessagesOptions {
   ceilingTokens?: number;
   conversationMemory?: ConversationMemory;
   onConversationMemory?: (stats: ConversationMemoryStats) => void;
+  stableSystemPrefix?: boolean;
 }
 
 const MAX_SHAPE_INSTRUCTIONS = 4;
@@ -707,6 +708,14 @@ export const answerLanguageOf = (
   );
 };
 
+const turnInstructionsOf = (...parts: string[]): string => {
+  const text = parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ');
+  return text ? `[For this answer: ${text}]` : '';
+};
+
 export const prepareMessagesForLLM = (
   chatMessages: Message[],
   context: string[],
@@ -731,6 +740,7 @@ export const prepareMessagesForLLM = (
     ceilingTokens,
     conversationMemory = DEFAULT_CONVERSATION_MEMORY,
     onConversationMemory,
+    stableSystemPrefix = false,
   } = options;
   const activeChatMessages = chatMessages.map(withQuestionForImage);
   const hasContext = context.some((chunk) => chunk.trim().length > 0);
@@ -739,9 +749,10 @@ export const prepareMessagesForLLM = (
   )?.content;
   const language = answerLanguageOf(chatMessages);
 
-  let systemPrompt = hasContext
-    ? settings.systemPrompt
-    : withoutDefaultDocumentSentence(settings.systemPrompt);
+  let systemPrompt =
+    hasContext && !stableSystemPrefix
+      ? settings.systemPrompt
+      : withoutDefaultDocumentSentence(settings.systemPrompt);
 
   const trimmedCustomPrompt = customSystemPrompt.trim();
   if (trimmedCustomPrompt) {
@@ -750,6 +761,8 @@ export const prepareMessagesForLLM = (
       ? `${systemPrompt}\n\n${guardedCustomPrompt}`
       : guardedCustomPrompt;
   }
+
+  const stableBase = systemPrompt;
 
   if (hasContext) {
     const contextText = context.join(' ');
@@ -798,6 +811,17 @@ export const prepareMessagesForLLM = (
   }
   systemPrompt += getDateInstruction(sourceDocuments, question);
 
+  const turnInstructions = stableSystemPrefix
+    ? turnInstructionsOf(
+        hasContext &&
+          settings.systemPrompt.includes(DEFAULT_PROMPT_DOCUMENT_SENTENCE)
+          ? DEFAULT_PROMPT_DOCUMENT_SENTENCE
+          : '',
+        systemPrompt.slice(stableBase.length)
+      )
+    : '';
+  if (stableSystemPrefix) systemPrompt = stableBase;
+
   const nonEventMessages = withoutAnsweredOpeningGreeting(
     activeChatMessages.filter(
       (msg): msg is Message & { role: Exclude<Message['role'], 'event'> } =>
@@ -825,6 +849,9 @@ export const prepareMessagesForLLM = (
 
   const lastMessage = messagesWithSystemPrompt.at(-1)!;
 
+  if (turnInstructions) {
+    lastMessage.content = `${turnInstructions}\n\n${lastMessage.content}`;
+  }
   lastMessage.content += answerLanguageAnchor(language);
 
   if (!usesTemplateThinkingSwitch(model)) {

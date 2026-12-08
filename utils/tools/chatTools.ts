@@ -62,6 +62,7 @@ export interface ChatTool {
 export interface ChatToolSet {
   tools: ChatTool[];
   guidance: string;
+  allowed?: string[];
 }
 
 export interface DeviceStatus {

@@ -643,3 +643,35 @@ describe('passagesFromToolResults', () => {
     expect(passagesFromToolResults(exchange, tools)).toBe('');
   });
 });
+
+describe('runToolLoop with a stable catalog and an allowed list for the turn', () => {
+  it('runs no tool the turn does not allow and tells the model to answer without it', async () => {
+    const { generate, calls } = scripted([DATE_CALL, 'It is Thursday.']);
+    const result = await loop(generate, {
+      toolSet: { ...toolSet(), allowed: ['calculate'] },
+    });
+    expect(result.uses).toEqual([
+      expect.objectContaining({
+        name: 'get_current_datetime',
+        status: 'error',
+        detail: 'get_current_datetime is not available for this message.',
+      }),
+    ]);
+    expect(calls[1].messages.at(-1)).toEqual({
+      role: 'tool',
+      content:
+        'Error: get_current_datetime is not available for this message. Answer without it.',
+      toolName: 'get_current_datetime',
+    });
+  });
+
+  it('runs a tool the turn allows', async () => {
+    const { generate } = scripted([CALCULATE_CALL, '391.']);
+    const result = await loop(generate, {
+      toolSet: { ...toolSet(), allowed: ['calculate'] },
+    });
+    expect(result.uses).toEqual([
+      expect.objectContaining({ name: 'calculate', status: 'ok' }),
+    ]);
+  });
+});

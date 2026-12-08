@@ -108,6 +108,14 @@ const previewOf = (tool: ChatTool, call: LLMToolCall): string | undefined => {
 const findTool = (toolSet: ChatToolSet, name: string): ChatTool | undefined =>
   toolSet.tools.find((tool) => tool.schema.name === name);
 
+const allowedThisTurn = (toolSet: ChatToolSet, name: string) =>
+  !toolSet.allowed || toolSet.allowed.includes(name);
+
+const notForThisMessage = (name: string): ToolRun => ({
+  content: `Error: ${name} is not available for this message. Answer without it.`,
+  status: 'error',
+});
+
 const callsOnlyKnownTools = (toolSet: ChatToolSet, calls: LLMToolCall[]) =>
   calls.every((call) => findTool(toolSet, call.name) !== undefined);
 
@@ -312,13 +320,15 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
       uses.push(use);
       publish();
-      const { content, status, access } = await runTool(
-        tool,
-        call,
-        confirmAction,
-        recentUserWords(messages),
-        signal
-      );
+      const { content, status, access } = allowedThisTurn(toolSet, call.name)
+        ? await runTool(
+            tool,
+            call,
+            confirmAction,
+            recentUserWords(messages),
+            signal
+          )
+        : notForThisMessage(call.name);
       use.status = status;
       use.ms = now() - startedAt;
       use.detail = toolResultForPeople(content, status);

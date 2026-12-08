@@ -2,6 +2,7 @@ import prompts from './fixtures/toolPrompts.json';
 import { createChatTools, type ChatTool } from '../utils/tools/chatTools';
 import {
   asksAboutRatherThanRequests,
+  inCatalogOrder,
   cuedToolNames,
   selectToolsForTurn,
 } from '../utils/tools/toolSelection';
@@ -484,5 +485,20 @@ describe('requests that name no tool word', () => {
     expect(
       offeredAfter('What did I mean by that, again?', ['send_email'])
     ).not.toContain('send_email');
+  });
+});
+
+describe('inCatalogOrder', () => {
+  it('orders the whole catalog the same way whatever order it came in', () => {
+    const names = (tools: ChatTool[]) => tools.map((tool) => tool.schema.name);
+    const forward = inCatalogOrder(allTools());
+    expect(names(inCatalogOrder([...allTools()].reverse()))).toEqual(
+      names(forward)
+    );
+    expect(names(forward).slice(0, 3)).toEqual([
+      'send_message',
+      'send_email',
+      'call_phone',
+    ]);
   });
 });

@@ -118,7 +118,7 @@ interface TemplateParts {
 interface ToolSession {
   key: string;
   history: ChatMessage[];
-  pos: number;
+  messageEnds: number[];
 }
 
 const toolDefinitionsOf = (tools: ToolSchema[]) =>
@@ -128,15 +128,20 @@ const toolDefinitionsOf = (tools: ToolSchema[]) =>
     execute: () => '',
   }));
 
-const extendsHistory = (
+export const sharedMessagePrefix = (
   committed: readonly ChatMessage[],
   history: readonly ChatMessage[]
-): boolean =>
-  committed.length <= history.length &&
-  committed.every(
-    (message, index) =>
-      JSON.stringify(message) === JSON.stringify(history[index])
-  );
+): number => {
+  let shared = 0;
+  while (
+    shared < committed.length &&
+    shared < history.length &&
+    JSON.stringify(committed[shared]) === JSON.stringify(history[shared])
+  ) {
+    shared += 1;
+  }
+  return shared;
+};
 
 const toToolChatMessage = (message: ExecutorchMessage): ChatMessage => {
   if (message.role === 'tool') {
@@ -265,6 +270,7 @@ export class LLMEngine {
   private templateFlags: Record<string, unknown> = {};
   private generatedTokens = 0;
   private promptTokens = 0;
+  private reusedPromptTokens = 0;
   private stalled = false;
   private disposed = false;
   private toolPreprocessor: {
@@ -341,6 +347,7 @@ export class LLMEngine {
   ): Promise<string> {
     this.generatedTokens = 0;
     this.promptTokens = 0;
+    this.reusedPromptTokens = 0;
     this.stalled = false;
     if (tools?.length && !messages.some((message) => message.mediaPath)) {
       return this.generateWithTools(messages, tools, maxNewTokens);
@@ -406,30 +413,28 @@ export class LLMEngine {
     const { key, preprocessor } = this.toolPreprocessorFor(tools);
     const history = messages.map(toToolChatMessage);
     const enableThinking = enableThinkingFrom(this.templateFlags);
-    const session = this.toolSession;
-    const committed =
-      session?.key === key && extendsHistory(session.history, history)
-        ? session
-        : { key, history: [], pos: 0 };
+    const session = this.toolSession?.key === key ? this.toolSession : null;
+    const kept = session ? sharedMessagePrefix(session.history, history) : 0;
+    const messageEnds = session ? session.messageEnds.slice(0, kept) : [];
     this.toolSession = null;
     const countToken = (token: string) => {
       this.generatedTokens += 1;
       this.onToken(token);
     };
     try {
-      this.runner.reset(committed.pos);
-      const added = history.length - committed.history.length;
+      this.runner.reset(messageEnds.at(-1) ?? 0);
+      this.reusedPromptTokens = messageEnds.at(-1) ?? 0;
       let prefilledTokens = 0;
-      if (added > 0) {
-        const delta = preprocessor.process(history, added, {
+      for (let index = kept; index < history.length; index += 1) {
+        const message = preprocessor.process(history.slice(0, index + 1), 1, {
           addGenPrompt: false,
           enableThinking,
         });
-        prefilledTokens =
-          (await prefillTurn(this.runner, delta))?.numTokens ?? 0;
+        prefilledTokens +=
+          (await prefillTurn(this.runner, message))?.numTokens ?? 0;
         preprocessor.clear();
+        messageEnds.push(this.runner.getKVCacheState().pos);
       }
-      const pos = this.runner.getKVCacheState().pos;
       const answerPrompt = preprocessor.process(history, 0, {
         addGenPrompt: true,
         enableThinking,
@@ -446,7 +451,7 @@ export class LLMEngine {
           onToken: countToken,
         }
       );
-      this.toolSession = { key, history, pos };
+      this.toolSession = { key, history, messageEnds };
       this.generatedTokens = stats.numTokens;
       this.promptTokens = prefilledTokens + stats.prefill.numTokens;
       this.stalled = stalled;
@@ -467,6 +472,10 @@ export class LLMEngine {
 
   getPromptTokensCount(): number {
     return this.promptTokens;
+  }
+
+  getReusedPromptTokensCount(): number {
+    return this.reusedPromptTokens;
   }
 
   getMaxContextLength(): number {

@@ -145,7 +145,7 @@ import {
 import { declinedReplyIn } from '../utils/tools/declinedReply';
 import { withAnswerLanguageAfterToolResults } from '../utils/tools/toolResultLanguage';
 import { deviceLanguage } from '../utils/deviceLanguage';
-import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
+import { ALLOWED_TOOLS_NOTE, MAX_TOOL_ROUNDS } from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
@@ -1261,6 +1261,18 @@ const withToolUses = (
       }
     : stats;
 
+const withAllowedToolsNote = (
+  messages: ExecutorchMessage[],
+  allowed: string[] | undefined
+): ExecutorchMessage[] => {
+  const last = messages.at(-1);
+  if (!allowed || last?.role !== 'user') return messages;
+  return [
+    ...messages.slice(0, -1),
+    { ...last, content: `${last.content}\n\n${ALLOWED_TOOLS_NOTE(allowed)}` },
+  ];
+};
+
 const withToolGuidance = (
   messages: ExecutorchMessage[],
   guidance: string
@@ -1892,6 +1904,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           ceilingTokens,
           conversationMemory,
           onConversationMemory: recordMemoryStats,
+          stableSystemPrefix: !!toolSet?.allowed,
         }
       );
 
@@ -1956,9 +1969,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           toolGeneration
         );
       const generateWithTools = async (activeToolSet: ChatToolSet) => {
-        const guided = withToolGuidance(
-          messagesWithSystemPrompt,
-          activeToolSet.guidance
+        const guided = withAllowedToolsNote(
+          withToolGuidance(messagesWithSystemPrompt, activeToolSet.guidance),
+          activeToolSet.allowed
         );
         const schemas = toolSchemasOf(activeToolSet);
         const loop = await runToolLoop({
@@ -2513,7 +2526,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           });
         }
 
-        if (!stoppedByUser && !openingWelcome) {
+        const keepsTheToolPrefixCached =
+          !!toolSet?.allowed && !memoryStats?.turnsDropped;
+        if (!stoppedByUser && !openingWelcome && !keepsTheToolPrefixCached) {
           const previousDigest = digestForChat(get, chatId);
           updateConversationDigest(
             (messages) =>

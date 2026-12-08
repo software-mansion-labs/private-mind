@@ -18,3 +18,10 @@ export const TOOL_USE_GUIDANCE =
   'directly and briefly: no preamble, and do not describe your steps, the ' +
   'tools or the information you were given.';
 export const MAX_TOOLS_PER_TURN = 5;
+export const toolPromptLayout: { stablePrefix: boolean } = {
+  stablePrefix: false,
+};
+export const ALLOWED_TOOLS_NOTE = (names: string[]) =>
+  names.length > 0
+    ? `(Tools for this message: ${names.join(', ')}. Call no other tool.)`
+    : '(Answer this message without calling a tool.)';

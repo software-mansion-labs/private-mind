@@ -99,6 +99,14 @@ const TOOL_ORDER: ToolName[] = [
   'get_current_datetime',
 ];
 
+const catalogRank = (tool: ChatTool): number => {
+  const rank = TOOL_ORDER.indexOf(tool.schema.name as ToolName);
+  return rank < 0 ? TOOL_ORDER.length : rank;
+};
+
+export const inCatalogOrder = (tools: ChatTool[]): ChatTool[] =>
+  [...tools].sort((a, b) => catalogRank(a) - catalogRank(b));
+
 const STATE_GATED: ReadonlySet<ToolName> = new Set([
   'web_search',
   'search_documents',

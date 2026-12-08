@@ -24,7 +24,11 @@ import { deviceMessages } from '../../../utils/tools/deviceMessages';
 import { devicePhoneControls } from '../../../utils/tools/devicePhoneControls';
 import { hasMemoryForWebSearch } from '../../../utils/modelCompatibility';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
-import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
+import {
+  inCatalogOrder,
+  selectToolsForTurn,
+} from '../../../utils/tools/toolSelection';
+import { toolPromptLayout } from '../../../constants/tool-calling';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
 
 export interface ToolTurnParams {
@@ -137,5 +141,12 @@ export const chatToolsForTurn = (
     },
     all.tools
   );
+  if (toolPromptLayout.stablePrefix) {
+    return {
+      ...all,
+      tools: inCatalogOrder(all.tools),
+      allowed: tools.map((tool) => tool.schema.name),
+    };
+  }
   return tools.length > 0 ? { ...all, tools } : undefined;
 };
