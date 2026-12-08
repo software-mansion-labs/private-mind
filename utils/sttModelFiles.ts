@@ -18,12 +18,12 @@ export const WHISPER_DOWNLOAD_SIZE_BYTES =
   WHISPER_TINY_EN_TOKENIZER_BYTES +
   FSMN_VAD_BYTES;
 
-const TINY_ENGLISH_WHISPER = models.speechToText.WHISPER.EN.TINY;
+const tinyEnglishWhisper = () => models.speechToText.WHISPER.EN.TINY;
 
 export const whisperModel = (): WhisperSttModel<'en'> =>
   Platform.OS === 'ios'
-    ? TINY_ENGLISH_WHISPER.COREML_FP16
-    : TINY_ENGLISH_WHISPER.XNNPACK_FP32;
+    ? tinyEnglishWhisper().COREML_FP16
+    : tinyEnglishWhisper().XNNPACK_FP32;
 
 export const whisperSources = (): string[] => {
   const model = whisperModel();

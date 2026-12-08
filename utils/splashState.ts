@@ -17,3 +17,23 @@ const subscribe = (listener: () => void) => {
 
 export const useSplashFinished = (): boolean =>
   useSyncExternalStore(subscribe, () => finished);
+
+const splashFinished = (): Promise<void> =>
+  new Promise((resolve) => {
+    if (finished) {
+      resolve();
+      return;
+    }
+    const unsubscribe = subscribe(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+export const firstScreenDrawn = async (): Promise<void> => {
+  await splashFinished();
+  await nextFrame();
+};
