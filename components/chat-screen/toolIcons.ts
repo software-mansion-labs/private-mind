@@ -1,6 +1,7 @@
 import BookOpenIcon from '../../assets/icons/book-open.svg';
 import ChatIcon from '../../assets/icons/chat.svg';
 import CopyIcon from '../../assets/icons/copy.svg';
+import EditIcon from '../../assets/icons/edit.svg';
 import FlashIcon from '../../assets/icons/flash.svg';
 import InfoCircleIcon from '../../assets/icons/info-circle.svg';
 import LinkIcon from '../../assets/icons/link-alt.svg';
@@ -20,6 +21,7 @@ const TOOL_ICONS: Record<string, SvgComponent> = {
   call_phone: PhoneIcon,
   find_contact: SearchIcon,
   play_music: PlayIcon,
+  edit_calendar_event: EditIcon,
   set_flashlight: FlashIcon,
   copy_to_clipboard: CopyIcon,
   open_link: LinkIcon,

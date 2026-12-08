@@ -50,9 +50,9 @@ import {
 } from '../../../constants/copy/read-aloud-settings';
 
 const TOOLS_DESCRIPTION = Platform.select({
-  ios: 'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, and the web when Web is on. Music, calendar events, texts, emails, calls, copying, links and maps always ask you first.',
+  ios: 'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, and the web when Web is on. Music, adding or moving calendar events, texts, emails, calls, copying, links and maps always ask you first.',
   default:
-    'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, messages you receive (after you allow notification access), and the web when Web is on. Timers, reminders, music, the flashlight, calendar events, texts, emails, calls, copying and opening apps, links or maps always ask you first.',
+    'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, messages you receive (after you allow notification access), and the web when Web is on. Timers, reminders, music, the flashlight, adding or moving calendar events, texts, emails, calls, copying and opening apps, links or maps always ask you first.',
 });
 
 const SettingsScreen = () => {

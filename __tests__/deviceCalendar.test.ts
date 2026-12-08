@@ -1,6 +1,9 @@
 import {
+  ExpoCalendarEvent,
   getCalendarPermissions,
+  getCalendars,
   getDefaultCalendarSync,
+  listEvents,
   requestCalendarPermissions,
 } from 'expo-calendar';
 import { Platform } from 'react-native';
@@ -99,5 +102,88 @@ describe('calendar access after a refusal', () => {
     await expect(calendar.readEvents(day, day)).resolves.toBe('denied');
     await expect(calendar.readEvents(day, day)).resolves.toEqual([]);
     expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deviceCalendar() reading and changing events', () => {
+  const day = new Date(2026, 11, 8);
+  const change = {
+    title: 'Dentist',
+    start: new Date(2026, 11, 8, 18, 0),
+    end: new Date(2026, 11, 8, 19, 0),
+  };
+
+  beforeEach(() => {
+    (requestCalendarPermissions as jest.Mock).mockResolvedValue({
+      granted: true,
+    });
+    (getCalendarPermissions as jest.Mock).mockResolvedValue({
+      granted: true,
+    });
+  });
+
+  it('marks events the tools may not change', async () => {
+    (getCalendars as jest.Mock).mockResolvedValueOnce([
+      { id: 'mine', allowsModifications: true },
+      { id: 'holidays', allowsModifications: false },
+    ]);
+    (listEvents as jest.Mock).mockResolvedValueOnce([
+      {
+        id: 'e1',
+        calendarId: 'mine',
+        title: 'Gym',
+        startDate: '2026-12-08T18:00:00',
+        endDate: '2026-12-08T19:00:00',
+        recurrenceRule: { frequency: 'weekly' },
+      },
+      {
+        id: 'e2',
+        calendarId: 'holidays',
+        title: 'Holiday',
+        startDate: '2026-12-08T00:00:00',
+        endDate: '2026-12-09T00:00:00',
+        allDay: true,
+        recurrenceRule: null,
+      },
+    ]);
+    await expect(
+      deviceCalendar().readEvents(day, new Date(2026, 11, 9))
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'e1',
+        repeats: true,
+        readOnly: false,
+      }),
+      expect.objectContaining({
+        id: 'e2',
+        repeats: false,
+        readOnly: true,
+      }),
+    ]);
+  });
+
+  it('writes the new title, start and end into the event', async () => {
+    const update = jest.fn(async () => {});
+    (ExpoCalendarEvent.get as jest.Mock).mockResolvedValueOnce({ update });
+    await expect(deviceCalendar().updateEvent('e1', change)).resolves.toBe(
+      'saved'
+    );
+    expect(ExpoCalendarEvent.get).toHaveBeenCalledWith('e1');
+    expect(update).toHaveBeenCalledWith({
+      title: 'Dentist',
+      startDate: change.start,
+      endDate: change.end,
+    });
+  });
+
+  it('fails when the calendar refuses the change', async () => {
+    (ExpoCalendarEvent.get as jest.Mock).mockResolvedValueOnce({
+      update: jest.fn(async () => {
+        throw new Error('read-only');
+      }),
+    });
+    await expect(deviceCalendar().updateEvent('e1', change)).resolves.toBe(
+      'failed'
+    );
   });
 });

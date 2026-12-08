@@ -51,6 +51,7 @@ describe('chat tools', () => {
         calendar: {
           readEvents: async () => [],
           addEvent: async () => 'unknown' as const,
+          updateEvent: async () => 'saved' as const,
         },
         contacts: {
           findContacts: async () => [],

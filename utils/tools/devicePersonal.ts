@@ -11,6 +11,8 @@ import {
   ACCESS_DENIED,
   type CalendarEntry,
   type CalendarToolDeps,
+  type EventChange,
+  type EventChangeOutcome,
   type EventFormOutcome,
   type NewCalendarEntry,
 } from './calendarTools';
@@ -66,14 +68,40 @@ const readEvents = async (
   if (!(await calendarAllowed())) return ACCESS_DENIED;
   const calendars = await eventCalendars();
   if (calendars.length === 0) return [];
+  const readOnlyCalendars = new Set(
+    calendars
+      .filter((calendar) => !calendar.allowsModifications)
+      .map((calendar) => calendar.id)
+  );
   const events = await Calendar.listEvents(calendars, from, to);
   return events.map((event) => ({
+    id: event.id,
     title: event.title || '(no title)',
     start: new Date(event.startDate),
     end: new Date(event.endDate),
     allDay: !!event.allDay,
     location: event.location || undefined,
+    repeats: !!event.recurrenceRule,
+    readOnly: readOnlyCalendars.has(event.calendarId),
   }));
+};
+
+const updateEvent = async (
+  id: string,
+  change: EventChange
+): Promise<EventChangeOutcome> => {
+  try {
+    if (!(await calendarAllowed())) return ACCESS_DENIED;
+    const event = await Calendar.ExpoCalendarEvent.get(id);
+    await event.update({
+      title: change.title,
+      startDate: change.start,
+      endDate: change.end,
+    });
+    return 'saved';
+  } catch {
+    return 'failed';
+  }
 };
 
 const writableCalendar = async () => {
@@ -194,6 +222,7 @@ const mailUrl = (address: string, subject: string, body: string) =>
 export const deviceCalendar = (): Omit<CalendarToolDeps, 'now'> => ({
   readEvents,
   addEvent,
+  updateEvent,
 });
 
 export const deviceContacts = (): ContactToolDeps => ({

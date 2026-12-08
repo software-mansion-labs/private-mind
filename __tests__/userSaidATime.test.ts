@@ -28,6 +28,7 @@ describe('a calendar event at a time the user never gave', () => {
     now: () => new Date(2026, 11, 8, 10, 0),
     readEvents: jest.fn(async () => []),
     addEvent: jest.fn(async () => 'saved' as const),
+    updateEvent: jest.fn(async () => 'saved' as const),
   });
 
   it('asks for the time instead of showing a card for midnight', async () => {

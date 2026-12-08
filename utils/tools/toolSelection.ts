@@ -23,6 +23,7 @@ const ACTION_TOOLS: ReadonlySet<string> = new Set<ToolName>([
   'set_flashlight',
   'open_app',
   'add_calendar_event',
+  'edit_calendar_event',
   'send_message',
   'send_email',
   'call_phone',
@@ -65,6 +66,7 @@ type ToolName =
   | 'open_app'
   | 'read_calendar'
   | 'add_calendar_event'
+  | 'edit_calendar_event'
   | 'find_contact'
   | 'read_messages'
   | 'send_message'
@@ -76,6 +78,7 @@ const TOOL_ORDER: ToolName[] = [
   'send_email',
   'call_phone',
   'add_calendar_event',
+  'edit_calendar_event',
   'set_timer',
   'set_reminder',
   'play_music',
@@ -405,6 +408,30 @@ const CUES: Record<ToolName, string[]> = {
     'मीटिंग',
     'शेड्यूल',
     'अपॉइंटमेंट',
+  ],
+  edit_calendar_event: [
+    'reschedule',
+    'postpone',
+    'move my',
+    'move the',
+    'move it',
+    'push back',
+    'rename the',
+    'change the time',
+    'przesuń',
+    'przełóż',
+    'przenieś',
+    'zmień godzinę',
+    'zmień termin',
+    'zmień nazwę',
+    'verschieb',
+    'umbenennen',
+    'reprograma',
+    'aplaza',
+    'mueve',
+    'cambia la hora',
+    'खिसका',
+    'टाल',
   ],
   add_calendar_event: [
     'add to my calendar',

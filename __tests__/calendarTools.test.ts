@@ -1,5 +1,6 @@
 import {
   ACCESS_DENIED,
+  type CalendarEntry,
   createCalendarTools,
   describeCalendar,
   parseCalendarDay,
@@ -14,6 +15,7 @@ const makeDeps = (overrides: Partial<CalendarToolDeps> = {}) => ({
   now: () => NOW,
   readEvents: jest.fn(async () => []),
   addEvent: jest.fn(async () => 'unknown' as const),
+  updateEvent: jest.fn(async () => 'saved' as const),
   ...overrides,
 });
 
@@ -286,4 +288,223 @@ describe('add_calendar_event', () => {
       await add.confirmation!({ title: 'Call', start: 'today 10:30' })
     ).toMatchObject({ title: 'Add to calendar?' });
   });
+});
+
+describe('edit_calendar_event', () => {
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 11, day, hour, minute);
+  const DENTIST: CalendarEntry = {
+    id: 'dentist',
+    title: 'Dentysta',
+    start: at(4, 16),
+    end: at(4, 17),
+    allDay: false,
+  };
+  const STANDUP: CalendarEntry = {
+    id: 'standup',
+    title: 'Standup',
+    start: at(4, 9),
+    end: at(4, 9, 15),
+    allDay: false,
+  };
+  const LUNCH: CalendarEntry = {
+    id: 'lunch',
+    title: 'Lunch z Anią',
+    start: at(4, 13),
+    end: at(4, 14),
+    allDay: false,
+  };
+  const GYM: CalendarEntry = {
+    id: 'gym',
+    title: 'Siłownia',
+    start: at(5, 18),
+    end: at(5, 19),
+    allDay: false,
+    repeats: true,
+  };
+
+  const calendarWith = (
+    entries: CalendarEntry[],
+    overrides: Partial<CalendarToolDeps> = {}
+  ) => {
+    const deps = makeDeps({
+      readEvents: jest.fn(async (from: Date, to: Date) =>
+        entries.filter((entry) => entry.start >= from && entry.start < to)
+      ),
+      ...overrides,
+    });
+    return {
+      deps,
+      edit: toolNamed(createCalendarTools(deps), 'edit_calendar_event'),
+    };
+  };
+
+  it('finds the event from "tomorrow afternoon" alone and shows the move on the card', async () => {
+    const { deps, edit } = calendarWith([STANDUP, DENTIST]);
+    expect(
+      await edit.confirmation!({
+        when: 'jutro po południu',
+        new_start: '18:00',
+      })
+    ).toEqual({
+      title: 'Change the event?',
+      detail:
+        'Dentysta\nFriday, 4 December 2026, 16:00–17:00 → Friday, 4 December 2026, 18:00–19:00',
+      confirmLabel: 'Change',
+    });
+    expect(deps.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it('writes the move once confirmed and tells the model the old and new time', async () => {
+    const { deps, edit } = calendarWith([STANDUP, DENTIST]);
+    await expect(
+      edit.execute({ when: 'tomorrow afternoon', new_start: '6 pm' })
+    ).resolves.toBe(
+      'Done: "Dentysta" is now on Friday, 4 December 2026, 18:00–19:00 (was "Dentysta" on Friday, 4 December 2026, 16:00–17:00).'
+    );
+    expect(deps.updateEvent).toHaveBeenCalledWith('dentist', {
+      title: 'Dentysta',
+      start: at(4, 18),
+      end: at(4, 19),
+    });
+  });
+
+  it('lists every event that fits and asks which one, changing nothing', async () => {
+    const { deps, edit } = calendarWith([STANDUP, LUNCH, DENTIST]);
+    expect(
+      await edit.confirmation!({
+        when: 'jutro po południu',
+        new_start: '18:00',
+      })
+    ).toEqual({
+      error:
+        'Error: 2 events match on Friday, 4 December 2026 in the afternoon:\n' +
+        '- Friday, 4 December 2026, 13:00–14:00: Lunch z Anią\n' +
+        '- Friday, 4 December 2026, 16:00–17:00: Dentysta\n' +
+        'Ask the user which one they mean; change nothing yet.',
+    });
+    expect(deps.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it('finds an event by an inflected name in the next two weeks', async () => {
+    const { edit } = calendarWith([STANDUP, DENTIST]);
+    expect(
+      await edit.confirmation!({ event: 'dentystę', new_start: 'piątek 10:00' })
+    ).toMatchObject({
+      detail:
+        'Dentysta\nFriday, 4 December 2026, 16:00–17:00 → Friday, 4 December 2026, 10:00–11:00',
+    });
+  });
+
+  it('narrows to the hour the user named', async () => {
+    const { edit } = calendarWith([LUNCH, DENTIST]);
+    expect(
+      await edit.confirmation!({
+        event: 'wizyta',
+        when: 'jutro o 16',
+        new_start: '17:30',
+      })
+    ).toMatchObject({ detail: expect.stringMatching(/^Dentysta\n/) });
+  });
+
+  it('keeps the hour when only a new day is given', async () => {
+    const { edit } = calendarWith([DENTIST]);
+    expect(
+      await edit.confirmation!({ event: 'Dentysta', new_start: 'poniedziałek' })
+    ).toMatchObject({
+      detail:
+        'Dentysta\nFriday, 4 December 2026, 16:00–17:00 → Monday, 7 December 2026, 16:00–17:00',
+    });
+  });
+
+  it('renames without moving', async () => {
+    const { edit } = calendarWith([STANDUP]);
+    expect(
+      await edit.confirmation!({
+        event: 'standup',
+        when: 'tomorrow',
+        new_title: 'Daily',
+      })
+    ).toMatchObject({
+      detail: '"Standup" → "Daily"\nFriday, 4 December 2026, 09:00–09:15',
+    });
+  });
+
+  it('says what the day holds when nothing fits the part of the day', async () => {
+    const { edit } = calendarWith([GYM]);
+    expect(
+      await edit.confirmation!({ when: 'pojutrze rano', new_start: '10:00' })
+    ).toEqual({
+      error:
+        'Error: no event found on Saturday, 5 December 2026 in the morning.\n' +
+        'That day has:\n- 18:00–19:00: Siłownia\n' +
+        'Tell the user and ask which event they mean; change nothing.',
+    });
+  });
+
+  it.each([
+    [{ ...GYM }, { when: 'pojutrze wieczorem', new_start: '20:00' }, /repeats/],
+    [
+      { ...DENTIST, readOnly: true },
+      { event: 'Dentysta', new_start: '18:00' },
+      /cannot change/,
+    ],
+    [
+      { ...DENTIST, allDay: true },
+      { event: 'Dentysta', new_start: 'poniedziałek' },
+      /all-day event/,
+    ],
+    [{ ...DENTIST }, { event: 'Dentysta' }, /needs what to change/],
+    [
+      { ...DENTIST },
+      { event: 'Dentysta', new_start: 'today 9:00' },
+      /in the past/,
+    ],
+    [{ ...DENTIST }, {}, /needs the event's name or when it is/],
+  ])('refuses before any card shows: %#', async (entry, args, error) => {
+    const { deps, edit } = calendarWith([entry]);
+    expect(await edit.confirmation!(args)).toEqual({
+      error: expect.stringMatching(error),
+    });
+    expect(deps.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it('asks for calendar access through the Open Settings card', async () => {
+    const { edit } = calendarWith([], {
+      readEvents: async () => ACCESS_DENIED,
+    });
+    await expect(
+      edit.execute({ event: 'Dentysta', new_start: '18:00' })
+    ).resolves.toEqual({
+      content: expect.stringMatching(/may not change the calendar/),
+      access: 'calendar',
+    });
+  });
+
+  it('reports a change the calendar refused', async () => {
+    const { edit } = calendarWith([DENTIST], {
+      updateEvent: async () => 'failed',
+    });
+    await expect(
+      edit.execute({ event: 'Dentysta', new_start: '18:00' })
+    ).resolves.toMatch(/^Failed: the calendar did not accept the change/);
+  });
+
+  it.each([
+    ['piątek 10:00', 'przesuń dentystę na piątek', true],
+    ['piątek 10:00', 'przesuń dentystę na piątek o 10', false],
+    ['piątek', 'przesuń dentystę na piątek', false],
+    ['18:00', 'przesuń to, co mam jutro po południu', true],
+    ['18:00', 'przesuń to, co mam jutro po południu, na 18', false],
+  ])(
+    'with new_start %j after %j, stops an hour the user never said: %s',
+    (newStart, userWords, stopped) => {
+      const { edit } = calendarWith([]);
+      expect(
+        edit.saysWhatUserNeverSaid!({ new_start: newStart }, userWords)
+      ).toEqual(
+        stopped ? expect.stringMatching(/has not said an hour/) : undefined
+      );
+    }
+  );
 });

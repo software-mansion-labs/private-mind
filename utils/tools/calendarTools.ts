@@ -6,14 +6,19 @@ import {
   type ToolOutput,
 } from './chatTools';
 import { clockTextOf, dayFromDescription, describeDay } from './dateText';
-import { ASK_THE_USER, missingArgument, stringArgument } from './toolArguments';
+import { ASK_THE_USER, stringArgument } from './toolArguments';
+import { partOfDayIn, startsInPartOfDay, type PartOfDay } from './partOfDay';
+import { foldForMatching } from '../queryTerms';
 
 export interface CalendarEntry {
+  id?: string;
   title: string;
   start: Date;
   end: Date;
   allDay: boolean;
   location?: string;
+  repeats?: boolean;
+  readOnly?: boolean;
 }
 
 export interface NewCalendarEntry {
@@ -28,6 +33,14 @@ export const ACCESS_DENIED = 'denied';
 export type EventFormOutcome =
   'saved' | 'closed' | 'unknown' | 'failed' | typeof ACCESS_DENIED;
 
+export interface EventChange {
+  title: string;
+  start: Date;
+  end: Date;
+}
+
+export type EventChangeOutcome = 'saved' | 'failed' | typeof ACCESS_DENIED;
+
 export interface CalendarToolDeps {
   now: () => Date;
   readEvents: (
@@ -35,6 +48,7 @@ export interface CalendarToolDeps {
     to: Date
   ) => Promise<CalendarEntry[] | typeof ACCESS_DENIED>;
   addEvent: (entry: NewCalendarEntry) => Promise<EventFormOutcome>;
+  updateEvent: (id: string, change: EventChange) => Promise<EventChangeOutcome>;
 }
 
 const MS_PER_MINUTE = 60_000;
@@ -132,25 +146,30 @@ export const parseCalendarDay = (raw: string, now: Date): Date | null => {
   return day.getDate() === Number(iso[3]) ? day : null;
 };
 
-export const parseCalendarStart = (raw: string, now: Date): Date | null => {
-  const match = DAY_AND_TIME.exec(raw.trim());
-  if (!match) return null;
-  const [, dayText, hourText, minuteText, meridiem] = match;
-  const day = parseCalendarDay(dayText, now);
+const clockOf = (
+  hourText: string,
+  minuteText: string | undefined,
+  meridiem: string | undefined
+): { hour: number; minute: number } | null => {
   const clockHour = Number(hourText);
   const minute = Number(minuteText ?? 0);
   if (meridiem && (clockHour < 1 || clockHour > 12)) return null;
   const hour = !meridiem
     ? clockHour
     : (clockHour % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0);
-  if (!day || hour > 23 || minute > 59) return null;
-  return new Date(
-    day.getFullYear(),
-    day.getMonth(),
-    day.getDate(),
-    hour,
-    minute
-  );
+  return hour > 23 || minute > 59 ? null : { hour, minute };
+};
+
+const atClock = (day: Date, hour: number, minute: number): Date =>
+  new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
+
+export const parseCalendarStart = (raw: string, now: Date): Date | null => {
+  const match = DAY_AND_TIME.exec(raw.trim());
+  if (!match) return null;
+  const [, dayText, hourText, minuteText, meridiem] = match;
+  const day = parseCalendarDay(dayText, now);
+  const clock = clockOf(hourText, minuteText, meridiem);
+  return day && clock ? atClock(day, clock.hour, clock.minute) : null;
 };
 
 const sameDay = (a: Date, b: Date) =>
@@ -188,6 +207,9 @@ export const describeCalendar = (
 
 const NO_CALENDAR_ACCESS =
   'Error: Private Mind may not read the calendar. The user can allow it with the Open Settings button under this answer.';
+
+const NO_CALENDAR_ACCESS_TO_EDIT =
+  'Error: Private Mind may not change the calendar. The user can allow calendar access with the Open Settings button under this answer.';
 
 const NO_CALENDAR_ACCESS_TO_ADD =
   'Error: Private Mind may not add events to the calendar. The user can allow calendar access with the Open Settings button under this answer.';
@@ -346,7 +368,325 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
   },
 });
 
+const CLOCK_ONLY =
+  /^(?:(?:o|at|um|godz\.?|a las|to|na)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/i;
+const NAME_STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'mit',
+  'der',
+  'die',
+  'das',
+  'con',
+  'los',
+  'las',
+  'del',
+  'dla',
+  'przy',
+]);
+const STEM_MIN_LETTERS = 4;
+const STEM_SLACK_LETTERS = 2;
+
+interface EventSearch {
+  from: Date;
+  days: number;
+  part: PartOfDay | null;
+  hour: number | null;
+  name: string | null;
+  where: string;
+}
+
+interface EventEdit {
+  entry: CalendarEntry & { id: string };
+  change: EventChange;
+}
+
+type EditFailure = { error: string; access?: 'calendar' };
+
+const wordsOf = (text: string): string[] =>
+  foldForMatching(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 3 && !NAME_STOP_WORDS.has(word));
+
+const sharesStem = (a: string, b: string): boolean => {
+  const shorter = Math.min(a.length, b.length);
+  let common = 0;
+  while (common < shorter && a[common] === b[common]) common += 1;
+  return (
+    common === shorter ||
+    common >= Math.max(STEM_MIN_LETTERS, shorter - STEM_SLACK_LETTERS)
+  );
+};
+
+const titleMatches = (title: string, name: string): boolean => {
+  const titleWords = wordsOf(title);
+  return wordsOf(name).some((word) =>
+    titleWords.some((titleWord) => sharesStem(word, titleWord))
+  );
+};
+
+const searchWindowOf = (
+  text: string,
+  now: Date
+): Omit<EventSearch, 'name'> | null => {
+  const { part, rest } = partOfDayIn(text);
+  const start = rest ? parseCalendarStart(rest, now) : null;
+  const day = rest
+    ? (start ?? parseCalendarDay(rest, now))
+    : part && startOfDay(now);
+  if (!day) return null;
+  const where = [
+    `on ${describeDay(day)}`,
+    start && `at ${clockTextOf(start)}`,
+    part?.name,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    from: startOfDay(day),
+    days: 1,
+    part,
+    hour: start ? start.getHours() : null,
+    where,
+  };
+};
+
+const eventSearchOf = (
+  args: Record<string, unknown>,
+  now: Date
+): EventSearch | EditFailure => {
+  const name = stringArgument(args, 'event');
+  const when = stringArgument(args, 'when');
+  if (when) {
+    const window = searchWindowOf(when, now);
+    return window
+      ? { ...window, name }
+      : {
+          error: `Error: no day could be read from "${when}". ${ASK_THE_USER}`,
+        };
+  }
+  if (!name) {
+    return {
+      error: `Error: edit_calendar_event needs the event's name or when it is. ${ASK_THE_USER}`,
+    };
+  }
+  const nameAsWindow = searchWindowOf(name, now);
+  if (nameAsWindow) return { ...nameAsWindow, name: null };
+  return {
+    from: startOfDay(now),
+    days: MAX_DAYS,
+    part: null,
+    hour: null,
+    name,
+    where: `named "${name}" in the next ${MAX_DAYS} days`,
+  };
+};
+
+const isInSearch =
+  (search: EventSearch) =>
+  (entry: CalendarEntry): boolean =>
+    (!search.part || startsInPartOfDay(entry.start, search.part)) &&
+    (search.hour === null || entry.start.getHours() === search.hour);
+
+const candidatesOf = (
+  entries: CalendarEntry[],
+  search: EventSearch
+): CalendarEntry[] => {
+  const inWindow = entries.filter(isInSearch(search));
+  if (!search.name) return inWindow;
+  const named = inWindow.filter((entry) =>
+    titleMatches(entry.title, search.name!)
+  );
+  return named.length > 0 || search.days > 1 ? named : inWindow;
+};
+
+const candidateLine = (entry: CalendarEntry): string =>
+  `- ${describeDay(entry.start)}, ${entryLine(entry).slice(2)}`;
+
+const sortedByStart = (entries: CalendarEntry[]) =>
+  [...entries].sort((a, b) => a.start.getTime() - b.start.getTime());
+
+const noEventFound = (entries: CalendarEntry[], search: EventSearch) => {
+  const dayList =
+    search.days === 1 && entries.length > 0
+      ? `\nThat day has:\n${sortedByStart(entries).map(entryLine).join('\n')}`
+      : '';
+  return `Error: no event found ${search.where}.${dayList}\nTell the user and ask which event they mean; change nothing.`;
+};
+
+const newStartOf = (
+  raw: string,
+  entry: CalendarEntry,
+  now: Date
+): Date | null => {
+  const full = parseCalendarStart(raw, now);
+  if (full) return full;
+  const clockOnly = CLOCK_ONLY.exec(raw.trim());
+  if (clockOnly) {
+    const clock = clockOf(clockOnly[1], clockOnly[2], clockOnly[3]);
+    return clock ? atClock(entry.start, clock.hour, clock.minute) : null;
+  }
+  const day = parseCalendarDay(raw, now);
+  return day
+    ? atClock(day, entry.start.getHours(), entry.start.getMinutes())
+    : null;
+};
+
+const namesAClock = (raw: string): boolean =>
+  DAY_AND_TIME.test(raw.trim()) || CLOCK_ONLY.test(raw.trim());
+
+const changeOf = (
+  entry: CalendarEntry,
+  args: Record<string, unknown>,
+  now: Date
+): EventChange | EditFailure => {
+  const rawStart = stringArgument(args, 'new_start');
+  const newTitle = stringArgument(args, 'new_title');
+  if (!rawStart && !newTitle) {
+    return {
+      error:
+        'Error: edit_calendar_event needs what to change: the new day and hour (new_start) or the new name (new_title). Ask the user what to change.',
+    };
+  }
+  if (rawStart && entry.allDay) {
+    return {
+      error: `Error: "${entry.title}" is an all-day event; only its name can be changed here. Tell the user to move it in their calendar app.`,
+    };
+  }
+  const start = rawStart ? newStartOf(rawStart, entry, now) : entry.start;
+  if (!start) {
+    return {
+      error: `Error: no day or hour could be read from "${rawStart}". ${ASK_THE_USER}`,
+    };
+  }
+  if (rawStart && start.getTime() < now.getTime()) {
+    return {
+      error: `Error: "${rawStart}" is in the past; it is now ${describeDay(now)}, ${clockTextOf(now)}. If the user named the day, count it from today and call again; ask the user only if they did not.`,
+    };
+  }
+  const length = entry.end.getTime() - entry.start.getTime();
+  return {
+    title: newTitle ?? entry.title,
+    start,
+    end: new Date(start.getTime() + length),
+  };
+};
+
+const editOf = async (
+  args: Record<string, unknown>,
+  deps: CalendarToolDeps
+): Promise<EventEdit | EditFailure> => {
+  const now = deps.now();
+  const search = eventSearchOf(args, now);
+  if ('error' in search) return search;
+  const entries = await deps.readEvents(
+    search.from,
+    addDays(search.from, search.days)
+  );
+  if (entries === ACCESS_DENIED) {
+    return { error: NO_CALENDAR_ACCESS_TO_EDIT, access: 'calendar' };
+  }
+  const candidates = candidatesOf(entries, search);
+  if (candidates.length === 0) return { error: noEventFound(entries, search) };
+  if (candidates.length > 1) {
+    return {
+      error: `Error: ${candidates.length} events match ${search.where}:\n${sortedByStart(candidates).map(candidateLine).join('\n')}\nAsk the user which one they mean; change nothing yet.`,
+    };
+  }
+  const [entry] = candidates;
+  if (entry.repeats) {
+    return {
+      error: `Error: "${entry.title}" repeats, and changing it here would change every repeat. Tell the user to change it in their calendar app.`,
+    };
+  }
+  if (entry.readOnly || !entry.id) {
+    return {
+      error: `Error: "${entry.title}" is in a calendar Private Mind cannot change. Tell the user to change it in their calendar app.`,
+    };
+  }
+  const change = changeOf(entry, args, now);
+  if ('error' in change) return change;
+  return { entry: { ...entry, id: entry.id }, change };
+};
+
+const slotOf = (start: Date, end: Date): string =>
+  `${describeDay(start)}, ${clockTextOf(start)}–${clockTextOf(end)}`;
+
+const describeEdit = ({ entry, change }: EventEdit): string => {
+  const before = slotOf(entry.start, entry.end);
+  const after = slotOf(change.start, change.end);
+  return [
+    change.title === entry.title
+      ? entry.title
+      : `"${entry.title}" → "${change.title}"`,
+    before === after ? before : `${before} → ${after}`,
+  ].join('\n');
+};
+
+const editReply = (
+  outcome: EventChangeOutcome,
+  edit: EventEdit
+): string | ToolOutput => {
+  switch (outcome) {
+    case 'saved':
+      return `Done: "${edit.change.title}" is now on ${slotOf(edit.change.start, edit.change.end)} (was "${edit.entry.title}" on ${slotOf(edit.entry.start, edit.entry.end)}).`;
+    case 'failed':
+      return `Failed: the calendar did not accept the change to "${edit.entry.title}".`;
+    case ACCESS_DENIED:
+      return needsAccess('calendar', NO_CALENDAR_ACCESS_TO_EDIT);
+  }
+};
+
+const NO_HOUR_GIVEN =
+  'Error: the user has not said an hour. Pass only the new day in new_start to keep the event at its hour, or ask the user for the hour.';
+
+const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
+  label: 'Calendar change',
+  kind: 'action',
+  preview: (args) =>
+    stringArgument(args, 'event') ?? stringArgument(args, 'when') ?? undefined,
+  schema: {
+    name: 'edit_calendar_event',
+    description: 'Move or rename a calendar event by its name or when it is.',
+    parameters: {
+      type: 'object',
+      properties: {
+        event: { type: 'string' },
+        when: { type: 'string' },
+        new_start: { type: 'string' },
+        new_title: { type: 'string' },
+      },
+      required: [],
+    },
+  },
+  saysWhatUserNeverSaid: (args, userWords) => {
+    const rawStart = stringArgument(args, 'new_start');
+    return rawStart && namesAClock(rawStart) && !userSaidATime(userWords)
+      ? NO_HOUR_GIVEN
+      : undefined;
+  },
+  confirmation: async (args): Promise<ToolConfirmation> => {
+    const edit = await editOf(args, deps);
+    if ('error' in edit) return edit;
+    return {
+      title: 'Change the event?',
+      detail: describeEdit(edit),
+      confirmLabel: 'Change',
+    };
+  },
+  execute: async (args) => {
+    const edit = await editOf(args, deps);
+    if ('error' in edit) {
+      return edit.access ? needsAccess(edit.access, edit.error) : edit.error;
+    }
+    return editReply(await deps.updateEvent(edit.entry.id, edit.change), edit);
+  },
+});
+
 export const createCalendarTools = (deps: CalendarToolDeps): ChatTool[] => [
   readCalendarTool(deps),
   addEventTool(deps),
+  editEventTool(deps),
 ];

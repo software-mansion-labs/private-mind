@@ -30,6 +30,7 @@ const allTools = (): ChatTool[] =>
     calendar: {
       readEvents: async () => [],
       addEvent: async () => 'unknown' as const,
+      updateEvent: async () => 'saved' as const,
     },
     contacts: {
       findContacts: async () => [],
@@ -72,14 +73,15 @@ const ACTIONS = [
   'open_link',
   'open_map',
   'add_calendar_event',
+  'edit_calendar_event',
   'send_message',
   'send_email',
   'call_phone',
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all twenty-two tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(22);
+  it('knows all twenty-three tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(23);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -347,6 +349,26 @@ describe('requests that name no tool word', () => {
     'adds an event when %j gives a time without naming the calendar',
     (text) => {
       expect(offeredFor({ text })).toContain('add_calendar_event');
+    }
+  );
+
+  it.each([
+    'Przesuń dentystę na piątek.',
+    'Przełóż to, co mam jutro po południu, na 18.',
+    'Zmień godzinę spotkania z Anią na 15.',
+    'Reschedule my dentist appointment to Monday.',
+    'Move the standup tomorrow to 10.',
+    'Verschieb den Zahnarzt auf Freitag.',
+    'Mueve la cita de mañana a las 6.',
+    'कल का अपॉइंटमेंट शाम को खिसका दो।',
+  ])('changes an event when %j asks to move it', (text) => {
+    expect(offeredFor({ text })).toContain('edit_calendar_event');
+  });
+
+  it.each(['Jak przesunąć zdjęcie w Wordzie?', 'What does postpone mean?'])(
+    'does not offer the change for a question about %j',
+    (text) => {
+      expect(offeredFor({ text })).not.toContain('edit_calendar_event');
     }
   );
 
