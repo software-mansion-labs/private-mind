@@ -199,7 +199,9 @@ describe('action tools', () => {
       error: 'Error: "javascript:x" is not a web address.',
     });
     expect(toolNamed(tools, 'copy_to_clipboard').confirmation!({})).toEqual({
-      error: 'Error: copy_to_clipboard needs a "text" argument.',
+      error: expect.stringMatching(
+        /^Error: copy_to_clipboard needs "text"\. Ask the user for it in one short question/
+      ),
     });
   });
 

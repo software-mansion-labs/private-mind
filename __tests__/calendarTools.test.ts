@@ -82,11 +82,15 @@ describe('calendar days and starts', () => {
     ['Friday at 7:30 am', new Date(2026, 11, 4, 7, 30)],
     ['सोमवार 7:00', new Date(2026, 11, 7, 7, 0)],
     ['tomorrow 12 am', new Date(2026, 11, 4, 0, 0)],
+    ['jutro 8', new Date(2026, 11, 4, 8, 0)],
+    ['jutro o 8', new Date(2026, 11, 4, 8, 0)],
+    ['tomorrow 18', new Date(2026, 11, 4, 18, 0)],
+    ['2026-12-05 8', new Date(2026, 11, 5, 8, 0)],
   ])('reads the start %s', (raw, expected) => {
     expect(parseCalendarStart(raw, NOW)).toEqual(expected);
   });
 
-  it.each(['6 PM', 'tomorrow 18', 'tomorrow 13 pm', 'next month 9:00'])(
+  it.each(['6 PM', 'tomorrow 13 pm', 'next month 9:00', 'December 9'])(
     'refuses the start %s',
     (raw) => {
       expect(parseCalendarStart(raw, NOW)).toBeNull();
@@ -222,15 +226,37 @@ describe('add_calendar_event', () => {
     });
   });
 
-  it('refuses a start it cannot place', async () => {
+  it('asks the user for the time it cannot place instead of explaining formats', async () => {
     const add = toolNamed(
       createCalendarTools(makeDeps()),
       'add_calendar_event'
     );
     expect(
       await add.confirmation!({ title: 'Lunch', start: 'Friday noon' })
-    ).toEqual({ error: expect.stringMatching(/not a start like/) });
+    ).toEqual({
+      error: expect.stringMatching(
+        /no day and hour could be read from "Friday noon"\. Ask the user for it in one short question/
+      ),
+    });
   });
+
+  it.each([
+    [{ start: 'jutro 8' }, 'what the event is'],
+    [{ title: 'Dentist' }, 'the day and hour'],
+    [{}, 'what the event is and the day and hour'],
+  ])(
+    'asks for every missing detail before any card shows: %p',
+    async (args, missing) => {
+      const deps = makeDeps();
+      const add = toolNamed(createCalendarTools(deps), 'add_calendar_event');
+      expect(await add.confirmation!(args)).toEqual({
+        error: expect.stringContaining(
+          `still needs ${missing}. Ask the user for`
+        ),
+      });
+      expect(deps.addEvent).not.toHaveBeenCalled();
+    }
+  );
 
   it('refuses a start before now and tells the model what day it is', async () => {
     const deps = makeDeps();
@@ -241,8 +267,9 @@ describe('add_calendar_event', () => {
         start: '2024-08-20 13:00',
       })
     ).toEqual({
-      error:
-        'Error: "2024-08-20 13:00" is in the past. It is now Thursday, 3 December 2026, 10:15; use a start after that.',
+      error: expect.stringMatching(
+        /^Error: "2024-08-20 13:00" is in the past; it is now Thursday, 3 December 2026, 10:15\. Ask the user/
+      ),
     });
     await expect(
       add.execute({ title: 'Standup', start: 'today 9:00' })

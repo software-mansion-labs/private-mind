@@ -99,7 +99,7 @@ const describePlayOutcome = (
     case 'choosing-app':
       return `Not playing yet: Android asked the user which app should play "${query}". Tell them to pick one; choosing Always makes it the default.`;
     case 'opened-search':
-      return `Not playing yet: ${playerName(app)} opened its search for "${query}", and the user starts a result with one tap. Tell them so.`;
+      return `Not playing yet: ${playerName(app)} opened its search for "${query}"; one tap on a result starts it. Tell them so.`;
     case 'failed':
       return `Failed: ${playerName(app)} did not accept the request.`;
   }

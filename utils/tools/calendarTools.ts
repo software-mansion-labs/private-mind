@@ -5,7 +5,7 @@ import {
   type ToolOutput,
 } from './chatTools';
 import { clockTextOf, dayFromDescription, describeDay } from './dateText';
-import { missingArgument, stringArgument } from './toolArguments';
+import { ASK_THE_USER, missingArgument, stringArgument } from './toolArguments';
 
 export interface CalendarEntry {
   title: string;
@@ -135,7 +135,6 @@ export const parseCalendarStart = (raw: string, now: Date): Date | null => {
   const match = DAY_AND_TIME.exec(raw.trim());
   if (!match) return null;
   const [, dayText, hourText, minuteText, meridiem] = match;
-  if (minuteText === undefined && meridiem === undefined) return null;
   const day = parseCalendarDay(dayText, now);
   const clockHour = Number(hourText);
   const minute = Number(minuteText ?? 0);
@@ -242,20 +241,19 @@ const newEntryOf = (
   now: Date
 ): NewCalendarEntry | { error: string } => {
   const title = stringArgument(args, 'title');
-  if (!title) return { error: missingArgument('add_calendar_event', 'title') };
   const rawStart = stringArgument(args, 'start');
-  if (!rawStart) {
-    return { error: missingArgument('add_calendar_event', 'start') };
+  if (!title || !rawStart) {
+    return { error: missingEventDetails(title, rawStart) };
   }
   const start = parseCalendarStart(rawStart, now);
   if (!start) {
     return {
-      error: `Error: "${rawStart}" is not a start like 2026-12-05 14:00.`,
+      error: `Error: no day and hour could be read from "${rawStart}". ${ASK_THE_USER}`,
     };
   }
   if (start.getTime() < now.getTime()) {
     return {
-      error: `Error: "${rawStart}" is in the past. It is now ${describeDay(now)}, ${clockTextOf(now)}; use a start after that.`,
+      error: `Error: "${rawStart}" is in the past; it is now ${describeDay(now)}, ${clockTextOf(now)}. ${ASK_THE_USER}`,
     };
   }
   const minutes = eventMinutesOf(args);
@@ -268,6 +266,17 @@ const newEntryOf = (
     end: new Date(start.getTime() + minutes * MS_PER_MINUTE),
     location: stringArgument(args, 'location') ?? undefined,
   };
+};
+
+const missingEventDetails = (
+  title: string | null,
+  start: string | null
+): string => {
+  const missing = [
+    !title && 'what the event is',
+    !start && 'the day and hour',
+  ].filter(Boolean);
+  return `Error: add_calendar_event still needs ${missing.join(' and ')}. Ask the user for ${missing.length > 1 ? 'both' : 'it'} in one short question, without explaining formats, and add nothing until they answer.`;
 };
 
 const describeNewEntry = (entry: NewCalendarEntry): string =>
