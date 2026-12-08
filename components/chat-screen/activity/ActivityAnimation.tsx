@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import {
   useFrameCallback,
   useReducedMotion,
@@ -6,7 +7,9 @@ import {
 } from 'react-native-reanimated';
 import { Canvas, installWebGPU, type CanvasRef } from 'react-native-webgpu';
 import { useTheme } from '../../../context/ThemeContext';
-import { getGpuRoot } from '../../swarm/gpuRoot';
+import { getGpuRoot, useWebGpu } from '../../swarm/gpuRoot';
+import ActivityFallback from './ActivityFallback';
+import { ACTIVITY_PALETTES } from './activityPalettes';
 import {
   ACTIVITY_DOT_COUNT,
   ACTIVITY_FRAME_FLOATS,
@@ -22,13 +25,6 @@ interface Props {
   testID?: string;
 }
 
-type Rgb = readonly [number, number, number];
-
-const PALETTES: Record<'light' | 'dark', { front: Rgb; back: Rgb }> = {
-  light: { front: [61, 97, 214], back: [159, 178, 238] },
-  dark: { front: [157, 178, 255], back: [61, 97, 214] },
-};
-
 const MS_PER_SECOND = 1000;
 const FRAMES_PER_SECOND = 30;
 const FRAME_INTERVAL_MS = MS_PER_SECOND / FRAMES_PER_SECOND - 2;
@@ -43,7 +39,7 @@ type Built = ReturnType<typeof prepareActivity> & {
   pixelScale: number;
 };
 
-const ActivityAnimation = ({ kind, size, testID }: Props) => {
+const GpuActivityAnimation = ({ kind, size, testID }: Props) => {
   const { isDark } = useTheme();
   const reducedMotion = useReducedMotion();
   const canvasRef = useRef<CanvasRef>(null);
@@ -83,7 +79,7 @@ const ActivityAnimation = ({ kind, size, testID }: Props) => {
 
   const frameValues = useSharedValue<number[]>([]);
   useEffect(() => {
-    const { front, back } = PALETTES[isDark ? 'dark' : 'light'];
+    const { front, back } = ACTIVITY_PALETTES[isDark ? 'dark' : 'light'];
     frameValues.set([
       ...front.map((c) => c / 255),
       1,
@@ -154,6 +150,21 @@ const ActivityAnimation = ({ kind, size, testID }: Props) => {
       style={{ width: size, height: size }}
       pointerEvents="none"
       testID={testID}
+    />
+  );
+};
+
+const ActivityAnimation = (props: Props) => {
+  const webGpu = useWebGpu();
+  if (webGpu === 'on') return <GpuActivityAnimation {...props} />;
+  if (webGpu === 'off') {
+    return <ActivityFallback size={props.size} testID={props.testID} />;
+  }
+  return (
+    <View
+      style={{ width: props.size, height: props.size }}
+      pointerEvents="none"
+      testID={props.testID}
     />
   );
 };
