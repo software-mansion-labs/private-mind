@@ -88,8 +88,10 @@ import { sourcesPresentInContext } from '../utils/contextUtils';
 import { normalizeModelText } from '../utils/normalizeModelText';
 import { stripSpecialTokens } from '../utils/specialTokens';
 import {
+  endsInRepetitionLoop,
   isRepetitionFromTheStart,
   truncateAtRepeatedClause,
+  withoutTrailingLoop,
 } from '../utils/loopDetection';
 import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
 import {
@@ -314,6 +316,24 @@ let generationSawToken = false;
 let thinkingOffFilter = createThinkingOffFilter();
 let flushStreamNow = () => {};
 let toolCallGate: ToolCallGate | null = null;
+let loopTail = '';
+let loopCheckCountdown = 0;
+const LOOP_TAIL_CHARS = 600;
+const LOOP_CHECK_EVERY_TOKENS = 8;
+
+const stopsARepetitionLoop = (token: string): boolean => {
+  loopTail = (loopTail + token).slice(-LOOP_TAIL_CHARS);
+  loopCheckCountdown += 1;
+  if (loopCheckCountdown < LOOP_CHECK_EVERY_TOKENS) return false;
+  loopCheckCountdown = 0;
+  if (!endsInRepetitionLoop(loopTail)) return false;
+  console.error('Repetition loop stopped the answer', {
+    tail: loopTail.slice(-200),
+  });
+  streamStopRequested = true;
+  llmInstance?.interrupt();
+  return true;
+};
 
 const gatedText = (text: string): string => {
   if (!toolCallGate) return text;
@@ -327,6 +347,8 @@ const gateTail = (): string => {
 };
 
 const resetStreamState = () => {
+  loopTail = '';
+  loopCheckCountdown = 0;
   streamBuffer = '';
   streamTokenCount = 0;
   streamFirstTokenTime = 0;
@@ -734,6 +756,9 @@ const loadModelInstance = async (
         ) {
           llmInstance?.interrupt();
         }
+        if (benchmarkTokenBudget === null && stopsARepetitionLoop(token)) {
+          return;
+        }
         streamBuffer += gatedText(streamedTextOf(token));
         if (!streamFlushScheduled) {
           streamFlushScheduled = true;
@@ -958,7 +983,7 @@ const carriesAnswer = (response: string): boolean => {
 
 const tidyVisibleAnswer = (response: string): string =>
   mapOutsideThink(stripSpecialTokens(response), (segment) =>
-    truncateAtRepeatedClause(normalizeModelText(segment))
+    truncateAtRepeatedClause(withoutTrailingLoop(normalizeModelText(segment)))
   );
 
 const runUtilityGeneration = (
