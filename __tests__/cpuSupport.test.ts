@@ -154,6 +154,37 @@ describe('what /proc/cpuinfo says about LSE atomics', () => {
     );
   });
 
+  describe('when the kernel lists cores but no Features', () => {
+    it.each([
+      ['Snapdragon 680/685', snapdragon680],
+      ['Helio P35', helioP35],
+      ['Kirin 710', kirin710],
+    ])('rejects a %s by its ARMv8.0 cores', (_, cpuinfo) => {
+      expect(cpuinfoEvidence(withoutFeatures(cpuinfo))).toBe('unsupported');
+    });
+
+    it('rejects a single ARMv8.0 core among newer ones', () => {
+      const mixed =
+        core(0, ARMV82, ARM, CORTEX_A76) +
+        '\n' +
+        core(1, ARMV82, QUALCOMM, KRYO_265_SILVER);
+      expect(cpuinfoEvidence(withoutFeatures(mixed))).toBe('unsupported');
+    });
+
+    it.each([
+      ['Snapdragon 8 Gen 3', snapdragon8Gen3],
+      ['Cortex-A76 + A55', cortexA55A76],
+    ])('accepts a %s, whose cores all came after ARMv8.0', (_, cpuinfo) => {
+      expect(cpuinfoEvidence(withoutFeatures(cpuinfo))).toBe('supported');
+    });
+
+    it('does not read a Cortex-A53 part number from another implementer as one', () => {
+      expect(
+        cpuinfoEvidence(withoutFeatures(core(0, '', '0x48', CORTEX_A53)))
+      ).toBe('supported');
+    });
+  });
+
   it.each([
     ['empty', ''],
     ['only processor numbers', 'processor\t: 0\nprocessor\t: 1\n'],
@@ -173,7 +204,7 @@ describe('what the gate does with the evidence', () => {
   it.each([
     ['supported', false],
     ['unsupported', true],
-    ['unknown', true],
+    ['unknown', false],
   ] as [CpuEvidence, boolean][])('%s: refuses = %s', (evidence, refuses) => {
     expect(refusesOnEvidence(evidence)).toBe(refuses);
   });
@@ -235,14 +266,25 @@ describe('cpuLacksLseAtomics on a phone', () => {
       },
     ],
   ])(
-    'refuses when cpuinfo %s, failing closed',
+    'does not lock a phone out when cpuinfo %s',
     async (_, read: () => Promise<string>) => {
       const { cpuLacksLseAtomics } = detectOn('android', read);
-      await expect(cpuLacksLseAtomics()).resolves.toBe(true);
+      await expect(cpuLacksLseAtomics()).resolves.toBe(false);
     }
   );
 
-  it('reads the CPU once per launch', async () => {
+  it('reads again after a read that told nothing, and then refuses an ARMv8.0 phone', async () => {
+    const { cpuLacksLseAtomics, readFile } = detectOn(
+      'android',
+      unreadable,
+      contents(snapdragon680)
+    );
+    await expect(cpuLacksLseAtomics()).resolves.toBe(false);
+    await expect(cpuLacksLseAtomics()).resolves.toBe(true);
+    expect(readFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the CPU once per launch once it has an answer', async () => {
     const { cpuLacksLseAtomics, readFile } = detectOn(
       'android',
       contents(snapdragon8Gen3)

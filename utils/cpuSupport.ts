@@ -14,13 +14,31 @@ export type CpuEvidence = 'supported' | 'unsupported' | 'unknown';
 const CPUINFO_PATH = '/proc/cpuinfo';
 const LINE_BREAK = /\r?\n/;
 const FEATURES_LINE = /^\s*features\s*:(.*)$/i;
+const CPU_IMPLEMENTER_LINE = /^\s*cpu implementer\s*:\s*(\S+)/i;
+const CPU_PART_LINE = /^\s*cpu part\s*:\s*(\S+)/i;
 const X86_FLAGS_LINE = /^\s*flags\s*:/i;
 const LSE_ATOMICS_FLAG = 'atomics';
+
+const ARMV80_CORES = new Set([
+  '0x41:0xd02',
+  '0x41:0xd03',
+  '0x41:0xd04',
+  '0x41:0xd07',
+  '0x41:0xd08',
+  '0x41:0xd09',
+  '0x51:0x201',
+  '0x51:0x205',
+  '0x51:0x211',
+  '0x51:0x800',
+  '0x51:0x801',
+  '0x53:0x001',
+  '0x53:0x002',
+]);
 
 const REFUSE_ON_EVIDENCE: Record<CpuEvidence, boolean> = {
   supported: false,
   unsupported: true,
-  unknown: true,
+  unknown: false,
 };
 
 const listsLseAtomics = (flags: string) =>
@@ -29,12 +47,27 @@ const listsLseAtomics = (flags: string) =>
 const featuresEvidence = (features: string[]): CpuEvidence =>
   features.every(listsLseAtomics) ? 'supported' : 'unsupported';
 
+const coresIn = (lines: string[]): string[] => {
+  let implementer = '';
+  return lines.flatMap((line) => {
+    const implementerMatch = CPU_IMPLEMENTER_LINE.exec(line);
+    if (implementerMatch) implementer = implementerMatch[1].toLowerCase();
+    const part = CPU_PART_LINE.exec(line)?.[1].toLowerCase();
+    return part ? [`${implementer}:${part}`] : [];
+  });
+};
+
+const coresEvidence = (cores: string[]): CpuEvidence =>
+  cores.some((core) => ARMV80_CORES.has(core)) ? 'unsupported' : 'supported';
+
 export const cpuinfoEvidence = (cpuinfo: string): CpuEvidence => {
   const lines = cpuinfo.split(LINE_BREAK);
   const features = lines
     .map((line) => FEATURES_LINE.exec(line)?.[1])
     .filter((flags): flags is string => flags !== undefined);
   if (features.length > 0) return featuresEvidence(features);
+  const cores = coresIn(lines);
+  if (cores.length > 0) return coresEvidence(cores);
   if (lines.some((line) => X86_FLAGS_LINE.test(line))) return 'supported';
   return 'unknown';
 };
@@ -54,6 +87,7 @@ let lacksLseAtomics: Promise<boolean> | null = null;
 
 const detectLacksLseAtomics = async (): Promise<boolean> => {
   const evidence = await readCpuinfoEvidence();
+  if (evidence === 'unknown') lacksLseAtomics = null;
   return refusesOnEvidence(evidence);
 };
 
