@@ -6,6 +6,7 @@ import {
 } from '../hooks/useStartingFeatures';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 import { isReadAloudDownloaded } from '../utils/read-aloud/readAloudModelFiles';
 
 jest.mock('../context/VectorStoreContext', () => ({
@@ -87,9 +88,17 @@ beforeEach(() => {
   jest.mocked(isReadAloudDownloaded).mockResolvedValue(false);
   useSettingsStore.setState({ readAloudVoices: {} });
   useReadAloudStore.setState({ voiceDownload: null });
+  useReadAloudVoicesLanguageStore.setState({ language: 'en' });
 });
 
 describe('the read-aloud voice among the starting features', () => {
+  it('names the chosen language on the read-aloud row', async () => {
+    useReadAloudVoicesLanguageStore.setState({ language: 'de' });
+    const { result } = await renderFeatures();
+
+    expect(readAloudOf(result)?.languageLabel).toBe('Deutsch');
+  });
+
   it('is offered and ticked like the other features, with the size of its download', async () => {
     const { result } = await renderFeatures();
 
@@ -101,8 +110,8 @@ describe('the read-aloud voice among the starting features', () => {
     });
   });
 
-  it('downloads the voice of the phone language', async () => {
-    phoneIn('pl');
+  it('downloads the voice of the chosen read-aloud language', async () => {
+    useReadAloudVoicesLanguageStore.setState({ language: 'pl' });
     const { result } = await renderFeatures();
 
     await act(async () => {
@@ -114,8 +123,8 @@ describe('the read-aloud voice among the starting features', () => {
     );
   });
 
-  it('downloads the English voice when the phone language has no voice', async () => {
-    phoneIn('hi');
+  it('keeps the chosen read-aloud language over the phone language', async () => {
+    phoneIn('pl');
     const { result } = await renderFeatures();
 
     await act(async () => {

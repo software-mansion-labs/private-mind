@@ -82,6 +82,7 @@ export const useStartingFeatures = () => {
   const fetchingSpeech = useSTTStore((state) => state.isFetchingFiles);
   const speechProgress = useSTTStore((state) => state.filesProgress);
   const [speechOnDisk, setSpeechOnDisk] = useState(false);
+  const [speechChecked, setSpeechChecked] = useState(false);
   const voiceChoices = useSettingsStore((state) => state.readAloudVoices);
   const readAloudLanguage = useReadAloudVoicesLanguageStore(
     (state) => state.language
@@ -91,11 +92,19 @@ export const useStartingFeatures = () => {
     state.voiceDownload?.voice === readAloudVoice ? state.voiceDownload : null
   );
   const [voiceOnDisk, setVoiceOnDisk] = useState(false);
+  const [checkedVoice, setCheckedVoice] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const languageHydrated = useReadAloudVoicesLanguageStore(
+    (state) => state.hasHydrated
+  );
+  const settingsHydrated = useSettingsStore((state) => state.hasHydrated);
 
   useEffect(() => {
     let mounted = true;
     isWhisperDownloaded().then((downloaded) => {
-      if (mounted && downloaded) setSpeechOnDisk(true);
+      if (!mounted) return;
+      if (downloaded) setSpeechOnDisk(true);
+      setSpeechChecked(true);
     });
     return () => {
       mounted = false;
@@ -105,7 +114,9 @@ export const useStartingFeatures = () => {
   useEffect(() => {
     let mounted = true;
     isReadAloudDownloaded(readAloudVoice).then((downloaded) => {
-      if (mounted) setVoiceOnDisk(downloaded);
+      if (!mounted) return;
+      setVoiceOnDisk(downloaded);
+      setCheckedVoice(readAloudVoice);
     });
     return () => {
       mounted = false;
@@ -205,5 +216,16 @@ export const useStartingFeatures = () => {
 
   const cancel = (key: StartingFeatureKey) => cancellations[key]();
 
-  return { features, download, cancel };
+  const settled =
+    embeddingStatus !== 'unknown' &&
+    speechChecked &&
+    languageHydrated &&
+    settingsHydrated &&
+    checkedVoice === readAloudVoice;
+
+  useEffect(() => {
+    if (settled) setChecked(true);
+  }, [settled]);
+
+  return { features, checked, download, cancel };
 };

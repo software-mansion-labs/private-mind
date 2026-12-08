@@ -15,6 +15,7 @@ export const deviceReadAloudLanguage = (): ReverbLanguage => {
 interface ReadAloudVoicesLanguageStore {
   language: ReverbLanguage;
   setLanguage: (language: ReverbLanguage) => void;
+  hasHydrated: boolean;
 }
 
 export const useReadAloudVoicesLanguageStore =
@@ -23,6 +24,7 @@ export const useReadAloudVoicesLanguageStore =
       (set) => ({
         language: deviceReadAloudLanguage(),
         setLanguage: (language) => set({ language }),
+        hasHydrated: false,
       }),
       {
         name: 'read-aloud-voices-language',
@@ -35,6 +37,9 @@ export const useReadAloudVoicesLanguageStore =
           return saved.language && isReadAloudLanguage(saved.language)
             ? { ...current, language: saved.language }
             : current;
+        },
+        onRehydrateStorage: () => () => {
+          useReadAloudVoicesLanguageStore.setState({ hasHydrated: true });
         },
       }
     )

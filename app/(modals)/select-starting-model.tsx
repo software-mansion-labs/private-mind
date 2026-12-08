@@ -110,6 +110,7 @@ function SelectStartingModelScreen() {
   >([]);
   const {
     features,
+    checked: featuresChecked,
     download: downloadFeature,
     cancel: cancelFeature,
   } = useStartingFeatures();
@@ -296,6 +297,7 @@ function SelectStartingModelScreen() {
     );
   const featuresAlreadyOnPhone =
     !languageChanged &&
+    featuresChecked &&
     startedFeatures.length === 0 &&
     features.every((feature) => feature.status === 'downloaded');
   const noModelFitsDevice = startingModels?.length === 0;
@@ -363,7 +365,7 @@ function SelectStartingModelScreen() {
             </Text>
           </View>
 
-          {!noModelFitsDevice && (
+          {startingModels !== null && !noModelFitsDevice && (
             <ScrollView
               ref={scrollRef}
               style={styles.modelsScroll}
@@ -388,7 +390,7 @@ function SelectStartingModelScreen() {
                     />
                   ))}
                 </View>
-                {!featuresAlreadyOnPhone && (
+                {featuresChecked && !featuresAlreadyOnPhone && (
                   <View style={styles.section}>
                     <StartingFeatureList
                       features={features}

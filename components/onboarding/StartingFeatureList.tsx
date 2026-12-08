@@ -189,14 +189,23 @@ const StartingFeatureRow = ({
   const downloaded = status === 'downloaded';
   const disabled = locked || status !== 'available';
 
-  const accessibilityActions: AccessibilityActionInfo[] = downloading
-    ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
-    : [];
+  const canPickLanguage =
+    !!languageLabel && !!onPickLanguage && !locked && !downloading;
+
+  const accessibilityActions: AccessibilityActionInfo[] = [
+    ...(downloading
+      ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
+      : []),
+    ...(canPickLanguage
+      ? [{ name: 'changeLanguage', label: `Change language, ${languageLabel}` }]
+      : []),
+  ];
 
   const handleAccessibilityAction = ({
     nativeEvent,
   }: AccessibilityActionEvent) => {
     if (nativeEvent.actionName === 'cancelDownload') onCancel(key);
+    if (nativeEvent.actionName === 'changeLanguage') onPickLanguage?.(key);
   };
 
   const trailing = downloading ? (
