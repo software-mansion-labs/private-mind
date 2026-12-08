@@ -623,6 +623,15 @@ describe('edit_calendar_event', () => {
     ).toMatchObject({ detail: expect.stringMatching(/^डॉक्टर\n/) });
   });
 
+  it('says a move_to with no day or hour may be the name (iOS simulator: inc-pl-1)', async () => {
+    const { edit } = calendarWith([DENTIST]);
+    expect(await edit.confirmation!({ move_to: 'dentystę' })).toEqual({
+      error: expect.stringMatching(
+        /^Error: move_to "dentystę" is no day or hour\. If it is the event's name, pass it as event/
+      ),
+    });
+  });
+
   it('refuses a change that changes nothing (iOS simulator: amb-pl-2)', async () => {
     const { deps, edit } = calendarWith([DENTIST]);
     expect(

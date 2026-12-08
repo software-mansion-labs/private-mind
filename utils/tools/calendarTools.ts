@@ -548,8 +548,12 @@ const eventSearchOf = (
     return withPartOfDayFromName(found.window, words || null);
   }
   if (!name) {
+    const moveTo = editArgument(args, 'move_to');
     return {
-      error: `Error: edit_calendar_event needs the event's name or when it is. ${ASK_THE_USER}`,
+      error:
+        moveTo && !windowWithin(moveTo, now) && !CLOCK_ONLY.test(moveTo)
+          ? `Error: move_to "${moveTo}" is no day or hour. If it is the event's name, pass it as event and ask the user where to move it.`
+          : `Error: edit_calendar_event needs the event's name or when it is. ${ASK_THE_USER}`,
     };
   }
   const found = windowWithin(name, now);
