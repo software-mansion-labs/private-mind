@@ -1,12 +1,11 @@
 import { AppState, Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { AudioManager } from 'react-native-audio-api';
-import {
-  createReverbTextToSpeech,
-  type ReverbDefaultVoiceName,
-  type ReverbLanguage,
-  type ReverbTextToSpeech,
-  type ReverbTtsModel,
+import type {
+  ReverbDefaultVoiceName,
+  ReverbLanguage,
+  ReverbTextToSpeech,
+  ReverbTtsModel,
 } from 'react-native-executorch';
 import { create } from 'zustand';
 import { useLLMStore } from './llmStore';
@@ -38,6 +37,7 @@ import { loadVoiceReference } from '../utils/read-aloud/readAloudVoiceReference'
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
+  isReadAloudModelDownloaded,
   localReadAloudModel,
   remoteReadAloudBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
@@ -52,6 +52,7 @@ import {
   isUnsupportedCpuError,
   refuseOnUnsupportedCpu,
 } from '../utils/cpuSupport';
+import { createReverbTextToSpeech } from '../utils/gatedExecutorch';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import {
   READ_ALOUD_PREVIEW_SLOT,
@@ -928,7 +929,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     listen: async (messageId, plan) => {
       if (startBlocked()) return;
       const downloading = ongoingDownloadOf(plan.voice) !== null;
-      if (!downloading && !(await isReadAloudDownloaded(plan.voice))) {
+      if (!downloading && !(await isReadAloudModelDownloaded())) {
         set({ downloadPrompt: { messageId, plan } });
         return;
       }

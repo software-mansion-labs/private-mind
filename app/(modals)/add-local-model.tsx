@@ -31,7 +31,7 @@ export default function AddLocalModelScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight(true);
   const { styles } = useThemedStyles(createStyles, headerHeight);
-  const { addModelToDB } = useModelStore();
+  const addModelToDB = useModelStore((state) => state.addModelToDB);
 
   const [
     { localModelPath, localTokenizerPath, localTokenizerConfigPath },

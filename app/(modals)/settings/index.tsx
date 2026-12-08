@@ -22,9 +22,12 @@ import ShareIcon from '../../../assets/icons/upload.svg';
 import ChatIcon from '../../../assets/icons/chat.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
 import VolumeIcon from '../../../assets/icons/volume.svg';
+import CopyIcon from '../../../assets/icons/copy.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useImportChat } from '../../../hooks/useImportChat';
+import { useHasUsage } from '../../../hooks/useHasUsage';
+import { useStoredErrorReports } from '../../../hooks/useStoredErrorReports';
 import { useVectorStore } from '../../../context/VectorStoreContext';
 import { useChatStore } from '../../../store/chatStore';
 import { useLLMStore } from '../../../store/llmStore';
@@ -35,6 +38,11 @@ import { SHARE_APP_ROW_LABEL } from '../../../constants/copy/share-app';
 import { shareApp } from '../../../utils/shareApp';
 import { FEEDBACK_ROW_LABEL } from '../../../constants/copy/feedback';
 import { openFeedback } from '../../../utils/feedbackLink';
+import { copyErrorReports } from '../../../utils/copyErrorReports';
+import {
+  COPY_ERROR_REPORT_ROW_HINT,
+  COPY_ERROR_REPORT_ROW_LABEL,
+} from '../../../constants/copy/error-report';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { hasReadAloudRam } from '../../../utils/read-aloud/readAloudSupport';
 import { readAloudLanguageLabel } from '../../../utils/read-aloud/readAloudVoices';
@@ -78,6 +86,7 @@ const SettingsScreen = () => {
     (state) => state.language
   );
   const voiceLanguageLabel = readAloudLanguageLabel(voiceLanguage);
+  const errorReports = useStoredErrorReports();
 
   const handleHapticsChange = useCallback(
     (enabled: boolean) => {
@@ -92,8 +101,10 @@ const SettingsScreen = () => {
   const handleOpenReadAloud = () =>
     navigation.push('/settings/read-aloud-settings');
   const handleOpenAppInfo = () => navigation.push('/settings/app-info');
+  const hasUsage = useHasUsage();
   const handleOpenMyPrivateMind = () =>
     navigation.push('/settings/my-private-mind');
+  const handleCopyErrorReport = () => copyErrorReports(errorReports);
 
   const handleDeleteAllChats = useCallback(async () => {
     const confirmed = await confirm({
@@ -200,6 +211,7 @@ const SettingsScreen = () => {
             label={SETTINGS_ROW_LABEL}
             icon={<BookIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={handleOpenMyPrivateMind}
+            disabled={!hasUsage}
             showChevron
           />
           <SettingsRow
@@ -217,6 +229,15 @@ const SettingsScreen = () => {
             icon={<ChatIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={openFeedback}
           />
+          {errorReports.length > 0 && (
+            <SettingsRow
+              label={COPY_ERROR_REPORT_ROW_LABEL}
+              icon={<CopyIcon width={20} height={20} style={styles.rowIcon} />}
+              accessibilityHint={COPY_ERROR_REPORT_ROW_HINT}
+              onPress={handleCopyErrorReport}
+              testID="settings-copy-error-report"
+            />
+          )}
         </SettingsGroup>
         <SettingsGroup title="About">
           <SettingsRow
@@ -242,6 +263,7 @@ const SettingsScreen = () => {
 };
 
 export default SettingsScreen;
+export { default as ErrorBoundary } from '../../../components/ScreenErrorFallback';
 
 const createStyles = (theme: Theme, headerHeight: number) =>
   StyleSheet.create({

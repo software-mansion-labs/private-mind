@@ -26,7 +26,7 @@ export default function AddRemoteModelScreen() {
   const headerHeight = useGlassScreenHeaderHeight(true);
   const { styles } = useThemedStyles(createStyles, headerHeight);
   const scrollViewRef = useRef<ScrollView>(null);
-  const { addModelToDB } = useModelStore();
+  const addModelToDB = useModelStore((state) => state.addModelToDB);
 
   const [
     { remoteModelPath, remoteTokenizerPath, remoteTokenizerConfigPath },

@@ -2,7 +2,6 @@ import { File } from 'expo-file-system';
 import { wrapAsync } from 'react-native-executorch';
 import {
   createChatPreprocessor,
-  createLLMRunner,
   parseTokenizerConfig,
   type ChatMediaInput,
   type ChatMessage,
@@ -19,6 +18,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { decodeImageRgba } from '../modules/image-pixels';
 import { toLocalPath } from './localPath';
 import { refuseOnUnsupportedCpu } from './cpuSupport';
+import { createLLMRunner } from './gatedExecutorch';
 
 export interface LLMEngineSources {
   modelSource: string;
@@ -94,7 +94,18 @@ const generateTurnWorklet = (
   return { response, stats, stalled };
 };
 
-const generateTurn = wrapAsync(generateTurnWorklet);
+type TurnOnWorkletRuntime = (
+  runner: LLMRunner,
+  prompt: Prompt,
+  options: TurnOptions
+) => Promise<TurnResult>;
+
+let turnOnWorkletRuntime: TurnOnWorkletRuntime | null = null;
+
+const generateTurn: TurnOnWorkletRuntime = (runner, prompt, options) => {
+  turnOnWorkletRuntime ??= wrapAsync(generateTurnWorklet);
+  return turnOnWorkletRuntime(runner, prompt, options);
+};
 
 const tokenString = (value: unknown): string | undefined => {
   if (typeof value === 'string') return value;

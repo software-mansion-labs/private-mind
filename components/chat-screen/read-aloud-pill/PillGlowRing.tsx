@@ -10,7 +10,7 @@ import Reanimated, {
 import { Canvas, installWebGPU, type CanvasRef } from 'react-native-webgpu';
 import { useTheme } from '../../../context/ThemeContext';
 import { isDarkTheme } from '../../../styles/colors';
-import { getGpuRoot } from '../../swarm/gpuRoot';
+import { getGpuRoot, useWebGpu } from '../../swarm/gpuRoot';
 import {
   GLOW_RING_FRAME_FLOATS,
   prepareGlowRing,
@@ -117,6 +117,7 @@ const PALETTE_ON_DARK: GlowRingPalette = [
 ];
 
 const frameValues = new Float32Array(GLOW_RING_FRAME_FLOATS);
+const EMIT_CLOCK_SLOT = 15;
 
 type Built = ReturnType<typeof prepareGlowRing> & {
   context: NonNullable<ReturnType<CanvasRef['getContext']>>;
@@ -131,11 +132,11 @@ interface Props {
   onReady: () => void;
 }
 
-const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
+const GpuPillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
   const palette = isDarkTheme(theme) ? PALETTE_ON_DARK : PALETTE_ON_LIGHT;
-  const firstPalette = useRef(palette);
+  const writtenPalette = useRef(palette);
   const canvasRef = useRef<CanvasRef>(null);
   const [built, setBuilt] = useState<Built | null>(null);
   const canvasWidth = maxPillWidth + 2 * MARGIN;
@@ -152,7 +153,7 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
         const surface = canvas?.getNativeSurface();
         if (!context || !surface) return;
         const format = navigator.gpu.getPreferredCanvasFormat();
-        const ring = prepareGlowRing(root, format, firstPalette.current);
+        const ring = prepareGlowRing(root, format, writtenPalette.current);
         release = ring.release;
         setBuilt({
           ...ring,
@@ -171,7 +172,9 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
   }, []);
 
   useEffect(() => {
-    built?.writePalette(palette);
+    if (!built || palette === writtenPalette.current) return;
+    built.writePalette(palette);
+    writtenPalette.current = palette;
   }, [built, palette]);
 
   useEffect(() => {
@@ -187,6 +190,7 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
   const spin = useSharedValue(0);
   const clock = useSharedValue(0);
   const lastDrawnAt = useSharedValue<number | null>(null);
+  const drawnValues = useSharedValue<number[] | null>(null);
   const laidOut = useSharedValue(false);
   const pillWidth = useSharedValue(0);
 
@@ -277,7 +281,14 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
     frameValues[12] = SPEAKER_WAVES_CENTER.x;
     frameValues[13] = SPEAKER_WAVES_CENTER.y;
     frameValues[14] = next.emit;
-    frameValues[15] = clock.get();
+    frameValues[EMIT_CLOCK_SLOT] = clock.get();
+    const drawn = drawnValues.get();
+    let onScreenAlready = drawn !== null && next.emit === 0;
+    for (let i = 0; onScreenAlready && i < EMIT_CLOCK_SLOT; i++) {
+      onScreenAlready = drawn?.[i] === frameValues[i];
+    }
+    if (onScreenAlready) return;
+    drawnValues.set(Array.from(frameValues));
     built.device.queue.writeBuffer(built.frameBuffer, 0, frameValues);
 
     const encoder = built.device.createCommandEncoder();
@@ -302,9 +313,10 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
   const { setActive } = frameCallback;
   useEffect(() => {
     lastDrawnAt.set(null);
+    drawnValues.set(null);
     setActive(built !== null);
     return () => setActive(false);
-  }, [built, lastDrawnAt, setActive]);
+  }, [built, drawnValues, lastDrawnAt, setActive]);
 
   return (
     <View
@@ -316,6 +328,12 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
       <Canvas ref={canvasRef} style={StyleSheet.absoluteFill} />
     </View>
   );
+};
+
+const PillGlowRing = (props: Props) => {
+  const webGpu = useWebGpu();
+  if (webGpu !== 'on') return null;
+  return <GpuPillGlowRing {...props} />;
 };
 
 export default memo(PillGlowRing);

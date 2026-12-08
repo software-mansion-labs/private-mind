@@ -57,7 +57,7 @@ const FamilyScreen = () => {
   const { family } = useLocalSearchParams<{ family: string }>();
   const familyName = decodeURIComponent(family ?? '');
 
-  const { models } = useModelStore();
+  const models = useModelStore((state) => state.models);
 
   const modelManagementSheetRef = useRef<BottomSheetModal<Model> | null>(null);
   const wifiWarningSheetRef = useRef<BottomSheetModal<WarningSheetData> | null>(
