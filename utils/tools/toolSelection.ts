@@ -9,7 +9,30 @@ export interface ToolTurnState {
   previousQuestion?: string;
   previousAnswerAsked?: boolean;
   previousToolsUnfinished?: boolean;
+  previousToolsSucceeded?: boolean;
 }
+
+const ACTION_TOOLS: ReadonlySet<string> = new Set<ToolName>([
+  'set_timer',
+  'set_reminder',
+  'copy_to_clipboard',
+  'open_link',
+  'open_map',
+  'play_music',
+  'set_flashlight',
+  'open_app',
+  'add_calendar_event',
+  'send_message',
+  'send_email',
+  'call_phone',
+]);
+
+const askedForAnActionThatDidNotHappen = (state: ToolTurnState) =>
+  !state.previousToolsSucceeded &&
+  !!state.previousQuestion &&
+  [...cuedToolNames(state.previousQuestion)].some((name) =>
+    ACTION_TOOLS.has(name)
+  );
 
 const SHORT_REPLY_MAX_WORDS = 4;
 
@@ -20,7 +43,8 @@ const continuesTheLastTurn = (question: string, state: ToolTurnState) =>
   !!(state.previousQuestion || state.previousTools?.length) &&
   (isShortReply(question) ||
     !!state.previousAnswerAsked ||
-    !!state.previousToolsUnfinished);
+    !!state.previousToolsUnfinished ||
+    askedForAnActionThatDidNotHappen(state));
 
 type ToolName =
   | 'get_current_datetime'

@@ -253,7 +253,7 @@ const newEntryOf = (
   }
   if (start.getTime() < now.getTime()) {
     return {
-      error: `Error: "${rawStart}" is in the past; it is now ${describeDay(now)}, ${clockTextOf(now)}. ${ASK_THE_USER}`,
+      error: `Error: "${rawStart}" is in the past; it is now ${describeDay(now)}, ${clockTextOf(now)}. If the user named the day, count it from today and call again; ask the user only if they did not.`,
     };
   }
   const minutes = eventMinutesOf(args);

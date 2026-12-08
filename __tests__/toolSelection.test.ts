@@ -408,6 +408,36 @@ describe('requests that name no tool word', () => {
     }
   );
 
+  it('keeps the tools of an action the user asked for that has not happened yet', () => {
+    expect(
+      selectToolsForTurn(
+        'मैं दस मिनट लेट हूँ',
+        {
+          hasDocuments: false,
+          webEnabled: false,
+          previousQuestion: 'टोमाश को मैसेज भेजो',
+        },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).toContain('send_message');
+  });
+
+  it('lets an action that already happened go, so the next question starts fresh', () => {
+    expect(
+      selectToolsForTurn(
+        'Tell me a short joke about landlords.',
+        {
+          hasDocuments: false,
+          webEnabled: false,
+          previousQuestion: 'Text Tomasz that I am late',
+          previousTools: ['send_message'],
+          previousToolsSucceeded: true,
+        },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).not.toContain('send_message');
+  });
+
   it('keeps the tools when the model ended its answer with a question', () => {
     expect(
       selectToolsForTurn(

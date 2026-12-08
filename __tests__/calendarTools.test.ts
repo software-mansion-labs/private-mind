@@ -268,7 +268,7 @@ describe('add_calendar_event', () => {
       })
     ).toEqual({
       error: expect.stringMatching(
-        /^Error: "2024-08-20 13:00" is in the past; it is now Thursday, 3 December 2026, 10:15\. Ask the user/
+        /^Error: "2024-08-20 13:00" is in the past; it is now Thursday, 3 December 2026, 10:15\. If the user named the day, count it from today and call again/
       ),
     });
     await expect(

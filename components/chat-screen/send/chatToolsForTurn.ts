@@ -125,6 +125,9 @@ export const chatToolsForTurn = (
       previousToolsUnfinished: !!previousAnswer?.retrievalStats?.tools?.some(
         (use) => UNFINISHED_TOOL_STATUSES.has(use.status)
       ),
+      previousToolsSucceeded: !!previousAnswer?.retrievalStats?.tools?.some(
+        (use) => use.status === 'ok'
+      ),
     },
     all.tools
   );

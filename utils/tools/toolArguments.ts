@@ -1,5 +1,5 @@
 const TEMPLATE_PLACEHOLDER =
-  /^(?:HH:MM|YYYY-MM-DD(?:[ T]HH:MM)?|TBD|TODO|N\/A|\.{3}|…)$|\bto be provided\b|\bplaceholder\b/i;
+  /^(?:HH:MM|YYYY-MM-DD(?:[ T]HH:MM)?|TBD|TODO|N\/A|\.{3}|…|someone|somebody|unknown|recipient)$|\bto be provided\b|\bplaceholder\b/i;
 
 export const stringArgument = (
   args: Record<string, unknown>,

@@ -7,6 +7,7 @@ describe('placeholders the model fills in for a missing detail', () => {
     'Email content to be provided',
     '...',
     'TBD',
+    'someone',
   ])('reads %p as missing, so the tool asks the user for it', (value) => {
     expect(stringArgument({ time: value }, 'time')).toBeNull();
   });
