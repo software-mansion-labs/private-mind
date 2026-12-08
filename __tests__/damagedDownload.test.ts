@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Toast from 'react-native-toast-message';
@@ -679,10 +680,12 @@ describe('a download whose weights arrive damaged', () => {
     expect(downloadState()?.verifying).toBeFalsy();
 
     fetcher.reportProgress(WEIGHTS_URL, 0.5);
-    expect(downloadState()).toMatchObject({
-      status: ModelState.Downloading,
-      progress: 0.5,
-    });
+    await waitFor(() =>
+      expect(downloadState()).toMatchObject({
+        status: ModelState.Downloading,
+        progress: 0.5,
+      })
+    );
 
     await finishDownload(downloading);
     expect(downloadState()?.status).toBe(ModelState.Downloaded);
