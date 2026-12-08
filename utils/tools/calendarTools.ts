@@ -482,19 +482,52 @@ const withPartOfDayFromName = (
   };
 };
 
+const TRAILING_PUNCTUATION = /[\s.,!?;:]+$/;
+const POSSESSIVE = /['’]s$/;
+
+const editArgument = (
+  args: Record<string, unknown>,
+  key: string
+): string | null =>
+  stringArgument(args, key)?.replace(TRAILING_PUNCTUATION, '') || null;
+
+const windowWithin = (
+  text: string,
+  now: Date
+): { window: Omit<EventSearch, 'name'>; rest: string } | null => {
+  const whole = searchWindowOf(text, now);
+  if (whole) return { window: whole, rest: '' };
+  const words = text.split(/\s+/);
+  for (const [index, word] of words.entries()) {
+    const window = searchWindowOf(word.replace(POSSESSIVE, ''), now);
+    if (window) {
+      const rest = words.filter((_, other) => other !== index).join(' ');
+      return { window, rest };
+    }
+  }
+  return null;
+};
+
+const searchByName = (name: string, now: Date): EventSearch => ({
+  from: startOfDay(now),
+  days: MAX_DAYS,
+  part: null,
+  hour: null,
+  name,
+  where: `named "${name}" in the next ${MAX_DAYS} days`,
+});
+
 const eventSearchOf = (
   args: Record<string, unknown>,
   now: Date
 ): EventSearch | EditFailure => {
-  const name = stringArgument(args, 'event');
-  const when = stringArgument(args, 'currently');
+  const name = editArgument(args, 'event');
+  const when = editArgument(args, 'currently');
   if (when) {
-    const window = searchWindowOf(when, now);
-    return window
-      ? withPartOfDayFromName(window, name)
-      : {
-          error: `Error: no day could be read from "${when}". ${ASK_THE_USER}`,
-        };
+    const found = windowWithin(when, now);
+    if (!found) return searchByName(name ?? when, now);
+    const words = [name, found.rest].filter(Boolean).join(' ');
+    return withPartOfDayFromName(found.window, words || null);
   }
   if (!name) {
     return {
@@ -503,14 +536,7 @@ const eventSearchOf = (
   }
   const nameAsWindow = searchWindowOf(name, now);
   if (nameAsWindow) return { ...nameAsWindow, name: null };
-  return {
-    from: startOfDay(now),
-    days: MAX_DAYS,
-    part: null,
-    hour: null,
-    name,
-    where: `named "${name}" in the next ${MAX_DAYS} days`,
-  };
+  return searchByName(name, now);
 };
 
 const isInSearch =
@@ -574,7 +600,7 @@ const changeOf = (
   args: Record<string, unknown>,
   now: Date
 ): EventChange | EditFailure => {
-  const rawStart = stringArgument(args, 'move_to');
+  const rawStart = editArgument(args, 'move_to');
   const newTitle = stringArgument(args, 'rename_to');
   if (!rawStart && !newTitle) {
     return {
@@ -670,6 +696,16 @@ const editReply = (
   }
 };
 
+const namedWordsOf = (args: Record<string, unknown>, now: Date): string[] => {
+  const name = editArgument(args, 'event');
+  const when = editArgument(args, 'currently');
+  const found = when ? windowWithin(when, now) : null;
+  const whenWords = found ? found.rest : when;
+  return [name, whenWords].filter(
+    (words): words is string => !!words && wordsOf(words).length > 0
+  );
+};
+
 const nameNotSaid = (name: string) =>
   `Error: the user did not name "${name}". Find the event only by when it is (currently), or ask the user which event they mean.`;
 
@@ -698,9 +734,11 @@ const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
     },
   },
   saysWhatUserNeverSaid: (args, userWords) => {
-    const name = stringArgument(args, 'event');
-    if (name && !titleMatches(userWords, name)) return nameNotSaid(name);
-    const rawStart = stringArgument(args, 'move_to');
+    const unsaid = namedWordsOf(args, deps.now()).find(
+      (words) => !titleMatches(userWords, words)
+    );
+    if (unsaid) return nameNotSaid(unsaid);
+    const rawStart = editArgument(args, 'move_to');
     return rawStart && namesAClock(rawStart) && !userSaidATime(userWords)
       ? NO_HOUR_GIVEN
       : undefined;

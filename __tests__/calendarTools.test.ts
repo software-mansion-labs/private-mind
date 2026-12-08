@@ -432,6 +432,30 @@ describe('edit_calendar_event', () => {
     ).toMatchObject({ detail: expect.stringContaining(`→ ${slot}`) });
   });
 
+  it.each([
+    [
+      { currently: 'Dentysta', move_to: '18.' },
+      /^Dentysta\n.*→ .*18:00–19:00$/s,
+    ],
+    [
+      { currently: "tomorrow's standup", rename_to: 'Daily' },
+      /^"Standup" → "Daily"/,
+    ],
+    [{ event: 'kino', move_to: '21.' }, /→ .*21:00/],
+  ])('reads what the simulator runs passed: %p', async (args, detail) => {
+    const KINO: CalendarEntry = {
+      ...LUNCH,
+      id: 'kino',
+      title: 'Kino',
+      start: at(5, 19),
+      end: at(5, 21),
+    };
+    const { edit } = calendarWith([STANDUP, DENTIST, KINO]);
+    expect(await edit.confirmation!(args)).toMatchObject({
+      detail: expect.stringMatching(detail),
+    });
+  });
+
   it('keeps the hour when only a new day is given', async () => {
     const { edit } = calendarWith([DENTIST]);
     expect(
@@ -533,6 +557,24 @@ describe('edit_calendar_event', () => {
     (event, userWords, stopped) => {
       const { edit } = calendarWith([]);
       expect(edit.saysWhatUserNeverSaid!({ event }, userWords)).toEqual(
+        stopped ? expect.stringMatching(/did not name/) : undefined
+      );
+    }
+  );
+
+  it.each([
+    [
+      { currently: 'Standup' },
+      'Przesuń moje pojutrzejsze spotkanie na 20.',
+      true,
+    ],
+    [{ currently: 'at 4 pm tomorrow' }, 'Move my 4 pm tomorrow to 5', false],
+    [{ currently: "tomorrow's standup" }, "Rename tomorrow's standup", false],
+  ])(
+    'checks the name inside "currently" too: %p after %j',
+    (args, userWords, stopped) => {
+      const { edit } = calendarWith([]);
+      expect(edit.saysWhatUserNeverSaid!(args, userWords)).toEqual(
         stopped ? expect.stringMatching(/did not name/) : undefined
       );
     }
