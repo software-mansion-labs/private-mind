@@ -172,12 +172,26 @@ const executeTool = async (
   }
 };
 
+const USER_WORDS_TURNS = 3;
+
+const recentUserWords = (messages: LLMMessage[]): string =>
+  messages
+    .filter((message) => message.role === 'user')
+    .slice(-USER_WORDS_TURNS)
+    .map((message) =>
+      typeof message.content === 'string' ? message.content : ''
+    )
+    .join('\n');
+
 const runTool = async (
   tool: ChatTool,
   call: LLMToolCall,
   confirmAction: RunToolLoopOptions<ToolRoundResult>['confirmAction'],
+  userWords: string,
   signal?: AbortSignal
 ): Promise<ToolRun> => {
+  const unsaid = tool.saysWhatUserNeverSaid?.(call.arguments, userWords);
+  if (unsaid) return { content: unsaid, status: 'error' };
   if (!tool.confirmation) return executeTool(tool, call, signal);
   const request = await tool.confirmation(call.arguments);
   if ('error' in request) {
@@ -302,6 +316,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         tool,
         call,
         confirmAction,
+        recentUserWords(messages),
         signal
       );
       use.status = status;

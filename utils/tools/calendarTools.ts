@@ -1,3 +1,4 @@
+import { NO_TIME_GIVEN, userSaidATime } from './userSaidATime';
 import {
   needsAccess,
   type ChatTool,
@@ -327,6 +328,8 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
       required: ['title', 'start'],
     },
   },
+  saysWhatUserNeverSaid: (_args, userWords) =>
+    userSaidATime(userWords) ? undefined : NO_TIME_GIVEN,
   confirmation: (args): ToolConfirmation => {
     const entry = newEntryOf(args, deps.now());
     if ('error' in entry) return entry;

@@ -1,5 +1,6 @@
 import type { LaunchOutcome } from '../../modules/phone-controls';
 import { parseCalendarStart } from './calendarTools';
+import { NO_TIME_GIVEN, userSaidATime } from './userSaidATime';
 import type { ChatTool, ToolConfirmation } from './chatTools';
 import { clockTextOf, describeDay } from './dateText';
 import { clippedText, missingArgument, stringArgument } from './toolArguments';
@@ -212,6 +213,8 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
         required: ['time', 'text'],
       },
     },
+    saysWhatUserNeverSaid: (_args, userWords) =>
+      userSaidATime(userWords) ? undefined : NO_TIME_GIVEN,
     confirmation: (args): ToolConfirmation => {
       if (!deps.clock) return { error: NO_CLOCK_APP };
       const plan = planReminder(args, now());

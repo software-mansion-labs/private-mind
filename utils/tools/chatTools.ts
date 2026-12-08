@@ -45,6 +45,10 @@ export interface ChatTool {
   returnsPassages?: boolean;
   maxResultChars?: number;
   resultWhenCancelled?: string;
+  saysWhatUserNeverSaid?: (
+    args: Record<string, unknown>,
+    userWords: string
+  ) => string | undefined;
   preview?: (args: Record<string, unknown>) => string | undefined;
   confirmation?: (
     args: Record<string, unknown>
