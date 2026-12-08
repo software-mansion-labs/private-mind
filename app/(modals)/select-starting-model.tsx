@@ -38,12 +38,7 @@ import {
   getDeviceMemoryGB,
   isModelCompatible,
 } from '../../utils/modelCompatibility';
-import {
-  radius,
-  space,
-  stroke,
-  textStyles,
-} from '../../constants/design-system';
+import { radius, space, textStyles } from '../../constants/design-system';
 import {
   formatDownloadPercent,
   hasDownloadStarted,
@@ -57,7 +52,6 @@ import {
 
 const APP_ICON_SIZE = 72;
 const SECTION_GAP = 28;
-const CARD_BORDER_ROOM = stroke.strong;
 
 const BYTES_PER_GB = 1_000_000_000;
 
@@ -368,7 +362,6 @@ function SelectStartingModelScreen() {
           {startingModels !== null && !noModelFitsDevice && (
             <ScrollView
               ref={scrollRef}
-              style={styles.modelsScroll}
               showsVerticalScrollIndicator={false}
               onContentSizeChange={scrollToRevealedFeatures}
             >
@@ -487,12 +480,8 @@ const createStyles = (theme: Theme) =>
       color: theme.text.defaultSecondary,
       textAlign: 'center',
     },
-    modelsScroll: {
-      margin: -CARD_BORDER_ROOM,
-    },
     sections: {
       gap: space.five,
-      padding: CARD_BORDER_ROOM,
     },
     section: {
       gap: space.two,

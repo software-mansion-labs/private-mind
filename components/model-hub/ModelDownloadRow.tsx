@@ -304,8 +304,6 @@ const createStyles = (
   matchFamilyCards: boolean
 ) => {
   const rowGap = matchFamilyCards ? TILE_ROW.gap : space.three;
-  const cardBorderWidth = selected ? stroke.strong : stroke.soft;
-  const cardBorderGrowth = cardBorderWidth - stroke.soft;
   return StyleSheet.create({
     row: {
       padding: ROW_PADDING,
@@ -316,8 +314,8 @@ const createStyles = (
       paddingLeft: TILE_ROW.paddingLeft,
     },
     card: {
-      padding: space.four - cardBorderGrowth,
-      borderWidth: cardBorderWidth,
+      padding: space.four,
+      borderWidth: stroke.soft,
       borderRadius: radius.eighteen,
       borderColor: selected ? theme.text.accent : theme.border.soft,
       backgroundColor: theme.bg.softPrimary,
