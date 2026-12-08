@@ -58,12 +58,21 @@ const totalSizeGb = (models: Model[], features: StartingFeature[]) =>
   models.reduce((sum, model) => sum + (model.modelSize ?? 0), 0) +
   features.reduce((sum, feature) => sum + feature.sizeGb, 0);
 
+const formatGb = (gb: number) => `${gb.toFixed(2)} GB`;
+
+const counted = (count: number, noun: string) =>
+  `${count} ${count === 1 ? noun : `${noun}s`}`;
+
 const downloadLabel = (models: Model[], features: StartingFeature[]) => {
   if (models.length === 0) return 'Select a model';
-  const count = models.length + features.length;
-  const noun = count === 1 ? 'model' : 'models';
-  return `Download ${count} ${noun} · ${totalSizeGb(models, features).toFixed(2)} GB`;
+  const total = formatGb(totalSizeGb(models, features));
+  return features.length > 0
+    ? `Download · ${total}`
+    : `Download ${counted(models.length, 'model')} · ${total}`;
 };
+
+const downloadSummary = (models: Model[], features: StartingFeature[]) =>
+  `${counted(models.length, 'model')} (${formatGb(totalSizeGb(models, []))}) + ${counted(features.length, 'feature')} (${formatGb(totalSizeGb([], features))})`;
 
 type Phase = 'select' | 'downloading' | 'ready';
 
@@ -271,6 +280,12 @@ function SelectStartingModelScreen() {
   const noModelFitsDevice = startingModels?.length === 0;
   const overallProgress = totalSize > 0 ? downloadedSize / totalSize : 0;
 
+  const showDownloadSummary =
+    !noModelFitsDevice &&
+    phase === 'select' &&
+    selectedModels.length > 0 &&
+    featuresToDownload.length > 0;
+
   const handleSkip = () => {
     router.back();
   };
@@ -374,6 +389,11 @@ function SelectStartingModelScreen() {
       </View>
 
       <View style={styles.footer}>
+        {showDownloadSummary && (
+          <Text style={styles.downloadSummary}>
+            {downloadSummary(selectedModels, featuresToDownload)}
+          </Text>
+        )}
         <PrimaryButton
           text={primaryButton.text}
           onPress={primaryButton.onPress}
@@ -450,6 +470,11 @@ const createStyles = (theme: Theme) =>
       ...textStyles.bodyTertiaryRegular,
       color: theme.text.defaultTertiary,
       paddingHorizontal: space.one,
+    },
+    downloadSummary: {
+      ...textStyles.bodySecondaryRegular,
+      color: theme.text.defaultSecondary,
+      textAlign: 'center',
     },
     footer: {
       gap: space.twoHalf,
