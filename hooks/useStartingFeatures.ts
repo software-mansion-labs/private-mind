@@ -17,10 +17,7 @@ import {
   isReadAloudModelDownloaded,
   readAloudDownloadBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
-import {
-  chosenVoiceKey,
-  readAloudLanguageLabel,
-} from '../utils/read-aloud/readAloudVoices';
+import { chosenVoiceKey } from '../utils/read-aloud/readAloudVoices';
 import {
   READ_ALOUD_STARTING_FEATURE_DESCRIPTION,
   READ_ALOUD_STARTING_FEATURE_NAME,
@@ -41,7 +38,6 @@ export interface StartingFeature {
   sizeGb: number;
   status: StartingFeatureStatus;
   progress: number;
-  languageLabel?: string;
 }
 
 export const STARTING_FEATURE_KEYS: StartingFeatureKey[] = [
@@ -152,7 +148,6 @@ export const useStartingFeatures = () => {
       sizeGb: readAloudDownloadBytes() / BYTES_PER_GB,
       status: fileFeatureStatus(voiceOnDisk, voiceDownload !== null),
       progress: voiceOnDisk ? 1 : (voiceDownload?.progress ?? 0),
-      languageLabel: readAloudLanguageLabel(readAloudLanguage),
     },
   ];
 

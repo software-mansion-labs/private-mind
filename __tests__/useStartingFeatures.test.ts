@@ -92,13 +92,6 @@ beforeEach(() => {
 });
 
 describe('the read-aloud voice among the starting features', () => {
-  it('names the chosen language on the read-aloud row', async () => {
-    useReadAloudVoicesLanguageStore.setState({ language: 'de' });
-    const { result } = await renderFeatures();
-
-    expect(readAloudOf(result)?.languageLabel).toBe('Deutsch');
-  });
-
   it('is offered and ticked like the other features, with the size of its download', async () => {
     const { result } = await renderFeatures();
 
