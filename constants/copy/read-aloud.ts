@@ -124,6 +124,8 @@ export const readAloudDownloadSheetBody = (size: string): string =>
   `To read answers aloud, Private Mind needs to download the on-device voice model once (~${size}). It runs on this phone, so nothing you listen to leaves the device.`;
 export const READ_ALOUD_DOWNLOADING_SHEET_BODY =
   'You can close this sheet. The download keeps going and the answer starts playing when it is ready.';
+export const READ_ALOUD_STARTING_FEATURE_NAME = 'Read aloud';
+export const READ_ALOUD_STARTING_FEATURE_DESCRIPTION = 'Listen to answers';
 export const READ_ALOUD_DOWNLOAD_ACTION = 'Download';
 export const READ_ALOUD_DOWNLOAD_CANCEL = 'Cancel';
 
