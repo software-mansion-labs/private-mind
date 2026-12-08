@@ -20,9 +20,28 @@ interface Props {
   ref?: Ref<BottomSheetModal | null>;
   title: string;
   uses: ToolUseStat[];
+  answerReasoning?: string;
 }
 
-const ToolUseSheet = ({ ref, title, uses }: Props) => {
+interface SectionProps {
+  label: string;
+  text: string;
+  muted?: boolean;
+}
+
+const SheetSection = ({ label, text, muted }: SectionProps) => {
+  const { styles } = useThemedStyles(createStyles);
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionLabel}>{label}</Text>
+      <Text style={muted ? styles.reasoning : styles.detail} selectable>
+        {text}
+      </Text>
+    </View>
+  );
+};
+
+const ToolUseSheet = ({ ref, title, uses, answerReasoning }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const { height: screenHeight } = useWindowDimensions();
 
@@ -62,13 +81,23 @@ const ToolUseSheet = ({ ref, title, uses }: Props) => {
                 {STATUS_LABELS[use.status]}
               </Text>
             </View>
+            {use.reasoning ? (
+              <SheetSection label="Reasoning" text={use.reasoning} muted />
+            ) : null}
             {use.detail ? (
-              <Text style={styles.detail} selectable>
-                {use.detail}
-              </Text>
+              <SheetSection label="Result" text={use.detail} />
             ) : null}
           </View>
         ))}
+        {answerReasoning ? (
+          <View style={styles.use} testID="tool-answer-reasoning">
+            <SheetSection
+              label="Reasoning before the answer"
+              text={answerReasoning}
+              muted
+            />
+          </View>
+        ) : null}
       </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
@@ -129,11 +158,24 @@ const createStyles = (theme: Theme) =>
     cancelled: {
       color: theme.text.defaultTertiary,
     },
-    detail: {
-      ...textStyles.bodySecondaryRegular,
-      color: theme.text.defaultSecondary,
+    section: {
+      gap: space.one,
       paddingTop: space.three,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border.groupDivider,
+    },
+    sectionLabel: {
+      ...textStyles.bodyTertiaryMedium,
+      color: theme.text.defaultTertiary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    detail: {
+      ...textStyles.bodySecondaryRegular,
+      color: theme.text.defaultSecondary,
+    },
+    reasoning: {
+      ...textStyles.bodySecondaryRegular,
+      color: theme.text.defaultTertiary,
     },
   });

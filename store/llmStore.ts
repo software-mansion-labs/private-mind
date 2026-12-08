@@ -1026,6 +1026,7 @@ const describeGenerationFailure = (): string =>
   'The model returned an empty response';
 
 const NUDGE_TIME_BUDGET_MS = 40_000;
+const TOOL_TURNS_THINK_IN_TAGS = true;
 export const FIRST_TOKEN_TIMEOUT_MS = 5 * 60_000;
 
 const digestForChat = (get: () => LLMStore, chatId: number): string | null =>
@@ -1883,13 +1884,14 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       let effectivePrepared = messagesWithSystemPrompt;
       const generateTurnAnswer = (
         messages: ExecutorchMessage[],
-        toolGeneration?: ToolGeneration
+        toolGeneration?: ToolGeneration,
+        thinksInTags = !!settings.thinkingEnabled
       ) =>
         generateLLMResponse(
           messages,
           get,
           turnGenerationConfig,
-          chatTemplateFlagsFor(currentModel, !!settings.thinkingEnabled),
+          chatTemplateFlagsFor(currentModel, thinksInTags),
           answerTokenLimitFor(
             currentModel,
             messages,
@@ -1920,7 +1922,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 messages,
                 answerLanguageOf(get().activeChatMessages)
               ),
-              { tools: withTools ? schemas : undefined }
+              { tools: withTools ? schemas : undefined },
+              TOOL_TURNS_THINK_IN_TAGS
             ),
           isStopped: () => abortController.signal.aborted,
           onToolUses: showToolUses,

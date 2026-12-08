@@ -113,6 +113,7 @@ export type ToolUseStat = {
   ms: number;
   detail?: string;
   access?: ToolAccess;
+  reasoning?: string;
 };
 
 export type RetrievalStats = {

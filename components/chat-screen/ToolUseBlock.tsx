@@ -13,9 +13,10 @@ import { missingAccessOf, toolSheetTitle, toolUseTitle } from './toolUseTrace';
 
 interface Props {
   uses?: ToolUseStat[];
+  reasoning?: string;
 }
 
-const ToolUseBlock = memo(({ uses }: Props) => {
+const ToolUseBlock = memo(({ uses, reasoning }: Props) => {
   const sheetRef = useRef<BottomSheetModal>(null);
   const missingAccess = useMemo(() => missingAccessOf(uses ?? []), [uses]);
 
@@ -49,7 +50,12 @@ const ToolUseBlock = memo(({ uses }: Props) => {
       {missingAccess.map((access) => (
         <ToolAccessCard key={access} access={access} />
       ))}
-      <ToolUseSheet ref={sheetRef} title={toolSheetTitle(uses)} uses={uses} />
+      <ToolUseSheet
+        ref={sheetRef}
+        title={toolSheetTitle(uses)}
+        uses={uses}
+        answerReasoning={reasoning?.trim() || undefined}
+      />
     </View>
   );
 });

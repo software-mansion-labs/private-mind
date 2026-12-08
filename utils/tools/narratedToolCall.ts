@@ -5,6 +5,9 @@ import type { ChatTool, ChatToolSet } from './chatTools';
 const FENCED_BLOCK = /```([\w-]*)[ \t]*\n?([\s\S]*?)```/g;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const THINKING_BLOCK = /<think>[\s\S]*?<\/think>/g;
+
+export const withoutClosedThinking = (text: string): string =>
+  text.replace(THINKING_BLOCK, '');
 const CALL_MARKER = /<\|[a-z_]+\|?>|<[a-z_]+\|>/g;
 const KEYED_CALL = /^call:([A-Za-z_][\w.-]*)\{([\s\S]*)\}$/;
 const NEXT_KEYED_CALL = /(?=call:[A-Za-z_][\w.-]*\{)/;

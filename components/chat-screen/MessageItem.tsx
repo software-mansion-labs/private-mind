@@ -258,6 +258,7 @@ const MessageItem = memo(
     );
 
     const normalContent = contentParts.normalContent;
+    const usedTools = !!message.retrievalStats?.tools?.length;
     const normalAfterThink = contentParts.normalAfterThink ?? '';
 
     const {
@@ -440,7 +441,14 @@ const MessageItem = memo(
                   results={webResults}
                 />
               )}
-              <ToolUseBlock uses={message.retrievalStats?.tools} />
+              <ToolUseBlock
+                uses={message.retrievalStats?.tools}
+                reasoning={
+                  contentParts.isThinkingComplete
+                    ? (contentParts.thinkingContent ?? undefined)
+                    : undefined
+                }
+              />
               <ToolConfirmationCard messageLocalId={message.localId} />
               {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
@@ -464,6 +472,7 @@ const MessageItem = memo(
                   />
                 )}
                 {contentParts.hasThinking &&
+                  !usedTools &&
                   contentParts.thinkingContent?.trim() && (
                     <ThinkingBlock
                       id={message.id}

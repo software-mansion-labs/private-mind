@@ -8,8 +8,23 @@ import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore'
 import type { ChatTool, ChatToolSet } from './chatTools';
 import { CANCELLED_PREFIX } from './actionTools';
 import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
-import { mentionedToolNames, recoverNarratedCall } from './narratedToolCall';
+import {
+  mentionedToolNames,
+  recoverNarratedCall,
+  withoutClosedThinking,
+} from './narratedToolCall';
 import { toolResultForPeople } from './toolResultForPeople';
+import { thinkBlocksText } from '../thinking';
+
+const REASONING_MAX_CHARS = 2000;
+
+export const reasoningOf = (response: string): string | undefined => {
+  const text = thinkBlocksText(response).trim();
+  if (!text) return undefined;
+  return text.length <= REASONING_MAX_CHARS
+    ? text
+    : `${text.slice(0, REASONING_MAX_CHARS).trimEnd()}…`;
+};
 
 export type ToolUse = ToolUseStat;
 
@@ -193,7 +208,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         nudgedAt < 0 &&
         uses.length === 0 &&
         !result.reachedTokenLimit &&
-        mentionedToolNames(written, toolSet).size > 0
+        mentionedToolNames(withoutClosedThinking(written), toolSet).size > 0
       ) {
         nudgedAt = exchange.length;
         exchange.push(
@@ -240,7 +255,8 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       content: parsed.text,
       toolCalls: parsed.calls,
     });
-    for (const call of parsed.calls) {
+    const roundReasoning = reasoningOf(response);
+    for (const [index, call] of parsed.calls.entries()) {
       const tool = findTool(toolSet, call.name) as ChatTool;
       const startedAt = now();
       const use: ToolUse = {
@@ -249,6 +265,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         argument: previewOf(tool, call),
         status: 'running',
         ms: 0,
+        ...(index === 0 && roundReasoning && { reasoning: roundReasoning }),
       };
       uses.push(use);
       publish();
