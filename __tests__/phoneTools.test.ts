@@ -62,8 +62,8 @@ describe('play_music', () => {
     expect(
       await play_music.confirmation!({ query: 'kolędy', app: named })
     ).toMatchObject({ detail: `kolędy · ${label}` });
-    expect(await play_music.execute({ query: 'kolędy', app: named })).toBe(
-      `Done: ${label} was asked to play "kolędy".`
+    expect(await play_music.execute({ query: 'kolędy', app: named })).toMatch(
+      new RegExp(`^Done: ${label} got "kolędy"\\. .*one tap`)
     );
     expect(music.play).toHaveBeenCalledWith(
       'kolędy',

@@ -95,7 +95,7 @@ const describePlayOutcome = (
 ): string => {
   switch (result) {
     case 'launched':
-      return `Done: ${playerName(app)} was asked to play "${query}".`;
+      return `Done: ${playerName(app)} got "${query}". Depending on the app it starts playing or shows results the user starts with one tap.`;
     case 'choosing-app':
       return `Not playing yet: Android asked the user which app should play "${query}". Tell them to pick one; choosing Always makes it the default.`;
     case 'opened-search':

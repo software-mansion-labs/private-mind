@@ -1,4 +1,5 @@
 import {
+  getCalendarPermissions,
   getDefaultCalendarSync,
   requestCalendarPermissions,
 } from 'expo-calendar';
@@ -19,6 +20,9 @@ describe('deviceCalendar().addEvent on iOS', () => {
   beforeEach(() => {
     Platform.OS = 'ios';
     (requestCalendarPermissions as jest.Mock).mockResolvedValue({
+      granted: true,
+    });
+    (getCalendarPermissions as jest.Mock).mockResolvedValue({
       granted: true,
     });
   });
@@ -51,5 +55,35 @@ describe('deviceCalendar().addEvent on iOS', () => {
       }),
     });
     await expect(deviceCalendar().addEvent(ENTRY)).resolves.toBe('failed');
+  });
+});
+
+describe('calendar access after a refusal', () => {
+  beforeEach(() => {
+    Platform.OS = 'android';
+    (requestCalendarPermissions as jest.Mock).mockReset();
+    (getCalendarPermissions as jest.Mock).mockReset();
+  });
+
+  it('does not show the system prompt again once the user refused it, so a retried call cannot ask twice', async () => {
+    (requestCalendarPermissions as jest.Mock).mockResolvedValue({
+      granted: false,
+    });
+    (getCalendarPermissions as jest.Mock).mockResolvedValue({
+      granted: false,
+    });
+    const calendar = deviceCalendar();
+    const day = new Date(2026, 11, 8);
+    await expect(calendar.readEvents(day, day)).resolves.toBe('denied');
+    await expect(calendar.readEvents(day, day)).resolves.toBe('denied');
+    expect(requestCalendarPermissions).toHaveBeenCalledTimes(1);
+    expect(getCalendarPermissions).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the calendar once access is allowed in Settings', async () => {
+    (getCalendarPermissions as jest.Mock).mockResolvedValue({ granted: true });
+    const day = new Date(2026, 11, 8);
+    await expect(deviceCalendar().readEvents(day, day)).resolves.toEqual([]);
+    expect(requestCalendarPermissions).not.toHaveBeenCalled();
   });
 });

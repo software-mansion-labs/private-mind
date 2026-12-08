@@ -35,8 +35,27 @@ const openWithSystem = async (url: string): Promise<boolean> => {
   }
 };
 
-const calendarAllowed = async () =>
-  (await Calendar.requestCalendarPermissions()).granted;
+const refusedThisSession = { calendar: false, contacts: false };
+
+const allowedAfterAsking = async (
+  access: keyof typeof refusedThisSession,
+  ask: () => Promise<{ granted: boolean }>,
+  check: () => Promise<{ granted: boolean }>
+): Promise<boolean> => {
+  const { granted } = await (refusedThisSession[access] ? check() : ask());
+  refusedThisSession[access] = !granted;
+  return granted;
+};
+
+const calendarAllowed = () =>
+  allowedAfterAsking(
+    'calendar',
+    Calendar.requestCalendarPermissions,
+    Calendar.getCalendarPermissions
+  );
+
+const contactsAllowed = () =>
+  allowedAfterAsking('contacts', requestPermissionsAsync, getPermissionsAsync);
 
 const eventCalendars = () => Calendar.getCalendars(Calendar.EntityTypes.EVENT);
 
@@ -121,7 +140,7 @@ const isNamedOneOf = (words: Set<string>) => (card: ContactCard) =>
 const findContacts = async (
   name: string
 ): Promise<ContactCard[] | typeof ACCESS_DENIED> => {
-  if (!(await requestPermissionsAsync()).granted) return ACCESS_DENIED;
+  if (!(await contactsAllowed())) return ACCESS_DENIED;
   const direct = await Contact.getAllDetails(CONTACT_FIELDS, {
     name,
     limit: NAME_MATCH_LIMIT,
