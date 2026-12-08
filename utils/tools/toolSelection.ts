@@ -854,3 +854,18 @@ export const selectToolsForTurn = (
     .slice(0, MAX_TOOLS_PER_TURN)
     .map(({ tool }) => tool);
 };
+
+export const actionsTheUserIsCompleting = (
+  question: string,
+  state: ToolTurnState,
+  offered: ChatTool[]
+): string[] => {
+  if (!continuesTheLastTurn(question, state)) return [];
+  const carried = new Set([
+    ...(state.previousTools ?? []),
+    ...(state.previousQuestion ? cuedToolNames(state.previousQuestion) : []),
+  ]);
+  return offered
+    .map((tool) => tool.schema.name)
+    .filter((name) => ACTION_TOOLS.has(name) && carried.has(name));
+};

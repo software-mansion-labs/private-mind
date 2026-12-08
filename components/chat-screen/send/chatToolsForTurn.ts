@@ -24,7 +24,11 @@ import { deviceMessages } from '../../../utils/tools/deviceMessages';
 import { devicePhoneControls } from '../../../utils/tools/devicePhoneControls';
 import { hasMemoryForWebSearch } from '../../../utils/modelCompatibility';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
-import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
+import {
+  actionsTheUserIsCompleting,
+  selectToolsForTurn,
+  type ToolTurnState,
+} from '../../../utils/tools/toolSelection';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
 
 export interface ToolTurnParams {
@@ -70,6 +74,9 @@ export const previousQuestionIn = (chatId: number): string | undefined => {
   );
   return userTurns.at(-2)?.content;
 };
+
+const completingHint = (tools: string[]): string =>
+  `The user's last message answers your question about ${tools.join(' or ')}. If you now have every detail it needs, call it; otherwise ask only for what is still missing.`;
 
 const UNFINISHED_TOOL_STATUSES = new Set(['cancelled', 'error']);
 const ASKS_AT_THE_END = /[?？]\s*$/;
@@ -117,25 +124,30 @@ export const chatToolsForTurn = (
     phone: devicePhoneControls(),
   });
   const previousAnswer = previousAnswerIn(params.chatId);
-  const tools = selectToolsForTurn(
-    params.question,
-    {
-      hasDocuments: !!params.searchDocuments,
-      webEnabled: online,
-      webOnRequest,
-      previousTools: toolsUsedInPreviousAnswer(params.chatId),
-      previousQuestion: previousQuestionIn(params.chatId),
-      previousAnswerAsked: ASKS_AT_THE_END.test(
-        previousAnswer?.content.trim() ?? ''
-      ),
-      previousToolsUnfinished: !!previousAnswer?.retrievalStats?.tools?.some(
-        (use) => UNFINISHED_TOOL_STATUSES.has(use.status)
-      ),
-      previousToolsSucceeded: !!previousAnswer?.retrievalStats?.tools?.some(
-        (use) => use.status === 'ok'
-      ),
-    },
-    all.tools
-  );
-  return tools.length > 0 ? { ...all, tools } : undefined;
+  const state: ToolTurnState = {
+    hasDocuments: !!params.searchDocuments,
+    webEnabled: online,
+    webOnRequest,
+    previousTools: toolsUsedInPreviousAnswer(params.chatId),
+    previousQuestion: previousQuestionIn(params.chatId),
+    previousAnswerAsked: ASKS_AT_THE_END.test(
+      previousAnswer?.content.trim() ?? ''
+    ),
+    previousToolsUnfinished: !!previousAnswer?.retrievalStats?.tools?.some(
+      (use) => UNFINISHED_TOOL_STATUSES.has(use.status)
+    ),
+    previousToolsSucceeded: !!previousAnswer?.retrievalStats?.tools?.some(
+      (use) => use.status === 'ok'
+    ),
+  };
+  const tools = selectToolsForTurn(params.question, state, all.tools);
+  const completing = actionsTheUserIsCompleting(params.question, state, tools);
+  if (tools.length === 0) return undefined;
+  return {
+    ...all,
+    tools,
+    guidance: completing.length
+      ? `${all.guidance}\n${completingHint(completing)}`
+      : all.guidance,
+  };
 };
