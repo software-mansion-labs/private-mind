@@ -46,8 +46,20 @@ const musicQueryOf = (args: Record<string, unknown>): string | null => {
   return query ? clippedText(query, MUSIC_QUERY_MAX_CHARS) : null;
 };
 
-const musicAppNameOf = (args: Record<string, unknown>): string | null =>
-  stringArgument(args, 'app')?.replace(YT_SHORTHAND, 'YouTube') ?? null;
+const withYouTubeSpelledOut = (text: string): string =>
+  text.replace(YT_SHORTHAND, 'YouTube');
+
+const musicAppNamed = (
+  name: string,
+  apps: InstalledApp[]
+): InstalledApp | undefined => {
+  const spelledOut = apps.map((app) => ({
+    ...app,
+    label: withYouTubeSpelledOut(app.label),
+  }));
+  const [match] = appsNamed(withYouTubeSpelledOut(name), spelledOut);
+  return match && apps[spelledOut.indexOf(match)];
+};
 
 type MusicRequest = { query: string; app?: InstalledApp } | { error: string };
 
@@ -63,10 +75,10 @@ const musicRequestOf = async (
 ): Promise<MusicRequest> => {
   const query = musicQueryOf(args);
   if (!query) return { error: missingArgument('play_music', 'query') };
-  const name = musicAppNameOf(args);
+  const name = stringArgument(args, 'app');
   if (!name) return { query };
   const apps = await music.apps();
-  const [app] = appsNamed(name, apps);
+  const app = musicAppNamed(name, apps);
   if (app) return { query, app };
   const installed =
     apps.length > 0 ? ` Music apps on this phone: ${listedApps(apps)}.` : '';

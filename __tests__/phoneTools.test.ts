@@ -71,6 +71,20 @@ describe('play_music', () => {
     );
   });
 
+  it.each(['YT Music', 'YouTube Music', 'yt music'])(
+    'finds YouTube Music under its Android label YT Music when asked for %p',
+    async (named) => {
+      const ytMusic = {
+        label: 'YT Music',
+        packageName: 'com.google.android.apps.youtube.music',
+      };
+      const music = musicPlayer('launched', [APPS[1], ytMusic]);
+      const { play_music } = toolsWith({ music });
+      await play_music.execute({ query: 'kolędy', app: named });
+      expect(music.play).toHaveBeenCalledWith('kolędy', ytMusic);
+    }
+  );
+
   it('names the music apps on the phone when the one asked for is missing', async () => {
     const music = musicPlayer('launched', APPS.slice(1, 3));
     const { play_music } = toolsWith({ music });
