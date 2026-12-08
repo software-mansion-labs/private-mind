@@ -319,7 +319,7 @@ const createStyles = (
       padding: space.four - cardBorderGrowth,
       borderWidth: cardBorderWidth,
       borderRadius: radius.eighteen,
-      borderColor: selected ? theme.bg.strongPrimary : theme.border.soft,
+      borderColor: selected ? theme.text.accent : theme.border.soft,
       backgroundColor: theme.bg.softPrimary,
     },
     tile: {
@@ -350,7 +350,7 @@ const createStyles = (
       justifyContent: 'center',
       borderWidth: selected ? 0 : CHECKBOX_BORDER_WIDTH,
       borderColor: theme.border.soft,
-      backgroundColor: selected ? theme.bg.strongPrimary : undefined,
+      backgroundColor: selected ? theme.text.accent : undefined,
     },
     checkIcon: {
       color: theme.text.contrastPrimary,

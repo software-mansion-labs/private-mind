@@ -476,7 +476,7 @@ const createStyles = (theme: Theme) =>
     },
     checkboxFilled: {
       borderWidth: 0,
-      backgroundColor: theme.bg.strongPrimary,
+      backgroundColor: theme.text.accent,
     },
     mixedMark: {
       width: MIXED_MARK_WIDTH,
