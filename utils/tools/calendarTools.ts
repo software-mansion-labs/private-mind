@@ -59,10 +59,10 @@ const MAX_LISTED_EVENTS = 40;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_AND_TIME =
-  /^(.+?)[ T,]+(?:(?:o|at|um|godz\.?)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/i;
+  /^(.+?)[ T,]+(?:(?:o|at|um|godz\.?|a las)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?(?:\s*uhr)?$/i;
 const TRAILING_TIME =
-  /[ ,]+(?:(?:o|at|um|godz\.?)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?$/i;
-const WEEKDAY_PREFIX = /^(?:on|this|w|we|na)\s+/;
+  /[ ,]+(?:(?:o|at|um|godz\.?|a las)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?(?:\s*uhr)?$/i;
+const WEEKDAY_PREFIX = /^(?:on|this|w|we|na|am|el|del)\s+/;
 const WEEKDAY_NUMBERS: Record<string, number> = {
   sunday: 0,
   monday: 1,
@@ -88,6 +88,20 @@ const WEEKDAY_NUMBERS: Record<string, number> = {
   गुरुवार: 4,
   शुक्रवार: 5,
   शनिवार: 6,
+  sonntag: 0,
+  montag: 1,
+  dienstag: 2,
+  mittwoch: 3,
+  donnerstag: 4,
+  freitag: 5,
+  samstag: 6,
+  domingo: 0,
+  lunes: 1,
+  martes: 2,
+  miércoles: 3,
+  jueves: 4,
+  viernes: 5,
+  sábado: 6,
 };
 const DAYS_FROM_TODAY: Record<string, (today: Date) => number> = {
   'this week': () => 0,
@@ -369,7 +383,7 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
 });
 
 const CLOCK_ONLY =
-  /^(?:(?:o|at|um|godz\.?|a las|to|na)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/i;
+  /^(?:(?:o|at|um|godz\.?|a las|to|na)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?(?:\s*uhr)?$/i;
 const NAME_STOP_WORDS = new Set([
   'the',
   'and',
@@ -473,7 +487,7 @@ const eventSearchOf = (
   now: Date
 ): EventSearch | EditFailure => {
   const name = stringArgument(args, 'event');
-  const when = stringArgument(args, 'when');
+  const when = stringArgument(args, 'currently');
   if (when) {
     const window = searchWindowOf(when, now);
     return window
@@ -560,12 +574,12 @@ const changeOf = (
   args: Record<string, unknown>,
   now: Date
 ): EventChange | EditFailure => {
-  const rawStart = stringArgument(args, 'new_start');
-  const newTitle = stringArgument(args, 'new_title');
+  const rawStart = stringArgument(args, 'move_to');
+  const newTitle = stringArgument(args, 'rename_to');
   if (!rawStart && !newTitle) {
     return {
       error:
-        'Error: edit_calendar_event needs what to change: the new day and hour (new_start) or the new name (new_title). Ask the user what to change.',
+        'Error: edit_calendar_event needs what to change: where to move it (move_to) or the new name (rename_to). Ask the user what to change.',
     };
   }
   if (rawStart && entry.allDay) {
@@ -657,26 +671,28 @@ const editReply = (
 };
 
 const nameNotSaid = (name: string) =>
-  `Error: the user did not name "${name}". Find the event only by when it is, or ask the user which event they mean.`;
+  `Error: the user did not name "${name}". Find the event only by when it is (currently), or ask the user which event they mean.`;
 
 const NO_HOUR_GIVEN =
-  'Error: the user has not said an hour. Pass only the new day in new_start to keep the event at its hour, or ask the user for the hour.';
+  'Error: the user has not said an hour. Pass only the new day in move_to to keep the event at its hour, or ask the user for the hour.';
 
 const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
   label: 'Calendar change',
   kind: 'action',
   preview: (args) =>
-    stringArgument(args, 'event') ?? stringArgument(args, 'when') ?? undefined,
+    stringArgument(args, 'event') ??
+    stringArgument(args, 'currently') ??
+    undefined,
   schema: {
     name: 'edit_calendar_event',
-    description: 'Move or rename a calendar event by its name or when it is.',
+    description: 'Move or rename a calendar event.',
     parameters: {
       type: 'object',
       properties: {
         event: { type: 'string' },
-        when: { type: 'string' },
-        new_start: { type: 'string' },
-        new_title: { type: 'string' },
+        currently: { type: 'string' },
+        move_to: { type: 'string' },
+        rename_to: { type: 'string' },
       },
       required: [],
     },
@@ -684,7 +700,7 @@ const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
   saysWhatUserNeverSaid: (args, userWords) => {
     const name = stringArgument(args, 'event');
     if (name && !titleMatches(userWords, name)) return nameNotSaid(name);
-    const rawStart = stringArgument(args, 'new_start');
+    const rawStart = stringArgument(args, 'move_to');
     return rawStart && namesAClock(rawStart) && !userSaidATime(userWords)
       ? NO_HOUR_GIVEN
       : undefined;

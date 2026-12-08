@@ -39,6 +39,9 @@ describe('calendar days and starts', () => {
     ['Wednesday', new Date(2026, 11, 9)],
     ['w piątek', new Date(2026, 11, 4)],
     ['niedzielę', new Date(2026, 11, 6)],
+    ['am Samstag', new Date(2026, 11, 5)],
+    ['domingo', new Date(2026, 11, 6)],
+    ['el miércoles', new Date(2026, 11, 9)],
     ['सोमवार', new Date(2026, 11, 7)],
     ['this week', new Date(2026, 11, 3)],
     ['next week', new Date(2026, 11, 7)],
@@ -343,8 +346,8 @@ describe('edit_calendar_event', () => {
     const { deps, edit } = calendarWith([STANDUP, DENTIST]);
     expect(
       await edit.confirmation!({
-        when: 'jutro po południu',
-        new_start: '18:00',
+        currently: 'jutro po południu',
+        move_to: '18:00',
       })
     ).toEqual({
       title: 'Change the event?',
@@ -358,7 +361,7 @@ describe('edit_calendar_event', () => {
   it('writes the move once confirmed and tells the model the old and new time', async () => {
     const { deps, edit } = calendarWith([STANDUP, DENTIST]);
     await expect(
-      edit.execute({ when: 'tomorrow afternoon', new_start: '6 pm' })
+      edit.execute({ currently: 'tomorrow afternoon', move_to: '6 pm' })
     ).resolves.toBe(
       'Done: "Dentysta" is now on Friday, 4 December 2026, 18:00–19:00 (was "Dentysta" on Friday, 4 December 2026, 16:00–17:00).'
     );
@@ -373,8 +376,8 @@ describe('edit_calendar_event', () => {
     const { deps, edit } = calendarWith([STANDUP, LUNCH, DENTIST]);
     expect(
       await edit.confirmation!({
-        when: 'jutro po południu',
-        new_start: '18:00',
+        currently: 'jutro po południu',
+        move_to: '18:00',
       })
     ).toEqual({
       error:
@@ -389,7 +392,7 @@ describe('edit_calendar_event', () => {
   it('finds an event by an inflected name in the next two weeks', async () => {
     const { edit } = calendarWith([STANDUP, DENTIST]);
     expect(
-      await edit.confirmation!({ event: 'dentystę', new_start: 'piątek 10:00' })
+      await edit.confirmation!({ event: 'dentystę', move_to: 'piątek 10:00' })
     ).toMatchObject({
       detail:
         'Dentysta\nFriday, 4 December 2026, 16:00–17:00 → Friday, 4 December 2026, 10:00–11:00',
@@ -401,8 +404,8 @@ describe('edit_calendar_event', () => {
     expect(
       await edit.confirmation!({
         event: 'jutro po południu',
-        when: '2026-12-04',
-        new_start: '2026-12-04 18:00',
+        currently: '2026-12-04',
+        move_to: '2026-12-04 18:00',
       })
     ).toMatchObject({ detail: expect.stringMatching(/^Dentysta\n/) });
   });
@@ -412,16 +415,27 @@ describe('edit_calendar_event', () => {
     expect(
       await edit.confirmation!({
         event: 'wizyta',
-        when: 'jutro o 16',
-        new_start: '17:30',
+        currently: 'jutro o 16',
+        move_to: '17:30',
       })
     ).toMatchObject({ detail: expect.stringMatching(/^Dentysta\n/) });
+  });
+
+  it.each([
+    ['Samstag 15 Uhr', 'Saturday, 5 December 2026, 15:00–16:00'],
+    ['domingo a las 18:00', 'Sunday, 6 December 2026, 18:00–19:00'],
+    ['15 Uhr', 'Friday, 4 December 2026, 15:00–16:00'],
+  ])('reads the German and Spanish move_to %j', async (moveTo, slot) => {
+    const { edit } = calendarWith([DENTIST]);
+    expect(
+      await edit.confirmation!({ event: 'Dentysta', move_to: moveTo })
+    ).toMatchObject({ detail: expect.stringContaining(`→ ${slot}`) });
   });
 
   it('keeps the hour when only a new day is given', async () => {
     const { edit } = calendarWith([DENTIST]);
     expect(
-      await edit.confirmation!({ event: 'Dentysta', new_start: 'poniedziałek' })
+      await edit.confirmation!({ event: 'Dentysta', move_to: 'poniedziałek' })
     ).toMatchObject({
       detail:
         'Dentysta\nFriday, 4 December 2026, 16:00–17:00 → Monday, 7 December 2026, 16:00–17:00',
@@ -433,8 +447,8 @@ describe('edit_calendar_event', () => {
     expect(
       await edit.confirmation!({
         event: 'standup',
-        when: 'tomorrow',
-        new_title: 'Daily',
+        currently: 'tomorrow',
+        rename_to: 'Daily',
       })
     ).toMatchObject({
       detail: '"Standup" → "Daily"\nFriday, 4 December 2026, 09:00–09:15',
@@ -444,7 +458,7 @@ describe('edit_calendar_event', () => {
   it('says what the day holds when nothing fits the part of the day', async () => {
     const { edit } = calendarWith([GYM]);
     expect(
-      await edit.confirmation!({ when: 'pojutrze rano', new_start: '10:00' })
+      await edit.confirmation!({ currently: 'pojutrze rano', move_to: '10:00' })
     ).toEqual({
       error:
         'Error: no event found on Saturday, 5 December 2026 in the morning.\n' +
@@ -454,21 +468,25 @@ describe('edit_calendar_event', () => {
   });
 
   it.each([
-    [{ ...GYM }, { when: 'pojutrze wieczorem', new_start: '20:00' }, /repeats/],
+    [
+      { ...GYM },
+      { currently: 'pojutrze wieczorem', move_to: '20:00' },
+      /repeats/,
+    ],
     [
       { ...DENTIST, readOnly: true },
-      { event: 'Dentysta', new_start: '18:00' },
+      { event: 'Dentysta', move_to: '18:00' },
       /cannot change/,
     ],
     [
       { ...DENTIST, allDay: true },
-      { event: 'Dentysta', new_start: 'poniedziałek' },
+      { event: 'Dentysta', move_to: 'poniedziałek' },
       /all-day event/,
     ],
     [{ ...DENTIST }, { event: 'Dentysta' }, /needs what to change/],
     [
       { ...DENTIST },
-      { event: 'Dentysta', new_start: 'today 9:00' },
+      { event: 'Dentysta', move_to: 'today 9:00' },
       /in the past/,
     ],
     [{ ...DENTIST }, {}, /needs the event's name or when it is/],
@@ -485,7 +503,7 @@ describe('edit_calendar_event', () => {
       readEvents: async () => ACCESS_DENIED,
     });
     await expect(
-      edit.execute({ event: 'Dentysta', new_start: '18:00' })
+      edit.execute({ event: 'Dentysta', move_to: '18:00' })
     ).resolves.toEqual({
       content: expect.stringMatching(/may not change the calendar/),
       access: 'calendar',
@@ -497,7 +515,7 @@ describe('edit_calendar_event', () => {
       updateEvent: async () => 'failed',
     });
     await expect(
-      edit.execute({ event: 'Dentysta', new_start: '18:00' })
+      edit.execute({ event: 'Dentysta', move_to: '18:00' })
     ).resolves.toMatch(/^Failed: the calendar did not accept the change/);
   });
 
@@ -523,7 +541,7 @@ describe('edit_calendar_event', () => {
   it('refuses a change that changes nothing (iOS simulator: amb-pl-2)', async () => {
     const { deps, edit } = calendarWith([DENTIST]);
     expect(
-      await edit.confirmation!({ event: 'Dentysta', new_title: 'Dentysta' })
+      await edit.confirmation!({ event: 'Dentysta', rename_to: 'Dentysta' })
     ).toEqual({
       error: expect.stringMatching(/is already on .*nothing to change/),
     });
@@ -537,11 +555,11 @@ describe('edit_calendar_event', () => {
     ['18:00', 'przesuń to, co mam jutro po południu', true],
     ['18:00', 'przesuń to, co mam jutro po południu, na 18', false],
   ])(
-    'with new_start %j after %j, stops an hour the user never said: %s',
+    'with move_to %j after %j, stops an hour the user never said: %s',
     (newStart, userWords, stopped) => {
       const { edit } = calendarWith([]);
       expect(
-        edit.saysWhatUserNeverSaid!({ new_start: newStart }, userWords)
+        edit.saysWhatUserNeverSaid!({ move_to: newStart }, userWords)
       ).toEqual(
         stopped ? expect.stringMatching(/has not said an hour/) : undefined
       );
