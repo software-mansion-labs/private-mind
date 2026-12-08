@@ -12,6 +12,7 @@ import { ensureKeywordIndex } from '../database/keywordIndex';
 import { isEmbeddingModelDownloaded } from '../utils/embeddingModel';
 import { useEmbeddingModelStore } from '../store/embeddingModelStore';
 import { useLLMStore } from '../store/llmStore';
+import { firstScreenDrawn } from '../utils/splashState';
 
 const VectorStoreContext = createContext<{
   vectorStore: OPSQLiteVectorStore | null;
@@ -81,6 +82,8 @@ export const VectorStoreProvider = ({
 
         if (cancelled) return;
         if (downloaded) {
+          await firstScreenDrawn();
+          if (cancelled) return;
           await useLLMStore.getState().runWithModelOffloaded(
             async () => {
               await store.load();
