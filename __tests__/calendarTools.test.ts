@@ -502,6 +502,35 @@ describe('edit_calendar_event', () => {
   });
 
   it.each([
+    ['Standup', 'Przesuń moje pojutrzejsze spotkanie na 20.', true],
+    ['dentystę', 'Przesuń dentystę na piątek o 10', false],
+    ['Kino', 'Kino', false],
+    [
+      'jutro po południu',
+      'Przesuń to, co mam jutro po południu, na 18.',
+      false,
+    ],
+  ])(
+    'stops the event %j that the user never named after %j: %s (iOS simulator: amb-pl-1)',
+    (event, userWords, stopped) => {
+      const { edit } = calendarWith([]);
+      expect(edit.saysWhatUserNeverSaid!({ event }, userWords)).toEqual(
+        stopped ? expect.stringMatching(/did not name/) : undefined
+      );
+    }
+  );
+
+  it('refuses a change that changes nothing (iOS simulator: amb-pl-2)', async () => {
+    const { deps, edit } = calendarWith([DENTIST]);
+    expect(
+      await edit.confirmation!({ event: 'Dentysta', new_title: 'Dentysta' })
+    ).toEqual({
+      error: expect.stringMatching(/is already on .*nothing to change/),
+    });
+    expect(deps.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['piątek 10:00', 'przesuń dentystę na piątek', true],
     ['piątek 10:00', 'przesuń dentystę na piątek o 10', false],
     ['piątek', 'przesuń dentystę na piątek', false],

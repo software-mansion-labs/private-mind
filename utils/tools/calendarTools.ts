@@ -552,6 +552,9 @@ const newStartOf = (
 const namesAClock = (raw: string): boolean =>
   DAY_AND_TIME.test(raw.trim()) || CLOCK_ONLY.test(raw.trim());
 
+const slotOf = (start: Date, end: Date): string =>
+  `${describeDay(start)}, ${clockTextOf(start)}–${clockTextOf(end)}`;
+
 const changeOf = (
   entry: CalendarEntry,
   args: Record<string, unknown>,
@@ -582,11 +585,13 @@ const changeOf = (
     };
   }
   const length = entry.end.getTime() - entry.start.getTime();
-  return {
-    title: newTitle ?? entry.title,
-    start,
-    end: new Date(start.getTime() + length),
-  };
+  const title = newTitle ?? entry.title;
+  if (title === entry.title && start.getTime() === entry.start.getTime()) {
+    return {
+      error: `Error: "${entry.title}" is already on ${slotOf(entry.start, entry.end)}; nothing to change.`,
+    };
+  }
+  return { title, start, end: new Date(start.getTime() + length) };
 };
 
 const editOf = async (
@@ -626,9 +631,6 @@ const editOf = async (
   return { entry: { ...entry, id: entry.id }, change };
 };
 
-const slotOf = (start: Date, end: Date): string =>
-  `${describeDay(start)}, ${clockTextOf(start)}–${clockTextOf(end)}`;
-
 const describeEdit = ({ entry, change }: EventEdit): string => {
   const before = slotOf(entry.start, entry.end);
   const after = slotOf(change.start, change.end);
@@ -654,6 +656,9 @@ const editReply = (
   }
 };
 
+const nameNotSaid = (name: string) =>
+  `Error: the user did not name "${name}". Find the event only by when it is, or ask the user which event they mean.`;
+
 const NO_HOUR_GIVEN =
   'Error: the user has not said an hour. Pass only the new day in new_start to keep the event at its hour, or ask the user for the hour.';
 
@@ -677,6 +682,8 @@ const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
     },
   },
   saysWhatUserNeverSaid: (args, userWords) => {
+    const name = stringArgument(args, 'event');
+    if (name && !titleMatches(userWords, name)) return nameNotSaid(name);
     const rawStart = stringArgument(args, 'new_start');
     return rawStart && namesAClock(rawStart) && !userSaidATime(userWords)
       ? NO_HOUR_GIVEN
