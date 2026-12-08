@@ -59,9 +59,9 @@ const MAX_LISTED_EVENTS = 40;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_AND_TIME =
-  /^(.+?)[ T,]+(?:(?:o|at|um|godz\.?|a las)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?(?:\s*uhr)?$/i;
+  /^(.+?)[ T,]+(?:(?:o|at|um|godz\.?|a las)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
 const TRAILING_TIME =
-  /[ ,]+(?:(?:o|at|um|godz\.?|a las)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?(?:\s*uhr)?$/i;
+  /[ ,]+(?:(?:o|at|um|godz\.?|a las)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
 const WEEKDAY_PREFIX = /^(?:on|this|w|we|na|am|el|del)\s+/;
 const WEEKDAY_NUMBERS: Record<string, number> = {
   sunday: 0,
@@ -122,6 +122,18 @@ const RELATIVE_DAYS: Record<string, number> = {
   'dzis': 0,
   'jutro': 1,
   'pojutrze': 2,
+  'dzisiejsze': 0,
+  'dzisiejszy': 0,
+  'dzisiejsza': 0,
+  'dzisiejszego': 0,
+  'jutrzejsze': 1,
+  'jutrzejszy': 1,
+  'jutrzejsza': 1,
+  'jutrzejszego': 1,
+  'pojutrzejsze': 2,
+  'pojutrzejszy': 2,
+  'pojutrzejsza': 2,
+  'pojutrzejszego': 2,
   'heute': 0,
   'morgen': 1,
   'übermorgen': 2,
@@ -160,6 +172,8 @@ export const parseCalendarDay = (raw: string, now: Date): Date | null => {
   return day.getDate() === Number(iso[3]) ? day : null;
 };
 
+const AFTER_NOON = new Set(['pm', 'de la tarde', 'de la noche']);
+
 const clockOf = (
   hourText: string,
   minuteText: string | undefined,
@@ -170,7 +184,7 @@ const clockOf = (
   if (meridiem && (clockHour < 1 || clockHour > 12)) return null;
   const hour = !meridiem
     ? clockHour
-    : (clockHour % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0);
+    : (clockHour % 12) + (AFTER_NOON.has(meridiem.toLowerCase()) ? 12 : 0);
   return hour > 23 || minute > 59 ? null : { hour, minute };
 };
 
@@ -383,7 +397,7 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
 });
 
 const CLOCK_ONLY =
-  /^(?:(?:o|at|um|godz\.?|a las|to|na)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?(?:\s*uhr)?$/i;
+  /^(?:(?:o|at|um|godz\.?|a las|to|na)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
 const NAME_STOP_WORDS = new Set([
   'the',
   'and',
@@ -421,7 +435,7 @@ type EditFailure = { error: string; access?: 'calendar' };
 
 const wordsOf = (text: string): string[] =>
   foldForMatching(text)
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((word) => word.length >= 3 && !NAME_STOP_WORDS.has(word));
 
 const sharesStem = (a: string, b: string): boolean => {
@@ -482,7 +496,7 @@ const withPartOfDayFromName = (
   };
 };
 
-const TRAILING_PUNCTUATION = /[\s.,!?;:]+$/;
+const TRAILING_PUNCTUATION = /(?:[\s.,!?;:]*\([^)]*\))?[\s.,!?;:]*$/;
 const POSSESSIVE = /['’]s$/;
 
 const editArgument = (
@@ -534,9 +548,10 @@ const eventSearchOf = (
       error: `Error: edit_calendar_event needs the event's name or when it is. ${ASK_THE_USER}`,
     };
   }
-  const nameAsWindow = searchWindowOf(name, now);
-  if (nameAsWindow) return { ...nameAsWindow, name: null };
-  return searchByName(name, now);
+  const found = windowWithin(name, now);
+  return found
+    ? withPartOfDayFromName(found.window, found.rest || null)
+    : searchByName(name, now);
 };
 
 const isInSearch =

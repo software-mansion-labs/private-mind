@@ -425,6 +425,7 @@ describe('edit_calendar_event', () => {
     ['Samstag 15 Uhr', 'Saturday, 5 December 2026, 15:00–16:00'],
     ['domingo a las 18:00', 'Sunday, 6 December 2026, 18:00–19:00'],
     ['15 Uhr', 'Friday, 4 December 2026, 15:00–16:00'],
+    ['domingo 6 de la tarde', 'Sunday, 6 December 2026, 18:00–19:00'],
   ])('reads the German and Spanish move_to %j', async (moveTo, slot) => {
     const { edit } = calendarWith([DENTIST]);
     expect(
@@ -442,6 +443,7 @@ describe('edit_calendar_event', () => {
       /^"Standup" → "Daily"/,
     ],
     [{ event: 'kino', move_to: '21.' }, /→ .*21:00/],
+    [{ currently: 'jutro po południu', move_to: '18. (move_to)' }, /→ .*18:00/],
   ])('reads what the simulator runs passed: %p', async (args, detail) => {
     const KINO: CalendarEntry = {
       ...LUNCH,
@@ -454,6 +456,24 @@ describe('edit_calendar_event', () => {
     expect(await edit.confirmation!(args)).toMatchObject({
       detail: expect.stringMatching(detail),
     });
+  });
+
+  it('reads the day inside "pojutrzejsze spotkanie" and asks which event (iOS simulator: amb-pl-1)', async () => {
+    const { deps, edit } = calendarWith([
+      { ...LUNCH, start: at(5, 13), end: at(5, 14) },
+      { ...LUNCH, id: 'kino', title: 'Kino', start: at(5, 19), end: at(5, 21) },
+    ]);
+    expect(
+      await edit.confirmation!({
+        event: 'pojutrzejsze spotkanie',
+        move_to: '20',
+      })
+    ).toEqual({
+      error: expect.stringMatching(
+        /^Error: 2 events match on Saturday, 5 December 2026/
+      ),
+    });
+    expect(deps.updateEvent).not.toHaveBeenCalled();
   });
 
   it('keeps the hour when only a new day is given', async () => {
@@ -579,6 +599,27 @@ describe('edit_calendar_event', () => {
       );
     }
   );
+
+  it('hears a Hindi event name the user wrote (S26: hi-1)', () => {
+    const { edit } = calendarWith([]);
+    expect(
+      edit.saysWhatUserNeverSaid!(
+        { event: 'डॉक्टर का अपॉइंटमेंट' },
+        'सोमवार शाम वाला डॉक्टर का अपॉइंटमेंट 7 बजे शिफ्ट कर दो'
+      )
+    ).toBeUndefined();
+  });
+
+  it('finds a Hindi event by a longer name', async () => {
+    const DOCTOR: CalendarEntry = { ...DENTIST, id: 'doctor', title: 'डॉक्टर' };
+    const { edit } = calendarWith([DOCTOR]);
+    expect(
+      await edit.confirmation!({
+        event: 'डॉक्टर का अपॉइंटमेंट',
+        move_to: '19:00',
+      })
+    ).toMatchObject({ detail: expect.stringMatching(/^डॉक्टर\n/) });
+  });
 
   it('refuses a change that changes nothing (iOS simulator: amb-pl-2)', async () => {
     const { deps, edit } = calendarWith([DENTIST]);
