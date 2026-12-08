@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { models, type WhisperSttModel } from 'react-native-executorch';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
+import { fetchRefetchingDamaged } from './damagedDownload';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
 
@@ -43,13 +44,22 @@ export const isWhisperDownloaded = async (): Promise<boolean> => {
   }
 };
 
+const fetchIntactWhisperFiles = async (
+  onProgress: (progress: number) => void
+) => {
+  const fetchFiles = () =>
+    ResourceFetcher.fetch(onProgress, ...whisperSources());
+  if (await isWhisperDownloaded()) return fetchFiles();
+  return fetchRefetchingDamaged(fetchFiles, whisperModel().modelPath);
+};
+
 export const fetchWhisperFiles = async (
   onProgress: (progress: number) => void
 ): Promise<boolean> => {
   if (!(await isWhisperDownloaded())) {
     ensureStorageFor(WHISPER_DOWNLOAD_SIZE_BYTES);
   }
-  const paths = await ResourceFetcher.fetch(onProgress, ...whisperSources());
+  const paths = await fetchIntactWhisperFiles(onProgress);
   return paths !== null;
 };
 
@@ -57,7 +67,7 @@ export const localWhisperModel = async (
   onProgress: (progress: number) => void
 ): Promise<WhisperSttModel<'en'>> => {
   const model = whisperModel();
-  const paths = await ResourceFetcher.fetch(onProgress, ...whisperSources());
+  const paths = await fetchIntactWhisperFiles(onProgress);
   if (!paths || paths.length < 3) {
     throw new Error('The dictation model download did not finish.');
   }
