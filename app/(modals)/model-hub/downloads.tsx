@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
-import { useActiveDownloads } from '../../../hooks/useActiveDownloads';
+import { useActiveDownloadModels } from '../../../hooks/useActiveDownloads';
 import { Theme } from '../../../styles/colors';
 import { useModelStore } from '../../../store/modelStore';
 import { Model } from '../../../database/modelRepository';
@@ -33,7 +33,7 @@ const DownloadsScreen = () => {
   const modelManagementSheetRef = useRef<BottomSheetModal<Model> | null>(null);
 
   const models = useModelStore((state) => state.models);
-  const downloading = useActiveDownloads();
+  const downloading = useActiveDownloadModels();
   const onDevice = useMemo(
     () => models.filter((m) => m.isDownloaded && m.source !== 'local'),
     [models]
@@ -55,7 +55,7 @@ const DownloadsScreen = () => {
             <View style={styles.section}>
               <SectionHeader title={`Downloading · ${downloading.length}`} />
               <RowGroup separatorInset={0}>
-                {downloading.map(({ model }) => (
+                {downloading.map((model) => (
                   <ModelDownloadRow
                     key={model.id}
                     model={model}

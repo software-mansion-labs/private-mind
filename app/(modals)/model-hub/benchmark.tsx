@@ -36,10 +36,14 @@ const BenchmarkScreen = () => {
     useRef<BottomSheetModal<BenchmarkResultSheetData>>(null);
   const { styles } = useThemedStyles(createStyles, headerHeight);
   const db = useSQLiteContext();
-  const { getModelById } = useModelStore();
+  const getModelById = useModelStore((state) => state.getModelById);
   const router = useRouter();
   const { modelId } = useLocalSearchParams<{ modelId?: string }>();
-  const selectedModel = modelId ? getModelById(Number(modelId)) : undefined;
+  const selectedModel = useModelStore((state) =>
+    modelId
+      ? state.models.find((candidate) => candidate.id === Number(modelId))
+      : undefined
+  );
   const selectModel = useCallback(
     (model: Model) => router.setParams({ modelId: String(model.id) }),
     [router]
