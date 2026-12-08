@@ -336,7 +336,6 @@ const SectionHeaderRow = ({
               color={theme.text.defaultSecondary}
             />
           }
-          subtitle={summary}
           style={styles.text}
         >
           {renderDetail()}
