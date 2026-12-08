@@ -247,3 +247,17 @@ describe('action tools', () => {
     ).resolves.toBe('Failed: no maps app could open it.');
   });
 });
+
+describe('the clock tools on a platform without a clock to drive', () => {
+  it('are not offered at all, so the model never calls a timer that cannot start', () => {
+    const names = createActionTools({
+      copyText: async () => undefined,
+      openUrl: async () => true,
+      openMap: async () => 'launched',
+      clockExists: false,
+    }).map((tool) => tool.schema.name);
+    expect(names).not.toContain('set_timer');
+    expect(names).not.toContain('set_reminder');
+    expect(names).toContain('copy_to_clipboard');
+  });
+});

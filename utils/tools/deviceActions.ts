@@ -52,4 +52,5 @@ export const deviceActions = (): ActionToolDeps => ({
   clock: hasClockApp()
     ? { setTimer: setClockTimer, setAlarm: setClockAlarm }
     : undefined,
+  clockExists: Platform.OS === 'android',
 });

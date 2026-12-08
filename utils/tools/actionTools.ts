@@ -14,6 +14,7 @@ export interface ActionToolDeps {
   openUrl: (url: string) => Promise<boolean>;
   openMap: (place: string) => Promise<LaunchOutcome>;
   clock?: ClockActions;
+  clockExists?: boolean;
   now?: () => Date;
 }
 
@@ -330,8 +331,9 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
 });
 
 export const createActionTools = (deps: ActionToolDeps): ChatTool[] => [
-  timerTool(deps.clock),
-  reminderTool(deps),
+  ...(deps.clockExists === false
+    ? []
+    : [timerTool(deps.clock), reminderTool(deps)]),
   copyTool(deps),
   openLinkTool(deps),
   openMapTool(deps),
