@@ -53,6 +53,15 @@ export default tseslint.config(
       ],
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-require-imports': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.name='useModelStore'][arguments.length=0]",
+          message:
+            'Select only what you render: useModelStore() re-renders on every download progress tick.',
+        },
+      ],
     },
   },
   prettierConfig

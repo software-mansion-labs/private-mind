@@ -46,8 +46,10 @@ export default function EditLocalModelScreen() {
   const headerHeight = useGlassScreenHeaderHeight(true);
   const { styles } = useThemedStyles(createStyles, headerHeight);
 
-  const { getModelById, editModel } = useModelStore();
-  const model = getModelById(modelId);
+  const editModel = useModelStore((state) => state.editModel);
+  const model = useModelStore((state) =>
+    state.models.find((candidate) => candidate.id === modelId)
+  );
 
   const [
     { modelName, localModelPath, localTokenizerPath, localTokenizerConfigPath },

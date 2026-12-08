@@ -85,6 +85,10 @@ import { startPhantomChat } from '../utils/startPhantomChat';
 import { router } from 'expo-router';
 
 const mockUseModelStore = useModelStore as unknown as jest.Mock;
+const provideStore = (state: object) =>
+  mockUseModelStore.mockImplementation((selector: (store: object) => unknown) =>
+    selector(state)
+  );
 const setSheetData = (BottomSheetModal as any).__setData;
 
 const baseModel = {
@@ -105,7 +109,7 @@ const renderSheet = (model = baseModel) => {
 };
 
 beforeEach(() => {
-  mockUseModelStore.mockReturnValue({
+  provideStore({
     removeModel: jest.fn(),
     removeModelFiles: jest.fn(),
   });
@@ -222,7 +226,7 @@ describe('Delete downloaded files', () => {
 describe('Remove from the app', () => {
   it('removes the model and shows a toast once confirmed', async () => {
     const removeModel = jest.fn().mockResolvedValue(undefined);
-    mockUseModelStore.mockReturnValue({ removeModel });
+    provideStore({ removeModel });
     mockConfirm.mockResolvedValue(true);
     renderSheet();
 
@@ -239,7 +243,7 @@ describe('Remove from the app', () => {
 
   it('keeps the model when the confirmation is cancelled', async () => {
     const removeModel = jest.fn();
-    mockUseModelStore.mockReturnValue({ removeModel });
+    provideStore({ removeModel });
     mockConfirm.mockResolvedValue(false);
     renderSheet();
 
