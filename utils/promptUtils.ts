@@ -639,6 +639,7 @@ export interface PrepareMessagesOptions {
   conversationMemory?: ConversationMemory;
   onConversationMemory?: (stats: ConversationMemoryStats) => void;
   stableSystemPrefix?: boolean;
+  reservedPromptTokens?: number;
 }
 
 const MAX_SHAPE_INSTRUCTIONS = 4;
@@ -747,6 +748,7 @@ export const prepareMessagesForLLM = (
     conversationMemory = DEFAULT_CONVERSATION_MEMORY,
     onConversationMemory,
     stableSystemPrefix = false,
+    reservedPromptTokens,
   } = options;
   const activeChatMessages = chatMessages.map(withQuestionForImage);
   const hasContext = context.some((chunk) => chunk.trim().length > 0);
@@ -876,6 +878,7 @@ export const prepareMessagesForLLM = (
     thinkingEnabled: settings.thinkingEnabled,
     carriesSources: hasContext,
     ceilingTokens,
+    reservedPromptTokens,
   });
   const budgetChars = Math.floor(
     getSourceCharBudget(model, conversationWindow, budgetSample) * budgetScale

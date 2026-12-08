@@ -1942,6 +1942,11 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           conversationMemory,
           onConversationMemory: recordMemoryStats,
           stableSystemPrefix: !!toolSet?.allowed,
+          reservedPromptTokens: toolSet?.allowed
+            ? estimatePromptTokens(
+                toolSchemaTextOf(toolSchemasOf(toolSet)) + toolSet.guidance
+              )
+            : undefined,
         }
       );
 
