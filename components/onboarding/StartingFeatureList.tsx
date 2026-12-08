@@ -143,9 +143,11 @@ const StartingFeatureRow = ({
   const downloaded = status === 'downloaded';
   const disabled = locked || status !== 'available';
 
-  const accessibilityActions: AccessibilityActionInfo[] = downloading
-    ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
-    : [];
+  const accessibilityActions: AccessibilityActionInfo[] = [
+    ...(downloading
+      ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
+      : []),
+  ];
 
   const handleAccessibilityAction = ({
     nativeEvent,
@@ -199,7 +201,11 @@ const StartingFeatureRow = ({
         subtitle={downloaded ? 'Ready' : description}
         style={styles.text}
       >
-        {!downloaded && <Text style={styles.size}>{formatSize(sizeGb)}</Text>}
+        {!downloaded && (
+          <View style={styles.meta}>
+            <Text style={styles.size}>{formatSize(sizeGb)}</Text>
+          </View>
+        )}
         {downloading && (
           <View style={styles.progress}>
             <DownloadProgressBar
@@ -457,6 +463,12 @@ const createStyles = (theme: Theme) =>
       fontVariant: ['tabular-nums'],
       color: theme.text.defaultSecondary,
     },
+    meta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: space.two,
+    },
     progress: {
       marginTop: space.two,
       gap: space.two,
@@ -476,7 +488,7 @@ const createStyles = (theme: Theme) =>
     },
     checkboxFilled: {
       borderWidth: 0,
-      backgroundColor: theme.bg.strongPrimary,
+      backgroundColor: theme.text.accent,
     },
     mixedMark: {
       width: MIXED_MARK_WIDTH,
