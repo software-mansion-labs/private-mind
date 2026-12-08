@@ -61,6 +61,15 @@ const searchOtherChats = (chatId: number) => async (query: string) => {
   );
 };
 
+export const previousQuestionIn = (chatId: number): string | undefined => {
+  const { activeChatId, activeChatMessages } = useLLMStore.getState();
+  if (activeChatId !== chatId) return undefined;
+  const userTurns = activeChatMessages.filter(
+    (message) => message.role === 'user'
+  );
+  return userTurns.at(-2)?.content;
+};
+
 export const toolsUsedInPreviousAnswer = (chatId: number): string[] => {
   const { activeChatId, activeChatMessages } = useLLMStore.getState();
   if (activeChatId !== chatId) return [];
@@ -102,6 +111,7 @@ export const chatToolsForTurn = (
       hasDocuments: !!params.searchDocuments,
       webEnabled: online,
       previousTools: toolsUsedInPreviousAnswer(params.chatId),
+      previousQuestion: previousQuestionIn(params.chatId),
     },
     all.tools
   );

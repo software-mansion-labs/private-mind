@@ -367,6 +367,23 @@ describe('requests that name no tool word', () => {
     expect(offeredAfter(text, ['send_email'])).toContain('send_email');
   });
 
+  it.each([
+    ['Dentysta', 'Dodaj wydarzenie na jutro 8'],
+    ['o 15', 'Dodaj wizytę u dentysty jutro'],
+    ['Dentist', 'Add an event tomorrow at 8'],
+  ])(
+    'keeps the tools of the question %j answers, %j, when the model asked for a missing detail',
+    (reply, previousQuestion) => {
+      expect(
+        selectToolsForTurn(
+          reply,
+          { hasDocuments: false, webEnabled: false, previousQuestion },
+          allTools()
+        ).map((tool) => tool.schema.name)
+      ).toContain('add_calendar_event');
+    }
+  );
+
   it('does not carry the previous action into an unrelated turn', () => {
     expect(
       offeredAfter('Tell me a short joke about landlords.', ['send_email'])

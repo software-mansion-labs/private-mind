@@ -6,7 +6,14 @@ export interface ToolTurnState {
   hasDocuments: boolean;
   webEnabled: boolean;
   previousTools?: string[];
+  previousQuestion?: string;
 }
+
+const SHORT_REPLY_MAX_WORDS = 4;
+
+const isShortReplyWithoutCues = (question: string, cued: Set<string>) =>
+  cued.size === 0 &&
+  question.trim().split(/\s+/).filter(Boolean).length <= SHORT_REPLY_MAX_WORDS;
 
 type ToolName =
   | 'get_current_datetime'
@@ -789,8 +796,15 @@ export const selectToolsForTurn = (
   available: ChatTool[]
 ): ChatTool[] => {
   const cued = cuedToolNames(question);
-  if (CORRECTS_PREVIOUS_TURN.test(foldForMatching(question))) {
+  const answersTheLastTurn = isShortReplyWithoutCues(question, cued);
+  if (
+    answersTheLastTurn ||
+    CORRECTS_PREVIOUS_TURN.test(foldForMatching(question))
+  ) {
     for (const name of state.previousTools ?? []) cued.add(name);
+  }
+  if (answersTheLastTurn && state.previousQuestion) {
+    for (const name of cuedToolNames(state.previousQuestion)) cued.add(name);
   }
   const isQuestion = asksAboutRatherThanRequests(question);
   return available
