@@ -28,6 +28,8 @@ export default function ChatScreenWrapper() {
   return <ChatScreenInner key={key} />;
 }
 
+export { default as ErrorBoundary } from '../../../components/ScreenErrorFallback';
+
 function ChatScreenInner() {
   const { id: rawId } = useLocalSearchParams<{ id: string }>();
   const {
