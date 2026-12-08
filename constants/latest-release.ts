@@ -6,14 +6,14 @@ export interface Release {
 }
 
 export const LATEST_RELEASE: Release = {
-  version: '1.4.2',
-  title: 'Listen to answers',
+  version: '1.4.3',
+  title: 'Smoother listening',
   highlights: [
-    'Tap the speaker under an answer to hear it read aloud, on your phone',
-    'Make your own voice from a few seconds of your speech',
-    'Share your Private Mind card, rate the app or send feedback from Settings',
-    'A damaged model file is caught before it loads, so you can download it again',
-    'Smoother chat with new working animations and fixes for missing messages',
+    'The read-aloud bar now shows the voice download and moves with the speech',
+    'The read-aloud bar no longer turns see-through on iPhone',
+    'The voice keeps downloading when you send a message meanwhile',
+    'A smaller, faster app on Android, with steadier model downloads and fewer crashes',
+    'Steadier attachment menu, sheets and keyboard in chat',
   ],
   opensOnLaunch: true,
 };
