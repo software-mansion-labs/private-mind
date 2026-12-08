@@ -31,7 +31,9 @@ describe('withAnswerLanguageAfterToolResults', () => {
       exchange,
       REQUESTED_LANGUAGE
     );
-    expect(anchored[3].content).toContain('the language the user asks for');
+    expect(anchored[3].content).toContain(
+      'in the language they named; every other word in the language the user wrote in'
+    );
   });
 
   it('points at the question, not at the result, when the language is unknown', () => {
