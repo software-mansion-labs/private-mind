@@ -1,12 +1,11 @@
 import { AppState, Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { AudioManager } from 'react-native-audio-api';
-import {
-  createReverbTextToSpeech,
-  type ReverbDefaultVoiceName,
-  type ReverbLanguage,
-  type ReverbTextToSpeech,
-  type ReverbTtsModel,
+import type {
+  ReverbDefaultVoiceName,
+  ReverbLanguage,
+  ReverbTextToSpeech,
+  ReverbTtsModel,
 } from 'react-native-executorch';
 import { create } from 'zustand';
 import { useLLMStore } from './llmStore';
@@ -52,6 +51,7 @@ import {
   isUnsupportedCpuError,
   refuseOnUnsupportedCpu,
 } from '../utils/cpuSupport';
+import { createReverbTextToSpeech } from '../utils/gatedExecutorch';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import {
   READ_ALOUD_PREVIEW_SLOT,
