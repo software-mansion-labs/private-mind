@@ -176,6 +176,23 @@ const fakePlayer = () => {
   };
 };
 
+const pendingDownload = () => {
+  (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+  const download = {
+    finish: (() => {}) as (model: unknown) => void,
+    report: (() => {}) as (progress: number) => void,
+  };
+  (localReadAloudModel as jest.Mock).mockImplementationOnce(
+    (_voice: string, onProgress: (progress: number) => void) => {
+      download.report = onProgress;
+      return new Promise((resolve) => {
+        download.finish = resolve;
+      });
+    }
+  );
+  return download;
+};
+
 let appStateHandler: ((state: string) => void) | null = null;
 const mockCreate = createReverbTextToSpeech as jest.Mock;
 const mockPlayer = createPcmPlayer as jest.Mock;
@@ -618,36 +635,57 @@ describe('reading an answer aloud', () => {
     useSTTStore.getState().setDictating(false);
   });
 
-  it('shows download progress and cancels the download when stopped', async () => {
-    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
-    let failDownload!: (error: Error) => void;
-    let reportProgress!: (progress: number) => void;
-    (localReadAloudModel as jest.Mock).mockImplementationOnce(
-      (_voice: string, onProgress: (progress: number) => void) => {
-        reportProgress = onProgress;
-        return new Promise((_resolve, reject) => {
-          failDownload = reject;
-        });
-      }
-    );
+  it('shows download progress and keeps downloading when the reading is stopped', async () => {
+    const download = pendingDownload();
 
     const reading = store().toggle(7, PLAN);
     await flush();
     expect(store().phase).toBe('downloading');
-    reportProgress(0.4);
+    download.report(0.4);
     expect(store().downloadProgress).toBe(0.4);
 
-    const stopping = store().toggle(7, PLAN);
+    await store().toggle(7, PLAN);
+    await reading;
     expect(store().phase).toBe('idle');
-    expect(cancelReadAloudFetch).toHaveBeenCalledWith(
-      PLAN.voice,
-      expect.any(Function)
-    );
+    expect(cancelReadAloudFetch).not.toHaveBeenCalled();
 
-    failDownload(new Error('interrupted'));
-    await Promise.all([stopping, reading]);
+    download.finish({ name: 'reverb' });
+    await flush();
     expect(Toast.show).not.toHaveBeenCalled();
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('keeps downloading when a new message interrupts, and the next reading picks it up', async () => {
+    const download = pendingDownload();
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+
+    const interrupted = store().toggle(7, PLAN);
+    await flush();
+    download.report(0.3);
+    useLLMStore.setState({ isGenerating: true });
+    await interrupted;
+    expect(store().phase).toBe('idle');
+    download.report(0.6);
+    useLLMStore.setState({ isGenerating: false });
+
+    const next = store().toggle(8, PLAN);
+    await flush();
+    expect(store().phase).toBe('downloading');
+    expect(store().downloadProgress).toBe(0.6);
+
+    download.finish({ name: 'reverb' });
+    await flush();
+    await flush();
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await next;
+    expect(store().phase).toBe('finished');
   });
 
   it('tells the user when something goes wrong and returns to idle', async () => {
@@ -2309,6 +2347,24 @@ describe('listening to an answer from its speaker button', () => {
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
     );
+  });
+
+  it('does not ask again while the voice is still downloading', async () => {
+    const download = pendingDownload();
+    const started = store().toggle(7, PLAN);
+    await flush();
+    await store().toggle(7, PLAN);
+    await started;
+
+    const reading = store().listen(8, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(store().phase).toBe('downloading');
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await flush();
   });
 
   it('forgets the question once the sheet closes', async () => {

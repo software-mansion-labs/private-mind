@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import SheetDownloadProgress from './SheetDownloadProgress';
@@ -17,11 +17,13 @@ import {
   formatReadAloudSize,
   readAloudDownloadBytes,
 } from '../../utils/read-aloud/readAloudModelFiles';
+import { readAloudLanguageLabel } from '../../utils/read-aloud/readAloudVoices';
 import {
   READ_ALOUD_DOWNLOAD_ACTION,
   READ_ALOUD_DOWNLOAD_CANCEL,
   READ_ALOUD_DOWNLOAD_SHEET_TITLE,
   READ_ALOUD_DOWNLOADING_SHEET_BODY,
+  readAloudDownloadLanguageCopy,
   readAloudDownloadSheetBody,
 } from '../../constants/copy/read-aloud';
 
@@ -81,7 +83,16 @@ export default function ReadAloudDownloadSheet() {
       onDismiss={handleDismiss}
     >
       <BottomSheetView style={styles.sheet} testID="read-aloud-download-sheet">
-        <Text style={styles.title}>{READ_ALOUD_DOWNLOAD_SHEET_TITLE}</Text>
+        <View style={styles.heading}>
+          <Text style={styles.title}>{READ_ALOUD_DOWNLOAD_SHEET_TITLE}</Text>
+          {prompt && (
+            <Text style={styles.language} testID="read-aloud-download-language">
+              {readAloudDownloadLanguageCopy(
+                readAloudLanguageLabel(prompt.plan.language)
+              )}
+            </Text>
+          )}
+        </View>
         <Text style={styles.subText}>
           {started
             ? READ_ALOUD_DOWNLOADING_SHEET_BODY
@@ -117,8 +128,16 @@ const createStyles = (theme: Theme) =>
       gap: space.six,
       backgroundColor: theme.bg.sheet,
     },
+    heading: {
+      gap: space.one,
+    },
     title: {
       fontSize: fontSizes.lg,
+      fontFamily: fontFamily.medium,
+      color: theme.text.primary,
+    },
+    language: {
+      fontSize: fontSizes.md,
       fontFamily: fontFamily.medium,
       color: theme.text.primary,
     },

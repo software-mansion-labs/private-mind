@@ -118,6 +118,8 @@ export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
 export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =
   'Listening is too slow on this phone, so it has been turned off. You can turn it back on in Settings.';
 export const READ_ALOUD_DOWNLOAD_SHEET_TITLE = 'Download read-aloud voice';
+export const readAloudDownloadLanguageCopy = (language: string): string =>
+  `Language: ${language}`;
 export const readAloudDownloadSheetBody = (size: string): string =>
   `To read answers aloud, Private Mind needs to download the on-device voice model once (~${size}). It runs on this phone, so nothing you listen to leaves the device.`;
 export const READ_ALOUD_DOWNLOADING_SHEET_BODY =
