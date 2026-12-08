@@ -24,6 +24,17 @@ export interface FakeWebGpuOptions {
   deviceFails?: boolean;
 }
 
+const navigatorOfTestRuntime = (): Navigator => {
+  if (!globalThis.navigator) {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {},
+      configurable: true,
+      writable: true,
+    });
+  }
+  return globalThis.navigator;
+};
+
 export const installFakeWebGpu = ({
   info = ADRENO_750,
   adapterMissing = false,
@@ -76,7 +87,7 @@ export const installFakeWebGpu = ({
     requestAdapter: jest.fn(async () => (adapterMissing ? null : adapter)),
     getPreferredCanvasFormat: () => 'rgba8unorm',
   };
-  Object.defineProperty(globalThis.navigator, 'gpu', {
+  Object.defineProperty(navigatorOfTestRuntime(), 'gpu', {
     value: gpu,
     configurable: true,
     writable: true,
@@ -98,7 +109,7 @@ export const installFakeWebGpu = ({
 export type FakeWebGpu = ReturnType<typeof installFakeWebGpu>;
 
 export const removeFakeWebGpu = () => {
-  Object.defineProperty(globalThis.navigator, 'gpu', {
+  Object.defineProperty(navigatorOfTestRuntime(), 'gpu', {
     value: undefined,
     configurable: true,
     writable: true,

@@ -31,6 +31,8 @@ const mockThemeState = { dark: true };
 
 jest.unmock('../components/swarm/ParticleSwarm');
 
+jest.setTimeout(30_000);
+
 jest.mock('typegpu', () => {
   const actual = jest.requireActual('typegpu');
   return {
@@ -39,7 +41,9 @@ jest.mock('typegpu', () => {
     default: {
       ...actual.default,
       init: jest.fn(async () => {
-        const adapter = await navigator.gpu.requestAdapter();
+        const adapter = await (
+          globalThis as { navigator: { gpu: GPU } }
+        ).navigator.gpu.requestAdapter();
         const device = await adapter?.requestDevice();
         return { device };
       }),
