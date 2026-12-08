@@ -97,6 +97,17 @@ describe('ReadAloudDownloadSheet', () => {
     expect(screen.getByText(/~400 MB/)).toBeTruthy();
   });
 
+  it('names the language of the voice it is about to download, and keeps it while downloading', () => {
+    render(<ReadAloudDownloadSheet />);
+    setStore({
+      downloadPrompt: { messageId: 5, plan: { ...PLAN, language: 'pl' } },
+    });
+    expect(screen.getByText('Language: Polski')).toBeTruthy();
+    pressDownloadAndStart();
+    setStore({ phase: 'downloading', downloadProgress: 0.1 });
+    expect(screen.getByText('Language: Polski')).toBeTruthy();
+  });
+
   it('downloads and reads the answer that asked when Download is pressed', () => {
     render(<ReadAloudDownloadSheet />);
     askFor(5);
