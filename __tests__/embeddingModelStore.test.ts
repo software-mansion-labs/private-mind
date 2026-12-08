@@ -10,6 +10,18 @@ import {
   RnExecutorchErrorCode,
 } from 'react-native-executorch/legacy';
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
+import { pauseModelDownloadsWhile } from '../store/modelStore';
+import { LFM_2_5_EMBEDDING_MODEL_FILE } from '../constants/embedding-model';
+
+jest.mock('../store/modelStore', () => ({
+  pauseModelDownloadsWhile: jest.fn((work: () => Promise<unknown>) => work()),
+}));
+
+const settle = async () => {
+  for (let round = 0; round < 10; round += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
 
 const makeStore = (load: jest.Mock) =>
   ({ load }) as unknown as OPSQLiteVectorStore;
@@ -124,6 +136,43 @@ describe('embeddingModelStore.ensureReady', () => {
   });
 });
 
+describe('embeddingModelStore and the chat model downloads', () => {
+  const pauseWhile = pauseModelDownloadsWhile as jest.Mock;
+  const listDownloadedFiles =
+    ExpoResourceFetcher.listDownloadedFiles as jest.Mock;
+
+  beforeEach(() => pauseWhile.mockClear());
+
+  it('pauses the chat model downloads while the search model downloads and loads', async () => {
+    listDownloadedFiles.mockResolvedValue([]);
+    const load = jest.fn().mockResolvedValue(undefined);
+
+    const ready = await useEmbeddingModelStore
+      .getState()
+      .ensureReady(makeStore(load));
+
+    expect(ready).toBe(true);
+    expect(pauseWhile).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the chat model downloads running when the search model is already on the phone', async () => {
+    listDownloadedFiles.mockResolvedValue([
+      `file:///docs/react-native-executorch/${LFM_2_5_EMBEDDING_MODEL_FILE}`,
+    ]);
+    const load = jest.fn().mockResolvedValue(undefined);
+
+    const ready = await useEmbeddingModelStore
+      .getState()
+      .ensureReady(makeStore(load));
+
+    expect(ready).toBe(true);
+    expect(pauseWhile).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledTimes(1);
+    listDownloadedFiles.mockResolvedValue([]);
+  });
+});
+
 describe('embeddingModelStore.cancelDownload', () => {
   const fetch = ResourceFetcher.fetch as jest.Mock;
   const cancelFetching = ExpoResourceFetcher.cancelFetching as jest.Mock;
@@ -136,6 +185,7 @@ describe('embeddingModelStore.cancelDownload', () => {
     const ready = useEmbeddingModelStore
       .getState()
       .ensureReady(makeStore(load));
+    await settle();
     await useEmbeddingModelStore.getState().cancelDownload();
     fetching.resolve(null);
 
@@ -153,6 +203,7 @@ describe('embeddingModelStore.cancelDownload', () => {
     const ready = useEmbeddingModelStore
       .getState()
       .ensureReady(makeStore(jest.fn()));
+    await settle();
     const cancelling = useEmbeddingModelStore.getState().cancelDownload();
 
     expect(useEmbeddingModelStore.getState().status).toBe('not_downloaded');
@@ -177,6 +228,7 @@ describe('embeddingModelStore.cancelDownload', () => {
     const ready = useEmbeddingModelStore
       .getState()
       .ensureReady(makeStore(jest.fn()));
+    await settle();
     await useEmbeddingModelStore.getState().cancelDownload();
 
     expect(cancelFetching).toHaveBeenCalledTimes(2);
@@ -229,6 +281,7 @@ describe('embeddingModelStore.cancelDownload', () => {
     const first = useEmbeddingModelStore
       .getState()
       .ensureReady(makeStore(load));
+    await settle();
     await useEmbeddingModelStore.getState().cancelDownload();
     const second = useEmbeddingModelStore
       .getState()
@@ -253,7 +306,7 @@ describe('embeddingModelStore.cancelDownload', () => {
     const ready = useEmbeddingModelStore
       .getState()
       .ensureReady(makeStore(load));
-    await new Promise((resolve) => setImmediate(resolve));
+    await settle();
     expect(load).toHaveBeenCalled();
 
     await useEmbeddingModelStore.getState().cancelDownload();
