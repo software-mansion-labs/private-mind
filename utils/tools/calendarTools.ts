@@ -59,9 +59,9 @@ const MAX_LISTED_EVENTS = 40;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_AND_TIME =
-  /^(.+?)[ T,]+(?:(?:o|at|um|godz\.?|a las)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
+  /^(.+?)[ T,]+(?:(?:o|at|um|godz\.?|a las|las)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
 const TRAILING_TIME =
-  /[ ,]+(?:(?:o|at|um|godz\.?|a las)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
+  /[ ,]+(?:(?:o|at|um|godz\.?|a las|las)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
 const WEEKDAY_PREFIX = /^(?:on|this|w|we|na|am|el|del)\s+/;
 const WEEKDAY_NUMBERS: Record<string, number> = {
   sunday: 0,
@@ -397,7 +397,7 @@ const addEventTool = (deps: CalendarToolDeps): ChatTool => ({
 });
 
 const CLOCK_ONLY =
-  /^(?:(?:o|at|um|godz\.?|a las|to|na)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
+  /^(?:(?:o|at|um|godz\.?|a las|las|to|na)\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|de la tarde|de la noche|de la mañana)?(?:\s*uhr)?$/i;
 const NAME_STOP_WORDS = new Set([
   'the',
   'and',
@@ -499,11 +499,15 @@ const withPartOfDayFromName = (
 const TRAILING_PUNCTUATION = /(?:[\s.,!?;:]*\([^)]*\))?[\s.,!?;:]*$/;
 const POSSESSIVE = /['’]s$/;
 
+const CLOCK_RANGE = /(\d{1,2}[:.]\d{2})\s*[–-]\s*\d{1,2}[:.]\d{2}/;
+
 const editArgument = (
   args: Record<string, unknown>,
   key: string
 ): string | null =>
-  stringArgument(args, key)?.replace(TRAILING_PUNCTUATION, '') || null;
+  stringArgument(args, key)
+    ?.replace(CLOCK_RANGE, '$1')
+    .replace(TRAILING_PUNCTUATION, '') || null;
 
 const windowWithin = (
   text: string,

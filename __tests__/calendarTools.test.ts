@@ -426,6 +426,8 @@ describe('edit_calendar_event', () => {
     ['domingo a las 18:00', 'Sunday, 6 December 2026, 18:00–19:00'],
     ['15 Uhr', 'Friday, 4 December 2026, 15:00–16:00'],
     ['domingo 6 de la tarde', 'Sunday, 6 December 2026, 18:00–19:00'],
+    ['domingo las 6 de la tarde', 'Sunday, 6 December 2026, 18:00–19:00'],
+    ['19:00–19:30', 'Friday, 4 December 2026, 19:00–20:00'],
   ])('reads the German and Spanish move_to %j', async (moveTo, slot) => {
     const { edit } = calendarWith([DENTIST]);
     expect(
