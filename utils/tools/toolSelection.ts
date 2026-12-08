@@ -417,6 +417,9 @@ const CUES: Record<ToolName, string[]> = {
     'move it',
     'push back',
     'rename the',
+    'rename my',
+    'rename today',
+    'rename tomorrow',
     'change the time',
     'przesuń',
     'przełóż',
@@ -432,6 +435,8 @@ const CUES: Record<ToolName, string[]> = {
     'cambia la hora',
     'खिसका',
     'टाल',
+    'शिफ्ट',
+    'समय बदल',
   ],
   add_calendar_event: [
     'add to my calendar',

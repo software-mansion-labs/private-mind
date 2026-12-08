@@ -360,6 +360,8 @@ describe('requests that name no tool word', () => {
     'Verschieb den Zahnarzt auf Freitag.',
     'Mueve la cita de mañana a las 6.',
     'कल का अपॉइंटमेंट शाम को खिसका दो।',
+    'सोमवार शाम वाला डॉक्टर का अपॉइंटमेंट 7 बजे शिफ्ट कर दो',
+    "Rename tomorrow's standup to Daily.",
   ])('changes an event when %j asks to move it', (text) => {
     expect(offeredFor({ text })).toContain('edit_calendar_event');
   });
