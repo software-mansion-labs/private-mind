@@ -335,15 +335,35 @@ const stopsARepetitionLoop = (token: string): boolean => {
   return true;
 };
 
+const TOOL_TURN_STREAM_AFTER_CHARS = 800;
+let toolTurnHeld = '';
+let toolTurnStreaming = false;
+
+const startToolTurnHold = () => {
+  toolTurnHeld = '';
+  toolTurnStreaming = false;
+};
+
+const releasedToolTurnText = (visible: string): string => {
+  if (toolCallGate?.sawToolCall()) return '';
+  if (toolTurnStreaming) return visible;
+  toolTurnHeld += visible;
+  if (toolTurnHeld.length < TOOL_TURN_STREAM_AFTER_CHARS) return '';
+  toolTurnStreaming = true;
+  const out = toolTurnHeld;
+  toolTurnHeld = '';
+  return out;
+};
+
 const gatedText = (text: string): string => {
   if (!toolCallGate) return text;
-  toolCallGate.push(text);
-  return '';
+  return releasedToolTurnText(toolCallGate.push(text));
 };
 
 const gateTail = (): string => {
-  toolCallGate?.finish();
-  return '';
+  if (!toolCallGate) return '';
+  const tail = toolCallGate.finish();
+  return toolTurnStreaming ? tail : '';
 };
 
 const resetStreamState = () => {
@@ -1173,6 +1193,7 @@ const generateLLMResponse = (
     }, FIRST_TOKEN_TIMEOUT_MS);
     const startTime = performance.now();
     toolCallGate = toolGeneration ? createToolCallGate() : null;
+    startToolTurnHold();
     let finalResponse: Awaited<ReturnType<typeof instance.generate>>;
     try {
       finalResponse = await instance.generate(messages, {

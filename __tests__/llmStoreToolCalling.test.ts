@@ -346,6 +346,31 @@ describe('sendChatMessage with tools', () => {
     );
   });
 
+  it('streams a long direct answer once it has run past the length reasoning or a call would take', async () => {
+    const story = Array.from(
+      { length: 60 },
+      (_, index) => `Sentence number ${index} of a long story. `
+    ).join('');
+    const seen: string[] = [];
+    instance.generate.mockImplementationOnce(async () => {
+      await streamed(story)();
+      seen.push(useLLMStore.getState().activeChatMessages.at(-1)!.content);
+      return story;
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Tell me a long story.',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    expect(seen[0].length).toBeGreaterThan(800);
+    expect(story.startsWith(seen[0].trim())).toBe(true);
+  });
+
   it('leaves a turn without a tool set on the plain path', async () => {
     instance.generate.mockImplementationOnce(streamed('Hello!'));
 
