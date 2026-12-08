@@ -10,7 +10,7 @@ import Reanimated, {
 import { Canvas, installWebGPU, type CanvasRef } from 'react-native-webgpu';
 import { useTheme } from '../../../context/ThemeContext';
 import { isDarkTheme } from '../../../styles/colors';
-import { getGpuRoot } from '../../swarm/gpuRoot';
+import { getGpuRoot, useWebGpu } from '../../swarm/gpuRoot';
 import {
   GLOW_RING_FRAME_FLOATS,
   prepareGlowRing,
@@ -131,7 +131,7 @@ interface Props {
   onReady: () => void;
 }
 
-const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
+const GpuPillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
   const palette = isDarkTheme(theme) ? PALETTE_ON_DARK : PALETTE_ON_LIGHT;
@@ -316,6 +316,12 @@ const PillGlowRing = ({ mode, pillRef, maxPillWidth, onReady }: Props) => {
       <Canvas ref={canvasRef} style={StyleSheet.absoluteFill} />
     </View>
   );
+};
+
+const PillGlowRing = (props: Props) => {
+  const webGpu = useWebGpu();
+  if (webGpu !== 'on') return null;
+  return <GpuPillGlowRing {...props} />;
 };
 
 export default memo(PillGlowRing);

@@ -11,9 +11,15 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import Reanimated, {
+  useAnimatedStyle,
+  useFrameCallback,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Canvas, installWebGPU, type CanvasRef } from 'react-native-webgpu';
-import { getGpuRoot } from './gpuRoot';
+import { getGpuRoot, useWebGpu } from './gpuRoot';
 import { prepareVoiceDome, VOICE_DOME_FRAME_FLOATS } from './voiceDomeShader';
 import {
   ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB,
@@ -60,7 +66,7 @@ type Built = ReturnType<typeof prepareVoiceDome> & {
   pixelScale: number;
 };
 
-const VoiceDome = ({
+const GpuVoiceDome = ({
   ref,
   phase,
   sampleRate,
@@ -277,4 +283,116 @@ const VoiceDome = ({
   );
 };
 
+const FALLBACK_PRESENCE: Record<VoiceDomePhase, number> = {
+  waiting: 0,
+  loading: 0.5,
+  listening: 1,
+  processing: 0.5,
+  leaving: 0,
+};
+const FALLBACK_FADE_MS = 250;
+const FALLBACK_FOLLOW_MS = 120;
+const FALLBACK_REST_SCALE = 0.35;
+const FALLBACK_BOTTOM_ALPHA = 0.6;
+const FALLBACK_MIDDLE_ALPHA = 0.3;
+
+const rgba = ([r, g, b]: readonly number[], alpha: number) =>
+  `rgba(${r}, ${g}, ${b}, ${alpha})`;
+
+const fallbackColors = (palette: Props['palette']) => {
+  const [bottom, middle = bottom] = palette;
+  return [
+    rgba(middle, 0),
+    rgba(middle, FALLBACK_MIDDLE_ALPHA),
+    rgba(bottom, FALLBACK_BOTTOM_ALPHA),
+  ] as const;
+};
+
+const VoiceDomeFallback = ({
+  ref,
+  phase,
+  sampleRate,
+  cornerRadius,
+  maxHeight,
+  palette,
+}: Props) => {
+  const presence = useSharedValue(0);
+  const voice = useSharedValue(0);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      pushChunk: (samples) => {
+        const [loudness] = voiceLevels(samples, sampleRate, 1, MIC_BOOST_DB);
+        voice.set(
+          withTiming(loudness?.level ?? 0, { duration: FALLBACK_FOLLOW_MS })
+        );
+      },
+    }),
+    [sampleRate, voice]
+  );
+
+  useEffect(() => {
+    presence.set(
+      withTiming(FALLBACK_PRESENCE[phase], { duration: FALLBACK_FADE_MS })
+    );
+    if (phase !== 'listening') {
+      voice.set(withTiming(0, { duration: FALLBACK_FADE_MS }));
+    }
+  }, [phase, presence, voice]);
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: presence.get(),
+    transform: [
+      {
+        scaleY: FALLBACK_REST_SCALE + (1 - FALLBACK_REST_SCALE) * voice.get(),
+      },
+    ],
+  }));
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        styles.fallbackClip,
+        {
+          borderBottomLeftRadius: cornerRadius,
+          borderBottomRightRadius: cornerRadius,
+        },
+      ]}
+      testID="voice-dome-fallback"
+    >
+      <Reanimated.View
+        style={[styles.fallbackGlow, { height: maxHeight }, glowStyle]}
+      >
+        <LinearGradient
+          colors={fallbackColors(palette)}
+          style={StyleSheet.absoluteFill}
+        />
+      </Reanimated.View>
+    </View>
+  );
+};
+
+const VoiceDome = (props: Props) => {
+  const webGpu = useWebGpu();
+  if (webGpu === 'on') return <GpuVoiceDome {...props} />;
+  if (webGpu === 'off') return <VoiceDomeFallback {...props} />;
+  return null;
+};
+
 export default memo(VoiceDome);
+
+const styles = StyleSheet.create({
+  fallbackClip: {
+    overflow: 'hidden',
+  },
+  fallbackGlow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    transformOrigin: 'bottom',
+  },
+});
