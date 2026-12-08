@@ -25,6 +25,10 @@ jest.mock('../components/GlassScreenHeader', () => {
     useGlassScreenHeaderHeight: () => 0,
   };
 });
+let mockHasUsage = true;
+jest.mock('../hooks/useHasUsage', () => ({
+  useHasUsage: () => mockHasUsage,
+}));
 jest.mock('../hooks/useImportChat', () => ({
   useImportChat: () => mockImportChat,
 }));
@@ -178,6 +182,18 @@ describe('the settings screen', () => {
     expect(labels.indexOf('Share my Private Mind')).toBeLessThan(
       labels.indexOf('App info')
     );
+  });
+
+  it('greys out Share my Private Mind until the first answer is counted', () => {
+    mockHasUsage = false;
+    render(<SettingsScreen />);
+    const row = screen.getByLabelText('Share my Private Mind');
+    expect(row.props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true })
+    );
+    fireEvent.press(row);
+    expect(mockPush).not.toHaveBeenCalledWith('/settings/my-private-mind');
+    mockHasUsage = true;
   });
 
   it('opens the share card from its row', () => {

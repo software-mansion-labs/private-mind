@@ -8,6 +8,7 @@ import {
   ELLIPSIS,
   MAX_DEVICE_NAME_LENGTH,
   MAX_MODEL_NAME_LENGTH,
+  MAX_ONE_LINE_OWNER_LENGTH,
   MODEL_CODE,
   NO_VALUE,
   SHARE_CARD_FILE_NAME,
@@ -17,6 +18,8 @@ import {
   SHARE_DIALOG_TITLE,
   SHARE_TEXT_COPIED,
   cardOwnerLine,
+  cardOwnerVerb,
+  ownerPhrase,
   pagesUnit,
   pagesWritten,
   tokensPerSecond,
@@ -79,6 +82,7 @@ const truncate = (text: string, limit: number): string =>
 
 export interface ShareCardContent {
   owner: string;
+  ownerLines: string[];
   pages: string;
   pagesUnit: string;
   tokens: string;
@@ -88,11 +92,22 @@ export interface ShareCardContent {
   bestSpeed: string;
 }
 
+export const cardOwnerLines = (
+  deviceName: string | null,
+  approximate: boolean
+): string[] => {
+  const line = cardOwnerLine(deviceName, approximate);
+  return line.length <= MAX_ONE_LINE_OWNER_LENGTH
+    ? [line]
+    : [ownerPhrase(deviceName), cardOwnerVerb(approximate)];
+};
+
 export const shareCardContent = (
   summary: UsageSummary,
   deviceName: string | null
 ): ShareCardContent => ({
   owner: cardOwnerLine(deviceName, summary.approximate),
+  ownerLines: cardOwnerLines(deviceName, summary.approximate),
   pages: formatPages(summary.pages),
   pagesUnit: pagesUnit(summary.pages),
   tokens: formatCount(summary.tokens),

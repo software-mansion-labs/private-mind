@@ -1,4 +1,5 @@
 import React, { type Ref } from 'react';
+import { Platform } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -9,6 +10,7 @@ import Svg, {
   Rect,
   Stop,
   Text,
+  type TextProps,
 } from 'react-native-svg';
 import { useTheme } from '../../context/ThemeContext';
 import { fontFamily } from '../../styles/fontStyles';
@@ -53,6 +55,7 @@ import {
   LOGO_TOP,
   LOGO_VIEWBOX_HEIGHT,
   OWNER_BASELINE,
+  OWNER_LINE_HEIGHT,
   OWNER_SIZE,
   PADDING,
   PAGES_BASELINE,
@@ -89,6 +92,17 @@ export const shareCardSize = (
   const steps = Math.floor(availableWidth / CARD_WIDTH_STEP);
   return { width: steps * CARD_WIDTH_STEP, height: steps * CARD_HEIGHT_STEP };
 };
+
+const ANDROID_13_API_LEVEL = 33;
+const returnsEvenOddGlyphOutlines =
+  Platform.OS === 'android' && Platform.Version === ANDROID_13_API_LEVEL;
+const GLYPH_OUTLINE_FILL_RULE = returnsEvenOddGlyphOutlines
+  ? 'evenodd'
+  : 'nonzero';
+
+const GlyphText = (props: TextProps) => (
+  <Text fillRule={GLYPH_OUTLINE_FILL_RULE} {...props} />
+);
 
 interface CardPalette {
   backgroundTop: string;
@@ -149,7 +163,7 @@ const Stat = ({
   palette,
 }: StatProps) => (
   <G>
-    <Text
+    <GlyphText
       x={centerX}
       y={top + STAT_VALUE_OFFSET}
       textAnchor="middle"
@@ -158,8 +172,8 @@ const Stat = ({
       fill={palette.primary}
     >
       {value}
-    </Text>
-    <Text
+    </GlyphText>
+    <GlyphText
       x={centerX}
       y={top + STAT_LABEL_OFFSET}
       textAnchor="middle"
@@ -168,7 +182,7 @@ const Stat = ({
       fill={palette.tertiary}
     >
       {label}
-    </Text>
+    </GlyphText>
   </G>
 );
 
@@ -244,7 +258,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
       <G transform={`translate(${PADDING} ${LOGO_TOP}) scale(${logoScale})`}>
         {glyphPath(LogoIcon, palette.logo)}
       </G>
-      <Text
+      <GlyphText
         x={APP_NAME_X}
         y={APP_NAME_BASELINE}
         fontFamily={fontFamily.bold}
@@ -252,7 +266,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fill={palette.primary}
       >
         {CARD_APP_NAME}
-      </Text>
+      </GlyphText>
       <Rect
         x={badgeLeft}
         y={BADGE_TOP}
@@ -261,7 +275,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         rx={BADGE_HEIGHT / 2}
         fill={palette.badgeFill}
       />
-      <Text
+      <GlyphText
         x={badgeLeft + BADGE_WIDTH / 2}
         y={BADGE_BASELINE}
         textAnchor="middle"
@@ -270,18 +284,24 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fill={palette.accent}
       >
         {CARD_BADGE}
-      </Text>
-      <Text
-        x={CARD_CENTER}
-        y={OWNER_BASELINE}
-        textAnchor="middle"
-        fontFamily={fontFamily.medium}
-        fontSize={OWNER_SIZE}
-        fill={palette.secondary}
-      >
-        {content.owner}
-      </Text>
-      <Text
+      </GlyphText>
+      {content.ownerLines.map((line, index) => (
+        <GlyphText
+          key={line}
+          x={CARD_CENTER}
+          y={
+            OWNER_BASELINE -
+            (content.ownerLines.length - 1 - index) * OWNER_LINE_HEIGHT
+          }
+          textAnchor="middle"
+          fontFamily={fontFamily.medium}
+          fontSize={OWNER_SIZE}
+          fill={palette.secondary}
+        >
+          {line}
+        </GlyphText>
+      ))}
+      <GlyphText
         x={CARD_CENTER}
         y={PAGES_BASELINE}
         textAnchor="middle"
@@ -290,8 +310,8 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fill={palette.accent}
       >
         {content.pages}
-      </Text>
-      <Text
+      </GlyphText>
+      <GlyphText
         x={CARD_CENTER}
         y={PAGES_UNIT_BASELINE}
         textAnchor="middle"
@@ -300,7 +320,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fill={palette.primary}
       >
         {content.pagesUnit}
-      </Text>
+      </GlyphText>
       <Rect
         x={panelLeft}
         y={PANEL_TOP}
@@ -350,11 +370,13 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         palette={palette}
       />
       <G
-        transform={`translate(${CARD_CENTER - LOCK_ICON_WIDTH / 2} ${PRIVACY_GROUP_TOP})`}
+        transform={`translate(${
+          CARD_CENTER - LOCK_ICON_WIDTH / 2
+        } ${PRIVACY_GROUP_TOP})`}
       >
         {glyphPath(LockIcon, palette.accent)}
       </G>
-      <Text
+      <GlyphText
         x={CARD_CENTER}
         y={PRIVACY_TITLE_BASELINE}
         textAnchor="middle"
@@ -363,8 +385,8 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fill={palette.primary}
       >
         {CARD_PRIVACY_TITLE}
-      </Text>
-      <Text
+      </GlyphText>
+      <GlyphText
         x={CARD_CENTER}
         y={PRIVACY_DETAIL_BASELINE}
         textAnchor="middle"
@@ -373,7 +395,7 @@ export const ShareCard = ({ ref, content, width }: Props) => {
         fill={palette.secondary}
       >
         {CARD_PRIVACY_DETAIL}
-      </Text>
+      </GlyphText>
     </Svg>
   );
 };

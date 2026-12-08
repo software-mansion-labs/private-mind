@@ -25,6 +25,7 @@ import VolumeIcon from '../../../assets/icons/volume.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useImportChat } from '../../../hooks/useImportChat';
+import { useHasUsage } from '../../../hooks/useHasUsage';
 import { useVectorStore } from '../../../context/VectorStoreContext';
 import { useChatStore } from '../../../store/chatStore';
 import { useLLMStore } from '../../../store/llmStore';
@@ -92,6 +93,7 @@ const SettingsScreen = () => {
   const handleOpenReadAloud = () =>
     navigation.push('/settings/read-aloud-settings');
   const handleOpenAppInfo = () => navigation.push('/settings/app-info');
+  const hasUsage = useHasUsage();
   const handleOpenMyPrivateMind = () =>
     navigation.push('/settings/my-private-mind');
 
@@ -200,6 +202,7 @@ const SettingsScreen = () => {
             label={SETTINGS_ROW_LABEL}
             icon={<BookIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={handleOpenMyPrivateMind}
+            disabled={!hasUsage}
             showChevron
           />
           <SettingsRow
