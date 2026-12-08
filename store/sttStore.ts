@@ -1,7 +1,4 @@
-import {
-  createWhisperSpeechToText,
-  type WhisperSpeechToText,
-} from 'react-native-executorch';
+import type { WhisperSpeechToText } from 'react-native-executorch';
 import { create } from 'zustand';
 import { pauseModelDownloadsWhile } from './modelStore';
 import {
@@ -18,6 +15,7 @@ import {
   showNotEnoughStorage,
 } from '../utils/storageSpace';
 import { refuseOnUnsupportedCpu } from '../utils/cpuSupport';
+import { createWhisperSpeechToText } from '../utils/gatedExecutorch';
 
 const FILES_PROGRESS_INTERVAL_MS = 250;
 
