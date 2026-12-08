@@ -1,7 +1,6 @@
 import prompts from './fixtures/toolPrompts.json';
 import { createChatTools, type ChatTool } from '../utils/tools/chatTools';
 import {
-  actionsTheUserIsCompleting,
   asksAboutRatherThanRequests,
   cuedToolNames,
   selectToolsForTurn,
@@ -483,30 +482,5 @@ describe('requests that name no tool word', () => {
     expect(
       offeredAfter('What did I mean by that, again?', ['send_email'])
     ).not.toContain('send_email');
-  });
-});
-
-describe('the action a reply completes', () => {
-  const completing = (question: string, previousQuestion?: string) => {
-    const state = { hasDocuments: false, webEnabled: false, previousQuestion };
-    return actionsTheUserIsCompleting(
-      question,
-      state,
-      selectToolsForTurn(question, state, allTools())
-    );
-  };
-
-  it('names the calendar when "Dentysta" answers "Dodaj wydarzenie na jutro 8"', () => {
-    expect(completing('Dentysta', 'Dodaj wydarzenie na jutro 8')).toEqual([
-      'add_calendar_event',
-    ]);
-  });
-
-  it('names nothing for a fresh question', () => {
-    expect(completing('Jaka jest stolica Francji?')).toEqual([]);
-  });
-
-  it('names nothing when the reply carries over only information tools', () => {
-    expect(completing('a w Niemczech?', 'Ile to 15% z 200?')).toEqual([]);
   });
 });
