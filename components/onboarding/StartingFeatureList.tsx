@@ -32,6 +32,7 @@ import ModelRow from '../model-hub/ModelRow';
 import ModelRowText from '../model-hub/ModelRowText';
 import SourceIcon from '../../assets/icons/source.svg';
 import SoundwaveIcon from '../../assets/icons/soundwave.svg';
+import VolumeIcon from '../../assets/icons/volume.svg';
 import PuzzleIcon from '../../assets/icons/puzzle.svg';
 import CheckIcon from '../../assets/icons/check.svg';
 import CloseIcon from '../../assets/icons/close.svg';
@@ -54,6 +55,7 @@ const SECTION_TITLE = 'Additional features';
 const FEATURE_ICONS: Record<StartingFeatureKey, SvgComponent> = {
   documents: SourceIcon,
   dictation: SoundwaveIcon,
+  readAloud: VolumeIcon,
 };
 
 type CheckState = 'checked' | 'mixed' | 'unchecked';

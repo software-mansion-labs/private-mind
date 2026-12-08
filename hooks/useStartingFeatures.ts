@@ -4,18 +4,30 @@ import { useVectorStore } from '../context/VectorStoreContext';
 import { useEmbeddingModelStore } from '../store/embeddingModelStore';
 import { useLLMStore } from '../store/llmStore';
 import { useSTTStore } from '../store/sttStore';
+import { useReadAloudStore } from '../store/readAloudStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { deviceReadAloudLanguage } from '../store/readAloudVoicesLanguageStore';
 import { showNotEnoughStorage } from '../utils/storageSpace';
 import { LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES } from '../constants/embedding-model';
 import {
   WHISPER_DOWNLOAD_SIZE_BYTES,
   isWhisperDownloaded,
 } from '../utils/sttModelFiles';
+import {
+  isReadAloudDownloaded,
+  readAloudDownloadBytes,
+} from '../utils/read-aloud/readAloudModelFiles';
+import { chosenVoiceKey } from '../utils/read-aloud/readAloudVoices';
+import {
+  READ_ALOUD_STARTING_FEATURE_DESCRIPTION,
+  READ_ALOUD_STARTING_FEATURE_NAME,
+} from '../constants/copy/read-aloud';
 
 const BYTES_PER_GB = 1_000_000_000;
 const STORE_READY_TIMEOUT_MS = 15_000;
 const STORE_POLL_MS = 100;
 
-export type StartingFeatureKey = 'documents' | 'dictation';
+export type StartingFeatureKey = 'documents' | 'dictation' | 'readAloud';
 
 export type StartingFeatureStatus = 'available' | 'downloading' | 'downloaded';
 
@@ -31,7 +43,17 @@ export interface StartingFeature {
 export const STARTING_FEATURE_KEYS: StartingFeatureKey[] = [
   'documents',
   'dictation',
+  'readAloud',
 ];
+
+const fileFeatureStatus = (
+  onDisk: boolean,
+  downloading: boolean
+): StartingFeatureStatus => {
+  if (onDisk) return 'downloaded';
+  if (downloading) return 'downloading';
+  return 'available';
+};
 
 const waitForVectorStore = async (
   current: () => OPSQLiteVectorStore | null
@@ -56,6 +78,15 @@ export const useStartingFeatures = () => {
   const fetchingSpeech = useSTTStore((state) => state.isFetchingFiles);
   const speechProgress = useSTTStore((state) => state.filesProgress);
   const [speechOnDisk, setSpeechOnDisk] = useState(false);
+  const voiceChoices = useSettingsStore((state) => state.readAloudVoices);
+  const readAloudVoice = chosenVoiceKey(
+    deviceReadAloudLanguage(),
+    voiceChoices
+  );
+  const voiceDownload = useReadAloudStore((state) =>
+    state.voiceDownload?.voice === readAloudVoice ? state.voiceDownload : null
+  );
+  const [voiceOnDisk, setVoiceOnDisk] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -66,6 +97,16 @@ export const useStartingFeatures = () => {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    isReadAloudDownloaded(readAloudVoice).then((downloaded) => {
+      if (mounted) setVoiceOnDisk(downloaded);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [readAloudVoice]);
 
   const speechDownloaded = speechReady || speechOnDisk;
 
@@ -94,6 +135,14 @@ export const useStartingFeatures = () => {
           ? 'downloading'
           : 'available',
       progress: speechDownloaded ? 1 : speechProgress,
+    },
+    {
+      key: 'readAloud',
+      name: READ_ALOUD_STARTING_FEATURE_NAME,
+      description: READ_ALOUD_STARTING_FEATURE_DESCRIPTION,
+      sizeGb: readAloudDownloadBytes() / BYTES_PER_GB,
+      status: fileFeatureStatus(voiceOnDisk, voiceDownload !== null),
+      progress: voiceOnDisk ? 1 : (voiceDownload?.progress ?? 0),
     },
   ];
 
@@ -127,13 +176,29 @@ export const useStartingFeatures = () => {
     return fetched;
   };
 
-  const download = (key: StartingFeatureKey) =>
-    key === 'documents' ? downloadDocuments() : downloadDictation();
+  const downloadReadAloud = async () => {
+    const fetched = await useReadAloudStore
+      .getState()
+      .downloadVoice(readAloudVoice);
+    if (fetched) setVoiceOnDisk(true);
+    return fetched;
+  };
 
-  const cancel = (key: StartingFeatureKey) =>
-    key === 'documents'
-      ? useEmbeddingModelStore.getState().cancelDownload()
-      : useSTTStore.getState().cancelFetchFiles();
+  const downloads: Record<StartingFeatureKey, () => Promise<boolean>> = {
+    documents: downloadDocuments,
+    dictation: downloadDictation,
+    readAloud: downloadReadAloud,
+  };
+
+  const cancellations: Record<StartingFeatureKey, () => Promise<void>> = {
+    documents: () => useEmbeddingModelStore.getState().cancelDownload(),
+    dictation: () => useSTTStore.getState().cancelFetchFiles(),
+    readAloud: () => useReadAloudStore.getState().cancelVoiceDownload(),
+  };
+
+  const download = (key: StartingFeatureKey) => downloads[key]();
+
+  const cancel = (key: StartingFeatureKey) => cancellations[key]();
 
   return { features, download, cancel };
 };
