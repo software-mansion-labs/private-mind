@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File } from 'expo-file-system';
-import ReactNativeBlobUtil from 'react-native-blob-util';
 import { downloadedCopyUri } from './downloadedCopy';
 import { toLocalPath } from './localPath';
 
@@ -67,8 +66,13 @@ const fetchPublishedFile = async (
   }
 };
 
+type BlobUtil = typeof import('react-native-blob-util').default;
+
+const blobUtilLoadedOnUse = (): BlobUtil =>
+  require('react-native-blob-util').default;
+
 const sha256Of = (uri: string) =>
-  ReactNativeBlobUtil.fs.hash(toLocalPath(uri), 'sha256');
+  blobUtilLoadedOnUse().fs.hash(toLocalPath(uri), 'sha256');
 
 interface FileIdentity {
   size: number;
