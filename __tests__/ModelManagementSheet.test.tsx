@@ -1,5 +1,5 @@
-import React, { createRef } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { createRef, type ReactNode } from 'react';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import {
   render,
   screen,
@@ -53,24 +53,32 @@ jest.mock('../hooks/useConfirm', () => ({
 
 // BottomSheetModal — immediately render children with injected data
 jest.mock('@gorhom/bottom-sheet', () => {
-  const React = require('react');
+  const { forwardRef } = require('react');
   const { View } = require('react-native');
-  let _injectedData: any = null;
+  let injectedData: unknown = null;
 
-  const BottomSheetModal = React.forwardRef((props: any, _ref: any) => {
-    if (!props.children || !_injectedData) return null;
-    return <View>{props.children({ data: _injectedData })}</View>;
-  });
+  const BottomSheetModal = forwardRef(
+    (props: { children?: (sheet: { data: unknown }) => ReactNode }) => {
+      if (!props.children || !injectedData) return null;
+      return <View>{props.children({ data: injectedData })}</View>;
+    }
+  );
   // Attach a way for tests to set the data before rendering
-  (BottomSheetModal as any).__setData = (d: any) => {
-    _injectedData = d;
-  };
+  Object.assign(BottomSheetModal, {
+    __setData: (data: unknown) => {
+      injectedData = data;
+    },
+  });
 
   return {
     BottomSheetModal,
-    BottomSheetView: ({ children, style }: any) => (
-      <View style={style}>{children}</View>
-    ),
+    BottomSheetView: ({
+      children,
+      style,
+    }: {
+      children: ReactNode;
+      style?: StyleProp<ViewStyle>;
+    }) => <View style={style}>{children}</View>,
     BottomSheetBackdrop: () => null,
   };
 });
@@ -83,18 +91,21 @@ import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import Toast from 'react-native-toast-message';
 import { startPhantomChat } from '../utils/startPhantomChat';
 import { router } from 'expo-router';
+import type { Model } from '../database/modelRepository';
 
 const mockUseModelStore = useModelStore as unknown as jest.Mock;
 const provideStore = (state: object) =>
   mockUseModelStore.mockImplementation((selector: (store: object) => unknown) =>
     selector(state)
   );
-const setSheetData = (BottomSheetModal as any).__setData;
+const setSheetData = (
+  BottomSheetModal as unknown as { __setData: (data: unknown) => void }
+).__setData;
 
 const baseModel = {
   id: 1,
   modelName: 'Test Model',
-  source: 'remote' as const,
+  source: 'remote' as Model['source'],
   isDownloaded: true,
   modelPath: '',
   tokenizerPath: '',
@@ -179,7 +190,7 @@ describe('Initial stage', () => {
   });
 
   it('does not show "Edit model" for built-in models', () => {
-    renderSheet({ ...baseModel, source: 'built-in' as any });
+    renderSheet({ ...baseModel, source: 'built-in' as const });
     expect(screen.queryByText('Edit model')).toBeNull();
   });
 
@@ -189,7 +200,7 @@ describe('Initial stage', () => {
   });
 
   it('does not show "Delete downloaded files" for local models', () => {
-    renderSheet({ ...baseModel, source: 'local' as any, isDownloaded: true });
+    renderSheet({ ...baseModel, source: 'local' as const, isDownloaded: true });
     expect(screen.queryByText('Delete downloaded files')).toBeNull();
   });
 
@@ -199,7 +210,7 @@ describe('Initial stage', () => {
   });
 
   it('does not show "Remove from the app" for built-in models', () => {
-    renderSheet({ ...baseModel, source: 'built-in' as any });
+    renderSheet({ ...baseModel, source: 'built-in' as const });
     expect(screen.queryByText('Remove from the app')).toBeNull();
   });
 });
@@ -208,11 +219,13 @@ describe('Initial stage', () => {
 
 describe('Delete downloaded files', () => {
   it('dismisses the sheet and hands off to the shared delete confirmation', () => {
-    const ref = createRef<any>();
+    const ref = createRef<BottomSheetModal<Model>>();
     const dismiss = jest.fn();
     setSheetData(baseModel);
     render(<ModelManagementSheet bottomSheetModalRef={ref} />);
-    ref.current = { dismiss };
+    Object.assign(ref, {
+      current: { dismiss } as unknown as BottomSheetModal<Model>,
+    });
 
     fireEvent.press(screen.getByText('Delete downloaded files'));
 
