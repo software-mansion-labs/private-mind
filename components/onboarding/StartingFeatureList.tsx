@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Pressable as GesturePressable } from 'react-native-gesture-handler';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useProgressRate } from '../../hooks/useProgressRate';
 import {
@@ -36,6 +37,7 @@ import VolumeIcon from '../../assets/icons/volume.svg';
 import PuzzleIcon from '../../assets/icons/puzzle.svg';
 import CheckIcon from '../../assets/icons/check.svg';
 import CloseIcon from '../../assets/icons/close.svg';
+import ChevronDownIcon from '../../assets/icons/chevron-down.svg';
 
 const ICON_TILE_SIZE = 40;
 const ICON_SIZE = 24;
@@ -49,6 +51,7 @@ const MIXED_MARK_HEIGHT = 2;
 const CHECKBOX_HIT_SLOP = space.three;
 const CANCEL_ICON_SIZE = 13;
 const LOCKED_OPACITY = 0.4;
+const LANGUAGE_CHEVRON_SIZE = space.three;
 const NESTED_INDENT = space.four + ICON_TILE_SIZE + space.three;
 const SECTION_TITLE = 'Additional features';
 
@@ -125,7 +128,48 @@ interface RowProps {
   locked: boolean;
   onToggle: (key: StartingFeatureKey) => void;
   onCancel: (key: StartingFeatureKey) => void;
+  onPickLanguage?: (key: StartingFeatureKey) => void;
 }
+
+interface LanguagePickerProps {
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+  testID: string;
+}
+
+const LanguagePicker = ({
+  label,
+  disabled,
+  onPress,
+  testID,
+}: LanguagePickerProps) => {
+  const { styles, theme } = useThemedStyles(createStyles);
+
+  return (
+    <GesturePressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={CHECKBOX_HIT_SLOP}
+      style={({ pressed }) => [
+        styles.languagePicker,
+        disabled && styles.locked,
+        pressed && pressedOpacity,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`Language, ${label}`}
+      accessibilityState={{ disabled }}
+      testID={testID}
+    >
+      <Text style={styles.languageLabel}>{label}</Text>
+      <ChevronDownIcon
+        width={LANGUAGE_CHEVRON_SIZE}
+        height={LANGUAGE_CHEVRON_SIZE}
+        color={theme.text.defaultSecondary}
+      />
+    </GesturePressable>
+  );
+};
 
 const StartingFeatureRow = ({
   feature,
@@ -133,9 +177,11 @@ const StartingFeatureRow = ({
   locked,
   onToggle,
   onCancel,
+  onPickLanguage,
 }: RowProps) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const { key, name, description, sizeGb, status, progress } = feature;
+  const { key, name, description, sizeGb, status, progress, languageLabel } =
+    feature;
   const rate = useProgressRate(status === 'downloading' ? progress : 0);
   const Icon = FEATURE_ICONS[key];
 
@@ -143,14 +189,23 @@ const StartingFeatureRow = ({
   const downloaded = status === 'downloaded';
   const disabled = locked || status !== 'available';
 
-  const accessibilityActions: AccessibilityActionInfo[] = downloading
-    ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
-    : [];
+  const canPickLanguage =
+    !!languageLabel && !!onPickLanguage && !locked && !downloading;
+
+  const accessibilityActions: AccessibilityActionInfo[] = [
+    ...(downloading
+      ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
+      : []),
+    ...(canPickLanguage
+      ? [{ name: 'changeLanguage', label: `Change language, ${languageLabel}` }]
+      : []),
+  ];
 
   const handleAccessibilityAction = ({
     nativeEvent,
   }: AccessibilityActionEvent) => {
     if (nativeEvent.actionName === 'cancelDownload') onCancel(key);
+    if (nativeEvent.actionName === 'changeLanguage') onPickLanguage?.(key);
   };
 
   const trailing = downloading ? (
@@ -199,7 +254,21 @@ const StartingFeatureRow = ({
         subtitle={downloaded ? 'Ready' : description}
         style={styles.text}
       >
-        {!downloaded && <Text style={styles.size}>{formatSize(sizeGb)}</Text>}
+        {(!downloaded || languageLabel) && (
+          <View style={styles.meta}>
+            {!downloaded && (
+              <Text style={styles.size}>{formatSize(sizeGb)}</Text>
+            )}
+            {languageLabel && onPickLanguage && (
+              <LanguagePicker
+                label={languageLabel}
+                disabled={locked || downloading}
+                onPress={() => onPickLanguage(key)}
+                testID={`starting-feature-${key}-language`}
+              />
+            )}
+          </View>
+        )}
         {downloading && (
           <View style={styles.progress}>
             <DownloadProgressBar
@@ -355,6 +424,7 @@ interface Props {
   onSelectAll: (selected: boolean) => void;
   onCancel: (key: StartingFeatureKey) => void;
   onExpand?: () => void;
+  onPickLanguage?: (key: StartingFeatureKey) => void;
 }
 
 const StartingFeatureList = ({
@@ -366,6 +436,7 @@ const StartingFeatureList = ({
   onSelectAll,
   onCancel,
   onExpand,
+  onPickLanguage,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const [expanded, setExpanded] = useState(false);
@@ -396,6 +467,7 @@ const StartingFeatureList = ({
               locked={locked}
               onToggle={onToggle}
               onCancel={onCancel}
+              onPickLanguage={onPickLanguage}
             />
           </React.Fragment>
         ))}
@@ -457,6 +529,27 @@ const createStyles = (theme: Theme) =>
       fontVariant: ['tabular-nums'],
       color: theme.text.defaultSecondary,
     },
+    meta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: space.two,
+    },
+    languagePicker: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.one,
+      paddingHorizontal: space.two,
+      paddingVertical: space.half,
+      borderRadius: radius.full,
+      borderWidth: stroke.soft,
+      borderColor: theme.border.soft,
+      backgroundColor: theme.bg.tile,
+    },
+    languageLabel: {
+      ...textStyles.bodyTertiaryMedium,
+      color: theme.text.primary,
+    },
     progress: {
       marginTop: space.two,
       gap: space.two,
@@ -476,7 +569,7 @@ const createStyles = (theme: Theme) =>
     },
     checkboxFilled: {
       borderWidth: 0,
-      backgroundColor: theme.bg.strongPrimary,
+      backgroundColor: theme.text.accent,
     },
     mixedMark: {
       width: MIXED_MARK_WIDTH,

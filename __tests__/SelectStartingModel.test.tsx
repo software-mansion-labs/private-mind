@@ -187,6 +187,7 @@ jest.mock('../hooks/useStartingFeatures', () => {
             progress: statuses.dictation === 'downloaded' ? 1 : 0,
           },
         ],
+        checked: true,
         download,
         cancel,
       };
@@ -241,21 +242,33 @@ describe('select starting model', () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('card-Gemma'));
     fireEvent.press(screen.getByTestId('card-Qwen'));
-    expect(screen.getByText('Download 4 models · 5.72 GB')).toBeTruthy();
+    expect(screen.getByText('Download · 5.72 GB')).toBeTruthy();
+    expect(
+      screen.getByText('2 models (5.06 GB) + 2 features (0.66 GB)')
+    ).toBeTruthy();
+  });
+
+  it('counts only the models on the button when no feature is ticked', async () => {
+    await renderScreen();
+    fireEvent.press(screen.getByTestId('card-Gemma'));
+    fireEvent.press(screen.getByTestId('starting-features-select-all'));
+
+    expect(screen.getByText('Download 1 model · 2.90 GB')).toBeTruthy();
+    expect(screen.queryByText(/features? \(/)).toBeNull();
   });
 
   it('downloads every selected model at the same time', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('card-Gemma'));
     fireEvent.press(screen.getByTestId('card-Qwen'));
-    await startDownload('Download 4 models · 5.72 GB', 2);
+    await startDownload('Download · 5.72 GB', 2);
     expect(screen.getByText('Starting download…')).toBeTruthy();
   });
 
   it('goes back to selecting multiple models after cancelling a download', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
 
     fireEvent.press(screen.getByTestId('cancel-Gemma'));
     await waitFor(() =>
@@ -304,7 +317,7 @@ describe('select starting model', () => {
     ).toMatchObject({ checked: false });
 
     fireEvent.press(screen.getByTestId('starting-features-select-all'));
-    expect(screen.getByText('Download 3 models · 3.56 GB')).toBeTruthy();
+    expect(screen.getByText('Download · 3.56 GB')).toBeTruthy();
   });
 
   it('marks the section as partly ticked when one feature is left out', async () => {
@@ -330,13 +343,13 @@ describe('select starting model', () => {
 
     fireEvent.press(screen.getByTestId('starting-features-select-all'));
 
-    expect(screen.getByText('Download 3 models · 3.56 GB')).toBeTruthy();
+    expect(screen.getByText('Download · 3.56 GB')).toBeTruthy();
   });
 
   it('keeps a finished feature in the section progress so it never steps back', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
 
     act(() =>
       startingFeatures.useFeatureStatuses.setState({ dictation: 'downloaded' })
@@ -350,7 +363,7 @@ describe('select starting model', () => {
     expandFeatures();
     fireEvent.press(screen.getByTestId('card-Gemma'));
     fireEvent.press(screen.getByTestId('starting-feature-documents'));
-    expect(screen.getByText('Download 2 models · 2.98 GB')).toBeTruthy();
+    expect(screen.getByText('Download · 2.98 GB')).toBeTruthy();
   });
 
   it('downloads the ticked features at the same time as the model', async () => {
@@ -358,7 +371,7 @@ describe('select starting model', () => {
     expandFeatures();
     fireEvent.press(screen.getByTestId('card-Gemma'));
     fireEvent.press(screen.getByTestId('starting-feature-dictation'));
-    await startDownload('Download 2 models · 3.48 GB', 1);
+    await startDownload('Download · 3.48 GB', 1);
 
     expect(startingFeatures.download).toHaveBeenCalledWith('documents');
     expect(startingFeatures.download).not.toHaveBeenCalledWith('dictation');
@@ -367,7 +380,7 @@ describe('select starting model', () => {
   it('lets the user start chatting while features keep downloading', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
 
     act(() =>
       useModelStore.setState({
@@ -385,7 +398,7 @@ describe('select starting model', () => {
     await renderScreen();
     expandFeatures();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
 
     expect(
       screen.getByLabelText('Documents & web search download progress')
@@ -400,7 +413,7 @@ describe('select starting model', () => {
     await renderScreen();
     expandFeatures();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
 
     fireEvent.press(screen.getByTestId('starting-feature-dictation-cancel'));
 
@@ -416,7 +429,7 @@ describe('select starting model', () => {
     await renderScreen();
     expandFeatures();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
     startingFeatures.cancel.mockImplementationOnce(
       () => new Promise<void>(() => {})
     );
@@ -435,7 +448,7 @@ describe('select starting model', () => {
     await renderScreen();
     expandFeatures();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
     act(() =>
       useModelStore.setState({
         downloadStates: {
@@ -461,7 +474,7 @@ describe('select starting model', () => {
     await renderScreen();
     expandFeatures();
     fireEvent.press(screen.getByTestId('card-Gemma'));
-    await startDownload('Download 3 models · 3.56 GB', 1);
+    await startDownload('Download · 3.56 GB', 1);
 
     fireEvent.press(screen.getByTestId('starting-feature-documents-cancel'));
     fireEvent.press(screen.getByTestId('cancel-Gemma'));
@@ -472,7 +485,22 @@ describe('select starting model', () => {
     settleCancelled(false);
     await new Promise((resolve) => setImmediate(resolve));
 
-    expect(screen.getByText('Download 2 models · 3.48 GB')).toBeTruthy();
+    expect(screen.getByText('Download · 3.48 GB')).toBeTruthy();
+  });
+
+  it('waits for the features to be checked before showing them', async () => {
+    const hook = jest.requireMock('../hooks/useStartingFeatures');
+    const checkedFeatures = hook.useStartingFeatures;
+    hook.useStartingFeatures = () => ({
+      ...checkedFeatures(),
+      checked: false,
+    });
+    try {
+      await renderScreen();
+      expect(screen.queryByTestId('starting-features-expand')).toBeNull();
+    } finally {
+      hook.useStartingFeatures = checkedFeatures;
+    }
   });
 
   it('hides the features once both are already on the phone', async () => {
@@ -514,7 +542,11 @@ describe('select starting model', () => {
     render(<SelectStartingModelScreen />);
 
     expect(
-      await screen.findByText("No suggested model fits this device's memory.")
+      await screen.findByText('No recommended model fits this device')
     ).toBeTruthy();
+    expect(screen.queryByText('Choose a starting model')).toBeNull();
+    expect(screen.queryByTestId('starting-features-expand')).toBeNull();
+    expect(screen.queryByText('Skip for now')).toBeNull();
+    expect(screen.getByText('Continue')).toBeTruthy();
   });
 });

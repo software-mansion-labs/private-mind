@@ -6,7 +6,7 @@ import { useLLMStore } from '../store/llmStore';
 import { useSTTStore } from '../store/sttStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { deviceReadAloudLanguage } from '../store/readAloudVoicesLanguageStore';
+import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
 import { showNotEnoughStorage } from '../utils/storageSpace';
 import { LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES } from '../constants/embedding-model';
 import {
@@ -14,10 +14,13 @@ import {
   isWhisperDownloaded,
 } from '../utils/sttModelFiles';
 import {
-  isReadAloudDownloaded,
+  isReadAloudModelDownloaded,
   readAloudDownloadBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
-import { chosenVoiceKey } from '../utils/read-aloud/readAloudVoices';
+import {
+  chosenVoiceKey,
+  readAloudLanguageLabel,
+} from '../utils/read-aloud/readAloudVoices';
 import {
   READ_ALOUD_STARTING_FEATURE_DESCRIPTION,
   READ_ALOUD_STARTING_FEATURE_NAME,
@@ -38,6 +41,7 @@ export interface StartingFeature {
   sizeGb: number;
   status: StartingFeatureStatus;
   progress: number;
+  languageLabel?: string;
 }
 
 export const STARTING_FEATURE_KEYS: StartingFeatureKey[] = [
@@ -78,20 +82,23 @@ export const useStartingFeatures = () => {
   const fetchingSpeech = useSTTStore((state) => state.isFetchingFiles);
   const speechProgress = useSTTStore((state) => state.filesProgress);
   const [speechOnDisk, setSpeechOnDisk] = useState(false);
+  const [speechChecked, setSpeechChecked] = useState(false);
   const voiceChoices = useSettingsStore((state) => state.readAloudVoices);
-  const readAloudVoice = chosenVoiceKey(
-    deviceReadAloudLanguage(),
-    voiceChoices
+  const readAloudLanguage = useReadAloudVoicesLanguageStore(
+    (state) => state.language
   );
-  const voiceDownload = useReadAloudStore((state) =>
-    state.voiceDownload?.voice === readAloudVoice ? state.voiceDownload : null
-  );
+  const readAloudVoice = chosenVoiceKey(readAloudLanguage, voiceChoices);
+  const voiceDownload = useReadAloudStore((state) => state.voiceDownload);
   const [voiceOnDisk, setVoiceOnDisk] = useState(false);
+  const [voiceChecked, setVoiceChecked] = useState(false);
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     isWhisperDownloaded().then((downloaded) => {
-      if (mounted && downloaded) setSpeechOnDisk(true);
+      if (!mounted) return;
+      if (downloaded) setSpeechOnDisk(true);
+      setSpeechChecked(true);
     });
     return () => {
       mounted = false;
@@ -100,13 +107,15 @@ export const useStartingFeatures = () => {
 
   useEffect(() => {
     let mounted = true;
-    isReadAloudDownloaded(readAloudVoice).then((downloaded) => {
-      if (mounted) setVoiceOnDisk(downloaded);
+    isReadAloudModelDownloaded().then((downloaded) => {
+      if (!mounted) return;
+      setVoiceOnDisk(downloaded);
+      setVoiceChecked(true);
     });
     return () => {
       mounted = false;
     };
-  }, [readAloudVoice]);
+  }, []);
 
   const speechDownloaded = speechReady || speechOnDisk;
 
@@ -143,6 +152,7 @@ export const useStartingFeatures = () => {
       sizeGb: readAloudDownloadBytes() / BYTES_PER_GB,
       status: fileFeatureStatus(voiceOnDisk, voiceDownload !== null),
       progress: voiceOnDisk ? 1 : (voiceDownload?.progress ?? 0),
+      languageLabel: readAloudLanguageLabel(readAloudLanguage),
     },
   ];
 
@@ -200,5 +210,12 @@ export const useStartingFeatures = () => {
 
   const cancel = (key: StartingFeatureKey) => cancellations[key]();
 
-  return { features, download, cancel };
+  const settled =
+    embeddingStatus !== 'unknown' && speechChecked && voiceChecked;
+
+  useEffect(() => {
+    if (settled) setChecked(true);
+  }, [settled]);
+
+  return { features, checked, download, cancel };
 };

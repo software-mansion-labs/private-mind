@@ -105,6 +105,7 @@ export const VectorStoreProvider = ({
       } catch (error) {
         if (!cancelled) {
           console.error('Failed to initialize vector store:', error);
+          useEmbeddingModelStore.getState().setStatus('error');
         }
       }
     };
