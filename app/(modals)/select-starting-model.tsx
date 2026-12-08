@@ -268,95 +268,109 @@ function SelectStartingModelScreen() {
   const featuresAlreadyOnPhone =
     startedFeatures.length === 0 &&
     features.every((feature) => feature.status === 'downloaded');
+  const noModelFitsDevice = startingModels?.length === 0;
   const overallProgress = totalSize > 0 ? downloadedSize / totalSize : 0;
-
-  const primaryButton = {
-    select: {
-      text: downloadLabel(selectedModels, featuresToDownload),
-      onPress: downloadSelected,
-      disabled: selectedModels.length === 0,
-    },
-    downloading: {
-      text: hasDownloadStarted(overallProgress)
-        ? `Downloading… ${formatDownloadPercent(overallProgress)}`
-        : 'Starting download…',
-      onPress: () => {},
-      disabled: true,
-    },
-    ready: {
-      text: 'Start chatting',
-      onPress: handleStartChatting,
-      disabled: false,
-    },
-  }[phase];
 
   const handleSkip = () => {
     router.back();
   };
 
+  const continueWithoutModel = {
+    text: 'Continue',
+    onPress: handleSkip,
+    disabled: false,
+  };
+
+  const primaryButton = noModelFitsDevice
+    ? continueWithoutModel
+    : {
+        select: {
+          text: downloadLabel(selectedModels, featuresToDownload),
+          onPress: downloadSelected,
+          disabled: selectedModels.length === 0,
+        },
+        downloading: {
+          text: hasDownloadStarted(overallProgress)
+            ? `Downloading… ${formatDownloadPercent(overallProgress)}`
+            : 'Starting download…',
+          onPress: () => {},
+          disabled: true,
+        },
+        ready: {
+          text: 'Start chatting',
+          onPress: handleStartChatting,
+          disabled: false,
+        },
+      }[phase];
+
   return (
     <View style={styles.container}>
-      <View style={styles.content}>
+      <View
+        style={[styles.content, noModelFitsDevice && styles.centeredContent]}
+      >
         <View style={styles.header}>
           <Image
             source={require('../../assets/icons/icon.png')}
             style={styles.appIcon}
             testID="starting-model-app-icon"
           />
-          <Text style={styles.title}>Choose a starting model</Text>
+          <Text style={styles.title}>
+            {noModelFitsDevice
+              ? 'No recommended model fits this device'
+              : 'Choose a starting model'}
+          </Text>
           <Text style={styles.description}>
-            Download your first model to get started with Private Mind.
+            {noModelFitsDevice
+              ? 'Our recommended models need more memory than this device has. You can explore more models in the app.'
+              : 'Download your first model to get started with Private Mind.'}
           </Text>
         </View>
 
-        <ScrollView
-          ref={scrollRef}
-          style={styles.modelsScroll}
-          showsVerticalScrollIndicator={false}
-          onContentSizeChange={scrollToRevealedFeatures}
-        >
-          <View style={styles.sections}>
-            <View style={styles.section}>
-              <SectionHeader title="Chat models" />
-              {startingModels?.length === 0 && (
-                <Text style={styles.noModelsFit}>
-                  No suggested model fits this device's memory.
-                </Text>
-              )}
-              {startingModels?.map((model) => (
-                <ModelDownloadRow
-                  key={model.id}
-                  model={model}
-                  onPress={toggleModel}
-                  showFamilyTile
-                  selection={{
-                    selected: selectedIds.includes(model.id),
-                    locked: phase !== 'select',
-                  }}
-                  onCancelled={(cancelled) => deselect(cancelled.id)}
-                  onDeleted={(deleted) => deselect(deleted.id)}
-                />
-              ))}
-            </View>
-            {!featuresAlreadyOnPhone && (
+        {!noModelFitsDevice && (
+          <ScrollView
+            ref={scrollRef}
+            style={styles.modelsScroll}
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={scrollToRevealedFeatures}
+          >
+            <View style={styles.sections}>
               <View style={styles.section}>
-                <StartingFeatureList
-                  features={features}
-                  selectedKeys={selectedFeatureKeys}
-                  startedKeys={startedFeatureKeys}
-                  locked={phase !== 'select'}
-                  onToggle={toggleFeature}
-                  onSelectAll={selectAllFeatures}
-                  onCancel={stopFeature}
-                  onExpand={revealFeatures}
-                />
-                <Text style={styles.caption}>
-                  Optional. You can still get these later.
-                </Text>
+                <SectionHeader title="Chat models" />
+                {startingModels?.map((model) => (
+                  <ModelDownloadRow
+                    key={model.id}
+                    model={model}
+                    onPress={toggleModel}
+                    showFamilyTile
+                    selection={{
+                      selected: selectedIds.includes(model.id),
+                      locked: phase !== 'select',
+                    }}
+                    onCancelled={(cancelled) => deselect(cancelled.id)}
+                    onDeleted={(deleted) => deselect(deleted.id)}
+                  />
+                ))}
               </View>
-            )}
-          </View>
-        </ScrollView>
+              {!featuresAlreadyOnPhone && (
+                <View style={styles.section}>
+                  <StartingFeatureList
+                    features={features}
+                    selectedKeys={selectedFeatureKeys}
+                    startedKeys={startedFeatureKeys}
+                    locked={phase !== 'select'}
+                    onToggle={toggleFeature}
+                    onSelectAll={selectAllFeatures}
+                    onCancel={stopFeature}
+                    onExpand={revealFeatures}
+                  />
+                  <Text style={styles.caption}>
+                    Optional. You can still get these later.
+                  </Text>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+        )}
       </View>
 
       <View style={styles.footer}>
@@ -365,11 +379,13 @@ function SelectStartingModelScreen() {
           onPress={primaryButton.onPress}
           disabled={primaryButton.disabled}
         />
-        <EntryButton
-          style={styles.skipButton}
-          text="Skip for now"
-          onPress={handleSkip}
-        />
+        {!noModelFitsDevice && (
+          <EntryButton
+            style={styles.skipButton}
+            text="Skip for now"
+            onPress={handleSkip}
+          />
+        )}
       </View>
     </View>
   );
@@ -390,6 +406,10 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       gap: SECTION_GAP,
       paddingTop: space.six,
+    },
+    centeredContent: {
+      justifyContent: 'center',
+      paddingTop: 0,
     },
     header: {
       gap: space.three,
@@ -418,13 +438,6 @@ const createStyles = (theme: Theme) =>
     },
     modelsScroll: {
       margin: -CARD_BORDER_ROOM,
-    },
-    noModelsFit: {
-      fontSize: fontSizes.sm,
-      lineHeight: lineHeights.sm,
-      fontFamily: fontFamily.regular,
-      color: theme.text.defaultSecondary,
-      textAlign: 'center',
     },
     sections: {
       gap: space.five,
