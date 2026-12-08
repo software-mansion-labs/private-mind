@@ -47,6 +47,13 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>youtubemusic</string>
+		<string>spotify</string>
+		<string>youtube</string>
+		<string>music</string>
+	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Private Mind reads your calendar on this phone when you ask about your schedule. Nothing leaves the device.</string>
 	<key>NSCalendarsUsageDescription</key>

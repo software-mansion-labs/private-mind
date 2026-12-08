@@ -61,10 +61,12 @@ describe('chat tools', () => {
         },
         messages: {
           readMessages: async () => [],
-          askForAccess: async () => true,
         },
         phone: {
-          playMusic: async () => 'launched' as const,
+          music: {
+            apps: async () => [],
+            play: async () => ({ result: 'launched' as const }),
+          },
           setFlashlight: async () => true,
           apps: { list: () => [], open: async () => true },
         },

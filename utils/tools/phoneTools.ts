@@ -8,8 +8,20 @@ export interface InstalledApp {
   packageName: string;
 }
 
+export type MusicOutcome = LaunchOutcome | 'opened-search';
+
+export interface MusicPlayback {
+  result: MusicOutcome;
+  app?: InstalledApp;
+}
+
+export interface MusicPlayer {
+  apps: () => Promise<InstalledApp[]>;
+  play: (query: string, app?: InstalledApp) => Promise<MusicPlayback>;
+}
+
 export interface PhoneControlDeps {
-  playMusic?: (query: string) => Promise<LaunchOutcome>;
+  music?: MusicPlayer;
   setFlashlight?: (on: boolean) => Promise<boolean>;
   apps?: {
     list: () => InstalledApp[];
@@ -24,6 +36,7 @@ const NO_MUSIC_APP =
   'This phone has no music app that takes play requests, so nothing is playing. Say so in one sentence and suggest installing or opening a music app.';
 const ON_WORDS = new Set(['on', 'true', '1', 'yes', 'wlacz', 'wlaczona']);
 const OFF_WORDS = new Set(['off', 'false', '0', 'no', 'wylacz', 'wylaczona']);
+const YT_SHORTHAND = /\byt\b/gi;
 
 const outcome = (done: boolean, success: string, failure: string) =>
   done ? `Done: ${success}` : `Failed: ${failure}`;
@@ -33,17 +46,57 @@ const musicQueryOf = (args: Record<string, unknown>): string | null => {
   return query ? clippedText(query, MUSIC_QUERY_MAX_CHARS) : null;
 };
 
-const describePlayOutcome = (result: LaunchOutcome, query: string): string => {
-  if (result === 'launched')
-    return `Done: the music app was asked to play "${query}".`;
-  if (result === 'choosing-app')
-    return `Not playing yet: Android asked the user which app should play "${query}". Tell them to pick one.`;
-  return 'Failed: no music app accepted the request.';
+const musicAppNameOf = (args: Record<string, unknown>): string | null =>
+  stringArgument(args, 'app')?.replace(YT_SHORTHAND, 'YouTube') ?? null;
+
+type MusicRequest = { query: string; app?: InstalledApp } | { error: string };
+
+const listedApps = (apps: InstalledApp[]): string =>
+  apps
+    .slice(0, MAX_LISTED_APPS)
+    .map((app) => app.label)
+    .join(', ');
+
+const musicRequestOf = async (
+  args: Record<string, unknown>,
+  music: MusicPlayer
+): Promise<MusicRequest> => {
+  const query = musicQueryOf(args);
+  if (!query) return { error: missingArgument('play_music', 'query') };
+  const name = musicAppNameOf(args);
+  if (!name) return { query };
+  const apps = await music.apps();
+  const [app] = appsNamed(name, apps);
+  if (app) return { query, app };
+  const installed =
+    apps.length > 0 ? ` Music apps on this phone: ${listedApps(apps)}.` : '';
+  return {
+    error: `Error: ${name} is not installed or cannot play music on this phone.${installed} Ask the user which one to use.`,
+  };
+};
+
+const playerName = (app?: InstalledApp) => app?.label ?? 'the music app';
+
+const describePlayOutcome = (
+  { result, app }: MusicPlayback,
+  query: string
+): string => {
+  switch (result) {
+    case 'launched':
+      return `Done: ${playerName(app)} was asked to play "${query}".`;
+    case 'choosing-app':
+      return `Not playing yet: Android asked the user which app should play "${query}". Tell them to pick one; choosing Always makes it the default.`;
+    case 'opened-search':
+      return `Not playing yet: ${playerName(app)} opened its search for "${query}", and the user starts a result with one tap. Tell them so.`;
+    case 'failed':
+      return `Failed: ${playerName(app)} did not accept the request.`;
+  }
 };
 
 const playMusicTool = (deps: PhoneControlDeps): ChatTool => ({
   label: 'Play music',
   kind: 'action',
+  preview: (args) => musicQueryOf(args) ?? undefined,
   schema: {
     name: 'play_music',
     description: 'Play music in the music app.',
@@ -54,21 +107,31 @@ const playMusicTool = (deps: PhoneControlDeps): ChatTool => ({
           type: 'string',
           description: 'song, artist, album, playlist or genre',
         },
+        app: { type: 'string', description: 'app the user named' },
       },
       required: ['query'],
     },
   },
-  confirmation: (args): ToolConfirmation => {
-    if (!deps.playMusic) return { error: NO_MUSIC_APP };
-    const query = musicQueryOf(args);
-    if (!query) return { error: missingArgument('play_music', 'query') };
-    return { title: 'Play music?', detail: query, confirmLabel: 'Play' };
+  confirmation: async (args): Promise<ToolConfirmation> => {
+    if (!deps.music) return { error: NO_MUSIC_APP };
+    const request = await musicRequestOf(args, deps.music);
+    if ('error' in request) return request;
+    return {
+      title: 'Play music?',
+      detail: request.app
+        ? `${request.query} · ${request.app.label}`
+        : request.query,
+      confirmLabel: 'Play',
+    };
   },
   execute: async (args) => {
-    if (!deps.playMusic) return NO_MUSIC_APP;
-    const query = musicQueryOf(args);
-    if (!query) return missingArgument('play_music', 'query');
-    return describePlayOutcome(await deps.playMusic(query), query);
+    if (!deps.music) return NO_MUSIC_APP;
+    const request = await musicRequestOf(args, deps.music);
+    if ('error' in request) return request.error;
+    return describePlayOutcome(
+      await deps.music.play(request.query, request.app),
+      request.query
+    );
   },
 });
 

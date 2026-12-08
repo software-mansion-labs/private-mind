@@ -23,8 +23,22 @@ class PhoneControlsModule : Module() {
       playIntent("").resolveActivity(packageManager) != null
     }
 
-    AsyncFunction("playFromSearch") { query: String, promise: Promise ->
-      promise.resolve(launchWithOutcome(playIntent(query)))
+    Function("musicApps") {
+      val packageManager = context()?.packageManager ?: return@Function emptyList<Map<String, String>>()
+      packageManager.queryIntentActivities(playIntent(""), PackageManager.MATCH_DEFAULT_ONLY)
+        .map {
+          mapOf(
+            "label" to it.loadLabel(packageManager).toString(),
+            "packageName" to it.activityInfo.packageName
+          )
+        }
+        .distinctBy { it["packageName"] }
+    }
+
+    AsyncFunction("playFromSearch") { query: String, packageName: String?, promise: Promise ->
+      val intent = playIntent(query)
+      if (packageName != null) intent.setPackage(packageName)
+      promise.resolve(launchWithOutcome(intent))
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("openUri") { uri: String, promise: Promise ->

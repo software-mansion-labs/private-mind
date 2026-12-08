@@ -2,6 +2,8 @@ import {
   appsNamed,
   createPhoneTools,
   flashlightStateOf,
+  type InstalledApp,
+  type MusicOutcome,
   type PhoneControlDeps,
 } from '../utils/tools/phoneTools';
 
@@ -20,10 +22,21 @@ const toolsWith = (deps: PhoneControlDeps) =>
     createPhoneTools(deps).map((tool) => [tool.schema.name, tool])
   );
 
+const musicPlayer = (
+  result: MusicOutcome = 'launched',
+  apps: InstalledApp[] = APPS.slice(0, 3)
+) => ({
+  apps: jest.fn(async () => apps),
+  play: jest.fn(async (_query: string, app?: InstalledApp) => ({
+    result,
+    app,
+  })),
+});
+
 describe('play_music', () => {
   it('asks before playing and passes the request on as it was written', async () => {
-    const playMusic = jest.fn(async () => 'launched' as const);
-    const { play_music } = toolsWith({ playMusic });
+    const music = musicPlayer();
+    const { play_music } = toolsWith({ music });
     expect(play_music.kind).toBe('action');
     expect(
       await play_music.confirmation!({ query: 'Dawid Podsiadło' })
@@ -35,7 +48,40 @@ describe('play_music', () => {
     expect(await play_music.execute({ query: 'Dawid Podsiadło' })).toMatch(
       /^Done: /
     );
-    expect(playMusic).toHaveBeenCalledWith('Dawid Podsiadło');
+    expect(music.play).toHaveBeenCalledWith('Dawid Podsiadło', undefined);
+  });
+
+  it.each([
+    ['YouTube Music', 'YouTube Music'],
+    ['yt music', 'YouTube Music'],
+    ['YouTube', 'YouTube'],
+    ['spotify', 'Spotify'],
+  ])('plays in the app the user named: %p', async (named, label) => {
+    const music = musicPlayer();
+    const { play_music } = toolsWith({ music });
+    expect(
+      await play_music.confirmation!({ query: 'kolędy', app: named })
+    ).toMatchObject({ detail: `kolędy · ${label}` });
+    expect(await play_music.execute({ query: 'kolędy', app: named })).toBe(
+      `Done: ${label} was asked to play "kolędy".`
+    );
+    expect(music.play).toHaveBeenCalledWith(
+      'kolędy',
+      expect.objectContaining({ label })
+    );
+  });
+
+  it('names the music apps on the phone when the one asked for is missing', async () => {
+    const music = musicPlayer('launched', APPS.slice(1, 3));
+    const { play_music } = toolsWith({ music });
+    expect(
+      await play_music.confirmation!({ query: 'kolędy', app: 'Spotify' })
+    ).toEqual({
+      error: expect.stringMatching(
+        /Spotify is not installed.*YouTube, YouTube Music/
+      ),
+    });
+    expect(music.play).not.toHaveBeenCalled();
   });
 
   it('is still offered without a music app, so the answer can say why nothing plays', async () => {
@@ -46,17 +92,23 @@ describe('play_music', () => {
   });
 
   it('reports a request no app accepted as failed', async () => {
-    const { play_music } = toolsWith({ playMusic: async () => 'failed' });
+    const { play_music } = toolsWith({ music: musicPlayer('failed') });
     expect(await play_music.execute({ query: 'jazz' })).toMatch(/^Failed: /);
   });
 
   it('does not claim music is playing while Android asks which app to use', async () => {
-    const { play_music } = toolsWith({
-      playMusic: async () => 'choosing-app',
-    });
+    const { play_music } = toolsWith({ music: musicPlayer('choosing-app') });
     const result = await play_music.execute({ query: 'jazz' });
     expect(result).toMatch(/^Not playing yet: /);
     expect(result).toContain('which app');
+    expect(result).toContain('Always');
+  });
+
+  it('says a search opened, not that music plays, where the app only takes a search', async () => {
+    const { play_music } = toolsWith({ music: musicPlayer('opened-search') });
+    expect(
+      await play_music.execute({ query: 'kolędy', app: 'YouTube Music' })
+    ).toMatch(/^Not playing yet: YouTube Music opened its search for "kolędy"/);
   });
 });
 
