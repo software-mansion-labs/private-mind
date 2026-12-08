@@ -1,4 +1,5 @@
 import { ACCESS_DENIED } from './calendarTools';
+import { contactQueryOf } from './personName';
 import type { ToolAccess } from '../../database/chatRepository';
 import {
   needsAccess,
@@ -98,7 +99,7 @@ const resolveRecipient = async (
   if (channel === 'email' && EMAIL_ADDRESS.test(to)) {
     return recipientAt(to, channel, deps);
   }
-  const found = await deps.findContacts(to);
+  const found = await deps.findContacts(contactQueryOf(to));
   if (found === ACCESS_DENIED) {
     return { error: NO_CONTACTS_ACCESS, access: 'contacts' };
   }
@@ -153,7 +154,7 @@ const findContactTool = (deps: ContactToolDeps): ChatTool => ({
   execute: async (args) => {
     const name = stringArgument(args, 'name');
     if (!name) return missingArgument('find_contact', 'name');
-    const found = await deps.findContacts(name);
+    const found = await deps.findContacts(contactQueryOf(name));
     if (found === ACCESS_DENIED) {
       return needsAccess('contacts', NO_CONTACTS_ACCESS);
     }
