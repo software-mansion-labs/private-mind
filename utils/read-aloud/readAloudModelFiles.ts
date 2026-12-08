@@ -6,7 +6,10 @@ import {
 } from 'react-native-executorch';
 import { Platform } from 'react-native';
 import { isPresetVoice } from './readAloudVoices';
-import { FALLBACK_VOICE_CODEC_ENCODER_BYTES } from '../../constants/read-aloud';
+import {
+  CUSTOM_VOICE_KEY_PREFIX,
+  FALLBACK_VOICE_CODEC_ENCODER_BYTES,
+} from '../../constants/read-aloud';
 import { File } from 'expo-file-system';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from '../cancelFetching';
@@ -97,6 +100,16 @@ export const readAloudSources = (
   withEncoder = false
 ): string[] => sourceSizes(voice, withEncoder).map(({ source }) => source);
 
+const otherPresetVoiceSources = (voice: string): string[] =>
+  Object.entries(remoteModel().voices ?? {})
+    .filter(([name]) => name !== voice)
+    .map(([, source]) => source);
+
+const sourcesFetchedWith = (voice: string, withEncoder: boolean): string[] => [
+  ...readAloudSources(voice, withEncoder),
+  ...otherPresetVoiceSources(voice),
+];
+
 const totalBytes = (sizes: SourceSize[]): number =>
   sizes.reduce((total, { bytes }) => total + bytes, 0);
 
@@ -151,6 +164,9 @@ export const isReadAloudDownloaded = async (
   }
 };
 
+export const isReadAloudModelDownloaded = (): Promise<boolean> =>
+  isReadAloudDownloaded(CUSTOM_VOICE_KEY_PREFIX);
+
 export const localReadAloudModel = async (
   voice: string,
   onProgress: (progress: number) => void,
@@ -159,8 +175,9 @@ export const localReadAloudModel = async (
   const missingBytes = await missingReadAloudBytes(voice, withEncoder);
   if (missingBytes > 0) ensureStorageFor(missingBytes);
   const sources = readAloudSources(voice, withEncoder);
-  const paths = await ResourceFetcher.fetch(onProgress, ...sources);
-  if (!paths || paths.length < sources.length) {
+  const fetched = sourcesFetchedWith(voice, withEncoder);
+  const paths = await ResourceFetcher.fetch(onProgress, ...fetched);
+  if (!paths || paths.length < fetched.length) {
     throw new Error(READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE);
   }
   const local = paths.map(toLocalPath);
@@ -192,7 +209,10 @@ export const cancelReadAloudFetch = (
   isStillFetching: () => boolean,
   withEncoder = false
 ) =>
-  cancelFetchingSources(readAloudSources(voice, withEncoder), isStillFetching);
+  cancelFetchingSources(
+    sourcesFetchedWith(voice, withEncoder),
+    isStillFetching
+  );
 
 const everyDownloadedModel = (): ReverbTtsModel<ReverbDefaultVoiceName>[] => {
   const reverb = models.textToSpeech.REVERB;
