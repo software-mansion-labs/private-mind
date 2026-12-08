@@ -326,9 +326,10 @@ describe('runToolLoop', () => {
     });
   });
 
-  it('drops the ask again when the model still makes no call', async () => {
-    const { generate } = scripted([
+  it('answers afresh without the ask when the model still makes no call, so the answer never discusses the ask', async () => {
+    const { generate, calls } = scripted([
       "I'll use the `calculate` tool.",
+      'User says I described a tool call, so I must make one now.',
       'It is 391.',
     ]);
     const result = await loop(generate);
@@ -337,6 +338,10 @@ describe('runToolLoop', () => {
       exchange: [],
       result: { response: 'It is 391.' },
     });
+    expect(calls[2].withTools).toBe(false);
+    expect(
+      calls[2].messages.some((message) => message.content === CALL_NOW_NUDGE)
+    ).toBe(false);
   });
 
   it('strips a call the model still writes in its last answer', async () => {

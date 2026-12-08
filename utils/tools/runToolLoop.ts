@@ -14,17 +14,40 @@ import {
   withoutClosedThinking,
 } from './narratedToolCall';
 import { toolResultForPeople } from './toolResultForPeople';
-import { thinkBlocksText } from '../thinking';
+import { stripSpecialTokens } from '../specialTokens';
 
 const REASONING_MAX_CHARS = 2000;
+const THINK_OPEN = '<think>';
+const THINK_CLOSE = '</think>';
 
-export const reasoningOf = (response: string): string | undefined => {
-  const text = thinkBlocksText(response).trim();
-  if (!text) return undefined;
-  return text.length <= REASONING_MAX_CHARS
-    ? text
-    : `${text.slice(0, REASONING_MAX_CHARS).trimEnd()}…`;
+const clippedReasoning = (text: string): string | undefined => {
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  return trimmed.length <= REASONING_MAX_CHARS
+    ? trimmed
+    : `${trimmed.slice(0, REASONING_MAX_CHARS).trimEnd()}…`;
 };
+
+export const strayReasoningOf = (written: string): string | undefined => {
+  const close = written.indexOf(THINK_CLOSE);
+  if (close <= 0) return undefined;
+  return clippedReasoning(
+    stripSpecialTokens(written.slice(0, close)).split(THINK_OPEN).join('')
+  );
+};
+
+const roundReasoningOf = (
+  written: string,
+  textBeforeCall: string
+): string | undefined =>
+  strayReasoningOf(written) ??
+  clippedReasoning(
+    stripSpecialTokens(textBeforeCall)
+      .split(THINK_OPEN)
+      .join('')
+      .split(THINK_CLOSE)
+      .join('')
+  );
 
 export type ToolUse = ToolUseStat;
 
@@ -217,7 +240,11 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         );
         continue;
       }
-      if (nudgedAt >= 0 && uses.length === 0) exchange.splice(nudgedAt, 2);
+      if (nudgedAt >= 0 && uses.length === 0) {
+        exchange.splice(nudgedAt, 2);
+        const answer = await generate([...messages, ...exchange], false);
+        return { result: answer, exchange, uses, outcome: 'no-call' };
+      }
       return {
         result,
         exchange,
@@ -255,7 +282,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       content: parsed.text,
       toolCalls: parsed.calls,
     });
-    const roundReasoning = reasoningOf(response);
+    const roundReasoning = roundReasoningOf(written, parsed.text);
     for (const [index, call] of parsed.calls.entries()) {
       const tool = findTool(toolSet, call.name) as ChatTool;
       const startedAt = now();

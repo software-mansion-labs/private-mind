@@ -122,6 +122,7 @@ export type RetrievalStats = {
   memory?: ConversationMemoryStats;
   window?: WindowStats;
   tools?: ToolUseStat[];
+  toolAnswerReasoning?: string;
 };
 
 export type SourceKind = 'document' | 'web';

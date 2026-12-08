@@ -137,6 +137,7 @@ import {
 import {
   passagesFromToolResults,
   runToolLoop,
+  strayReasoningOf,
   type ToolUse,
 } from '../utils/tools/runToolLoop';
 import { declinedReplyIn } from '../utils/tools/declinedReply';
@@ -313,20 +314,16 @@ let generationSawToken = false;
 let thinkingOffFilter = createThinkingOffFilter();
 let flushStreamNow = () => {};
 let toolCallGate: ToolCallGate | null = null;
-let toolTurnVisibleAt = 0;
 
 const gatedText = (text: string): string => {
   if (!toolCallGate) return text;
-  const visible = toolCallGate.push(text);
-  if (visible && toolTurnVisibleAt === 0) toolTurnVisibleAt = performance.now();
-  return visible;
+  toolCallGate.push(text);
+  return '';
 };
 
 const gateTail = (): string => {
-  if (!toolCallGate) return '';
-  const tail = toolCallGate.finish();
-  if (tail && toolTurnVisibleAt === 0) toolTurnVisibleAt = performance.now();
-  return tail;
+  toolCallGate?.finish();
+  return '';
 };
 
 const resetStreamState = () => {
@@ -1026,7 +1023,6 @@ const describeGenerationFailure = (): string =>
   'The model returned an empty response';
 
 const NUDGE_TIME_BUDGET_MS = 40_000;
-const TOOL_TURNS_THINK_IN_TAGS = true;
 export const FIRST_TOKEN_TIMEOUT_MS = 5 * 60_000;
 
 const digestForChat = (get: () => LLMStore, chatId: number): string | null =>
@@ -1208,9 +1204,16 @@ const generateLLMResponse = (
 
 const withToolUses = (
   stats: RetrievalStats | undefined,
-  uses: ToolUse[]
+  uses: ToolUse[],
+  answerReasoning?: string
 ): RetrievalStats | undefined =>
-  uses.length > 0 ? { ...stats, tools: uses } : stats;
+  uses.length > 0
+    ? {
+        ...stats,
+        tools: uses,
+        ...(answerReasoning && { toolAnswerReasoning: answerReasoning }),
+      }
+    : stats;
 
 const withToolGuidance = (
   messages: ExecutorchMessage[],
@@ -1752,6 +1755,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       } = built;
       let memoryStats: ConversationMemoryStats | undefined;
       let toolUses: ToolUse[] = [];
+      let toolAnswerReasoning: string | undefined;
       let toolPassages: string | null = null;
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
@@ -1761,7 +1765,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           memoryStats
             ? { ...gatheredRetrievalStats, memory: memoryStats }
             : gatheredRetrievalStats,
-          toolUses
+          toolUses,
+          toolAnswerReasoning
         );
       const showToolUses = (uses: ToolUse[]) => {
         toolUses = uses;
@@ -1884,14 +1889,13 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       let effectivePrepared = messagesWithSystemPrompt;
       const generateTurnAnswer = (
         messages: ExecutorchMessage[],
-        toolGeneration?: ToolGeneration,
-        thinksInTags = !!settings.thinkingEnabled
+        toolGeneration?: ToolGeneration
       ) =>
         generateLLMResponse(
           messages,
           get,
           turnGenerationConfig,
-          chatTemplateFlagsFor(currentModel, thinksInTags),
+          chatTemplateFlagsFor(currentModel, !!settings.thinkingEnabled),
           answerTokenLimitFor(
             currentModel,
             messages,
@@ -1911,7 +1915,6 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           activeToolSet.guidance
         );
         const schemas = toolSchemasOf(activeToolSet);
-        toolTurnVisibleAt = 0;
         const loop = await runToolLoop({
           messages: guided,
           toolSet: activeToolSet,
@@ -1922,8 +1925,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 messages,
                 answerLanguageOf(get().activeChatMessages)
               ),
-              { tools: withTools ? schemas : undefined },
-              TOOL_TURNS_THINK_IN_TAGS
+              { tools: withTools ? schemas : undefined }
             ),
           isStopped: () => abortController.signal.aborted,
           onToolUses: showToolUses,
@@ -1954,11 +1956,15 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         effectivePrepared = [...guided, ...loop.exchange];
         toolUses = loop.uses;
+        toolAnswerReasoning =
+          loop.uses.length > 0
+            ? strayReasoningOf(loop.result.writtenText ?? '')
+            : undefined;
         toolPassages =
           loop.uses.length > 0
             ? passagesFromToolResults(loop.exchange, activeToolSet)
             : null;
-        if (toolTurnVisibleAt > 0) streamFirstTokenTime = toolTurnVisibleAt;
+        if (loop.result.response) streamFirstTokenTime = performance.now();
         return loop.result;
       };
       try {

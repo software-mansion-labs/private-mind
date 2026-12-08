@@ -444,9 +444,10 @@ const MessageItem = memo(
               <ToolUseBlock
                 uses={message.retrievalStats?.tools}
                 reasoning={
-                  contentParts.isThinkingComplete
+                  message.retrievalStats?.toolAnswerReasoning ??
+                  (contentParts.isThinkingComplete
                     ? (contentParts.thinkingContent ?? undefined)
-                    : undefined
+                    : undefined)
                 }
               />
               <ToolConfirmationCard messageLocalId={message.localId} />

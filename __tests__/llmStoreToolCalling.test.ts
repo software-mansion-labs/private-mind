@@ -315,10 +315,13 @@ describe('sendChatMessage with tools', () => {
     );
   });
 
-  it('streams a direct answer once, with the tools listed but none called', async () => {
-    instance.generate.mockImplementationOnce(
-      streamed('Hello! How can I help?')
-    );
+  it('shows nothing while a round could still turn out to be a call or reasoning, then the answer once', async () => {
+    const seen: string[] = [];
+    instance.generate.mockImplementationOnce(async () => {
+      await streamed('Hello! How can I help?')();
+      seen.push(useLLMStore.getState().activeChatMessages.at(-1)!.content);
+      return 'Hello! How can I help?';
+    });
 
     await useLLMStore
       .getState()
@@ -337,6 +340,10 @@ describe('sendChatMessage with tools', () => {
       content: 'Hello! How can I help?',
     });
     expect(persistedAnswer()?.retrievalStats?.tools).toBeUndefined();
+    expect(seen).toEqual(['']);
+    expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
+      'Hello! How can I help?'
+    );
   });
 
   it('leaves a turn without a tool set on the plain path', async () => {
