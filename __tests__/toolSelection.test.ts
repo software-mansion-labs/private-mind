@@ -370,6 +370,8 @@ describe('requests that name no tool word', () => {
   it.each([
     ['Dentysta', 'Dodaj wydarzenie na jutro 8'],
     ['o 15', 'Dodaj wizytę u dentysty jutro'],
+    ['jutro o 15', 'Dodaj spotkanie z Anią do kalendarza'],
+    ['डॉक्टर, शाम 5 बजे', 'कल एक इवेंट जोड़ो'],
     ['Dentist', 'Add an event tomorrow at 8'],
   ])(
     'keeps the tools of the question %j answers, %j, when the model asked for a missing detail',
@@ -383,6 +385,43 @@ describe('requests that name no tool word', () => {
       ).toContain('add_calendar_event');
     }
   );
+
+  it.each([
+    ['że spóźnię się 10 minut', 'Napisz SMS do Ani', 'send_message'],
+    ['Tell her I paid the invoice', 'Email Ania', 'send_email'],
+  ])(
+    'keeps the tools of the question %j answers after the card for %j was cancelled',
+    (reply, previousQuestion, tool) => {
+      expect(
+        selectToolsForTurn(
+          reply,
+          {
+            hasDocuments: false,
+            webEnabled: false,
+            previousQuestion,
+            previousTools: [tool],
+            previousToolsUnfinished: true,
+          },
+          allTools()
+        ).map((offered) => offered.schema.name)
+      ).toContain(tool);
+    }
+  );
+
+  it('keeps the tools when the model ended its answer with a question', () => {
+    expect(
+      selectToolsForTurn(
+        'Please make it about the quarterly budget review',
+        {
+          hasDocuments: false,
+          webEnabled: false,
+          previousQuestion: 'Email Tomasz',
+          previousAnswerAsked: true,
+        },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).toContain('send_email');
+  });
 
   it('does not carry the previous action into an unrelated turn', () => {
     expect(

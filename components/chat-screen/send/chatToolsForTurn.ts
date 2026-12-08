@@ -70,14 +70,20 @@ export const previousQuestionIn = (chatId: number): string | undefined => {
   return userTurns.at(-2)?.content;
 };
 
-export const toolsUsedInPreviousAnswer = (chatId: number): string[] => {
+const UNFINISHED_TOOL_STATUSES = new Set(['cancelled', 'error']);
+const ASKS_AT_THE_END = /[?？]\s*$/;
+
+export const previousAnswerIn = (chatId: number) => {
   const { activeChatId, activeChatMessages } = useLLMStore.getState();
-  if (activeChatId !== chatId) return [];
-  const previousAnswer = activeChatMessages.findLast(
-    (message) => message.role === 'assistant' && !!message.content
-  );
-  return previousAnswer?.retrievalStats?.tools?.map((tool) => tool.name) ?? [];
+  if (activeChatId !== chatId) return undefined;
+  return activeChatMessages
+    .slice(0, -1)
+    .findLast((message) => message.role === 'assistant' && !!message.content);
 };
+
+export const toolsUsedInPreviousAnswer = (chatId: number): string[] =>
+  previousAnswerIn(chatId)?.retrievalStats?.tools?.map((tool) => tool.name) ??
+  [];
 
 const convertCurrencyOnline = async (
   amount: number,
@@ -105,6 +111,7 @@ export const chatToolsForTurn = (
     messages: deviceMessages(),
     phone: devicePhoneControls(),
   });
+  const previousAnswer = previousAnswerIn(params.chatId);
   const tools = selectToolsForTurn(
     params.question,
     {
@@ -112,6 +119,12 @@ export const chatToolsForTurn = (
       webEnabled: online,
       previousTools: toolsUsedInPreviousAnswer(params.chatId),
       previousQuestion: previousQuestionIn(params.chatId),
+      previousAnswerAsked: ASKS_AT_THE_END.test(
+        previousAnswer?.content.trim() ?? ''
+      ),
+      previousToolsUnfinished: !!previousAnswer?.retrievalStats?.tools?.some(
+        (use) => UNFINISHED_TOOL_STATUSES.has(use.status)
+      ),
     },
     all.tools
   );
