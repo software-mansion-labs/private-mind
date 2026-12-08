@@ -396,6 +396,17 @@ describe('edit_calendar_event', () => {
     });
   });
 
+  it('takes the part of the day from the name when "when" holds only the date (iOS simulator: ctx-pl-1)', async () => {
+    const { edit } = calendarWith([STANDUP, DENTIST]);
+    expect(
+      await edit.confirmation!({
+        event: 'jutro po południu',
+        when: '2026-12-04',
+        new_start: '2026-12-04 18:00',
+      })
+    ).toMatchObject({ detail: expect.stringMatching(/^Dentysta\n/) });
+  });
+
   it('narrows to the hour the user named', async () => {
     const { edit } = calendarWith([LUNCH, DENTIST]);
     expect(

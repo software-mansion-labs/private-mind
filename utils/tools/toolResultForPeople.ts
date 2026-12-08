@@ -11,7 +11,7 @@ const INSTRUCTION_CLAUSE = /;\s*(?:do not|don't|tell|say)\b.*$/i;
 const addressingTheReader = (text: string): string =>
   text.replace(/\bThe user\b/g, 'You').replace(/\bthe user\b/g, 'you');
 
-const withoutInstructions = (text: string): string =>
+const withoutInstructionsInLine = (text: string): string =>
   text
     .split(SENTENCE_END)
     .filter((sentence) => !INSTRUCTION_TO_MODEL.test(sentence.trim()))
@@ -21,6 +21,13 @@ const withoutInstructions = (text: string): string =>
         : sentence
     )
     .join(' ');
+
+const withoutInstructions = (text: string): string =>
+  text
+    .split('\n')
+    .map(withoutInstructionsInLine)
+    .filter((line) => line.trim())
+    .join('\n');
 
 const clippedDetail = (text: string): string =>
   text.length <= DETAIL_MAX_CHARS

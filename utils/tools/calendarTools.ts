@@ -453,6 +453,21 @@ const searchWindowOf = (
   };
 };
 
+const withPartOfDayFromName = (
+  window: Omit<EventSearch, 'name'>,
+  name: string | null
+): EventSearch => {
+  if (!name || window.part || window.hour !== null) return { ...window, name };
+  const { part, rest } = partOfDayIn(name);
+  if (!part) return { ...window, name };
+  return {
+    ...window,
+    part,
+    name: rest || null,
+    where: `${window.where} ${part.name}`,
+  };
+};
+
 const eventSearchOf = (
   args: Record<string, unknown>,
   now: Date
@@ -462,7 +477,7 @@ const eventSearchOf = (
   if (when) {
     const window = searchWindowOf(when, now);
     return window
-      ? { ...window, name }
+      ? withPartOfDayFromName(window, name)
       : {
           error: `Error: no day could be read from "${when}". ${ASK_THE_USER}`,
         };

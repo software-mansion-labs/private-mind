@@ -48,3 +48,16 @@ describe('toolResultForPeople', () => {
     expect(detail.endsWith('…')).toBe(true);
   });
 });
+
+describe('toolResultForPeople on a list the model must ask from', () => {
+  it('drops the instruction line under the list and keeps the list', () => {
+    expect(
+      toolResultForPeople(
+        'Error: 2 events match on Wednesday, 9 December 2026:\n- 09:00–09:15: Standup\n- 16:00–17:00: Dentysta\nAsk the user which one they mean; change nothing yet.',
+        'error'
+      )
+    ).toBe(
+      '2 events match on Wednesday, 9 December 2026:\n- 09:00–09:15: Standup\n- 16:00–17:00: Dentysta'
+    );
+  });
+});
