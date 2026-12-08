@@ -19,6 +19,7 @@ export const File = jest
       modificationTime: fileModificationTimes.get(uri),
       exists: existingFiles.has(uri),
       text: jest.fn(async () => writtenFiles.get(uri) ?? ''),
+      textSync: jest.fn(() => writtenFiles.get(uri) ?? ''),
       write: jest.fn(async (contents: string) => {
         writtenFiles.set(uri, contents);
         existingFiles.add(uri);
