@@ -646,14 +646,14 @@ const warmUpModel = (
   if (appIsInBackground) return Promise.resolve();
   const generation = withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled()) return;
+    const prefix = await rememberedToolPrefixFor(modelName);
+    if (prefix) {
+      await instance.primeToolPrefix(prefix).catch(() => 0);
+      return;
+    }
     warmingUp = instance;
     warmupStopRequested = false;
     try {
-      const prefix = await rememberedToolPrefixFor(modelName);
-      if (prefix) {
-        await instance.primeToolPrefix(prefix);
-        return;
-      }
       await instance.generate(WARMUP_MESSAGES);
     } catch (error) {
       console.warn('Model warm-up failed', error);

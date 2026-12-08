@@ -252,6 +252,36 @@ describe('LLMEngine with tools', () => {
     expect(runner.prefill).not.toHaveBeenCalled();
   });
 
+  it('keeps no prime that stopped before the end of the prefix (S26: warm-up timeout cut it at 1024 tokens)', async () => {
+    const engine = await loadEngine();
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+    await engine.generate([{ role: 'user', content: 'Plan a search.' }]);
+    runner.prefill.mockImplementationOnce((prompt: string) => ({
+      numTokens: prompt.length,
+      durationMs: 1,
+      tokensPerSecond: 1,
+    }));
+    runner.prefill.mockClear();
+
+    expect(await engine.primeToolPrefix(engine.toolPrefix()!)).toBe(0);
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+
+    expect(runner.reset).toHaveBeenLastCalledWith(0);
+  });
+
+  it('refuses to answer from a message prefill that stopped early', async () => {
+    const engine = await loadEngine();
+    runner.prefill.mockImplementationOnce((prompt: string) => ({
+      numTokens: prompt.length,
+      durationMs: 1,
+      tokensPerSecond: 1,
+    }));
+    await expect(
+      engine.generate(QUESTION, { tools: [CALCULATE] })
+    ).rejects.toThrow('Prefill stopped before the end of a message');
+    expect(runner.generate).not.toHaveBeenCalled();
+  });
+
   it('keeps the plain path for a turn without tools', async () => {
     const engine = await loadEngine();
     await engine.generate(QUESTION);

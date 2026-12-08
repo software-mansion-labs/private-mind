@@ -440,10 +440,15 @@ export class LLMEngine {
           addGenPrompt: false,
           enableThinking,
         });
-        prefilledTokens +=
+        const messageTokens =
           (await prefillTurn(this.runner, message))?.numTokens ?? 0;
         preprocessor.clear();
-        messageEnds.push(this.runner.getKVCacheState().pos);
+        const end = (messageEnds.at(-1) ?? 0) + messageTokens;
+        if (this.runner.getKVCacheState().pos !== end) {
+          throw new Error('Prefill stopped before the end of a message');
+        }
+        prefilledTokens += messageTokens;
+        messageEnds.push(end);
       }
       const answerPrompt = preprocessor.process(history, 0, {
         addGenPrompt: true,
@@ -487,11 +492,9 @@ export class LLMEngine {
         enableThinking: prefix.enableThinking,
       });
       const primed = (await prefillTurn(this.runner, prompt))?.numTokens ?? 0;
-      this.toolSession = {
-        key,
-        history,
-        messageEnds: [this.runner.getKVCacheState().pos],
-      };
+      const pos = this.runner.getKVCacheState().pos;
+      if (primed === 0 || pos !== primed) return 0;
+      this.toolSession = { key, history, messageEnds: [pos] };
       return primed;
     } finally {
       preprocessor.clear();
