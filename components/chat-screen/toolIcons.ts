@@ -7,10 +7,10 @@ import LinkIcon from '../../assets/icons/link-alt.svg';
 import PhoneIcon from '../../assets/icons/phone.svg';
 import PlayIcon from '../../assets/icons/player_play.svg';
 import ProcessorIcon from '../../assets/icons/processor.svg';
-import PuzzleIcon from '../../assets/icons/puzzle.svg';
 import SearchIcon from '../../assets/icons/search.svg';
 import SendIcon from '../../assets/icons/send_icon.svg';
 import WebIcon from '../../assets/icons/web.svg';
+import WrenchIcon from '../../assets/icons/wrench.svg';
 import type { SvgComponent } from '../../utils/SvgComponent';
 
 const TOOL_ICONS: Record<string, SvgComponent> = {
@@ -33,4 +33,4 @@ const TOOL_ICONS: Record<string, SvgComponent> = {
 };
 
 export const toolIconFor = (name?: string): SvgComponent =>
-  (name && TOOL_ICONS[name]) || PuzzleIcon;
+  (name && TOOL_ICONS[name]) || WrenchIcon;

@@ -14,7 +14,7 @@ import GlassScreenHeader, {
 import EditIcon from '../../../assets/icons/edit.svg';
 import InfoCircleIcon from '../../../assets/icons/info-circle.svg';
 import BenchmarkIcon from '../../../assets/icons/benchmark.svg';
-import PuzzleIcon from '../../../assets/icons/puzzle.svg';
+import WrenchIcon from '../../../assets/icons/wrench.svg';
 import DownloadIcon from '../../../assets/icons/download.svg';
 import TrashIcon from '../../../assets/icons/trash.svg';
 import BookIcon from '../../../assets/icons/book-open.svg';
@@ -172,7 +172,7 @@ const SettingsScreen = () => {
           <SettingsToggleRow
             label="Tools (experimental)"
             description={TOOLS_DESCRIPTION}
-            icon={<PuzzleIcon width={20} height={20} style={styles.rowIcon} />}
+            icon={<WrenchIcon width={20} height={20} style={styles.rowIcon} />}
             value={toolCallingEnabled}
             onValueChange={setToolCallingEnabled}
             testID="settings-tools-switch"

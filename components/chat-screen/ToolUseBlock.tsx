@@ -1,7 +1,7 @@
 import React, { memo, useMemo, useRef } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import PuzzleIcon from '../../assets/icons/puzzle.svg';
+import WrenchIcon from '../../assets/icons/wrench.svg';
 import type { ToolUseStat } from '../../database/chatRepository';
 import { Feedback } from '../../utils/Feedback';
 import ActivityAnimation from './activity/ActivityAnimation';
@@ -38,7 +38,7 @@ const ToolUseBlock = memo(({ uses, reasoning }: Props) => {
           running ? (
             <ActivityAnimation kind="build" size={STEP_ICON_SIZE} />
           ) : (
-            <StepIcon icon={PuzzleIcon} iconWidth={11} iconHeight={11} />
+            <StepIcon icon={WrenchIcon} iconWidth={11} iconHeight={11} />
           )
         }
         title={title}
