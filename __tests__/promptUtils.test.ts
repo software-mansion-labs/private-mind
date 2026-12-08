@@ -353,10 +353,10 @@ describe('prepareMessagesForLLM', () => {
         'Write the whole answer in Polish'
       );
       expect(result[0].content).toContain(
-        'write the answer in the language it asks for'
+        'write the translated words or the text it asks for in that language, and every other word of the answer in the language the message itself is written in'
       );
       expect(result.at(-1)!.content).toContain(
-        '(Answer in the language the user asks for.)'
+        '(Write what the user asked for in the language they named; every other word in the language the user wrote in.)'
       );
     });
 
