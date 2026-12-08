@@ -9,8 +9,8 @@ import {
 // TEMPORARY FIX (#437 A2): react-native-executorch 0.10.4 ships a libexecutorch.so
 // with LSE atomics that crash ARMv8.0 CPUs (SIGILL). Remove this whole check once
 // RNE ships a build that runs on those CPUs: this file, modules/cpu-features,
-// store/cpuSupportStore.ts, hooks/useUnsupportedCpuNotice.ts,
-// constants/cpu-support.ts, the gate in
+// utils/gatedExecutorch.ts, store/cpuSupportStore.ts,
+// hooks/useUnsupportedCpuNotice.ts, constants/cpu-support.ts, the gate in
 // llmStore.loadModel and the 'cpu-unsupported' send refusal.
 
 export type CpuEvidence = 'supported' | 'unsupported' | 'unknown';

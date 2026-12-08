@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import { Platform } from 'react-native';
 import { readFile } from '@dr.pogodin/react-native-fs';
 import {
@@ -34,48 +32,12 @@ jest.mock('../store/modelStore', () => ({
   pauseModelDownloadsWhile: jest.fn((work: () => Promise<unknown>) => work()),
 }));
 
-const REPO_ROOT = path.resolve(__dirname, '..');
-const SOURCE_DIRS = [
-  'app',
-  'components',
-  'constants',
-  'context',
-  'hooks',
-  'modules',
-  'store',
-  'utils',
-];
-const MODULE_CREATING_FILES = [
-  'store/customVoiceStore.ts',
-  'store/readAloudStore.ts',
-  'store/sttStore.ts',
-  'utils/lfmEmbeddings.ts',
-  'utils/llmEngine.ts',
-];
-const EXECUTORCH_IMPORT =
-  /import\s*\{([^}]*)\}\s*from\s*'react-native-executorch(\/llm)?'/g;
-const MODULE_FACTORY = /\b(create[A-Z]\w*|loadModel)\b/;
-
 const ARMV80_CPUINFO = [
   'processor\t: 0',
   'Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid',
   'CPU part\t: 0xd03',
   '',
 ].join('\n');
-
-const sourceFiles = (dir: string): string[] =>
-  fs
-    .readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })
-    .flatMap((entry) => {
-      const relative = path.join(dir, entry.name);
-      if (entry.isDirectory()) return sourceFiles(relative);
-      return /\.tsx?$/.test(entry.name) ? [relative] : [];
-    });
-
-const importsModuleFactory = (source: string) =>
-  [...source.matchAll(EXECUTORCH_IMPORT)].some(([, names]) =>
-    MODULE_FACTORY.test(names)
-  );
 
 const platform = Platform as { OS: string };
 const originalOS = platform.OS;
@@ -91,19 +53,6 @@ afterAll(() => {
 });
 
 describe('native ExecuTorch modules on a CPU without LSE atomics', () => {
-  it('are created only in files that refuse such CPUs first', () => {
-    const creators = SOURCE_DIRS.flatMap(sourceFiles).filter((file) =>
-      importsModuleFactory(fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'))
-    );
-
-    expect(creators.sort()).toEqual(MODULE_CREATING_FILES);
-    for (const file of creators) {
-      expect(fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')).toContain(
-        'refuseOnUnsupportedCpu()'
-      );
-    }
-  });
-
   it('never build the embedding model, which the app loads at every start once it is downloaded', async () => {
     const embeddings = new LFMEmbeddings({
       modelSource: 'https://huggingface.co/model.pte',

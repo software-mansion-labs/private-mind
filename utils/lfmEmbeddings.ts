@@ -1,5 +1,5 @@
 import type { Embeddings, ResourceSource } from 'react-native-rag';
-import { createTextEmbedder, type TextEmbedder } from 'react-native-executorch';
+import type { TextEmbedder } from 'react-native-executorch';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import {
   EMBEDDING_DOCUMENT_PREFIX,
@@ -9,6 +9,7 @@ import { truncateToTokenBudget } from './textChunking';
 import { preferDownloadedCopy } from './downloadedCopy';
 import { toLocalPath } from './localPath';
 import { refuseOnUnsupportedCpu } from './cpuSupport';
+import { createTextEmbedder } from './gatedExecutorch';
 
 interface LFMEmbeddingsParams {
   modelSource: ResourceSource;
