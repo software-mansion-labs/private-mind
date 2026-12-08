@@ -288,6 +288,7 @@ const ModelHubScreen = () => {
 };
 
 export default ModelHubScreen;
+export { default as ErrorBoundary } from '../../../components/ScreenErrorFallback';
 
 const createStyles = (theme: Theme, headerHeight: number) =>
   StyleSheet.create({

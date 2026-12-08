@@ -118,6 +118,8 @@ export default function App() {
   );
 }
 
+export { default as ErrorBoundary } from '../../components/ScreenErrorFallback';
+
 const createStyles = () =>
   StyleSheet.create({
     container: {

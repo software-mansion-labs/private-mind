@@ -34,6 +34,10 @@ import { removeBundledModelLeftovers } from '../utils/bundledModelCleanup';
 import { noteAppLaunch } from '../utils/reviewPrompt';
 import { useDownloadsSurviveBackground } from '../hooks/useDownloadsSurviveBackground';
 import { MODAL_ROUTES } from '../constants/modal-routes';
+import { installGlobalErrorHandler } from '../utils/globalErrorHandler';
+import ErrorReportContextTracker from '../components/ErrorReportContextTracker';
+
+installGlobalErrorHandler();
 
 initExecutorch({ resourceFetcher: ExpoResourceFetcher });
 
@@ -109,6 +113,7 @@ export default function Layout() {
             <VectorStoreProvider>
               <KeyboardProvider>
                 <BottomSheetModalProvider>
+                  <ErrorReportContextTracker />
                   <RootNavigator />
                   <ModelUpdateSheet />
                   <PrivacySheet />
