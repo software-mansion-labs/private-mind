@@ -36,6 +36,7 @@ import { playbackFractionOf } from '../utils/read-aloud/readAloudProgress';
 import { loadVoiceReference } from '../utils/read-aloud/readAloudVoiceReference';
 import {
   isReadAloudDownloaded,
+  isReadAloudModelDownloaded,
   localReadAloudModel,
   remoteReadAloudBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
@@ -848,7 +849,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     listen: async (messageId, plan) => {
       if (startBlocked()) return;
       const downloading = download?.voice === plan.voice;
-      if (!downloading && !(await isReadAloudDownloaded(plan.voice))) {
+      if (!downloading && !(await isReadAloudModelDownloaded())) {
         set({ downloadPrompt: { messageId, plan } });
         return;
       }

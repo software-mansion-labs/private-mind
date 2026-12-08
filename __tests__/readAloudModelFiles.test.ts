@@ -11,6 +11,7 @@ import {
   readAloudDiskBytes,
   removeReadAloudFiles,
   isReadAloudDownloaded,
+  isReadAloudModelDownloaded,
   localReadAloudModel,
   readAloudDownloadBytes,
   readAloudModelPageUrl,
@@ -24,6 +25,17 @@ jest.mock('../utils/storageSpace', () => ({
 
 const mockFetch = ResourceFetcher.fetch as jest.Mock;
 const mockEnsureStorage = ensureStorageFor as jest.Mock;
+
+const pathsPaddedForEveryRequest =
+  (paths: string[]) =>
+  async (_progress: unknown, ...sources: string[]) => [
+    ...paths,
+    ...sources.slice(paths.length).map((_, i) => `file:///d/extra-${i}.json`),
+  ];
+const mockFetchPadded = (paths: string[]) =>
+  mockFetch.mockImplementation(pathsPaddedForEveryRequest(paths));
+const mockFetchPaddedOnce = (paths: string[]) =>
+  mockFetch.mockImplementationOnce(pathsPaddedForEveryRequest(paths));
 
 const originalOS = Platform.OS;
 const reverbModels = models.textToSpeech.REVERB as unknown as Record<
@@ -235,7 +247,7 @@ describe('readAloudSources with the encoder', () => {
     (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       []
     );
-    mockFetch.mockResolvedValueOnce([
+    mockFetchPaddedOnce([
       'file:///d/backbone.pte',
       'file:///d/decoder.pte',
       'file:///d/tokenizer.json',
@@ -271,7 +283,7 @@ describe('the storage check before a download', () => {
   beforeEach(() => {
     mockEnsureStorage.mockClear();
     useOS('ios');
-    mockFetch.mockResolvedValue([
+    mockFetchPadded([
       'file:///d/b.pte',
       'file:///d/d.pte',
       'file:///d/t.json',
@@ -299,7 +311,7 @@ describe('the storage check before a download', () => {
 
   it('demands the encoder and the voice checker when only they are missing', async () => {
     onDisk(readAloudSources('custom:x'));
-    mockFetch.mockResolvedValue(
+    mockFetchPadded(
       readAloudSources('custom:x', true).map((_, i) => `file:///d/${i}`)
     );
     await localReadAloudModel('custom:x', jest.fn(), true);
@@ -333,6 +345,28 @@ describe('isReadAloudDownloaded', () => {
       false
     );
   });
+
+  it('counts the model as there when only another language voice is missing', async () => {
+    useOS('ios');
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      readAloudSources('custom:x').map(
+        (source) => `file:///docs/${fileNameOnDisk(source)}`
+      )
+    );
+    await expect(isReadAloudModelDownloaded()).resolves.toBe(true);
+    await expect(isReadAloudDownloaded('pl_male_standard')).resolves.toBe(
+      false
+    );
+  });
+
+  it('does not count the model as there without its backbone', async () => {
+    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+      readAloudSources('custom:x')
+        .slice(1)
+        .map((source) => `file:///docs/${fileNameOnDisk(source)}`)
+    );
+    await expect(isReadAloudModelDownloaded()).resolves.toBe(false);
+  });
 });
 
 describe('localReadAloudModel', () => {
@@ -343,7 +377,7 @@ describe('localReadAloudModel', () => {
   });
 
   it('builds a model config of local paths holding only the requested voice', async () => {
-    mockFetch.mockResolvedValueOnce([
+    mockFetchPaddedOnce([
       'file:///d/backbone.pte',
       'file:///d/decoder.pte',
       'file:///d/tokenizer.json',
@@ -360,14 +394,28 @@ describe('localReadAloudModel', () => {
       tokenizerPath: '/d/tokenizer.json',
       voices: { de_female_standard: '/d/voice.json' },
     });
-    expect(mockFetch).toHaveBeenCalledWith(
-      progress,
-      ...readAloudSources('de_female_standard')
+    expect(mockFetch.mock.lastCall!.slice(1, 5)).toEqual(
+      readAloudSources('de_female_standard')
     );
   });
 
+  it('brings every other language voice along, since each is only a few kilobytes', async () => {
+    mockFetchPaddedOnce([]);
+    await localReadAloudModel('de_female_standard', jest.fn());
+    const requested = mockFetch.mock.lastCall!.slice(1);
+    const everyVoice = Object.values(
+      (models.textToSpeech.REVERB.DEFAULT.voices ?? {}) as Record<
+        string,
+        string
+      >
+    );
+    expect(everyVoice.length).toBeGreaterThan(1);
+    expect(requested).toEqual(expect.arrayContaining(everyVoice));
+    expect(new Set(requested).size).toBe(requested.length);
+  });
+
   it('builds a model config without voices for a custom voice', async () => {
-    mockFetch.mockResolvedValueOnce([
+    mockFetchPaddedOnce([
       'file:///d/backbone.pte',
       'file:///d/decoder.pte',
       'file:///d/tokenizer.json',
@@ -585,7 +633,7 @@ describe('the remote size behind the storage check', () => {
     (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       []
     );
-    mockFetch.mockResolvedValue([
+    mockFetchPadded([
       'file:///d/b.pte',
       'file:///d/d.pte',
       'file:///d/t.json',

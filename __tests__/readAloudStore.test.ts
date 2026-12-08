@@ -21,6 +21,7 @@ import { createPcmPlayer } from '../utils/read-aloud/pcmPlayer';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
+  isReadAloudModelDownloaded,
   localReadAloudModel,
 } from '../utils/read-aloud/readAloudModelFiles';
 import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
@@ -90,6 +91,7 @@ jest.mock('../utils/read-aloud/pcmPlayer', () => ({
 jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   cancelReadAloudFetch: jest.fn(async () => 'landed'),
   isReadAloudDownloaded: jest.fn(async () => true),
+  isReadAloudModelDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(async () => ({ name: 'reverb' })),
   readAloudDownloadBytes: jest.fn(() => 400_000_000),
 }));
@@ -228,6 +230,7 @@ beforeEach(() => {
     readAloudUseAnyway: false,
   });
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
+  (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(true);
   (tryEstimateChunkSeconds as jest.Mock).mockImplementation(
     jest.requireActual('../utils/read-aloud/estimateSpeechSeconds')
       .tryEstimateChunkSeconds
@@ -2315,7 +2318,7 @@ describe('listening to an answer from its speaker button', () => {
   });
 
   it('asks to download the voice first instead of starting a silent download', async () => {
-    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
     await store().listen(7, PLAN);
     expect(store().downloadPrompt).toEqual({ messageId: 7, plan: PLAN });
     expect(store().phase).toBe('idle');
@@ -2340,7 +2343,7 @@ describe('listening to an answer from its speaker button', () => {
   });
 
   it('says the model is busy instead of offering a download it could not use yet', async () => {
-    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
     useLLMStore.setState({ isGenerating: true });
     await store().listen(7, PLAN);
     expect(store().downloadPrompt).toBeNull();
@@ -2367,8 +2370,28 @@ describe('listening to an answer from its speaker button', () => {
     await flush();
   });
 
-  it('forgets the question once the sheet closes', async () => {
+  it('does not ask for the whole model again when only this language voice is missing', async () => {
     (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().listen(7, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(localReadAloudModel).toHaveBeenCalledWith(
+      PLAN.voice,
+      expect.any(Function)
+    );
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    expect(store().phase).toBe('finished');
+  });
+
+  it('forgets the question once the sheet closes', async () => {
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
     await store().listen(7, PLAN);
     store().closeDownloadPrompt();
     expect(store().downloadPrompt).toBeNull();
