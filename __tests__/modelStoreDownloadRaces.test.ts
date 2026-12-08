@@ -321,6 +321,66 @@ describe.each(['ios', 'android'] as const)(
       expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
       await started;
     });
+
+    it('holds a download that starts during the urgent work until the work ends', async () => {
+      let finishWork!: () => void;
+      const working = pauseModelDownloadsWhile(
+        () =>
+          new Promise<void>((resolve) => {
+            finishWork = resolve;
+          })
+      );
+      await flushMicrotasks();
+
+      const started = download();
+      await flushMicrotasks();
+      await fetcher.releaseSizeLookups();
+      await flushMicrotasks();
+      expect(fetcher.activeSources()).not.toContain(model.modelPath);
+
+      finishWork();
+      await working;
+      await flushMicrotasks();
+      await fetcher.releaseSizeLookups();
+      await flushMicrotasks();
+      expect(fetcher.activeSources()).toContain(model.modelPath);
+      expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
+
+      await fetcher.finishEverything();
+      await started;
+      expect(status()).toBe(ModelState.Downloaded);
+    });
+
+    it('keeps the download paused until the last of two overlapping urgent jobs ends', async () => {
+      const { started } = await downloadUnderway();
+      let finishDictation!: () => void;
+      let finishSearch!: () => void;
+      const dictation = pauseModelDownloadsWhile(
+        () =>
+          new Promise<void>((resolve) => {
+            finishDictation = resolve;
+          })
+      );
+      const search = pauseModelDownloadsWhile(
+        () =>
+          new Promise<void>((resolve) => {
+            finishSearch = resolve;
+          })
+      );
+      await flushMicrotasks();
+
+      finishDictation();
+      await dictation;
+      expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+
+      finishSearch();
+      await search;
+      expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledTimes(1);
+
+      await fetcher.finishEverything();
+      await started;
+      expect(status()).toBe(ModelState.Downloaded);
+    });
   }
 );
 

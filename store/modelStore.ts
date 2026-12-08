@@ -230,25 +230,46 @@ export const resumeDownloadsAfterBackground = () =>
     )
   );
 
+let priorityWorkRunning = 0;
+let priorityWorkDone: Promise<void> = Promise.resolve();
+let finishPriorityWork = () => {};
+
+const startPriorityWork = () => {
+  if (priorityWorkRunning === 0) {
+    priorityWorkDone = new Promise<void>((resolve) => {
+      finishPriorityWork = resolve;
+    });
+  }
+  priorityWorkRunning += 1;
+};
+
+const endPriorityWork = () => {
+  priorityWorkRunning -= 1;
+  if (priorityWorkRunning > 0) return;
+  finishPriorityWork();
+  resumePausedDownloads(
+    pausedForPriority,
+    'resumed-after-priority',
+    pausedForBackground
+  );
+};
+
 export const pauseModelDownloadsWhile = async <T>(
   work: () => Promise<T>
 ): Promise<T> => {
-  pauseInFlight = pauseInFlight.then(() =>
-    pauseActiveDownloads(
-      pausedForPriority,
-      'paused-for-priority',
-      pausedForBackground
-    )
-  );
-  await pauseInFlight;
+  startPriorityWork();
   try {
+    pauseInFlight = pauseInFlight.then(() =>
+      pauseActiveDownloads(
+        pausedForPriority,
+        'paused-for-priority',
+        pausedForBackground
+      )
+    );
+    await pauseInFlight;
     return await work();
   } finally {
-    resumePausedDownloads(
-      pausedForPriority,
-      'resumed-after-priority',
-      pausedForBackground
-    );
+    endPriorityWork();
   }
 };
 
@@ -257,6 +278,8 @@ export const resetDownloadAttempts = () => {
   verifications.clear();
   sourceFetches.clear();
   pausedForPriority.clear();
+  priorityWorkRunning = 0;
+  finishPriorityWork();
   pendingProgress.clear();
   cancelProgressFlush();
 };
@@ -381,17 +404,23 @@ const fetchSharedSource = async (
   onProgress: (progress: number) => void
 ) => {
   const { model } = attempt;
-  let inFlight = sourceFetches.get(source);
-  while (inFlight) {
-    recordDownloadEvent(
-      model.id,
-      model.modelName,
-      'waiting-for-shared-file',
-      source
-    );
-    await Promise.race([inFlight.catch(() => {}), attempt.cancellation]);
+  for (;;) {
+    const inFlight = sourceFetches.get(source);
+    if (inFlight) {
+      recordDownloadEvent(
+        model.id,
+        model.modelName,
+        'waiting-for-shared-file',
+        source
+      );
+      await Promise.race([inFlight.catch(() => {}), attempt.cancellation]);
+    } else if (priorityWorkRunning > 0) {
+      recordDownloadEvent(model.id, model.modelName, 'waiting-for-priority');
+      await Promise.race([priorityWorkDone, attempt.cancellation]);
+    } else {
+      break;
+    }
     if (attempt.cancelled) return false;
-    inFlight = sourceFetches.get(source);
   }
 
   // Registering must stay synchronous after the check above, or two models can both start fetching the source.
