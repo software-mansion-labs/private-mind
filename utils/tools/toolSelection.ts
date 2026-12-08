@@ -10,6 +10,7 @@ export interface ToolTurnState {
   previousAnswerAsked?: boolean;
   previousToolsUnfinished?: boolean;
   previousToolsSucceeded?: boolean;
+  webOnRequest?: boolean;
 }
 
 const ACTION_TOOLS: ReadonlySet<string> = new Set<ToolName>([
@@ -808,7 +809,15 @@ const scoreOf = (
 ): number => {
   const name = tool.schema.name;
   if (tool.kind === 'action' && isQuestion) return 0;
-  if (STATE_GATED.has(name as ToolName) && !stateOffers(name, state)) return 0;
+  const askedForTheWeb =
+    name === 'web_search' && !!state.webOnRequest && cued.has(name);
+  if (
+    STATE_GATED.has(name as ToolName) &&
+    !stateOffers(name, state) &&
+    !askedForTheWeb
+  ) {
+    return 0;
+  }
   if (cued.has(name)) {
     return tool.kind === 'action' ? SCORE.actionCue : SCORE.infoCue;
   }

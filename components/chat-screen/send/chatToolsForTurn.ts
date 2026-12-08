@@ -22,6 +22,7 @@ import {
 } from '../../../utils/tools/devicePersonal';
 import { deviceMessages } from '../../../utils/tools/deviceMessages';
 import { devicePhoneControls } from '../../../utils/tools/devicePhoneControls';
+import { hasMemoryForWebSearch } from '../../../utils/modelCompatibility';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
@@ -97,11 +98,15 @@ export const chatToolsForTurn = (
   params: ToolTurnParams
 ): ChatToolSet | undefined => {
   if (!toolsAllowedThisTurn(params)) return undefined;
-  const online = params.webSearchEnabled && isWebSearchReady(params.model);
+  const webReady =
+    isWebSearchReady(params.model) && hasMemoryForWebSearch(params.model);
+  const online = params.webSearchEnabled && webReady;
+  const webOnRequest = !params.webSearchEnabled && webReady;
   const all = createChatTools({
     now: () => new Date(),
     readDeviceStatus,
-    searchWeb: online ? params.searchWeb : undefined,
+    searchWeb: online || webOnRequest ? params.searchWeb : undefined,
+    webSearchNeedsConsent: webOnRequest,
     searchDocuments: params.searchDocuments,
     searchConversations: searchOtherChats(params.chatId),
     convertCurrency: online ? convertCurrencyOnline : undefined,
@@ -117,6 +122,7 @@ export const chatToolsForTurn = (
     {
       hasDocuments: !!params.searchDocuments,
       webEnabled: online,
+      webOnRequest,
       previousTools: toolsUsedInPreviousAnswer(params.chatId),
       previousQuestion: previousQuestionIn(params.chatId),
       previousAnswerAsked: ASKS_AT_THE_END.test(

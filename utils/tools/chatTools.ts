@@ -2,7 +2,7 @@ import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
 import type { ToolAccess } from '../../database/chatRepository';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import { calculate } from './calculator';
-import { stringArgument } from './toolArguments';
+import { missingArgument, stringArgument } from './toolArguments';
 import { clockTextOf, describeDay, isoDayOf, twoDigits } from './dateText';
 import { createKnowledgeTools, type KnowledgeToolDeps } from './knowledgeTools';
 import { createActionTools, type ActionToolDeps } from './actionTools';
@@ -44,6 +44,7 @@ export interface ChatTool {
   kind: ToolKind;
   returnsPassages?: boolean;
   maxResultChars?: number;
+  resultWhenCancelled?: string;
   preview?: (args: Record<string, unknown>) => string | undefined;
   confirmation?: (
     args: Record<string, unknown>
@@ -70,6 +71,7 @@ export interface ChatToolDeps extends KnowledgeToolDeps {
   now: () => Date;
   readDeviceStatus: () => Promise<DeviceStatus>;
   searchWeb?: (query: string, signal?: AbortSignal) => Promise<string>;
+  webSearchNeedsConsent?: boolean;
   actions?: ActionToolDeps;
   calendar?: Omit<CalendarToolDeps, 'now'>;
   contacts?: ContactToolDeps;
@@ -176,13 +178,31 @@ const deviceStatusTool = (deps: ChatToolDeps): ChatTool => ({
   execute: async () => describeDeviceStatus(await deps.readDeviceStatus()),
 });
 
+const WEB_SEARCH_DECLINED =
+  'Cancelled: the user chose not to search the web. Answer from what you know in one or two sentences and say it may be out of date; if you do not know, say so.';
+
+const webSearchConsent = (args: Record<string, unknown>): ToolConfirmation => {
+  const query = stringArgument(args, 'query');
+  if (!query) return { error: missingArgument('web_search', 'query') };
+  return {
+    title: 'Search the web?',
+    detail: `${query}\nWeb search is off in this chat; this searches once.`,
+    confirmLabel: 'Search',
+  };
+};
+
 const webSearchTool = (
-  searchWeb: NonNullable<ChatToolDeps['searchWeb']>
+  searchWeb: NonNullable<ChatToolDeps['searchWeb']>,
+  needsConsent: boolean
 ): ChatTool => ({
   label: 'Searched the web',
   kind: 'info',
   returnsPassages: true,
   maxResultChars: WEB_RESULT_MAX_CHARS,
+  ...(needsConsent && {
+    confirmation: webSearchConsent,
+    resultWhenCancelled: WEB_SEARCH_DECLINED,
+  }),
   schema: {
     name: 'web_search',
     description:
@@ -206,7 +226,9 @@ export const createChatTools = (deps: ChatToolDeps): ChatToolSet => ({
     dateTimeTool(deps),
     calculatorTool,
     deviceStatusTool(deps),
-    ...(deps.searchWeb ? [webSearchTool(deps.searchWeb)] : []),
+    ...(deps.searchWeb
+      ? [webSearchTool(deps.searchWeb, !!deps.webSearchNeedsConsent)]
+      : []),
     ...createKnowledgeTools(deps),
     ...(deps.actions ? createActionTools(deps.actions) : []),
     ...(deps.calendar
