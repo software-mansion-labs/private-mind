@@ -42,8 +42,7 @@ export const playMusic = async (
   query: string,
   packageName?: string
 ): Promise<LaunchOutcome> =>
-  (await nativeModule?.playFromSearch(query, packageName ?? null)) ??
-  'failed';
+  (await nativeModule?.playFromSearch(query, packageName ?? null)) ?? 'failed';
 
 export const canOpenUris = (): boolean => nativeModule !== null;
 
