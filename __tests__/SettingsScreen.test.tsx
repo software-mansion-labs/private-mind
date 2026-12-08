@@ -1,9 +1,25 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import SettingsRowGroup from '../components/settings/SettingsRowGroup';
 import SettingsScreen from '../app/(modals)/settings/index';
 import { useSettingsStore } from '../store/settingsStore';
 import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
+import * as Clipboard from 'expo-clipboard';
+import Toast from 'react-native-toast-message';
+import { existingFiles, writtenFiles } from '../__mocks__/expo-file-system';
+import ScreenErrorFallback from '../components/ScreenErrorFallback';
+import { ErrorBoundary } from '../app/(modals)/settings/index';
+import { buildErrorReport } from '../utils/errorReports';
+import {
+  COPY_ERROR_REPORT_ROW_LABEL,
+  ERROR_REPORT_COPIED_TOAST,
+} from '../constants/copy/error-report';
+import { ERROR_REPORTS_FILE_NAME } from '../constants/error-report';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -247,5 +263,73 @@ describe('the settings screen', () => {
     const view = render(<SettingsScreen />);
     const groups = view.UNSAFE_getAllByType(SettingsRowGroup);
     expect(groups).toHaveLength(6);
+  });
+});
+
+describe('the Copy error report row', () => {
+  const REPORTS_URI = `file:///documents/${ERROR_REPORTS_FILE_NAME}`;
+
+  const saveReport = (message: string) => {
+    const report = buildErrorReport(
+      new Error(message),
+      { source: 'global-handler', fatal: true },
+      {
+        route: '(drawer)/chat/[id]',
+        modelName: 'Qwen 3 1.7B',
+        appVersion: '1.4.3',
+        buildNumber: '186',
+        platform: 'android',
+        osVersion: '36',
+      },
+      new Date('2026-12-08T10:00:00.000Z')
+    );
+    writtenFiles.set(REPORTS_URI, JSON.stringify([report]));
+    existingFiles.add(REPORTS_URI);
+  };
+
+  afterEach(() => {
+    writtenFiles.clear();
+    existingFiles.clear();
+  });
+
+  it('is hidden while no error report is saved', () => {
+    render(<SettingsScreen />);
+    expect(screen.queryByText(COPY_ERROR_REPORT_ROW_LABEL)).toBeNull();
+    expect(screen.queryByTestId('settings-copy-error-report')).toBeNull();
+  });
+
+  it('shows in Help us grow, ahead of About, once a report is saved', () => {
+    saveReport('render failed');
+    render(<SettingsScreen />);
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel);
+    expect(labels.indexOf(COPY_ERROR_REPORT_ROW_LABEL)).toBeGreaterThan(
+      labels.indexOf('Send feedback')
+    );
+    expect(labels.indexOf(COPY_ERROR_REPORT_ROW_LABEL)).toBeLessThan(
+      labels.indexOf('App info')
+    );
+  });
+
+  it('copies the saved report as plain text and confirms with a toast', async () => {
+    saveReport('render failed');
+    render(<SettingsScreen />);
+
+    fireEvent.press(screen.getByTestId('settings-copy-error-report'));
+
+    await waitFor(() =>
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({ text1: ERROR_REPORT_COPIED_TOAST })
+      )
+    );
+    const copied = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0];
+    expect(copied).toContain('Error: render failed');
+    expect(copied).toContain('Screen: (drawer)/chat/[id]');
+    expect(copied).toContain('Model: Qwen 3 1.7B');
+  });
+
+  it('keeps the screen behind the screen error boundary', () => {
+    expect(ErrorBoundary).toBe(ScreenErrorFallback);
   });
 });
