@@ -33,9 +33,11 @@ const mockModels = [
 ];
 
 jest.mock('../store/modelStore', () => ({
-  useModelStore: () => ({
-    getModelById: (id: number) => mockModels.find((m) => m.id === id),
-  }),
+  useModelStore: (selector: (state: object) => unknown) =>
+    selector({
+      models: mockModels,
+      getModelById: (id: number) => mockModels.find((m) => m.id === id),
+    }),
 }));
 
 jest.mock('../database/benchmarkRepository', () => ({

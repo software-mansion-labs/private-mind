@@ -119,7 +119,7 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const db = useSQLiteContext();
 
-  const { removeModel } = useModelStore();
+  const removeModel = useModelStore((state) => state.removeModel);
   const { deleteModelFiles, ConfirmElement: DeleteFilesConfirm } =
     useDeleteModelFiles();
   const { confirm, ConfirmElement: RemoveModelConfirm } = useConfirm();
