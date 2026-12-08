@@ -7,7 +7,7 @@ import {
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useReadAloudVoicesLanguageStore } from '../store/readAloudVoicesLanguageStore';
-import { isReadAloudDownloaded } from '../utils/read-aloud/readAloudModelFiles';
+import { isReadAloudModelDownloaded } from '../utils/read-aloud/readAloudModelFiles';
 
 jest.mock('../context/VectorStoreContext', () => ({
   useVectorStore: () => ({ vectorStore: null, embeddings: null }),
@@ -46,7 +46,7 @@ jest.mock('../utils/sttModelFiles', () => ({
 }));
 
 jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
-  isReadAloudDownloaded: jest.fn(async () => false),
+  isReadAloudModelDownloaded: jest.fn(async () => false),
   readAloudDownloadBytes: () => 438_000_000,
 }));
 
@@ -85,7 +85,7 @@ const renderFeatures = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getLocales).mockReturnValue(phoneBeforeTests);
-  jest.mocked(isReadAloudDownloaded).mockResolvedValue(false);
+  jest.mocked(isReadAloudModelDownloaded).mockResolvedValue(false);
   useSettingsStore.setState({ readAloudVoices: {} });
   useReadAloudStore.setState({ voiceDownload: null });
   useReadAloudVoicesLanguageStore.setState({ language: 'en' });
@@ -136,19 +136,12 @@ describe('the read-aloud voice among the starting features', () => {
     );
   });
 
-  it('shows the download progress of that voice only', async () => {
+  it('shows a download started for any language, since it brings every voice', async () => {
     const { result } = await renderFeatures();
 
     act(() =>
       useReadAloudStore.setState({
-        voiceDownload: { voice: 'de_female_standard', progress: 0.7 },
-      })
-    );
-    expect(readAloudOf(result)?.status).toBe('available');
-
-    act(() =>
-      useReadAloudStore.setState({
-        voiceDownload: { voice: 'en_female_narrator', progress: 0.3 },
+        voiceDownload: { voice: 'de_female_standard', progress: 0.3 },
       })
     );
     expect(readAloudOf(result)).toMatchObject({
@@ -157,8 +150,20 @@ describe('the read-aloud voice among the starting features', () => {
     });
   });
 
+  it('stays downloaded when another language is chosen', async () => {
+    jest.mocked(isReadAloudModelDownloaded).mockResolvedValue(true);
+    const { result } = await renderFeatures();
+
+    await act(async () => {
+      useReadAloudVoicesLanguageStore.setState({ language: 'pl' });
+    });
+
+    expect(readAloudOf(result)?.status).toBe('downloaded');
+    expect(isReadAloudModelDownloaded).toHaveBeenCalledTimes(1);
+  });
+
   it('counts as downloaded once its files are on the phone', async () => {
-    jest.mocked(isReadAloudDownloaded).mockResolvedValue(true);
+    jest.mocked(isReadAloudModelDownloaded).mockResolvedValue(true);
     const { result } = await renderFeatures();
 
     expect(readAloudOf(result)).toMatchObject({

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, Text, ScrollView, Image } from 'react-native';
 import { useRouter } from 'expo-router';
-import type { ReverbLanguage } from 'react-native-executorch';
 import {
   type BottomSheetModal,
   BottomSheetModalProvider,
@@ -113,7 +112,6 @@ function SelectStartingModelScreen() {
   const revealFeaturesRef = useRef(false);
   const cancelledFeaturesRef = useRef(new Set<StartingFeatureKey>());
   const languageSheetRef = useRef<BottomSheetModal | null>(null);
-  const [languageChanged, setLanguageChanged] = useState(false);
   const readAloudLanguage = useReadAloudVoicesLanguageStore(
     (state) => state.language
   );
@@ -202,11 +200,6 @@ function SelectStartingModelScreen() {
     await cancelFeature(key);
   };
 
-  const changeReadAloudLanguage = (language: ReverbLanguage) => {
-    setLanguageChanged(true);
-    setReadAloudLanguage(language);
-  };
-
   const toggleModel = (model: Model) => {
     if (phase !== 'select') return;
     setSelectedIds((ids) =>
@@ -290,7 +283,6 @@ function SelectStartingModelScreen() {
       0
     );
   const featuresAlreadyOnPhone =
-    !languageChanged &&
     featuresChecked &&
     startedFeatures.length === 0 &&
     features.every((feature) => feature.status === 'downloaded');
@@ -428,7 +420,7 @@ function SelectStartingModelScreen() {
         <ReadAloudLanguageSheet
           bottomSheetModalRef={languageSheetRef}
           language={readAloudLanguage}
-          onSelect={changeReadAloudLanguage}
+          onSelect={setReadAloudLanguage}
         />
       </View>
     </BottomSheetModalProvider>

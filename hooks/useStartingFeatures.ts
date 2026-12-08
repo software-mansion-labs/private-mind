@@ -14,7 +14,7 @@ import {
   isWhisperDownloaded,
 } from '../utils/sttModelFiles';
 import {
-  isReadAloudDownloaded,
+  isReadAloudModelDownloaded,
   readAloudDownloadBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
 import {
@@ -88,16 +88,10 @@ export const useStartingFeatures = () => {
     (state) => state.language
   );
   const readAloudVoice = chosenVoiceKey(readAloudLanguage, voiceChoices);
-  const voiceDownload = useReadAloudStore((state) =>
-    state.voiceDownload?.voice === readAloudVoice ? state.voiceDownload : null
-  );
+  const voiceDownload = useReadAloudStore((state) => state.voiceDownload);
   const [voiceOnDisk, setVoiceOnDisk] = useState(false);
-  const [checkedVoice, setCheckedVoice] = useState<string | null>(null);
+  const [voiceChecked, setVoiceChecked] = useState(false);
   const [checked, setChecked] = useState(false);
-  const languageHydrated = useReadAloudVoicesLanguageStore(
-    (state) => state.hasHydrated
-  );
-  const settingsHydrated = useSettingsStore((state) => state.hasHydrated);
 
   useEffect(() => {
     let mounted = true;
@@ -113,15 +107,15 @@ export const useStartingFeatures = () => {
 
   useEffect(() => {
     let mounted = true;
-    isReadAloudDownloaded(readAloudVoice).then((downloaded) => {
+    isReadAloudModelDownloaded().then((downloaded) => {
       if (!mounted) return;
       setVoiceOnDisk(downloaded);
-      setCheckedVoice(readAloudVoice);
+      setVoiceChecked(true);
     });
     return () => {
       mounted = false;
     };
-  }, [readAloudVoice]);
+  }, []);
 
   const speechDownloaded = speechReady || speechOnDisk;
 
@@ -217,11 +211,7 @@ export const useStartingFeatures = () => {
   const cancel = (key: StartingFeatureKey) => cancellations[key]();
 
   const settled =
-    embeddingStatus !== 'unknown' &&
-    speechChecked &&
-    languageHydrated &&
-    settingsHydrated &&
-    checkedVoice === readAloudVoice;
+    embeddingStatus !== 'unknown' && speechChecked && voiceChecked;
 
   useEffect(() => {
     if (settled) setChecked(true);
