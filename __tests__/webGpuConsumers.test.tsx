@@ -488,6 +488,27 @@ describe('uniform writes on a non-Mali phone', () => {
     ]);
   });
 
+  it('voice dome does not rewrite the palette it was built with', async () => {
+    const loaded = load();
+    const rendered = loaded.rtl.render(CONSUMERS[2].element(loaded));
+    await settle(loaded);
+    expect(mockGpu.writePalette).not.toHaveBeenCalled();
+
+    const cancelled = [[229, 72, 77]] as const;
+    rendered.rerender(
+      loaded.h(loaded.VoiceDome, {
+        phase: 'listening',
+        sampleRate: 16000,
+        chunkSeconds: 0.5,
+        cornerRadius: 24,
+        maxHeight: 28,
+        palette: cancelled,
+      })
+    );
+    expect(mockGpu.writePalette).toHaveBeenCalledTimes(1);
+    expect(mockGpu.writePalette).toHaveBeenCalledWith(cancelled);
+  });
+
   const renderRing = async (mode: string) => {
     const loaded = load();
     const ring = (ringMode: string) =>
@@ -514,5 +535,37 @@ describe('uniform writes on a non-Mali phone', () => {
     const spins = loaded.gpu.writes.map(({ values }) => values[6]);
     expect(new Set(spins).size).toBe(10);
     expect(loaded.gpu.writes[0].values.slice(0, 3)).toEqual([288, 84, 180]);
+  });
+
+  it('read-aloud ring stops writing once a paused ring has settled', async () => {
+    const { loaded } = await renderRing('paused');
+    runFrames(1000, 150, 20);
+    const settledAt = loaded.gpu.writes.length;
+    const last = loaded.gpu.writes[settledAt - 1].values;
+    expect(last.slice(7, 10)).toEqual([1, 1, 1]);
+
+    runFrames(4000, 150, 20);
+    expect(loaded.gpu.writes).toHaveLength(settledAt);
+    expect(loaded.gpu.device.queue.submit).toHaveBeenCalledTimes(settledAt);
+  });
+
+  it('read-aloud ring redraws a settled ring when the pill changes width', async () => {
+    const { loaded } = await renderRing('paused');
+    runFrames(1000, 150, 20);
+    const settledAt = loaded.gpu.writes.length;
+
+    mockFrames.pillWidth = 220;
+    runFrames(4000, 30, 20);
+    expect(loaded.gpu.writes).toHaveLength(settledAt + 1);
+    expect(loaded.gpu.writes[settledAt].values[2]).toBe(220);
+  });
+
+  it('read-aloud ring does not rewrite the palette it was built with', async () => {
+    const { rendered, ring } = await renderRing('paused');
+    expect(mockGpu.writePalette).not.toHaveBeenCalled();
+
+    mockThemeState.dark = false;
+    rendered.rerender(ring('paused'));
+    expect(mockGpu.writePalette).toHaveBeenCalledTimes(1);
   });
 });

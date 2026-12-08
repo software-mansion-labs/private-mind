@@ -77,7 +77,7 @@ const GpuVoiceDome = ({
 }: Props) => {
   const canvasRef = useRef<CanvasRef>(null);
   const [built, setBuilt] = useState<Built | null>(null);
-  const firstPalette = useRef(palette);
+  const writtenPalette = useRef(palette);
 
   const size = useSharedValue({ width: 0, height: 0 });
   const onLayout = (event: LayoutChangeEvent) => {
@@ -124,7 +124,7 @@ const GpuVoiceDome = ({
         if (!context || !surface) return;
         const format = navigator.gpu.getPreferredCanvasFormat();
         setBuilt({
-          ...prepareVoiceDome(root, format, firstPalette.current),
+          ...prepareVoiceDome(root, format, writtenPalette.current),
           context,
           format,
           pixelScale: surface.width / surface.clientWidth,
@@ -139,7 +139,9 @@ const GpuVoiceDome = ({
   }, []);
 
   useEffect(() => {
-    built?.writePalette(palette);
+    if (!built || palette === writtenPalette.current) return;
+    built.writePalette(palette);
+    writtenPalette.current = palette;
   }, [built, palette]);
 
   const lastDrawnAt = useSharedValue<number | null>(null);
