@@ -11,7 +11,6 @@ import {
 } from '../database/modelRepository';
 import { type RetiredModel } from '../database/db';
 import Toast from 'react-native-toast-message';
-import { Platform } from 'react-native';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { Feedback } from '../utils/Feedback';
@@ -231,12 +230,9 @@ export const resumeDownloadsAfterBackground = () =>
     )
   );
 
-const pausingForPriorityIsWorthTheRisk = () => Platform.OS !== 'android';
-
 export const pauseModelDownloadsWhile = async <T>(
   work: () => Promise<T>
 ): Promise<T> => {
-  if (!pausingForPriorityIsWorthTheRisk()) return work();
   pauseInFlight = pauseInFlight.then(() =>
     pauseActiveDownloads(
       pausedForPriority,

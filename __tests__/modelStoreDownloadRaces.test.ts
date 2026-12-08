@@ -241,136 +241,88 @@ describe('a download on Android while the app is in the background', () => {
   });
 });
 
-describe('a download on Android while something more urgent needs the connection', () => {
-  beforeEach(() => setPlatform('android'));
+describe.each(['ios', 'android'] as const)(
+  'a download on %s while something more urgent needs the connection',
+  (platform) => {
+    beforeEach(() => setPlatform(platform));
 
-  it('keeps downloading while the urgent work runs, because a resumed Android download can come out damaged', async () => {
-    const started = download();
-    await flushMicrotasks();
-    await fetcher.releaseSizeLookups();
+    const downloadUnderway = async () => {
+      const started = download();
+      await flushMicrotasks();
+      await fetcher.releaseSizeLookups();
+      return { started };
+    };
 
-    const result = await pauseModelDownloadsWhile(async () => {
-      expect(fetcher.activeSources()).toContain(model.modelPath);
-      return 'loaded';
+    it('is paused while the urgent work runs and resumed right after', async () => {
+      const { started } = await downloadUnderway();
+      const order: string[] = [];
+      (ExpoResourceFetcher.pauseFetching as jest.Mock).mockImplementationOnce(
+        async () => {
+          order.push('paused');
+        }
+      );
+      (ExpoResourceFetcher.resumeFetching as jest.Mock).mockImplementationOnce(
+        async () => {
+          order.push('resumed');
+        }
+      );
+
+      const result = await pauseModelDownloadsWhile(async () => {
+        order.push('work');
+        return 'loaded';
+      });
+
+      expect(result).toBe('loaded');
+      expect(order).toEqual(['paused', 'work', 'resumed']);
+      expect(status()).toBe(ModelState.Downloading);
+
+      await fetcher.finishEverything();
+      await started;
+      expect(status()).toBe(ModelState.Downloaded);
     });
 
-    expect(result).toBe('loaded');
-    expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
-    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+    it('resumes the download even when the urgent work fails', async () => {
+      const { started } = await downloadUnderway();
 
-    await fetcher.finishEverything();
-    await started;
-    expect(status()).toBe(ModelState.Downloaded);
-  });
+      await expect(
+        pauseModelDownloadsWhile(async () => {
+          throw new Error('no model');
+        })
+      ).rejects.toThrow('no model');
 
-  it('still passes on the failure of the urgent work', async () => {
-    await expect(
-      pauseModelDownloadsWhile(async () => {
-        throw new Error('no model');
-      })
-    ).rejects.toThrow('no model');
-  });
-
-  it('leaves the background pause and resume to the app state alone', async () => {
-    const started = download();
-    await flushMicrotasks();
-    await fetcher.releaseSizeLookups();
-    await pauseDownloadsForBackground();
-    (ExpoResourceFetcher.pauseFetching as jest.Mock).mockClear();
-
-    await pauseModelDownloadsWhile(async () => 'loaded');
-
-    expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
-    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
-
-    await resumeDownloadsAfterBackground();
-    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
-      model.modelPath
-    );
-    await fetcher.finishEverything();
-    await started;
-  });
-});
-
-describe('a download on iOS while something more urgent needs the connection', () => {
-  beforeEach(() => setPlatform('ios'));
-
-  const downloadUnderway = async () => {
-    const started = download();
-    await flushMicrotasks();
-    await fetcher.releaseSizeLookups();
-    return { started };
-  };
-
-  it('is paused while the urgent work runs and resumed right after', async () => {
-    const { started } = await downloadUnderway();
-    const order: string[] = [];
-    (ExpoResourceFetcher.pauseFetching as jest.Mock).mockImplementationOnce(
-      async () => {
-        order.push('paused');
-      }
-    );
-    (ExpoResourceFetcher.resumeFetching as jest.Mock).mockImplementationOnce(
-      async () => {
-        order.push('resumed');
-      }
-    );
-
-    const result = await pauseModelDownloadsWhile(async () => {
-      order.push('work');
-      return 'loaded';
+      expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
+        model.modelPath
+      );
+      await fetcher.finishEverything();
+      await started;
     });
 
-    expect(result).toBe('loaded');
-    expect(order).toEqual(['paused', 'work', 'resumed']);
-    expect(status()).toBe(ModelState.Downloading);
+    it('leaves a download alone that the background pause already holds', async () => {
+      const { started } = await downloadUnderway();
+      await pauseDownloadsForBackground();
+      (ExpoResourceFetcher.pauseFetching as jest.Mock).mockClear();
 
-    await fetcher.finishEverything();
-    await started;
-    expect(status()).toBe(ModelState.Downloaded);
-  });
+      await pauseModelDownloadsWhile(async () => 'loaded');
 
-  it('resumes the download even when the urgent work fails', async () => {
-    const { started } = await downloadUnderway();
+      expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
+      expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
 
-    await expect(
-      pauseModelDownloadsWhile(async () => {
-        throw new Error('no model');
-      })
-    ).rejects.toThrow('no model');
+      await resumeDownloadsAfterBackground();
+      await fetcher.finishEverything();
+      await started;
+    });
 
-    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
-      model.modelPath
-    );
-    await fetcher.finishEverything();
-    await started;
-  });
+    it('does not touch a download the user cancelled', async () => {
+      const { started } = await downloadUnderway();
+      await cancel();
 
-  it('leaves a download alone that the background pause already holds', async () => {
-    const { started } = await downloadUnderway();
-    await pauseDownloadsForBackground();
-    (ExpoResourceFetcher.pauseFetching as jest.Mock).mockClear();
+      await pauseModelDownloadsWhile(async () => 'loaded');
 
-    await pauseModelDownloadsWhile(async () => 'loaded');
-
-    expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
-    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
-
-    await resumeDownloadsAfterBackground();
-    await fetcher.finishEverything();
-    await started;
-  });
-
-  it('does not touch a download the user cancelled', async () => {
-    const { started } = await downloadUnderway();
-    await cancel();
-
-    await pauseModelDownloadsWhile(async () => 'loaded');
-
-    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
-    await started;
-  });
-});
+      expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+      await started;
+    });
+  }
+);
 
 describe('removing a model while it downloads', () => {
   const successToast = {
