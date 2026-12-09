@@ -25,7 +25,8 @@ for example a raw GitHub URL of a branch's `catalog/model-catalog-v2.json`.
 
 Each app reads exactly one manifest and caches it under a key made from
 its URL, so an app moving to a new manifest never keeps using the
-previous one's cached entries. v4 points every model at its v1.0.0 export:
+previous one's cached entries. v4 points every model at the export the RNE 1.0 runner loads (v1.0.0,
+except Gemma 4 VL, which RNE 1.0 itself takes from v0.11.1):
 the RNE 1.0 app runs only those, and asks to update any model downloaded
 from an older one. Publish it before the RNE 1.0 release reaches users,
 or they fall back to the catalog built into the app until it is.

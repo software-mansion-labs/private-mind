@@ -104,11 +104,22 @@ describe('catalog/model-catalog-v4.json (apps on RNE 1.0)', () => {
     expect(unloadable).toEqual([]);
   });
 
-  it('points every model at the v1.0.0 exports', () => {
+  it('points every model at the export RNE 1.0 itself ships', () => {
     const notOnV1 = rne1Catalog.models
       .flatMap(pathsOf)
       .filter((path) => !path.includes('/resolve/v1.0.0/'));
-    expect(notOnV1).toEqual([]);
+    expect(notOnV1).toEqual([
+      'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch/resolve/v0.11.1/e2b/mlx/gemma_4_e2b_mlx_int4.pte',
+      'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch/resolve/v0.11.1/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte',
+    ]);
+  });
+
+  it('asks to update the Gemma 4 VL export 1.4.x downloaded on Android, which the RNE 1.0 Vulkan backend aborts on', () => {
+    expect(
+      runnerCanLoad(
+        'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch/resolve/v1.0.0/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte'
+      )
+    ).toBe(false);
   });
 
   it('asks for an update of every model downloaded from an older export', () => {
