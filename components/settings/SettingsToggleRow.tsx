@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
@@ -7,6 +7,7 @@ import { space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { SETTINGS_ROW_HEIGHT } from './SettingsRow';
 import { ThemedSwitch } from '../ThemedSwitch';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
 
 const TOGGLE_LABEL_MAX_LINES = 2;
 
@@ -27,9 +28,7 @@ export const SettingsToggleRow = ({
   onValueChange,
   testID,
 }: Props) => {
-  const { fontScale } = useWindowDimensions();
-  const labelLineHeight =
-    lineHeights.md * Math.min(fontScale, CAPPED_TEXT_MAX_SCALE);
+  const labelLineHeight = lineHeights.md * useCappedFontScale();
   const { styles } = useThemedStyles(createStyles, labelLineHeight);
 
   return (

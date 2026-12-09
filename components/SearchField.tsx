@@ -12,6 +12,7 @@ import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { TEXT_SELECTION, Theme } from '../styles/colors';
 import { radius, space } from '../constants/design-system';
 import SearchIcon from '../assets/icons/search.svg';
+import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 
 const FIELD_HEIGHT = 44;
 export const SEARCH_ICON_SIZE = 18;
@@ -71,6 +72,7 @@ const SearchField = ({
         autoCapitalize="none"
         clearButtonMode="while-editing"
         returnKeyType="search"
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         {...props}
       />
     </SearchFieldSurface>

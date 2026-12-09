@@ -5,6 +5,7 @@ import { Theme } from '../../styles/colors';
 import { lineHeights } from '../../styles/fontStyles';
 import { space, textStyles } from '../../constants/design-system';
 import { formatTimeLeft, secondsLeft } from '../../utils/downloadEta';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   modelSize?: number;
@@ -27,17 +28,29 @@ const DownloadProgressDetails = ({
   return (
     <View style={styles.detailsRow}>
       {modelSize ? (
-        <Text style={styles.bytes} numberOfLines={1}>
+        <Text
+          style={styles.bytes}
+          numberOfLines={1}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           {(modelSize * progress).toFixed(2)} of {modelSize.toFixed(2)} GB
         </Text>
       ) : null}
       {verifying && (
-        <Text style={styles.timeLeft} testID="downloading-model-verifying">
+        <Text
+          style={styles.timeLeft}
+          testID="downloading-model-verifying"
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           {VERIFYING_DOWNLOAD_LABEL}
         </Text>
       )}
       {remaining !== undefined && (
-        <Text style={styles.timeLeft} testID="downloading-model-time-left">
+        <Text
+          style={styles.timeLeft}
+          testID="downloading-model-time-left"
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           {formatTimeLeft(remaining)}
         </Text>
       )}

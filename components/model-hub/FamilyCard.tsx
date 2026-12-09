@@ -5,7 +5,7 @@ import { Theme } from '../../styles/colors';
 import { space, textStyles, rowChevron } from '../../constants/design-system';
 import { ModelFamily, familyLabels } from '../../utils/modelFamily';
 import { FAMILY_SUMMARIES } from '../../constants/family-descriptions';
-import ModelFamilyTile from './ModelFamilyTile';
+import ModelFamilyTile, { useFamilyTileTopOffset } from './ModelFamilyTile';
 import ModelBadge from './ModelBadge';
 import { incompatibilityLabel } from '../../utils/modelCompatibility';
 import DownloadedBadge from './DownloadedBadge';
@@ -16,6 +16,8 @@ import SpinningCircle from '../SpinningCircle';
 import { ModelState, useModelStore } from '../../store/modelStore';
 import { TILE_ROW } from './RowGroup';
 import ChevronRightIcon from '../../assets/icons/chevron-right.svg';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const MAX_LABELS = 5;
 const TRAILING_WIDTH = 20;
@@ -32,7 +34,9 @@ const pluralize = (count: number, noun: string) =>
   `${count} ${count === 1 ? noun : `${noun}s`}`;
 
 const FamilyCard = ({ family, onPress, runnable = true }: Props) => {
-  const { styles, theme } = useThemedStyles(createStyles);
+  const tileTopOffset = useFamilyTileTopOffset('list', TILE_ROW.tileOffset);
+  const { styles, theme } = useThemedStyles(createStyles, tileTopOffset);
+  const statusIconSize = CHECK_SIZE * useCappedFontScale();
 
   const downloadedCount = family.models.filter((m) => m.isDownloaded).length;
   const downloadingCount = useModelStore(
@@ -46,7 +50,7 @@ const FamilyCard = ({ family, onPress, runnable = true }: Props) => {
     Number(downloadingCount > 0) + Number(downloadedCount > 0);
   const trailingWidth = Math.max(
     TRAILING_WIDTH,
-    statusIconCount * CHECK_SIZE + (statusIconCount - 1) * STATUS_ICON_GAP
+    statusIconCount * statusIconSize + (statusIconCount - 1) * STATUS_ICON_GAP
   );
   const counts =
     downloadedCount > 0
@@ -91,13 +95,18 @@ const FamilyCard = ({ family, onPress, runnable = true }: Props) => {
             )}
           </View>
         )}
-        <Text style={styles.counts}>{counts}</Text>
+        <Text
+          style={styles.counts}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {counts}
+        </Text>
       </ModelRowText>
       <View style={[styles.trailing, { width: trailingWidth }]}>
         <View style={styles.status}>
           {downloadingCount > 0 && (
             <SpinningCircle
-              size={CHECK_SIZE}
+              size={statusIconSize}
               strokeWidth={SPINNER_STROKE}
               trackColor={theme.bg.tile}
               arcColor={theme.bg.main}
@@ -122,7 +131,7 @@ const FamilyCard = ({ family, onPress, runnable = true }: Props) => {
 
 export default FamilyCard;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, tileTopOffset: number) =>
   StyleSheet.create({
     row: {
       gap: TILE_ROW.gap,
@@ -134,7 +143,7 @@ const createStyles = (theme: Theme) =>
     },
     tile: {
       alignSelf: 'flex-start',
-      marginTop: TILE_ROW.tileOffset,
+      marginTop: tileTopOffset,
     },
     labels: {
       flexDirection: 'row',

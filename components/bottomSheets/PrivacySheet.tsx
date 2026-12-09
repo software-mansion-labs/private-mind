@@ -1,11 +1,5 @@
 import React, { Fragment, useEffect, useRef } from 'react';
-import {
-  Keyboard,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import PrimaryButton from '../PrimaryButton';
@@ -29,6 +23,7 @@ import ProcessorIcon from '../../assets/icons/processor.svg';
 import AirplaneIcon from '../../assets/icons/airplane.svg';
 import FolderIcon from '../../assets/icons/folder.svg';
 import WebIcon from '../../assets/icons/web.svg';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
 
 const HEADER_TILE_SIZE = 56;
 const HEADER_SHIELD_WIDTH = 20;
@@ -107,10 +102,9 @@ const PrivacyRow = ({ row }: { row: Row }) => {
 };
 
 const PrivacySheet = () => {
-  const { fontScale } = useWindowDimensions();
   const webTextLineHeight =
     textStyles.bodySecondaryRegular.lineHeight *
-    Math.min(fontScale, EXTENDED_TEXT_MAX_SCALE);
+    useCappedFontScale(EXTENDED_TEXT_MAX_SCALE);
   const { styles } = useThemedStyles(createStyles, webTextLineHeight);
   const sheetRef = useRef<BottomSheetModal>(null);
 

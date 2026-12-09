@@ -27,7 +27,7 @@ import { getModelFamily } from '../../utils/modelFamily';
 import { formatModelMeta } from '../../utils/modelMeta';
 import { needsUpdate } from '../../utils/modelUpdate';
 import CircleButton, { CIRCLE_BUTTON_SIZE } from '../CircleButton';
-import ModelFamilyTile from './ModelFamilyTile';
+import ModelFamilyTile, { useFamilyTileTopOffset } from './ModelFamilyTile';
 import ModelRow from './ModelRow';
 import ModelRowText from './ModelRowText';
 import ModelCapabilityBadges from './ModelCapabilityBadges';
@@ -80,7 +80,8 @@ const ModelDownloadRow = ({
   const { styles, theme } = useThemedStyles(
     createStyles,
     selection?.selected ?? false,
-    matchFamilyCards
+    matchFamilyCards,
+    useFamilyTileTopOffset('list', matchFamilyCards ? TILE_ROW.tileOffset : 0)
   );
   const { status, progress, rate, verifying, startDownload, stopDownload } =
     useModelDownload(model, wifiWarningSheetRef);
@@ -246,7 +247,7 @@ const ModelDownloadRow = ({
         testID={`model-download-row-${model.id}`}
       >
         {showFamilyTile && (
-          <View style={matchFamilyCards && styles.tile}>
+          <View style={styles.tile}>
             <ModelFamilyTile family={getModelFamily(model)} size="list" />
           </View>
         )}
@@ -301,7 +302,8 @@ export default ModelDownloadRow;
 const createStyles = (
   theme: Theme,
   selected: boolean,
-  matchFamilyCards: boolean
+  matchFamilyCards: boolean,
+  tileTopOffset: number
 ) => {
   const rowGap = matchFamilyCards ? TILE_ROW.gap : space.three;
   return StyleSheet.create({
@@ -321,7 +323,7 @@ const createStyles = (
       backgroundColor: theme.bg.softPrimary,
     },
     tile: {
-      marginTop: TILE_ROW.tileOffset,
+      marginTop: tileTopOffset,
     },
     text: {
       gap: space.one,

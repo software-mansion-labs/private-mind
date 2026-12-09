@@ -11,6 +11,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { space, textStyles } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
 
 export type SubtitleTone = 'secondary' | 'tertiary';
 export type AccessoryPlacement = 'inline' | 'end';
@@ -42,7 +43,9 @@ const ModelRowText = ({
   style,
   children,
 }: Props) => {
-  const { styles } = useThemedStyles(createStyles);
+  const titleLineHeight =
+    textStyles.bodyPrimaryMedium.lineHeight * useCappedFontScale();
+  const { styles } = useThemedStyles(createStyles, titleLineHeight);
 
   const titleText = (
     <Text
@@ -92,7 +95,7 @@ const ModelRowText = ({
 
 export default ModelRowText;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, titleLineHeight: number) =>
   StyleSheet.create({
     text: {
       flex: 1,
@@ -104,7 +107,7 @@ const createStyles = (theme: Theme) =>
       gap: space.four,
     },
     firstLineSlot: {
-      height: textStyles.bodyPrimaryMedium.lineHeight,
+      height: titleLineHeight,
       justifyContent: 'center',
     },
     titleRowEnd: {

@@ -8,6 +8,8 @@ import {
   hasDownloadStarted,
 } from '../../utils/downloadProgress';
 import SpinningCircle from '../SpinningCircle';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const PERCENT_MIN_WIDTH = 40;
 const SPINNER_SIZE = 16;
@@ -18,7 +20,9 @@ interface Props {
 }
 
 const DownloadPercent = ({ progress }: Props) => {
-  const { styles, theme } = useThemedStyles(createStyles);
+  const titleLineHeight =
+    textStyles.bodyPrimaryMedium.lineHeight * useCappedFontScale();
+  const { styles, theme } = useThemedStyles(createStyles, titleLineHeight);
 
   if (!hasDownloadStarted(progress)) {
     return (
@@ -38,12 +42,16 @@ const DownloadPercent = ({ progress }: Props) => {
     );
   }
 
-  return <Text style={styles.percent}>{formatDownloadPercent(progress)}</Text>;
+  return (
+    <Text style={styles.percent} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}>
+      {formatDownloadPercent(progress)}
+    </Text>
+  );
 };
 
 export default DownloadPercent;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, titleLineHeight: number) =>
   StyleSheet.create({
     percent: {
       minWidth: PERCENT_MIN_WIDTH,
@@ -55,7 +63,7 @@ const createStyles = (theme: Theme) =>
     spinnerSlot: {
       alignSelf: 'flex-start',
       minWidth: PERCENT_MIN_WIDTH,
-      height: textStyles.bodyPrimaryMedium.lineHeight,
+      height: titleLineHeight,
       alignItems: 'flex-end',
       justifyContent: 'center',
     },

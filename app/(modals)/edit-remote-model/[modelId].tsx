@@ -17,6 +17,7 @@ import { RemoteModelFormState } from '../add-remote-model';
 import { CustomKeyboardAvoidingView } from '../../../components/CustomKeyboardAvoidingView';
 import { Feedback } from '../../../utils/Feedback';
 import { space } from '../../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 
 interface EditModelFormState extends RemoteModelFormState {
   modelName: string;
@@ -103,14 +104,24 @@ export default function EditRemoteModelScreen() {
           ref={scrollViewRef}
         >
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Model Name</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Model Name
+            </Text>
             <TextFieldInput
               value={modelName}
               onChangeText={(text) => setFormField('modelName', text)}
             />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Model URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Model URL
+            </Text>
             <TextFieldInput
               editable={false}
               value={remoteModelPath}
@@ -121,7 +132,12 @@ export default function EditRemoteModelScreen() {
             <InfoAlert text="Model file is permanently linked to this model and cannot be changed" />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer URL
+            </Text>
             <TextFieldInput
               value={remoteTokenizerPath}
               multiline={true}
@@ -131,7 +147,12 @@ export default function EditRemoteModelScreen() {
             />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer Config URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer Config URL
+            </Text>
             <TextFieldInput
               value={remoteTokenizerConfigPath}
               multiline={true}

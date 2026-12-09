@@ -14,6 +14,10 @@ import Toast from 'react-native-toast-message';
 import { Theme } from '../../styles/colors';
 import { CustomKeyboardAvoidingView } from '../../components/CustomKeyboardAvoidingView';
 import { space } from '../../constants/design-system';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 
 type LocalFile = {
   name: string;
@@ -84,25 +88,43 @@ export default function AddLocalModelScreen() {
           contentContainerStyle={styles.scrollViewContent}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.description}>
-            Add a model using an existing files in your phone storage.
+          <Text
+            style={styles.description}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
+            Add a model using existing files in your phone storage.
           </Text>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Model File</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Model File
+            </Text>
             <UploadInput
               fileInfo={localModelPath}
               onChange={(file) => setFormField('localModelPath', file)}
             />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer File</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer File
+            </Text>
             <UploadInput
               fileInfo={localTokenizerPath}
               onChange={(file) => setFormField('localTokenizerPath', file)}
             />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer Config File</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer Config File
+            </Text>
             <UploadInput
               fileInfo={localTokenizerConfigPath}
               onChange={(file) =>
