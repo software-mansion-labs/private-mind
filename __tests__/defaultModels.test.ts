@@ -145,20 +145,20 @@ describe('getStartingModels', () => {
 });
 
 describe('DEFAULT_MODELS paths', () => {
-  it('downloads Bielik from the v0.11 export the RNE 0.11 runner can read', () => {
+  it('downloads Bielik from the export the runner can read', () => {
     const bielik = DEFAULT_MODELS.find((m) => m.modelName === 'Bielik - v3.0');
-    const export011 =
+    const bielikExport =
       MODEL_EXPORT_SOURCES[BIELIK_V3_0_1_5B_QUANTIZED.modelName];
     expect(bielik).toMatchObject({
-      modelPath: export011!.modelSource,
-      tokenizerPath: export011!.tokenizerSource,
-      tokenizerConfigPath: export011!.tokenizerConfigSource,
+      modelPath: bielikExport!.modelSource,
+      tokenizerPath: bielikExport!.tokenizerSource,
+      tokenizerConfigPath: bielikExport!.tokenizerConfigSource,
     });
   });
 
-  it('keeps the Qwen 3 generation config after moving to the v0.11 export', () => {
+  it('keeps the Qwen 3 generation config on the RNE 1.0 export', () => {
     const qwen = DEFAULT_MODELS.find((m) => m.modelName === 'Qwen 3 - 1.7B')!;
-    expect(qwen.modelPath).toContain('/resolve/v0.11.0/');
+    expect(qwen.modelPath).toContain('/resolve/v1.0.0/');
     expect(getGenerationConfigForModel(qwen)).toMatchObject({
       temperature: 0.6,
       topP: 0.95,

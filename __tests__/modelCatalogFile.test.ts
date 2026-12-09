@@ -104,27 +104,19 @@ describe('catalog/model-catalog-v4.json (apps on RNE 1.0)', () => {
     expect(unloadable).toEqual([]);
   });
 
-  it('replaces only the exports that were rebuilt for RNE 1.0', () => {
-    const before = rne011Catalog.models.flatMap(pathsOf);
-    const after = rne1Catalog.models.flatMap(pathsOf);
-    const replaced = before.filter((path, index) => path !== after[index]);
-    expect(replaced.map((path) => path.split('/resolve/')[0])).toEqual([
-      'https://huggingface.co/software-mansion/LFM2.5-ExecuTorch',
-      'https://huggingface.co/software-mansion/LFM2.5-ExecuTorch',
-      'https://huggingface.co/software-mansion/LFM2.5-ExecuTorch',
-      'https://huggingface.co/software-mansion/gemma-4-E2B-it-text-ExecuTorch',
-      'https://huggingface.co/software-mansion/gemma-4-E2B-it-text-ExecuTorch',
-    ]);
+  it('points every model at the v1.0.0 exports', () => {
+    const notOnV1 = rne1Catalog.models
+      .flatMap(pathsOf)
+      .filter((path) => !path.includes('/resolve/v1.0.0/'));
+    expect(notOnV1).toEqual([]);
   });
 
-  it('makes the Gemma 4 text exports a required update, since the RNE 1.0 runner aborts on them', () => {
-    const replaced = rne011Catalog.models
+  it('asks for an update of every model downloaded from an older export', () => {
+    const olderExports = rne011Catalog.models
       .flatMap(pathsOf)
-      .filter((path) => !runnerCanLoad(path));
-    expect(replaced).toHaveLength(2);
-    expect(replaced.every((path) => path.includes('gemma-4-E2B-it-text'))).toBe(
-      true
-    );
+      .filter((path) => !path.includes('/resolve/v1.0.0/'));
+    expect(olderExports.length).toBeGreaterThan(0);
+    expect(olderExports.filter(runnerCanLoad)).toEqual([]);
   });
 
   it('downloads the same files as the catalog built into the app', () => {

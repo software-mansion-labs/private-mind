@@ -69,20 +69,8 @@ export const preRne1FileName = (url: string) =>
     .split('#')[0]
     .replace(/[^a-zA-Z0-9._-]/g, '_');
 
-const REVERB = 'https://huggingface.co/software-mansion/Reverb-TTS/resolve';
-
-const SAME_FILE_DOWNLOADED_BEFORE_RNE_1: Record<string, string> = {
-  [`${REVERB}/v0.11.1/model/executorch/xnnpack/int8a8/reverb_xnnpack_8da8w.pte`]: `${REVERB}/v1.0.0/model/executorch/xnnpack/int8a8/reverb_xnnpack_8da8w.pte`,
-  [`${REVERB}/v0.11.1/model/tokenizer.json`]: `${REVERB}/v1.0.0/model/tokenizer.json`,
-};
-
 const preRne1Path = (url: string) =>
   `${preRne1DownloadsDirectory()}/${preRne1FileName(url)}`;
-
-const preRne1PathsOf = (url: string) =>
-  [url, SAME_FILE_DOWNLOADED_BEFORE_RNE_1[url]]
-    .filter((candidate): candidate is string => !!candidate)
-    .map(preRne1Path);
 
 const exists = (path: string) =>
   blobUtilLoadedOnUse()
@@ -96,9 +84,8 @@ export const downloadedPathOf = async (
   await firstScreenAlreadyDrawn();
   const current = getResourceCachePath(source);
   if (await exists(current)) return current;
-  for (const legacy of preRne1PathsOf(source)) {
-    if (await exists(legacy)) return legacy;
-  }
+  const legacy = preRne1Path(source);
+  if (await exists(legacy)) return legacy;
   return null;
 };
 
@@ -265,7 +252,7 @@ const deleteResources = async (...sources: string[]) => {
       const path = getResourceCachePath(source);
       return [
         unlinkQuietly(path),
-        ...preRne1PathsOf(source).map(unlinkQuietly),
+        unlinkQuietly(preRne1Path(source)),
         ...UNFINISHED_SUFFIXES.map((suffix) => unlinkQuietly(path + suffix)),
       ];
     })

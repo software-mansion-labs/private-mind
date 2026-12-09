@@ -249,7 +249,7 @@ describe('sources the catalog replaced after a download', () => {
 
   it('keeps loading an older export the runner still reads, and offers the newer one', async () => {
     const olderExport = {
-      modelPath: 'https://hf.example/resolve/v0.11.0/qwen-older.pte',
+      modelPath: 'https://hf.example/resolve/v1.0.0/qwen-older.pte',
     };
     const model = await read(rowFor(olderExport));
 
