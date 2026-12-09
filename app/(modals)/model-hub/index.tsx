@@ -36,6 +36,7 @@ import {
 } from '../../../utils/modelFamily';
 import { isModelCompatible } from '../../../utils/modelCompatibility';
 import { radius, space, stroke } from '../../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
@@ -248,6 +249,7 @@ const ModelHubScreen = () => {
                     <SecondaryButton
                       text="Clear all"
                       onPress={handleClearAll}
+                      maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                       textStyle={{ color: theme.text.error }}
                       style={{ borderColor: theme.text.error }}
                     />

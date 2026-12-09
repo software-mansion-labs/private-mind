@@ -1,5 +1,5 @@
 import React, { type Ref, useCallback, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
@@ -10,13 +10,15 @@ import { useBackToDismiss } from '../../hooks/useBackToDismiss';
 import { useHoldModal } from '../../hooks/useHoldModal';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
-import { radius, stroke } from '../../constants/design-system';
+import { radius, space, stroke } from '../../constants/design-system';
 import {
   SHEET_HANDLE_INDICATOR_HEIGHT,
   SHEET_HANDLE_INDICATOR_WIDTH,
   SHEET_HANDLE_PADDING,
   SHEET_RADIUS,
 } from '../../constants/bottom-sheet';
+
+const SHEET_TOP_GAP = space.four;
 
 type Props<T> = BottomSheetModalProps<T> & {
   ref?: Ref<BottomSheetModal<T> | null>;
@@ -31,9 +33,11 @@ const BackDismissibleSheetModal = <T,>({
   handleStyle,
   handleIndicatorStyle,
   backgroundStyle,
+  maxDynamicContentSize,
   ...props
 }: Props<T>) => {
-  const { styles } = useThemedStyles(createStyles);
+  const { styles, theme } = useThemedStyles(createStyles);
+  const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheetModal<T> | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -65,6 +69,9 @@ const BackDismissibleSheetModal = <T,>({
     <BottomSheetModal<T>
       {...props}
       ref={attachRef}
+      maxDynamicContentSize={
+        maxDynamicContentSize ?? windowHeight - theme.insets.top - SHEET_TOP_GAP
+      }
       backdropComponent={backdropComponent ?? renderBackdrop}
       handleStyle={[styles.handle, handleStyle]}
       handleIndicatorStyle={[styles.handleIndicator, handleIndicatorStyle]}

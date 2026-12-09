@@ -5,6 +5,7 @@ import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { radius, rowChevron, space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { type SwmModelRole } from '../../constants/family-descriptions';
 import {
   ATTRIBUTION_CARD_HINT,
@@ -48,17 +49,28 @@ const SwmAttributionCard = ({ role, provider, onPress, subtitle }: Props) => {
       />
       <View style={styles.text}>
         {role !== 'original' && (
-          <Text style={styles.prefix}>{SWM_ROLE_PREFIXES[role]}</Text>
+          <Text
+            style={styles.prefix}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {SWM_ROLE_PREFIXES[role]}
+          </Text>
         )}
         <Text
           style={styles.title}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={NAME_MIN_FONT_SCALE}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         >
           {SWM_AI_LABS_NAME}
         </Text>
-        <Text style={styles.subtitle}>{shownSubtitle}</Text>
+        <Text
+          style={styles.subtitle}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {shownSubtitle}
+        </Text>
       </View>
       <ChevronRightIcon
         width={rowChevron.width}

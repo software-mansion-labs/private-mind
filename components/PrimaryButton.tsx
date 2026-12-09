@@ -11,6 +11,7 @@ import {
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { Theme } from '../styles/colors';
+import { FULL_WIDTH_BUTTON_MAX_SCALE } from '../constants/font-scale';
 import { DIMMED_OPACITY, pressedOpacity } from '../styles/pressable';
 import { radius, space } from '../constants/design-system';
 
@@ -46,7 +47,12 @@ const PrimaryButton = ({
       style={({ pressed }) => [styles.button, style, pressed && pressedOpacity]}
     >
       {icon}
-      <Text style={[styles.text, textStyle]}>{text}</Text>
+      <Text
+        style={[styles.text, textStyle]}
+        maxFontSizeMultiplier={FULL_WIDTH_BUTTON_MAX_SCALE}
+      >
+        {text}
+      </Text>
     </Pressable>
   );
 };
@@ -56,7 +62,8 @@ export default PrimaryButton;
 const createStyles = (theme: Theme, disabled: boolean) =>
   StyleSheet.create({
     button: {
-      height: 48,
+      minHeight: 48,
+      paddingVertical: space.one,
       width: '100%',
       borderRadius: radius.full,
       paddingHorizontal: space.twoHalf,
@@ -68,6 +75,8 @@ const createStyles = (theme: Theme, disabled: boolean) =>
       gap: space.half,
     },
     text: {
+      flexShrink: 1,
+      textAlign: 'center',
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.md,
       color: theme.text.contrastPrimary,

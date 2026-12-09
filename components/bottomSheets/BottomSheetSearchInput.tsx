@@ -5,6 +5,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { TEXT_SELECTION, Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { SearchFieldIcon, SearchFieldSurface } from '../SearchField';
 
 interface Props {
@@ -41,6 +42,7 @@ const BottomSheetSearchInput = ({
         clearButtonMode="while-editing"
         returnKeyType="search"
         accessibilityLabel={placeholder}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       />
     </SearchFieldSurface>
   );

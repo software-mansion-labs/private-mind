@@ -10,6 +10,7 @@ import {
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { space, textStyles } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 export type SubtitleTone = 'secondary' | 'tertiary';
 export type AccessoryPlacement = 'inline' | 'end';
@@ -48,6 +49,7 @@ const ModelRowText = ({
       style={[styles.title, titleStyle]}
       numberOfLines={titleLines}
       testID={titleTestID}
+      maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
     >
       {title}
     </Text>
@@ -78,6 +80,7 @@ const ModelRowText = ({
             subtitleTone === 'tertiary' && styles.subtitleTertiary,
           ]}
           numberOfLines={subtitleLines}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         >
           {subtitle}
         </Text>

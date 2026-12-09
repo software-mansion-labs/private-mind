@@ -11,6 +11,7 @@ import {
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { Theme } from '../styles/colors';
+import { FULL_WIDTH_BUTTON_MAX_SCALE } from '../constants/font-scale';
 import { DIMMED_OPACITY, pressedOpacity } from '../styles/pressable';
 import { radius, space, stroke } from '../constants/design-system';
 
@@ -24,6 +25,7 @@ interface Props {
   accessibilityRole?: AccessibilityRole;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  maxFontSizeMultiplier?: number;
 }
 
 const SecondaryButton = ({
@@ -36,6 +38,7 @@ const SecondaryButton = ({
   accessibilityRole,
   accessibilityLabel,
   accessibilityHint,
+  maxFontSizeMultiplier = FULL_WIDTH_BUTTON_MAX_SCALE,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles, disabled);
 
@@ -49,7 +52,14 @@ const SecondaryButton = ({
       style={({ pressed }) => [styles.button, style, pressed && pressedOpacity]}
     >
       {icon}
-      {!!text && <Text style={[styles.text, textStyle]}>{text}</Text>}
+      {!!text && (
+        <Text
+          style={[styles.text, textStyle]}
+          maxFontSizeMultiplier={maxFontSizeMultiplier}
+        >
+          {text}
+        </Text>
+      )}
     </Pressable>
   );
 };
@@ -59,7 +69,8 @@ export default SecondaryButton;
 const createStyles = (theme: Theme, disabled: boolean) =>
   StyleSheet.create({
     button: {
-      height: 48,
+      minHeight: 48,
+      paddingVertical: space.one,
       paddingHorizontal: space.four,
       alignItems: 'center',
       justifyContent: 'center',
@@ -71,6 +82,8 @@ const createStyles = (theme: Theme, disabled: boolean) =>
       gap: space.half,
     },
     text: {
+      flexShrink: 1,
+      textAlign: 'center',
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.sm,
       color: theme.text.primary,

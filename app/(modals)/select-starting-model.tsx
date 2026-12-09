@@ -66,7 +66,11 @@ const downloadLabel = (models: Model[], features: StartingFeature[]) => {
 };
 
 const downloadSummary = (models: Model[], features: StartingFeature[]) =>
-  `${counted(models.length, 'model')} (${formatGb(totalSizeGb(models, []))}) + ${counted(features.length, 'feature')} (${formatGb(totalSizeGb([], features))})`;
+  `${counted(models.length, 'model')} (${formatGb(
+    totalSizeGb(models, [])
+  )}) + ${counted(features.length, 'feature')} (${formatGb(
+    totalSizeGb([], features)
+  )})`;
 
 type Phase = 'select' | 'downloading' | 'ready';
 
@@ -314,74 +318,78 @@ function SelectStartingModelScreen() {
         },
       }[phase];
 
+  const header = (
+    <View style={styles.header}>
+      <Image
+        source={require('../../assets/icons/icon.png')}
+        style={styles.appIcon}
+        testID="starting-model-app-icon"
+      />
+      <Text style={styles.title}>
+        {noModelFitsDevice
+          ? 'No recommended model fits this device'
+          : 'Choose a starting model'}
+      </Text>
+      <Text style={styles.description}>
+        {noModelFitsDevice
+          ? 'Our recommended models need more memory than this device has. You can explore more models in the app.'
+          : 'Download your first model to get started with Private Mind.'}
+      </Text>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      <View
-        style={[styles.content, noModelFitsDevice && styles.centeredContent]}
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          noModelFitsDevice && styles.centeredContent,
+        ]}
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={scrollToRevealedFeatures}
       >
-        <View style={styles.header}>
-          <Image
-            source={require('../../assets/icons/icon.png')}
-            style={styles.appIcon}
-            testID="starting-model-app-icon"
-          />
-          <Text style={styles.title}>
-            {noModelFitsDevice
-              ? 'No recommended model fits this device'
-              : 'Choose a starting model'}
-          </Text>
-          <Text style={styles.description}>
-            {noModelFitsDevice
-              ? 'Our recommended models need more memory than this device has. You can explore more models in the app.'
-              : 'Download your first model to get started with Private Mind.'}
-          </Text>
-        </View>
-
+        {header}
         {startingModels !== null && !noModelFitsDevice && (
-          <ScrollView
-            ref={scrollRef}
-            showsVerticalScrollIndicator={false}
-            onContentSizeChange={scrollToRevealedFeatures}
-          >
-            <View style={styles.sections}>
-              <View style={styles.section}>
-                <SectionHeader title="Chat models" />
-                {startingModels?.map((model) => (
-                  <ModelDownloadRow
-                    key={model.id}
-                    model={model}
-                    onPress={toggleModel}
-                    showFamilyTile
-                    selection={{
-                      selected: selectedIds.includes(model.id),
-                      locked: phase !== 'select',
-                    }}
-                    onCancelled={(cancelled) => deselect(cancelled.id)}
-                    onDeleted={(deleted) => deselect(deleted.id)}
-                  />
-                ))}
-              </View>
-              {featuresChecked && !featuresAlreadyOnPhone && (
-                <View style={styles.section}>
-                  <StartingFeatureList
-                    features={features}
-                    selectedKeys={selectedFeatureKeys}
-                    startedKeys={startedFeatureKeys}
-                    locked={phase !== 'select'}
-                    onToggle={toggleFeature}
-                    onSelectAll={selectAllFeatures}
-                    onCancel={stopFeature}
-                    onExpand={revealFeatures}
-                  />
-                  <Text style={styles.caption}>
-                    Optional. You can still get these later.
-                  </Text>
-                </View>
-              )}
+          <View style={styles.sections}>
+            <View style={styles.section}>
+              <SectionHeader title="Chat models" />
+              {startingModels?.map((model) => (
+                <ModelDownloadRow
+                  key={model.id}
+                  model={model}
+                  onPress={toggleModel}
+                  showFamilyTile
+                  selection={{
+                    selected: selectedIds.includes(model.id),
+                    locked: phase !== 'select',
+                  }}
+                  onCancelled={(cancelled) => deselect(cancelled.id)}
+                  onDeleted={(deleted) => deselect(deleted.id)}
+                />
+              ))}
             </View>
-          </ScrollView>
+            {featuresChecked && !featuresAlreadyOnPhone && (
+              <View style={styles.section}>
+                <StartingFeatureList
+                  features={features}
+                  selectedKeys={selectedFeatureKeys}
+                  startedKeys={startedFeatureKeys}
+                  locked={phase !== 'select'}
+                  onToggle={toggleFeature}
+                  onSelectAll={selectAllFeatures}
+                  onCancel={stopFeature}
+                  onExpand={revealFeatures}
+                />
+                <Text style={styles.caption}>
+                  Optional. You can still get these later.
+                </Text>
+              </View>
+            )}
+          </View>
         )}
-      </View>
+      </ScrollView>
 
       <View style={styles.footer}>
         {showDownloadSummary && (
@@ -417,8 +425,11 @@ const createStyles = (theme: Theme) =>
       gap: SECTION_GAP,
       backgroundColor: theme.bg.softPrimary,
     },
-    content: {
+    scroll: {
       flex: 1,
+    },
+    content: {
+      flexGrow: 1,
       gap: SECTION_GAP,
       paddingTop: space.six,
     },
@@ -476,7 +487,7 @@ const createStyles = (theme: Theme) =>
     skipButton: {
       justifyContent: 'center',
       alignItems: 'center',
-      height: 48,
+      minHeight: 48,
       paddingHorizontal: space.twoHalf,
     },
   });
