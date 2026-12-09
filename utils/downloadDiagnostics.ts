@@ -3,6 +3,7 @@ export type DownloadPhase =
   | 'queued'
   | 'started'
   | 'waiting-for-shared-file'
+  | 'waiting-for-priority'
   | 'completed'
   | 'failed'
   | 'abandoned'

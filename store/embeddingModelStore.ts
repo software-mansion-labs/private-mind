@@ -3,6 +3,7 @@ import { OPSQLiteVectorStore } from '@react-native-rag/op-sqlite';
 import {
   cancelEmbeddingModelFetch,
   fetchEmbeddingModelFiles,
+  isEmbeddingModelDownloaded,
 } from '../utils/embeddingModel';
 import {
   StorageShortfall,
@@ -10,6 +11,7 @@ import {
   shortfallBehind,
 } from '../utils/storageSpace';
 import { LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES } from '../constants/embedding-model';
+import { pauseModelDownloadsWhile } from './modelStore';
 
 export type EmbeddingModelStatus =
   'unknown' | 'not_downloaded' | 'downloading' | 'ready' | 'error';
@@ -81,17 +83,25 @@ export const useEmbeddingModelStore = create<EmbeddingModelStore>(
       const run = async () => {
         try {
           if (attempt.cancelled) return false;
-          attempt.stage = 'fetching';
-          const fetched = await fetchEmbeddingModelFiles((progress) => {
-            if (!attempt.cancelled) get().setProgress(progress);
-          });
-          if (attempt.cancelled) return false;
-          if (!fetched) {
-            throw new Error('The embedding model download was interrupted');
-          }
-          attempt.stage = 'loading';
-          set({ progress: 1 });
-          await loadModel(() => vectorStore.load());
+          const fetchAndLoad = async () => {
+            if (attempt.cancelled) return false;
+            attempt.stage = 'fetching';
+            const fetched = await fetchEmbeddingModelFiles((progress) => {
+              if (!attempt.cancelled) get().setProgress(progress);
+            });
+            if (attempt.cancelled) return false;
+            if (!fetched) {
+              throw new Error('The embedding model download was interrupted');
+            }
+            attempt.stage = 'loading';
+            set({ progress: 1 });
+            await loadModel(() => vectorStore.load());
+            return true;
+          };
+          const loaded = (await isEmbeddingModelDownloaded())
+            ? await fetchAndLoad()
+            : await pauseModelDownloadsWhile(fetchAndLoad);
+          if (!loaded) return false;
           set({ status: 'ready', progress: 1 });
           return true;
         } catch (error) {

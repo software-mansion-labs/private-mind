@@ -168,7 +168,14 @@ export const useSTTStore = create<STTStore>((set, get) => {
       const run = async () => {
         if (attempt.cancelled) return false;
         attempt.fetching = true;
-        const fetched = await fetchWhisperFiles(publishProgress)
+        const fetchFiles = async () => {
+          if (attempt.cancelled) return false;
+          return fetchWhisperFiles(publishProgress);
+        };
+        const fetched = await isWhisperDownloaded()
+          .then((onDisk) =>
+            onDisk ? fetchFiles() : pauseModelDownloadsWhile(fetchFiles)
+          )
           .catch((error) => {
             if (isOutOfSpaceError(error)) {
               showNotEnoughStorage(
