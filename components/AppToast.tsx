@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Theme } from '../styles/colors';
 import { radius, space } from '../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import CloseIcon from '../assets/icons/close.svg';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
@@ -42,7 +43,12 @@ const ToastAction = ({ label, testID, onPress }: ToastActionProps) => {
       style={({ pressed }) => [styles.toastAction, pressed && pressedOpacity]}
       testID={testID}
     >
-      <Text style={styles.toastActionLabel}>{label}</Text>
+      <Text
+        style={styles.toastActionLabel}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 };
@@ -60,7 +66,12 @@ const AppToast: React.FC = () => {
         style={styles.toastContainer}
       >
         <View style={styles.toastBody}>
-          <Text style={styles.toastText}>{text1}</Text>
+          <Text
+            style={styles.toastText}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {text1}
+          </Text>
           {props?.settings && (
             <ToastAction
               label="Open Settings"

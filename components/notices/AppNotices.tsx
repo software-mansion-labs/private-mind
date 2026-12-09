@@ -16,6 +16,7 @@ import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { useNoticeStore } from '../../store/noticeStore';
 import { radius } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { Glass } from '../Glass';
 import { pressedOpacity } from '../../styles/pressable';
 import CloseIcon from '../../assets/icons/close.svg';
@@ -73,12 +74,24 @@ const AppNotices = ({ children }: Props) => {
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <Text style={styles.badgeMark}>!</Text>
+                <Text style={styles.badgeMark} allowFontScaling={false}>
+                  !
+                </Text>
               </View>
               <View style={styles.copy}>
-                <Text style={styles.title}>{notice.title}</Text>
+                <Text
+                  style={styles.title}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                >
+                  {notice.title}
+                </Text>
                 {!!notice.message && (
-                  <Text style={styles.message}>{notice.message}</Text>
+                  <Text
+                    style={styles.message}
+                    maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                  >
+                    {notice.message}
+                  </Text>
                 )}
               </View>
               {!!notice.onDismiss && (
