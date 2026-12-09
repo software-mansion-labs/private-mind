@@ -5,6 +5,7 @@ import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { radius, space } from '../../constants/design-system';
 import { formatDownloadPercent } from '../../utils/downloadProgress';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   progress: number;
@@ -18,7 +19,12 @@ export default function SheetDownloadProgress({ progress }: Props) {
       <View style={styles.progressBarContainer}>
         <View style={[styles.progressBar, { width: `${progress * 100}%` }]} />
       </View>
-      <Text style={styles.progressText}>{formatDownloadPercent(progress)}</Text>
+      <Text
+        style={styles.progressText}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
+        {formatDownloadPercent(progress)}
+      </Text>
     </View>
   );
 }

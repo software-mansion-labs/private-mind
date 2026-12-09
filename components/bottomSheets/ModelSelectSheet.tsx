@@ -2,7 +2,7 @@ import React, { RefObject, useMemo, useState } from 'react';
 import {
   BottomSheetModal,
   BottomSheetFlatList,
-  BottomSheetView,
+  BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { router, usePathname } from 'expo-router';
@@ -18,7 +18,10 @@ import {
   stroke,
   textStyles,
 } from '../../constants/design-system';
-import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 import { Model } from '../../database/modelRepository';
 import { MODEL_UPDATE_TEXT } from '../../constants/model-update';
 import { requiresUpdate } from '../../utils/modelUpdate';
@@ -119,7 +122,7 @@ const ModelSelectSheet = ({
           <View style={styles.header}>
             <Text
               style={styles.title}
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
             >
               Select a model
             </Text>
@@ -226,10 +229,10 @@ const ModelSelectSheet = ({
           />
         </View>
       ) : (
-        <BottomSheetView style={styles.emptyContent}>
+        <BottomSheetScrollView contentContainerStyle={styles.emptyContent}>
           <Text
             style={styles.title}
-            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
             You have no available models yet
           </Text>
@@ -237,7 +240,7 @@ const ModelSelectSheet = ({
             To use Private Mind you need to have at least one model downloaded
           </Text>
           <PrimaryButton text="Download a Model" onPress={goToModelHub} />
-        </BottomSheetView>
+        </BottomSheetScrollView>
       )}
       {ConfirmElement}
     </BackDismissibleSheetModal>

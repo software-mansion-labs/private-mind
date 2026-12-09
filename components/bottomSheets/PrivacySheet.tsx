@@ -1,6 +1,12 @@
 import React, { Fragment, useEffect, useRef } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import {
+  Keyboard,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import PrimaryButton from '../PrimaryButton';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -12,6 +18,7 @@ import {
   textStyles,
 } from '../../constants/design-system';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
   closedPrivacySheet,
   usePrivacySheetStore,
@@ -82,15 +89,29 @@ const PrivacyRow = ({ row }: { row: Row }) => {
         <Icon width={ICON_SIZE} height={ICON_SIZE} style={styles.rowIcon} />
       </View>
       <View style={styles.rowText}>
-        <Text style={styles.rowTitle}>{row.title}</Text>
-        <Text style={styles.rowDetail}>{row.detail}</Text>
+        <Text
+          style={styles.rowTitle}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          {row.title}
+        </Text>
+        <Text
+          style={styles.rowDetail}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          {row.detail}
+        </Text>
       </View>
     </View>
   );
 };
 
 const PrivacySheet = () => {
-  const { styles } = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
+  const webTextLineHeight =
+    textStyles.bodySecondaryRegular.lineHeight *
+    Math.min(fontScale, EXTENDED_TEXT_MAX_SCALE);
+  const { styles } = useThemedStyles(createStyles, webTextLineHeight);
   const sheetRef = useRef<BottomSheetModal>(null);
 
   useEffect(() => {
@@ -110,7 +131,10 @@ const PrivacySheet = () => {
       enableDynamicSizing
       accessible={false}
     >
-      <BottomSheetView style={styles.sheet} testID="privacy-sheet">
+      <BottomSheetScrollView
+        contentContainerStyle={styles.sheet}
+        testID="privacy-sheet"
+      >
         <View style={styles.header}>
           <View style={styles.headerTile}>
             <ShieldIcon
@@ -119,10 +143,19 @@ const PrivacySheet = () => {
               style={styles.headerShield}
             />
           </View>
-          <Text style={styles.title} accessibilityRole="header">
+          <Text
+            style={styles.title}
+            accessibilityRole="header"
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
             {PRIVACY_SHEET_TITLE}
           </Text>
-          <Text style={styles.intro}>{PRIVACY_SHEET_INTRO}</Text>
+          <Text
+            style={styles.intro}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
+            {PRIVACY_SHEET_INTRO}
+          </Text>
         </View>
         <View style={styles.group}>
           {PRIVACY_ROWS.map((row, index) => (
@@ -139,21 +172,29 @@ const PrivacySheet = () => {
               height={WEB_ICON_SIZE}
               style={styles.webIcon}
             />
-            <Text style={styles.webText}>{PRIVACY_WEB_NOTE}</Text>
+            <Text
+              style={styles.webText}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              {PRIVACY_WEB_NOTE}
+            </Text>
           </View>
         )}
         <PrimaryButton
           text="Got it"
           onPress={() => sheetRef.current?.dismiss()}
         />
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
 };
 
 export default PrivacySheet;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (
+  theme: Theme,
+  webTextLineHeight: number = textStyles.bodySecondaryRegular.lineHeight
+) =>
   StyleSheet.create({
     sheet: {
       paddingTop: space.four,
@@ -235,8 +276,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: ROW_PADDING,
     },
     webIcon: {
-      marginTop:
-        (textStyles.bodySecondaryRegular.lineHeight - WEB_ICON_SIZE) / 2,
+      marginTop: (webTextLineHeight - WEB_ICON_SIZE) / 2,
       color: theme.text.defaultTertiary,
     },
     webText: {

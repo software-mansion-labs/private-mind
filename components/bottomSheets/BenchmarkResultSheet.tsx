@@ -9,6 +9,7 @@ import { pressedOpacity } from '../../styles/pressable';
 import { radius, space, textStyles } from '../../constants/design-system';
 import {
   CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
   FULL_WIDTH_BUTTON_MAX_SCALE,
 } from '../../constants/font-scale';
 import DeviceInfo from 'react-native-device-info';
@@ -96,7 +97,7 @@ const BenchmarkResultSheet = ({ bottomSheetModalRef, handleDelete }: Props) => {
           <BottomSheetScrollView contentContainerStyle={styles.container}>
             <Text
               style={styles.title}
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
             >
               Benchmark results
             </Text>

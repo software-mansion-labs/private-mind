@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import SheetDownloadProgress from './SheetDownloadProgress';
 import PrimaryButton from '../PrimaryButton';
@@ -26,6 +26,7 @@ import {
   readAloudDownloadLanguageCopy,
   readAloudDownloadSheetBody,
 } from '../../constants/copy/read-aloud';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const isDownloadStepOver = (
   phase: ReadAloudPhase,
@@ -82,11 +83,23 @@ export default function ReadAloudDownloadSheet() {
       enablePanDownToClose
       onDismiss={handleDismiss}
     >
-      <BottomSheetView style={styles.sheet} testID="read-aloud-download-sheet">
+      <BottomSheetScrollView
+        contentContainerStyle={styles.sheet}
+        testID="read-aloud-download-sheet"
+      >
         <View style={styles.heading}>
-          <Text style={styles.title}>{READ_ALOUD_DOWNLOAD_SHEET_TITLE}</Text>
+          <Text
+            style={styles.title}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
+            {READ_ALOUD_DOWNLOAD_SHEET_TITLE}
+          </Text>
           {prompt && (
-            <Text style={styles.language} testID="read-aloud-download-language">
+            <Text
+              style={styles.language}
+              testID="read-aloud-download-language"
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
               {readAloudDownloadLanguageCopy(
                 readAloudLanguageLabel(prompt.plan.language)
               )}
@@ -114,7 +127,7 @@ export default function ReadAloudDownloadSheet() {
             />
           </>
         )}
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
 }

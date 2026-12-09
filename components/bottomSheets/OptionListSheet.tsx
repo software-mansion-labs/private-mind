@@ -12,7 +12,10 @@ import {
   stroke,
   textStyles,
 } from '../../constants/design-system';
-import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 import CheckIcon from '../../assets/icons/check.svg';
 
 const CHECK_ICON_SIZE = 20;
@@ -135,7 +138,7 @@ const OptionListSheet = <T extends string>({
         <Text
           style={styles.title}
           accessibilityRole="header"
-          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
         >
           {title}
         </Text>

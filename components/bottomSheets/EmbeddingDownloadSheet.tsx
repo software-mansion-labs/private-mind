@@ -1,5 +1,5 @@
 import React, { RefObject, useCallback } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { StyleSheet, Text, View } from 'react-native';
 import SheetDownloadProgress from './SheetDownloadProgress';
@@ -14,6 +14,7 @@ import {
 } from '../../store/embeddingModelStore';
 import { embeddingModelDownloadSizeLabel } from '../../utils/embeddingModel';
 import { space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 type DownloadContext = 'document' | 'web';
 
@@ -97,8 +98,13 @@ const EmbeddingDownloadSheet = ({
       enablePanDownToClose
       onDismiss={onDismiss}
     >
-      <BottomSheetView style={styles.sheet}>
-        <Text style={styles.title}>{TITLES[context]}</Text>
+      <BottomSheetScrollView contentContainerStyle={styles.sheet}>
+        <Text
+          style={styles.title}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          {TITLES[context]}
+        </Text>
         <Text style={styles.subText}>
           {subTextFor(status, context, required)}
         </Text>
@@ -114,7 +120,7 @@ const EmbeddingDownloadSheet = ({
             <SecondaryButton text="Cancel" onPress={handleCancel} />
           </View>
         )}
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
 };
