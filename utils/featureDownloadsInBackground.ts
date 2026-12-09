@@ -1,6 +1,6 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { LFM_2_5_EMBEDDING_SOURCES } from '../constants/embedding-model';
 import { whisperSources } from './sttModelFiles';
+import { ModelFileFetcher } from './modelFileFetcher';
 
 const embeddingSources = (): string[] =>
   [
@@ -18,7 +18,7 @@ export const pauseFeatureDownloadsForBackground = () => {
   pending = pending.then(async () => {
     for (const group of featureSourceGroups()) {
       if (group.length === 0) continue;
-      const paused = await ExpoResourceFetcher.pauseFetching(...group).then(
+      const paused = await ModelFileFetcher.pauseFetching(...group).then(
         () => true,
         () => false
       );
@@ -31,7 +31,7 @@ export const pauseFeatureDownloadsForBackground = () => {
 export const resumeFeatureDownloadsAfterBackground = () => {
   pending = pending.then(() => {
     for (const group of pausedGroups.splice(0)) {
-      ExpoResourceFetcher.resumeFetching(...group).catch((error) =>
+      ModelFileFetcher.resumeFetching(...group).catch((error) =>
         console.error('Failed to resume a feature download', error)
       );
     }

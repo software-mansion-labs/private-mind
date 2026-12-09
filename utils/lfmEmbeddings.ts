@@ -1,6 +1,5 @@
 import type { Embeddings, ResourceSource } from 'react-native-rag';
 import type { TextEmbedder } from 'react-native-executorch';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import {
   EMBEDDING_DOCUMENT_PREFIX,
   EMBEDDING_QUERY_PREFIX,
@@ -10,6 +9,7 @@ import { preferDownloadedCopy } from './downloadedCopy';
 import { toLocalPath } from './localPath';
 import { refuseOnUnsupportedCpu } from './cpuSupport';
 import { createTextEmbedder } from './gatedExecutorch';
+import { ModelFileFetcher, sourceUrl } from './modelFileFetcher';
 
 interface LFMEmbeddingsParams {
   modelSource: ResourceSource;
@@ -44,10 +44,10 @@ export class LFMEmbeddings implements Embeddings {
     const model = preferDownloadedCopy(this.modelSource);
     const tokenizer = preferDownloadedCopy(this.tokenizerSource);
     if (isLocal(model) && isLocal(tokenizer)) return [model, tokenizer];
-    const paths = await ResourceFetcher.fetch(
+    const paths = await ModelFileFetcher.fetch(
       this.onDownloadProgress,
-      model,
-      tokenizer
+      sourceUrl(model),
+      sourceUrl(tokenizer)
     );
     if (!paths || paths.length < 2) {
       throw new Error('The embedding model download did not finish.');

@@ -1,7 +1,5 @@
 import { Platform } from 'react-native';
 import { models, speech } from 'react-native-executorch';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { fileSizes } from '../__mocks__/expo-file-system';
 import { ensureStorageFor } from '../utils/storageSpace';
 import {
@@ -18,12 +16,13 @@ import {
   readAloudSources,
   remoteReadAloudBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../utils/storageSpace', () => ({
   ensureStorageFor: jest.fn(),
 }));
 
-const mockFetch = ResourceFetcher.fetch as jest.Mock;
+const mockFetch = ModelFileFetcher.fetch as jest.Mock;
 const mockEnsureStorage = ensureStorageFor as jest.Mock;
 
 const pathsPaddedForEveryRequest =
@@ -226,7 +225,7 @@ describe('readAloudSources with the encoder', () => {
     const withoutChecker = readAloudSources('custom:x', true).filter(
       (source) => !TRANSCRIBER.ios.includes(source)
     );
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       withoutChecker.map((source) => `file:///docs/${fileNameOnDisk(source)}`)
     );
     await expect(isReadAloudDownloaded('custom:x', true)).resolves.toBe(false);
@@ -236,7 +235,7 @@ describe('readAloudSources with the encoder', () => {
     const files = readAloudSources('custom:x').map(
       (source) => `file:///docs/${fileNameOnDisk(source)}`
     );
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       files
     );
     await expect(isReadAloudDownloaded('custom:x')).resolves.toBe(true);
@@ -244,9 +243,7 @@ describe('readAloudSources with the encoder', () => {
   });
 
   it('names the local encoder in the model config', async () => {
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
-      []
-    );
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([]);
     mockFetchPaddedOnce([
       'file:///d/backbone.pte',
       'file:///d/decoder.pte',
@@ -276,7 +273,7 @@ describe('readAloudDownloadBytes', () => {
 
 describe('the storage check before a download', () => {
   const onDisk = (sources: string[]) =>
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       sources.map((source) => `file:///docs/${fileNameOnDisk(source)}`)
     );
 
@@ -326,7 +323,7 @@ describe('isReadAloudDownloaded', () => {
     const files = readAloudSources('en_female_narrator').map(
       (source) => `file:///docs/${fileNameOnDisk(source)}`
     );
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       files
     );
     await expect(isReadAloudDownloaded('en_female_narrator')).resolves.toBe(
@@ -338,7 +335,7 @@ describe('isReadAloudDownloaded', () => {
     const files = readAloudSources('en_female_narrator')
       .slice(1)
       .map((source) => `file:///docs/${fileNameOnDisk(source)}`);
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       files
     );
     await expect(isReadAloudDownloaded('en_female_narrator')).resolves.toBe(
@@ -348,7 +345,7 @@ describe('isReadAloudDownloaded', () => {
 
   it('counts the model as there when only another language voice is missing', async () => {
     useOS('ios');
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       readAloudSources('custom:x').map(
         (source) => `file:///docs/${fileNameOnDisk(source)}`
       )
@@ -360,7 +357,7 @@ describe('isReadAloudDownloaded', () => {
   });
 
   it('does not count the model as there without its backbone', async () => {
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       readAloudSources('custom:x')
         .slice(1)
         .map((source) => `file:///docs/${fileNameOnDisk(source)}`)
@@ -371,9 +368,7 @@ describe('isReadAloudDownloaded', () => {
 
 describe('localReadAloudModel', () => {
   beforeEach(() => {
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
-      []
-    );
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([]);
   });
 
   it('builds a model config of local paths holding only the requested voice', async () => {
@@ -479,7 +474,7 @@ describe('removing the voice model', () => {
   it('deletes exactly the iOS files through the resource fetcher', async () => {
     useOS('ios');
     await removeReadAloudFiles();
-    expect(ExpoResourceFetcher.deleteResources).toHaveBeenLastCalledWith(
+    expect(ModelFileFetcher.deleteResources).toHaveBeenLastCalledWith(
       MLX.backbone,
       MLX.decoder,
       MLX.encoder,
@@ -493,7 +488,7 @@ describe('removing the voice model', () => {
   it('deletes exactly the Android files through the resource fetcher', async () => {
     useOS('android');
     await removeReadAloudFiles();
-    expect(ExpoResourceFetcher.deleteResources).toHaveBeenLastCalledWith(
+    expect(ModelFileFetcher.deleteResources).toHaveBeenLastCalledWith(
       VULKAN.backbone,
       VULKAN.decoder,
       VULKAN.encoder,
@@ -519,7 +514,7 @@ describe('readAloudDiskBytes', () => {
     fileSizes.set(ours[0]!, 300_000_000);
     fileSizes.set(ours[1]!, 84_000_000);
     fileSizes.set(other, 900_000_000);
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([
       ...ours,
       other,
     ]);
@@ -528,9 +523,7 @@ describe('readAloudDiskBytes', () => {
   });
 
   it('is zero when nothing is downloaded', async () => {
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
-      []
-    );
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([]);
     await expect(readAloudDiskBytes()).resolves.toBe(0);
   });
 });
@@ -607,12 +600,10 @@ describe('a model without a codec encoder', () => {
   );
 
   it('removes and measures files without ever seeing an undefined source', async () => {
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
-      []
-    );
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([]);
     await removeReadAloudFiles();
     const removed = (
-      ExpoResourceFetcher.deleteResources as jest.Mock
+      ModelFileFetcher.deleteResources as jest.Mock
     ).mock.calls.at(-1)!;
     expect(removed).not.toContain(undefined);
     await expect(readAloudDiskBytes()).resolves.toBe(0);
@@ -625,14 +616,12 @@ describe('a model without a codec encoder', () => {
 });
 
 describe('the remote size behind the storage check', () => {
-  const getSize = ExpoResourceFetcher.getFilesTotalSize as jest.Mock;
+  const getSize = ModelFileFetcher.getFilesTotalSize as jest.Mock;
 
   beforeEach(() => {
     mockEnsureStorage.mockClear();
     useOS('ios');
-    (ExpoResourceFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
-      []
-    );
+    (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue([]);
     mockFetchPadded([
       'file:///d/b.pte',
       'file:///d/d.pte',

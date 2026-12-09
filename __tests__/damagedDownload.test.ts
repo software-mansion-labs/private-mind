@@ -3,8 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Toast from 'react-native-toast-message';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher';
 import * as modelRepository from '../database/modelRepository';
 import {
   existingFiles,
@@ -28,6 +26,7 @@ import {
   installFakeResourceFetcher,
   type FakeResourceFetcher,
 } from './support/resourceFetcherFake';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../database/modelRepository');
 jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
@@ -81,7 +80,7 @@ const finishDownload = async (download: Promise<unknown>) => {
 const lastToast = () => (Toast.show as jest.Mock).mock.calls.at(-1)?.[0];
 
 const weightsFetches = () =>
-  (ResourceFetcher.fetch as jest.Mock).mock.calls.filter(
+  (ModelFileFetcher.fetch as jest.Mock).mock.calls.filter(
     ([, source]) => source === WEIGHTS_URL
   ).length;
 
@@ -120,7 +119,7 @@ beforeEach(async () => {
   (modelRepository.updateModelDownloaded as jest.Mock).mockResolvedValue(
     undefined
   );
-  (ExpoResourceFetcher.deleteResources as jest.Mock).mockImplementation(
+  (ModelFileFetcher.deleteResources as jest.Mock).mockImplementation(
     async (...sources: string[]) => {
       sources.forEach((source) =>
         existingFiles.delete(downloadedCopyUri(source))
@@ -149,9 +148,9 @@ beforeEach(async () => {
   })) as unknown as typeof fetch;
   fetcher = installFakeResourceFetcher();
   const fakeFetch = (
-    ResourceFetcher.fetch as jest.Mock
+    ModelFileFetcher.fetch as jest.Mock
   ).getMockImplementation()!;
-  (ResourceFetcher.fetch as jest.Mock).mockImplementation(
+  (ModelFileFetcher.fetch as jest.Mock).mockImplementation(
     async (report: (progress: number) => void, ...sources: string[]) => {
       const fetched = await fakeFetch(report, ...sources);
       if (sources.includes(WEIGHTS_URL)) putWeightsOnDisk();
@@ -185,9 +184,7 @@ describe('a finished model download', () => {
       model.id,
       1
     );
-    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledWith(
-      WEIGHTS_URL
-    );
+    expect(ModelFileFetcher.deleteResources).toHaveBeenCalledWith(WEIGHTS_URL);
     expect(useModelStore.getState().downloadStates[model.id]?.status).toBe(
       ModelState.NotStarted
     );
@@ -205,7 +202,7 @@ describe('a finished model download', () => {
       model.id,
       1
     );
-    expect(ExpoResourceFetcher.deleteResources).not.toHaveBeenCalled();
+    expect(ModelFileFetcher.deleteResources).not.toHaveBeenCalled();
   });
 
   it('says it is verifying while the file is being hashed, instead of sitting at 100 % with nothing happening', async () => {
@@ -639,9 +636,7 @@ describe('a download whose weights arrive damaged', () => {
     await finishDownload(download());
 
     expect(fetcher.timesDownloaded(WEIGHTS_URL)).toBe(2);
-    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledWith(
-      WEIGHTS_URL
-    );
+    expect(ModelFileFetcher.deleteResources).toHaveBeenCalledWith(WEIGHTS_URL);
     expect(modelRepository.updateModelDownloaded).toHaveBeenCalledWith(
       expect.anything(),
       model.id,
@@ -657,7 +652,7 @@ describe('a download whose weights arrive damaged', () => {
     await finishDownload(download());
 
     expect(fetcher.timesDownloaded(WEIGHTS_URL)).toBe(2);
-    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledTimes(2);
+    expect(ModelFileFetcher.deleteResources).toHaveBeenCalledTimes(2);
     expect(existingFiles.has(weightsUri)).toBe(false);
     expect(damagedToasts()).toBe(1);
     expect(downloadState()?.status).toBe(ModelState.NotStarted);
@@ -715,13 +710,11 @@ describe('a download whose weights arrive damaged', () => {
     await driveUntilRefetching();
 
     await pauseDownloadsForBackground();
-    expect(ExpoResourceFetcher.pauseFetching).toHaveBeenCalledWith(WEIGHTS_URL);
-    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+    expect(ModelFileFetcher.pauseFetching).toHaveBeenCalledWith(WEIGHTS_URL);
+    expect(ModelFileFetcher.resumeFetching).not.toHaveBeenCalled();
 
     await resumeDownloadsAfterBackground();
-    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
-      WEIGHTS_URL
-    );
+    expect(ModelFileFetcher.resumeFetching).toHaveBeenCalledWith(WEIGHTS_URL);
 
     await finishDownload(downloading);
     expect(downloadState()?.status).toBe(ModelState.Downloaded);

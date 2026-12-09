@@ -37,3 +37,6 @@ export const firstScreenDrawn = async (): Promise<void> => {
   await splashFinished();
   await nextFrame();
 };
+
+export const firstScreenAlreadyDrawn = (): Promise<void> =>
+  finished ? Promise.resolve() : firstScreenDrawn();

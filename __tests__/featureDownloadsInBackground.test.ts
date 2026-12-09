@@ -1,9 +1,9 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { LFM_2_5_EMBEDDING_SOURCES } from '../constants/embedding-model';
 import {
   pauseFeatureDownloadsForBackground,
   resumeFeatureDownloadsAfterBackground,
 } from '../utils/featureDownloadsInBackground';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../utils/sttModelFiles', () => ({
   whisperSources: () => [
@@ -12,8 +12,8 @@ jest.mock('../utils/sttModelFiles', () => ({
   ],
 }));
 
-const pause = ExpoResourceFetcher.pauseFetching as jest.Mock;
-const resume = ExpoResourceFetcher.resumeFetching as jest.Mock;
+const pause = ModelFileFetcher.pauseFetching as jest.Mock;
+const resume = ModelFileFetcher.resumeFetching as jest.Mock;
 
 const isEmbedding = (sources: string[]) =>
   sources.includes(LFM_2_5_EMBEDDING_SOURCES.modelSource as string);

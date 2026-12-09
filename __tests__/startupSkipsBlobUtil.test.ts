@@ -1,28 +1,17 @@
+jest.unmock('../utils/modelFileFetcher');
+
 let mockBlobUtilLoads = 0;
 let mockMainEntryReads: string[] = [];
-
-const mockLegacyEntryExports = new Set([
-  'initExecutorch',
-  'ResourceFetcher',
-  'ResourceFetcherUtils',
-  'RnExecutorchErrorCode',
-]);
 
 jest.mock('react-native-blob-util', () => {
   mockBlobUtilLoads += 1;
   return { __esModule: true, default: { fs: { hash: jest.fn() } } };
 });
 jest.mock('react-native-executorch', () => {
-  const shared = {
-    ...jest.requireActual('react-native-executorch'),
-    initExecutorch: jest.fn(),
-  };
+  const shared = jest.requireActual('react-native-executorch');
   return new Proxy(shared, {
     get: (target, key) => {
-      const readsMainEntry =
-        typeof key === 'string' &&
-        key !== '__esModule' &&
-        !mockLegacyEntryExports.has(key);
+      const readsMainEntry = typeof key === 'string' && key !== '__esModule';
       if (readsMainEntry) mockMainEntryReads.push(key);
       return target[key as keyof typeof target];
     },

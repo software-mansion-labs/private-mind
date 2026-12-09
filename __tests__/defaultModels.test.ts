@@ -4,7 +4,7 @@ import {
   GEMMA4_E2B_MLX_MODEL,
   GEMMA4_E2B_VULKAN_MODEL,
   QWEN3_1_7B_QUANTIZED,
-} from 'react-native-executorch/legacy';
+} from '../__mocks__/react-native-executorch';
 import {
   DEFAULT_MODELS,
   DEFAULT_REPETITION_PENALTY,

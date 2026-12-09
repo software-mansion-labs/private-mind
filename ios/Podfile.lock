@@ -144,9 +144,6 @@ PODS:
     - ExpoModulesCore
   - MemoryProbe (1.0.0):
     - ExpoModulesCore
-  - MMKV (2.4.2):
-    - MMKVCore (~> 2.4.2)
-  - MMKVCore (2.4.2)
   - op-sqlite (15.2.14):
     - hermes-engine
     - RCTRequired
@@ -1554,31 +1551,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-background-downloader (4.6.3):
-    - hermes-engine
-    - "MMKV (!= 2.4.1, >= 1.2.0)"
-    - "MMKVCore (!= 2.4.1)"
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - Yoga
   - react-native-blob-util (0.24.11):
     - hermes-engine
     - RCTRequired
@@ -1602,7 +1574,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-executorch (0.11.1):
+  - react-native-executorch (1.0.0):
     - hermes-engine
     - opencv-rne (~> 4.11.0)
     - RCTRequired
@@ -2839,7 +2811,6 @@ DEPENDENCIES:
   - React-Mapbuffer (from `../node_modules/react-native/ReactCommon`)
   - React-microtasksnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/microtasks`)
   - React-mutationobservernativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver`)
-  - "react-native-background-downloader (from `../node_modules/@kesha-antonov/react-native-background-downloader`)"
   - react-native-blob-util (from `../node_modules/react-native-blob-util`)
   - react-native-executorch (from `../node_modules/react-native-executorch`)
   - react-native-keyboard-controller (from `../node_modules/react-native-keyboard-controller`)
@@ -2901,8 +2872,6 @@ DEPENDENCIES:
 
 SPEC REPOS:
   trunk:
-    - MMKV
-    - MMKVCore
     - opencv-rne
     - PulsarHaptics
 
@@ -3082,8 +3051,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon/react/nativemodule/microtasks"
   React-mutationobservernativemodule:
     :path: "../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver"
-  react-native-background-downloader:
-    :path: "../node_modules/@kesha-antonov/react-native-background-downloader"
   react-native-blob-util:
     :path: "../node_modules/react-native-blob-util"
   react-native-executorch:
@@ -3246,11 +3213,9 @@ SPEC CHECKSUMS:
   hermes-engine: 79484fc4e58f328d01b9339ef899ca633d3702ee
   ImagePixels: 1b073561d1e7939a130d0334f6330465cd53fd08
   MemoryProbe: 8495878b5180ecc97b16bb87a390024aa4843e05
-  MMKV: d37bccee64404d7c3e1457fabd9368e78d69a80f
-  MMKVCore: a58d2ce5b580948122e85be3ddf378c9b1ef739e
   op-sqlite: a3ac39f343756ec7b4c910e860db47e1fae5c5a7
   opencv-rne: 2305807573b6e29c8c87e3416ab096d09047a7a0
-  Pdfium: 9d56155960b5d8826aca1f29c3d6adeafc7c0f7c
+  Pdfium: c4138aec41f565707a262844e7480bd516f81f3a
   Pulsar: f6701d83d2995ffc8af1618fd1470946c4913143
   PulsarHaptics: 62d13e9ef63535263f110a925e587d5d027dc683
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
@@ -3293,13 +3258,12 @@ SPEC CHECKSUMS:
   React-Mapbuffer: 1774661aa8456a4238465c66c4bcc9056a801ded
   React-microtasksnativemodule: f4a22f45bcc50620d8125ec65f6a9a5b5a64fe55
   React-mutationobservernativemodule: 99d454b54ece6ce25325cd5b14fcf5c5fbc43ab4
-  react-native-background-downloader: 794a3ea4e68616894c4d3a0544cda4bd43000d02
   react-native-blob-util: 89d5ccbafcdb2ae701dfca9002472de6a080b624
-  react-native-executorch: 5e9f5affda5efa2e38b37940abec3b43f4f4ff0e
+  react-native-executorch: 7a630564863db476ccf6d57bfb9a937c98c0df6b
   react-native-keyboard-controller: b0f7a2c7e3741625fcb3805ffbfcb3743df4c81e
   react-native-netinfo: 687391ecedb199c6d67fbc46c87cbae3277de967
   react-native-safe-area-context: 56700b839169ce88ffcec68c40447916fe512462
-  react-native-webgpu: ac25ef42414f7d564e4ee0621722c16b06a8c6aa
+  react-native-webgpu: 00f1909a8c324dbbe014d8faff6b57e1b94b0c24
   react-native-webview: 3a3d1fd130d39e4dcabeebe89e6b245478ee177e
   React-NativeModulesApple: 7e06f2afe67d07bb332be671993683e3265b67dc
   React-networking: 2f67c1ac489f080355a0a16ce5f4312fd603152c

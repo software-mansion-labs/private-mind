@@ -6,7 +6,6 @@ import {
   resumeDownloadsAfterBackground,
   resetDownloadAttempts,
 } from '../store/modelStore';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher';
 import * as modelRepository from '../database/modelRepository';
 import Toast from 'react-native-toast-message';
 import { Platform } from 'react-native';
@@ -15,6 +14,7 @@ import {
   flushMicrotasks,
   type FakeResourceFetcher,
 } from './support/resourceFetcherFake';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../database/modelRepository');
 
@@ -168,13 +168,13 @@ describe('a download while the app is in the background (UW-22)', () => {
     const { started } = await downloadUnderway();
 
     await pauseDownloadsForBackground();
-    expect(ExpoResourceFetcher.pauseFetching).toHaveBeenCalledWith(
+    expect(ModelFileFetcher.pauseFetching).toHaveBeenCalledWith(
       model.modelPath
     );
     expect(status()).toBe(ModelState.Downloading);
 
     await resumeDownloadsAfterBackground();
-    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
+    expect(ModelFileFetcher.resumeFetching).toHaveBeenCalledWith(
       model.modelPath
     );
 
@@ -190,14 +190,14 @@ describe('a download while the app is in the background (UW-22)', () => {
     await cancel();
     await resumeDownloadsAfterBackground();
 
-    expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+    expect(ModelFileFetcher.resumeFetching).not.toHaveBeenCalled();
     await started;
   });
 
   it('still resumes when the app comes back before the pause has landed', async () => {
     const { started } = await downloadUnderway();
     let pauseLands = () => {};
-    (ExpoResourceFetcher.pauseFetching as jest.Mock).mockImplementationOnce(
+    (ModelFileFetcher.pauseFetching as jest.Mock).mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           pauseLands = resolve;
@@ -211,7 +211,7 @@ describe('a download while the app is in the background (UW-22)', () => {
     await pausing;
     await resuming;
 
-    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledTimes(1);
+    expect(ModelFileFetcher.resumeFetching).toHaveBeenCalledTimes(1);
     await fetcher.finishEverything();
     await started;
   });
@@ -226,12 +226,12 @@ describe('a download on Android while the app is in the background', () => {
     await fetcher.releaseSizeLookups();
 
     await pauseDownloadsForBackground();
-    expect(ExpoResourceFetcher.pauseFetching).toHaveBeenCalledWith(
+    expect(ModelFileFetcher.pauseFetching).toHaveBeenCalledWith(
       model.modelPath
     );
 
     await resumeDownloadsAfterBackground();
-    expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
+    expect(ModelFileFetcher.resumeFetching).toHaveBeenCalledWith(
       model.modelPath
     );
 
@@ -256,12 +256,12 @@ describe.each(['ios', 'android'] as const)(
     it('is paused while the urgent work runs and resumed right after', async () => {
       const { started } = await downloadUnderway();
       const order: string[] = [];
-      (ExpoResourceFetcher.pauseFetching as jest.Mock).mockImplementationOnce(
+      (ModelFileFetcher.pauseFetching as jest.Mock).mockImplementationOnce(
         async () => {
           order.push('paused');
         }
       );
-      (ExpoResourceFetcher.resumeFetching as jest.Mock).mockImplementationOnce(
+      (ModelFileFetcher.resumeFetching as jest.Mock).mockImplementationOnce(
         async () => {
           order.push('resumed');
         }
@@ -290,7 +290,7 @@ describe.each(['ios', 'android'] as const)(
         })
       ).rejects.toThrow('no model');
 
-      expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledWith(
+      expect(ModelFileFetcher.resumeFetching).toHaveBeenCalledWith(
         model.modelPath
       );
       await fetcher.finishEverything();
@@ -300,12 +300,12 @@ describe.each(['ios', 'android'] as const)(
     it('leaves a download alone that the background pause already holds', async () => {
       const { started } = await downloadUnderway();
       await pauseDownloadsForBackground();
-      (ExpoResourceFetcher.pauseFetching as jest.Mock).mockClear();
+      (ModelFileFetcher.pauseFetching as jest.Mock).mockClear();
 
       await pauseModelDownloadsWhile(async () => 'loaded');
 
-      expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
-      expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+      expect(ModelFileFetcher.pauseFetching).not.toHaveBeenCalled();
+      expect(ModelFileFetcher.resumeFetching).not.toHaveBeenCalled();
 
       await resumeDownloadsAfterBackground();
       await fetcher.finishEverything();
@@ -318,7 +318,7 @@ describe.each(['ios', 'android'] as const)(
 
       await pauseModelDownloadsWhile(async () => 'loaded');
 
-      expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+      expect(ModelFileFetcher.resumeFetching).not.toHaveBeenCalled();
       await started;
     });
 
@@ -344,7 +344,7 @@ describe.each(['ios', 'android'] as const)(
       await fetcher.releaseSizeLookups();
       await flushMicrotasks();
       expect(fetcher.activeSources()).toContain(model.modelPath);
-      expect(ExpoResourceFetcher.pauseFetching).not.toHaveBeenCalled();
+      expect(ModelFileFetcher.pauseFetching).not.toHaveBeenCalled();
 
       await fetcher.finishEverything();
       await started;
@@ -371,11 +371,11 @@ describe.each(['ios', 'android'] as const)(
 
       finishDictation();
       await dictation;
-      expect(ExpoResourceFetcher.resumeFetching).not.toHaveBeenCalled();
+      expect(ModelFileFetcher.resumeFetching).not.toHaveBeenCalled();
 
       finishSearch();
       await search;
-      expect(ExpoResourceFetcher.resumeFetching).toHaveBeenCalledTimes(1);
+      expect(ModelFileFetcher.resumeFetching).toHaveBeenCalledTimes(1);
 
       await fetcher.finishEverything();
       await started;

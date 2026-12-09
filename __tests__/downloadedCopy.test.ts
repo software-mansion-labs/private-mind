@@ -1,12 +1,11 @@
 import { createTextEmbedder } from 'react-native-executorch';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { existingFiles } from '../__mocks__/expo-file-system';
 import {
   downloadedCopyUri,
-  downloadsDirectoryUri,
   preferDownloadedCopy,
 } from '../utils/downloadedCopy';
 import { LFMEmbeddings } from '../utils/lfmEmbeddings';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 const MODEL_URL =
   'https://huggingface.co/software-mansion/react-native-executorch-llama-3.2/resolve/v0.4.0/llama-3.2-1B/QLoRA/llama3_2_qat_lora.pte';
@@ -14,7 +13,7 @@ const MODEL_FILE_URI =
   'file:///documents/react-native-executorch/huggingface.co_software-mansion_react-native-executorch-llama-3.2_resolve_v0.4.0_llama-3.2-1B_QLoRA_llama3_2_qat_lora.pte';
 
 const mockCreateTextEmbedder = createTextEmbedder as jest.Mock;
-const mockFetch = ResourceFetcher.fetch as jest.Mock;
+const mockFetch = ModelFileFetcher.fetch as jest.Mock;
 
 beforeEach(() => {
   existingFiles.clear();
@@ -23,18 +22,26 @@ beforeEach(() => {
 });
 
 describe('downloadedCopyUri', () => {
-  it('lives in the directory the resource fetcher downloads into', () => {
-    const { RNEDirectory } = jest.requireActual(
-      '../node_modules/react-native-executorch-expo-resource-fetcher/lib/constants/directories'
-    );
-    expect(downloadsDirectoryUri()).toBe(RNEDirectory);
+  const CACHED_FILE_URI =
+    'file:///rne-cache/react-native-executorch/llama3_2_qat_lora.pte';
+
+  it('points at the cache the engine downloads into', () => {
+    expect(downloadedCopyUri(MODEL_URL)).toBe(CACHED_FILE_URI);
   });
 
-  it('names the file the way the resource fetcher saves a remote url', () => {
+  it('keeps using a file downloaded before RNE 1.0', () => {
+    existingFiles.add(MODEL_FILE_URI);
     expect(downloadedCopyUri(MODEL_URL)).toBe(MODEL_FILE_URI);
   });
 
-  it('ignores the backend fragment, like the resource fetcher', () => {
+  it('prefers the engine cache when both copies exist', () => {
+    existingFiles.add(MODEL_FILE_URI);
+    existingFiles.add(CACHED_FILE_URI);
+    expect(downloadedCopyUri(MODEL_URL)).toBe(CACHED_FILE_URI);
+  });
+
+  it('finds the pre-1.0 file despite a backend fragment', () => {
+    existingFiles.add(MODEL_FILE_URI);
     expect(downloadedCopyUri(`${MODEL_URL}#mlx`)).toBe(MODEL_FILE_URI);
   });
 });

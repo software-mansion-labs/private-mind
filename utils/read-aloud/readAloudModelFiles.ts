@@ -1,4 +1,3 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import {
   models,
   type ReverbDefaultVoiceName,
@@ -11,7 +10,6 @@ import {
   FALLBACK_VOICE_CODEC_ENCODER_BYTES,
 } from '../../constants/read-aloud';
 import { File } from 'expo-file-system';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from '../cancelFetching';
 import { ensureStorageFor } from '../storageSpace';
 import { toLocalPath } from '../localPath';
@@ -23,6 +21,7 @@ import {
   voiceTranscriberFiles,
   voiceTranscriberSources,
 } from './custom-voice/voiceTranscriberFiles';
+import { ModelFileFetcher } from '../modelFileFetcher';
 
 const MEGABYTE = 1_000_000;
 const GIGABYTE = 1_000 * MEGABYTE;
@@ -120,7 +119,7 @@ const withRemoteBytes = (sizes: SourceSize[]): Promise<SourceSize[]> =>
   Promise.all(
     sizes.map(async ({ source, bytes }) => {
       try {
-        const remote = await ExpoResourceFetcher.getFilesTotalSize(source);
+        const remote = await ModelFileFetcher.getFilesTotalSize(source);
         return { source, bytes: remote || bytes };
       } catch {
         return { source, bytes };
@@ -139,7 +138,7 @@ export const missingReadAloudBytes = async (
 ): Promise<number> => {
   const sizes = sourceSizes(voice, withEncoder);
   try {
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
+    const files = await ModelFileFetcher.listDownloadedFiles();
     const missing = sizes.filter(
       ({ source }) =>
         !files.some((file) => file.endsWith(fileNameOnDisk(source)))
@@ -155,7 +154,7 @@ export const isReadAloudDownloaded = async (
   withEncoder = false
 ): Promise<boolean> => {
   try {
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
+    const files = await ModelFileFetcher.listDownloadedFiles();
     return readAloudSources(voice, withEncoder).every((source) =>
       files.some((file) => file.endsWith(fileNameOnDisk(source)))
     );
@@ -176,7 +175,7 @@ export const localReadAloudModel = async (
   if (missingBytes > 0) ensureStorageFor(missingBytes);
   const sources = readAloudSources(voice, withEncoder);
   const fetched = sourcesFetchedWith(voice, withEncoder);
-  const paths = await ResourceFetcher.fetch(onProgress, ...fetched);
+  const paths = await ModelFileFetcher.fetch(onProgress, ...fetched);
   if (!paths || paths.length < fetched.length) {
     throw new Error(READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE);
   }
@@ -248,7 +247,7 @@ export const allReadAloudSources = (): string[] => [
 export const readAloudDiskBytes = async (): Promise<number> => {
   try {
     const names = allReadAloudSources().map(fileNameOnDisk);
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
+    const files = await ModelFileFetcher.listDownloadedFiles();
     return files
       .filter((file) => names.some((name) => file.endsWith(name)))
       .reduce((total, file) => total + (new File(file).size ?? 0), 0);
@@ -258,7 +257,7 @@ export const readAloudDiskBytes = async (): Promise<number> => {
 };
 
 export const removeReadAloudFiles = (): Promise<void> =>
-  ExpoResourceFetcher.deleteResources(...allReadAloudSources());
+  ModelFileFetcher.deleteResources(...allReadAloudSources());
 
 export const formatReadAloudSize = (bytes: number): string =>
   bytes >= GIGABYTE

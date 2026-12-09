@@ -1,5 +1,5 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { checkDownloadedModelFile } from './modelFileIntegrity';
+import { ModelFileFetcher } from './modelFileFetcher';
 
 export const DAMAGED_DOWNLOAD_REFETCHES = 1;
 
@@ -20,7 +20,7 @@ export const fetchRefetchingDamaged = async <Fetched>(
     if ((await checkDownloadedModelFile(weightsSource)) !== 'damaged') {
       return fetched;
     }
-    await ExpoResourceFetcher.deleteResources(weightsSource);
+    await ModelFileFetcher.deleteResources(weightsSource);
     if (refetches >= DAMAGED_DOWNLOAD_REFETCHES) {
       throw new DamagedDownloadError(weightsSource);
     }
