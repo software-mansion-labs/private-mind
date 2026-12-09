@@ -34,10 +34,6 @@ export const preRne1FileName = (url: string) =>
     .split('#')[0]
     .replace(/[^a-zA-Z0-9._-]/g, '_');
 
-export const downloadedPathOf = jest.fn(
-  async (): Promise<string | null> => null
-);
-
 export const ModelFileFetcher = {
   fetch: jest.fn(),
   cancelFetching: jest.fn(),
@@ -47,3 +43,30 @@ export const ModelFileFetcher = {
   listDownloadedFiles: jest.fn(async () => [] as string[]),
   getFilesTotalSize: jest.fn(async () => 0),
 };
+
+const basenameOf = (source: string) =>
+  source.split('?')[0].split('/').pop() ?? source;
+
+const pathIn = (files: string[], source: string): string | null => {
+  const hit = files.find(
+    (file) =>
+      file.endsWith(preRne1FileName(source)) ||
+      file.endsWith(`/${basenameOf(source)}`)
+  );
+  return hit ? hit.replace('file://', '') : null;
+};
+
+const listedPaths = async (sources: string[]) => {
+  const files: string[] = (await ModelFileFetcher.listDownloadedFiles()) ?? [];
+  return sources.map((source) => pathIn(files, source));
+};
+
+export const downloadedPathOf = jest.fn(
+  async (source: string) => (await listedPaths([source]))[0]
+);
+
+Object.assign(ModelFileFetcher, {
+  isDownloaded: jest.fn(async (...sources: string[]) =>
+    (await listedPaths(sources)).every((path) => path !== null)
+  ),
+});

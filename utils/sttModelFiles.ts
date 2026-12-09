@@ -32,14 +32,9 @@ export const whisperSources = (): string[] => {
   );
 };
 
-const filenameOf = (source: string): string =>
-  source.split('?')[0].split('/').pop() ?? source;
-
 export const isWhisperDownloaded = async (): Promise<boolean> => {
-  const filenames = whisperSources().map(filenameOf);
   try {
-    const files = await ModelFileFetcher.listDownloadedFiles();
-    return filenames.every((name) => files.some((file) => file.endsWith(name)));
+    return await ModelFileFetcher.isDownloaded(...whisperSources());
   } catch {
     return false;
   }

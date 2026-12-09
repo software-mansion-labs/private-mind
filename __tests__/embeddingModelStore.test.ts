@@ -157,6 +157,7 @@ describe('embeddingModelStore and the chat model downloads', () => {
   it('leaves the chat model downloads running when the search model is already on the phone', async () => {
     listDownloadedFiles.mockResolvedValue([
       `file:///docs/react-native-executorch/${LFM_2_5_EMBEDDING_MODEL_FILE}`,
+      'file:///docs/react-native-executorch/tokenizer.json',
     ]);
     const load = jest.fn().mockResolvedValue(undefined);
 

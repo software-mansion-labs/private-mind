@@ -1,6 +1,5 @@
 import {
   LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES,
-  LFM_2_5_EMBEDDING_MODEL_FILE,
   LFM_2_5_EMBEDDING_SOURCES,
 } from '../constants/embedding-model';
 import { cancelFetchingSources } from './cancelFetching';
@@ -10,8 +9,10 @@ import { ModelFileFetcher } from './modelFileFetcher';
 
 export const isEmbeddingModelDownloaded = async (): Promise<boolean> => {
   try {
-    const files = await ModelFileFetcher.listDownloadedFiles();
-    return files.some((file) => file.endsWith(LFM_2_5_EMBEDDING_MODEL_FILE));
+    return await ModelFileFetcher.isDownloaded(
+      LFM_2_5_EMBEDDING_SOURCES.modelSource!,
+      LFM_2_5_EMBEDDING_SOURCES.tokenizerSource!
+    );
   } catch (error) {
     console.warn('Failed to check embedding model download status', error);
     return false;

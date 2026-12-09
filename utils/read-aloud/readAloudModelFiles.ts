@@ -21,7 +21,7 @@ import {
   voiceTranscriberFiles,
   voiceTranscriberSources,
 } from './custom-voice/voiceTranscriberFiles';
-import { ModelFileFetcher } from '../modelFileFetcher';
+import { ModelFileFetcher, downloadedPathOf } from '../modelFileFetcher';
 
 const MEGABYTE = 1_000_000;
 const GIGABYTE = 1_000 * MEGABYTE;
@@ -49,9 +49,6 @@ export const readAloudModelPageUrl = (): string | undefined =>
 
 const lastSegment = (source: string): string =>
   source.split('?')[0]!.split('/').pop() ?? source;
-
-export const fileNameOnDisk = (source: string): string =>
-  source.replace(/^https?:\/\//, '').replace(/[^a-zA-Z0-9._-]/g, '_');
 
 interface SourceSize {
   source: string;
@@ -138,11 +135,10 @@ export const missingReadAloudBytes = async (
 ): Promise<number> => {
   const sizes = sourceSizes(voice, withEncoder);
   try {
-    const files = await ModelFileFetcher.listDownloadedFiles();
-    const missing = sizes.filter(
-      ({ source }) =>
-        !files.some((file) => file.endsWith(fileNameOnDisk(source)))
+    const onDisk = await Promise.all(
+      sizes.map(({ source }) => downloadedPathOf(source))
     );
+    const missing = sizes.filter((_, index) => onDisk[index] === null);
     return totalBytes(await withRemoteBytes(missing));
   } catch {
     return totalBytes(await withRemoteBytes(sizes));
@@ -154,9 +150,8 @@ export const isReadAloudDownloaded = async (
   withEncoder = false
 ): Promise<boolean> => {
   try {
-    const files = await ModelFileFetcher.listDownloadedFiles();
-    return readAloudSources(voice, withEncoder).every((source) =>
-      files.some((file) => file.endsWith(fileNameOnDisk(source)))
+    return await ModelFileFetcher.isDownloaded(
+      ...readAloudSources(voice, withEncoder)
     );
   } catch {
     return false;
@@ -246,11 +241,15 @@ export const allReadAloudSources = (): string[] => [
 
 export const readAloudDiskBytes = async (): Promise<number> => {
   try {
-    const names = allReadAloudSources().map(fileNameOnDisk);
-    const files = await ModelFileFetcher.listDownloadedFiles();
-    return files
-      .filter((file) => names.some((name) => file.endsWith(name)))
-      .reduce((total, file) => total + (new File(file).size ?? 0), 0);
+    const paths = await Promise.all(
+      allReadAloudSources().map(downloadedPathOf)
+    );
+    return paths
+      .filter((path): path is string => path !== null)
+      .reduce(
+        (total, path) => total + (new File(`file://${path}`).size ?? 0),
+        0
+      );
   } catch {
     return 0;
   }

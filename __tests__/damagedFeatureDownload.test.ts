@@ -153,6 +153,7 @@ describe('the document search model', () => {
   it('is not hashed again when it was already on the phone', async () => {
     listDownloadedFiles.mockResolvedValue([
       'file:///rne/lfm_2_5_embedding_350m_xnnpack_8da4w.pte',
+      'file:///rne/tokenizer.json',
     ]);
 
     await expect(fetchEmbeddingModelFiles(() => {})).resolves.toBe(true);

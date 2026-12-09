@@ -4,7 +4,6 @@ import { fileSizes } from '../__mocks__/expo-file-system';
 import { ensureStorageFor } from '../utils/storageSpace';
 import {
   allReadAloudSources,
-  fileNameOnDisk,
   formatReadAloudSize,
   readAloudDiskBytes,
   removeReadAloudFiles,
@@ -16,7 +15,7 @@ import {
   readAloudSources,
   remoteReadAloudBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
-import { ModelFileFetcher } from '../utils/modelFileFetcher';
+import { ModelFileFetcher, preRne1FileName } from '../utils/modelFileFetcher';
 
 jest.mock('../utils/storageSpace', () => ({
   ensureStorageFor: jest.fn(),
@@ -226,14 +225,14 @@ describe('readAloudSources with the encoder', () => {
       (source) => !TRANSCRIBER.ios.includes(source)
     );
     (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
-      withoutChecker.map((source) => `file:///docs/${fileNameOnDisk(source)}`)
+      withoutChecker.map((source) => `file:///docs/${preRne1FileName(source)}`)
     );
     await expect(isReadAloudDownloaded('custom:x', true)).resolves.toBe(false);
   });
 
   it('is not complete without the encoder when creation needs it', async () => {
     const files = readAloudSources('custom:x').map(
-      (source) => `file:///docs/${fileNameOnDisk(source)}`
+      (source) => `file:///docs/${preRne1FileName(source)}`
     );
     (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       files
@@ -274,7 +273,7 @@ describe('readAloudDownloadBytes', () => {
 describe('the storage check before a download', () => {
   const onDisk = (sources: string[]) =>
     (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
-      sources.map((source) => `file:///docs/${fileNameOnDisk(source)}`)
+      sources.map((source) => `file:///docs/${preRne1FileName(source)}`)
     );
 
   beforeEach(() => {
@@ -321,7 +320,7 @@ describe('the storage check before a download', () => {
 describe('isReadAloudDownloaded', () => {
   it('is true when every source is on disk', async () => {
     const files = readAloudSources('en_female_narrator').map(
-      (source) => `file:///docs/${fileNameOnDisk(source)}`
+      (source) => `file:///docs/${preRne1FileName(source)}`
     );
     (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       files
@@ -334,7 +333,7 @@ describe('isReadAloudDownloaded', () => {
   it('is false when a source is missing', async () => {
     const files = readAloudSources('en_female_narrator')
       .slice(1)
-      .map((source) => `file:///docs/${fileNameOnDisk(source)}`);
+      .map((source) => `file:///docs/${preRne1FileName(source)}`);
     (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       files
     );
@@ -347,7 +346,7 @@ describe('isReadAloudDownloaded', () => {
     useOS('ios');
     (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       readAloudSources('custom:x').map(
-        (source) => `file:///docs/${fileNameOnDisk(source)}`
+        (source) => `file:///docs/${preRne1FileName(source)}`
       )
     );
     await expect(isReadAloudModelDownloaded()).resolves.toBe(true);
@@ -360,7 +359,7 @@ describe('isReadAloudDownloaded', () => {
     (ModelFileFetcher.listDownloadedFiles as jest.Mock).mockResolvedValue(
       readAloudSources('custom:x')
         .slice(1)
-        .map((source) => `file:///docs/${fileNameOnDisk(source)}`)
+        .map((source) => `file:///docs/${preRne1FileName(source)}`)
     );
     await expect(isReadAloudModelDownloaded()).resolves.toBe(false);
   });
@@ -508,7 +507,7 @@ describe('readAloudDiskBytes', () => {
   it('adds up the sizes of the read-aloud files and nothing else', async () => {
     const [backbone, decoder] = allReadAloudSources();
     const ours = [backbone!, decoder!].map(
-      (source) => `file:///docs/${fileNameOnDisk(source)}`
+      (source) => `file:///docs/${preRne1FileName(source)}`
     );
     const other = 'file:///docs/some_other_model.pte';
     fileSizes.set(ours[0]!, 300_000_000);

@@ -219,4 +219,28 @@ describe('files on disk', () => {
 
     expect(mockFiles.size).toBe(0);
   });
+
+  it('counts a file as downloaded under the name the engine gives it', async () => {
+    mockFiles.add(MODEL_PATH);
+    mockFiles.add(TOKENIZER_PATH);
+
+    await expect(
+      ModelFileFetcher.isDownloaded(MODEL_URL, TOKENIZER_URL)
+    ).resolves.toBe(true);
+    await expect(
+      ModelFileFetcher.isDownloaded(MODEL_URL, `${MODEL_URL}.missing`)
+    ).resolves.toBe(false);
+  });
+
+  it('keeps the Android voice downloaded before RNE 1.0, which now ships unchanged under another tag', async () => {
+    const reverb = 'https://huggingface.co/software-mansion/Reverb-TTS/resolve';
+    const backbone = 'model/executorch/xnnpack/int8a8/reverb_xnnpack_8da8w.pte';
+    const downloadedBefore =
+      '/documents/react-native-executorch/huggingface.co_software-mansion_Reverb-TTS_resolve_v1.0.0_model_executorch_xnnpack_int8a8_reverb_xnnpack_8da8w.pte';
+    mockFiles.add(downloadedBefore);
+
+    await expect(
+      downloadedPathOf(`${reverb}/v0.11.1/${backbone}`)
+    ).resolves.toBe(downloadedBefore);
+  });
 });
