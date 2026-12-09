@@ -6,7 +6,7 @@ import {
   getModelProfile,
   type ProfileTarget,
 } from './model-profiles';
-import { onRne011 } from './model-sources';
+import { withExportSources } from './model-sources';
 
 const QWEN3_GENERATION_CONFIG = { temperature: 0.6, topP: 0.95 } as const;
 const LFM2_5_VL_GENERATION_CONFIG = {
@@ -15,47 +15,49 @@ const LFM2_5_VL_GENERATION_CONFIG = {
   repetitionPenalty: 1.05,
 } as const;
 
-const QWEN3_0_6B_QUANTIZED = onRne011({
+const QWEN3_0_6B_QUANTIZED = withExportSources({
   modelName: 'qwen3-0.6b-quantized',
   generationConfig: QWEN3_GENERATION_CONFIG,
 } as const);
-const QWEN3_1_7B_QUANTIZED = onRne011({
+const QWEN3_1_7B_QUANTIZED = withExportSources({
   modelName: 'qwen3-1.7b-quantized',
   generationConfig: QWEN3_GENERATION_CONFIG,
 } as const);
-const LLAMA3_2_1B_SPINQUANT = onRne011({
+const LLAMA3_2_1B_SPINQUANT = withExportSources({
   modelName: 'llama-3.2-1b-spinquant',
 } as const);
-const LLAMA3_2_3B_SPINQUANT = onRne011({
+const LLAMA3_2_3B_SPINQUANT = withExportSources({
   modelName: 'llama-3.2-3b-spinquant',
 } as const);
-const QWEN2_5_0_5B_QUANTIZED = onRne011({
+const QWEN2_5_0_5B_QUANTIZED = withExportSources({
   modelName: 'qwen2.5-0.5b-quantized',
 } as const);
-const QWEN2_5_1_5B_QUANTIZED = onRne011({
+const QWEN2_5_1_5B_QUANTIZED = withExportSources({
   modelName: 'qwen2.5-1.5b-quantized',
 } as const);
-const QWEN2_5_3B_QUANTIZED = onRne011({
+const QWEN2_5_3B_QUANTIZED = withExportSources({
   modelName: 'qwen2.5-3b-quantized',
 } as const);
-const LFM2_5_1_2B_INSTRUCT_QUANTIZED = onRne011({
+const LFM2_5_1_2B_INSTRUCT_QUANTIZED = withExportSources({
   modelName: 'lfm2.5-1.2b-instruct-quantized',
 } as const);
-const LFM2_5_VL_1_6B_QUANTIZED = onRne011({
+const LFM2_5_VL_1_6B_QUANTIZED = withExportSources({
   modelName: 'lfm2.5-vl-1.6b-quantized',
   generationConfig: LFM2_5_VL_GENERATION_CONFIG,
 } as const);
-const LFM2_5_VL_450M_QUANTIZED = onRne011({
+const LFM2_5_VL_450M_QUANTIZED = withExportSources({
   modelName: 'lfm2.5-vl-450m-quantized',
   generationConfig: LFM2_5_VL_GENERATION_CONFIG,
 } as const);
-const BIELIK_V3_0_1_5B_QUANTIZED = onRne011({
+const BIELIK_V3_0_1_5B_QUANTIZED = withExportSources({
   modelName: 'bielik-v3.0-1.5b-quantized',
 } as const);
 
-const GEMMA4_E2B = onRne011({ modelName: 'gemma4-e2b' } as const);
+const GEMMA4_E2B = withExportSources({ modelName: 'gemma4-e2b' } as const);
 
-const GEMMA4_E2B_MM = onRne011({ modelName: 'gemma4-e2b-multimodal' } as const);
+const GEMMA4_E2B_MM = withExportSources({
+  modelName: 'gemma4-e2b-multimodal',
+} as const);
 
 const LFM3_HF_BASE =
   'https://huggingface.co/software-mansion/LFM3-ExecuTorch/resolve/v1.0.0';

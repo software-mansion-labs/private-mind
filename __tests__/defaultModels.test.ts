@@ -14,7 +14,7 @@ import {
   getStartingModels,
   runsOnMlxDelegate,
 } from '../constants/default-models';
-import { RNE_0_11_SOURCES } from '../constants/model-sources';
+import { MODEL_EXPORT_SOURCES } from '../constants/model-sources';
 import { isModelCompatibleWithRam } from '../utils/modelCompatibility';
 
 describe('getGenerationConfigForModel', () => {
@@ -147,7 +147,8 @@ describe('getStartingModels', () => {
 describe('DEFAULT_MODELS paths', () => {
   it('downloads Bielik from the v0.11 export the RNE 0.11 runner can read', () => {
     const bielik = DEFAULT_MODELS.find((m) => m.modelName === 'Bielik - v3.0');
-    const export011 = RNE_0_11_SOURCES[BIELIK_V3_0_1_5B_QUANTIZED.modelName];
+    const export011 =
+      MODEL_EXPORT_SOURCES[BIELIK_V3_0_1_5B_QUANTIZED.modelName];
     expect(bielik).toMatchObject({
       modelPath: export011!.modelSource,
       tokenizerPath: export011!.tokenizerSource,

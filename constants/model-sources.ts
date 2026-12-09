@@ -10,7 +10,7 @@ type ModelSources = {
 
 const HF = 'https://huggingface.co/software-mansion/';
 
-export const RNE_0_11_SOURCES: Record<string, ModelSources> = {
+export const MODEL_EXPORT_SOURCES: Record<string, ModelSources> = {
   'qwen3-0.6b-quantized': {
     modelSource: `${HF}Qwen3-ExecuTorch/resolve/v0.11.0/0_6b/xnnpack/qwen_3_0_6b_xnnpack_8da4w.pte`,
     tokenizerSource: `${HF}Qwen3-ExecuTorch/resolve/v0.11.0/tokenizer.json`,
@@ -47,17 +47,17 @@ export const RNE_0_11_SOURCES: Record<string, ModelSources> = {
     tokenizerConfigSource: `${HF}Qwen2.5-ExecuTorch/resolve/v0.11.0/tokenizer_config.json`,
   },
   'lfm2.5-1.2b-instruct-quantized': {
-    modelSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/1_2b/xnnpack/lfm_2_5_1_2b_xnnpack_8da4w.pte`,
+    modelSource: `${HF}LFM2.5-ExecuTorch/resolve/v1.0.0/1_2b/xnnpack/lfm_2_5_1_2b_xnnpack_8da4w.pte`,
     tokenizerSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/1_2b/tokenizer.json`,
     tokenizerConfigSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/1_2b/tokenizer_config.json`,
   },
   'lfm2.5-vl-1.6b-quantized': {
-    modelSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/vl_1_6b/xnnpack/lfm_2_5_vl_1_6b_xnnpack_8da4w.pte`,
+    modelSource: `${HF}LFM2.5-ExecuTorch/resolve/v1.0.0/vl_1_6b/xnnpack/lfm_2_5_vl_1_6b_xnnpack_8da4w.pte`,
     tokenizerSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/vl_1_6b/tokenizer.json`,
     tokenizerConfigSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/vl_1_6b/tokenizer_config.json`,
   },
   'lfm2.5-vl-450m-quantized': {
-    modelSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/vl_450m/xnnpack/lfm_2_5_vl_450m_xnnpack_8da4w.pte`,
+    modelSource: `${HF}LFM2.5-ExecuTorch/resolve/v1.0.0/vl_450m/xnnpack/lfm_2_5_vl_450m_xnnpack_8da4w.pte`,
     tokenizerSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/vl_450m/tokenizer.json`,
     tokenizerConfigSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/vl_450m/tokenizer_config.json`,
   },
@@ -68,8 +68,8 @@ export const RNE_0_11_SOURCES: Record<string, ModelSources> = {
   },
   'gemma4-e2b': {
     modelSource: {
-      ios: `${HF}gemma-4-E2B-it-text-ExecuTorch/resolve/v0.11.0/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
-      android: `${HF}gemma-4-E2B-it-text-ExecuTorch/resolve/v0.11.0/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
+      ios: `${HF}gemma-4-E2B-it-text-ExecuTorch/resolve/v1.0.0/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
+      android: `${HF}gemma-4-E2B-it-text-ExecuTorch/resolve/v1.0.0/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
     },
     tokenizerSource: `${HF}gemma-4-E2B-it-text-ExecuTorch/resolve/v0.11.0/e2b/tokenizer.json`,
     tokenizerConfigSource: `${HF}gemma-4-E2B-it-text-ExecuTorch/resolve/v0.11.0/e2b/tokenizer_config.json`,
@@ -89,10 +89,12 @@ const forThisPlatform = (source: PerPlatform): string => {
   return Platform.OS === 'ios' ? source.ios : source.android;
 };
 
-export const onRne011 = <M extends { modelName: string }>(model: M) => {
-  const sources = RNE_0_11_SOURCES[model.modelName];
+export const withExportSources = <M extends { modelName: string }>(
+  model: M
+) => {
+  const sources = MODEL_EXPORT_SOURCES[model.modelName];
   if (!sources) {
-    throw new Error(`No RNE 0.11 export is listed for ${model.modelName}`);
+    throw new Error(`No model export is listed for ${model.modelName}`);
   }
   return {
     ...model,
