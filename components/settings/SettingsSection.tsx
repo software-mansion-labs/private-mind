@@ -4,6 +4,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   title: string;
@@ -15,7 +16,9 @@ export const SettingsSection = ({ title, children }: Props) => {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}>
+        {title}
+      </Text>
       {children !== undefined && <View style={styles.rows}>{children}</View>}
     </View>
   );

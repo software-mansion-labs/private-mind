@@ -81,7 +81,14 @@ export const SettingsRow = ({
           {value}
         </Text>
       ) : null}
-      {!!detail && <Text style={styles.detail}>{detail}</Text>}
+      {!!detail && (
+        <Text
+          style={styles.detail}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {detail}
+        </Text>
+      )}
       {showChevron ? (
         <View style={styles.chevronSlot}>
           <ChevronRightIcon
