@@ -16,7 +16,7 @@ import {
   stroke,
   textStyles,
 } from '../../constants/design-system';
-import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { TEXT_SELECTION, Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
@@ -111,12 +111,17 @@ const ChatMenuPopover = ({
       <View style={styles.titleBlock}>
         {draft === null ? (
           <View style={styles.grow}>
-            <Text style={styles.caption}>Chat</Text>
+            <Text
+              style={styles.caption}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              Chat
+            </Text>
             <View style={styles.nameRow}>
               <Text
                 style={styles.chatTitle}
                 numberOfLines={1}
-                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
               >
                 {title}
               </Text>
@@ -141,7 +146,7 @@ const ChatMenuPopover = ({
         ) : (
           <>
             <TextInput
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
               {...TEXT_SELECTION}
               value={draft}
               onChangeText={setDraft}
@@ -166,7 +171,7 @@ const ChatMenuPopover = ({
             >
               <Text
                 style={styles.saveLabel}
-                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
               >
                 Save
               </Text>
@@ -188,14 +193,14 @@ const ChatMenuPopover = ({
               </View>
               <Text
                 style={styles.privacyTitle}
-                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
               >
                 Private chat
               </Text>
             </View>
             <Text
               style={styles.privacyDetail}
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
             >
               {PRIVATE_CHAT_DETAIL}
             </Text>
@@ -211,7 +216,7 @@ const ChatMenuPopover = ({
             >
               <Text
                 style={styles.privacyLinkLabel}
-                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
               >
                 How this works
               </Text>
@@ -264,7 +269,10 @@ const ActionRow = ({
           style={destructive ? styles.destructive : styles.secondaryIcon}
         />
       </View>
-      <Text style={[styles.rowLabel, destructive && styles.destructive]}>
+      <Text
+        style={[styles.rowLabel, destructive && styles.destructive]}
+        maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+      >
         {label}
       </Text>
     </PopoverRow>

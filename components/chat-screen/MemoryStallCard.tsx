@@ -6,6 +6,7 @@ import { space, textStyles } from '../../constants/design-system';
 import { COMPOSER_CARD_RADIUS } from './attachments/constants';
 import PrimaryButton from '../PrimaryButton';
 import SecondaryButton from '../SecondaryButton';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 type MemoryStallCardProps = {
   stalledModelName: string;
@@ -27,8 +28,15 @@ export default function MemoryStallCard({
 
   return (
     <View style={styles.card} testID="memory-stall-card">
-      <Text style={styles.title}>This is taking longer than usual</Text>
-      <Text style={styles.body}>{stallExplanation(stalledModelName)}</Text>
+      <Text
+        style={styles.title}
+        maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+      >
+        This is taking longer than usual
+      </Text>
+      <Text style={styles.body} maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}>
+        {stallExplanation(stalledModelName)}
+      </Text>
       <View style={styles.actions}>
         <PrimaryButton
           text="New chat with another model"

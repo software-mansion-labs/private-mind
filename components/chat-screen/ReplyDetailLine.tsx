@@ -5,6 +5,7 @@ import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
 import ChevronRightIcon from '../../assets/icons/chevron-right.svg';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   icon: ReactNode;
@@ -36,7 +37,12 @@ const ReplyDetailLine = ({
       testID={testID}
     >
       {icon}
-      <Text style={styles.title} numberOfLines={1} testID={titleTestID}>
+      <Text
+        style={styles.title}
+        numberOfLines={1}
+        testID={titleTestID}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
         {title}
       </Text>
       {pressable ? (

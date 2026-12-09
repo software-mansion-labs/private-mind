@@ -19,6 +19,7 @@ import { MAX_SHEET_HEIGHT_RATIO } from '../../constants/sources-sheet';
 import WebSearchTraceRow from './WebSearchTraceRow';
 import { type Row } from './webSearchTrace';
 import { STAGGER_MS, WEB_TRACE_TRANSITION_MS } from './webSearchTraceConstants';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   ref?: Ref<BottomSheetModal | null>;
@@ -77,6 +78,7 @@ const WebSearchSheet = ({
           style={styles.title}
           accessibilityRole="header"
           testID="web-search-sheet-title"
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
         >
           {title}
         </Text>

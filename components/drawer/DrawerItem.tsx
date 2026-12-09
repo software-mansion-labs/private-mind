@@ -10,8 +10,10 @@ import {
 } from '../../constants/drawer-layout';
 import { dimmedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const CHAT_LABEL_FONT_SIZE = 15;
+const LABEL_MAX_LINES = { nav: 2, chat: 1 } as const;
 
 export interface WindowRect {
   x: number;
@@ -70,7 +72,8 @@ export const DrawerItem = memo(
           <View style={[styles.content, dimmed && dimmedOpacity]}>
             {icon}
             <Text
-              numberOfLines={1}
+              numberOfLines={LABEL_MAX_LINES[variant]}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
               style={[
                 styles.label,
                 variant === 'chat' && styles.chatLabel,

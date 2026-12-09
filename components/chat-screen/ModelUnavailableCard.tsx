@@ -9,7 +9,10 @@ import {
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Model } from '../../database/modelRepository';
 import { radius, space, textStyles } from '../../constants/design-system';
-import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { getModelFamily } from '../../utils/modelFamily';
@@ -101,7 +104,12 @@ const ModelUnavailableCard = ({ model, pendingModel, onPress }: Props) => {
         }
         testID="model-unavailable-card"
       >
-        <Text style={styles.message}>{message}</Text>
+        <Text
+          style={styles.message}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          {message}
+        </Text>
         {pendingModel ? (
           <View style={styles.pill}>
             <ModelFamilyTile
