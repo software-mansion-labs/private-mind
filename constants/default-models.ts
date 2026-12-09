@@ -60,7 +60,7 @@ const GEMMA4_E2B_MM = withExportSources({
 } as const);
 
 const LFM3_HF_BASE =
-  'https://huggingface.co/software-mansion/LFM3-ExecuTorch/resolve/v1.0.0';
+  'https://huggingface.co/software-mansion/LFM3-ExecuTorch/resolve/v0.11.1';
 
 const LFM3_1_7B_QUANTIZED = {
   modelName: 'lfm3-1.7b',

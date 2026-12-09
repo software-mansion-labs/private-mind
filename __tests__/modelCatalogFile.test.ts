@@ -105,13 +105,28 @@ describe('catalog/model-catalog-v4.json (apps on RNE 1.0)', () => {
   });
 
   it('points every model at the export RNE 1.0 itself ships', () => {
-    const notOnV1 = rne1Catalog.models
+    const repoRne1KeepsOnV0111 = (path: string) =>
+      /\/(LFM3-ExecuTorch|gemma-4-E2B-it-ExecuTorch)\/resolve\//.test(path);
+    const offTheRne1Tag = rne1Catalog.models
       .flatMap(pathsOf)
-      .filter((path) => !path.includes('/resolve/v1.0.0/'));
-    expect(notOnV1).toEqual([
-      'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch/resolve/v0.11.1/e2b/mlx/gemma_4_e2b_mlx_int4.pte',
-      'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch/resolve/v0.11.1/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte',
-    ]);
+      .filter((path) => path.endsWith('.pte'))
+      .filter(
+        (path) =>
+          !path.includes(
+            repoRne1KeepsOnV0111(path)
+              ? '/resolve/v0.11.1/'
+              : '/resolve/v1.0.0/'
+          )
+      );
+    expect(offTheRne1Tag).toEqual([]);
+  });
+
+  it('asks to update the LFM 3 exports 1.4.x downloaded, which RNE 1.0 replaced with v0.11.1', () => {
+    expect(
+      runnerCanLoad(
+        'https://huggingface.co/software-mansion/LFM3-ExecuTorch/resolve/v1.0.0/1_7b/xnnpack/lfm_3_1_7b_xnnpack_8da4w.pte'
+      )
+    ).toBe(false);
   });
 
   it('asks to update the Gemma 4 VL export 1.4.x downloaded on Android, which the RNE 1.0 Vulkan backend aborts on', () => {
