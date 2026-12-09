@@ -4,6 +4,7 @@ import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { radius, space, textStyles } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { BenchmarkResultPerformanceNumbers } from '../../database/benchmarkRepository';
 
 const HERO_VALUE_SIZE = 26;
@@ -35,7 +36,10 @@ const Stat = ({
       accessible
       accessibilityLabel={`${label}: ${value}, ${caption}`}
     >
-      <Text style={[styles.label, highlighted && styles.textHighlighted]}>
+      <Text
+        style={[styles.label, highlighted && styles.textHighlighted]}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
         {label}
       </Text>
       <Text
@@ -45,10 +49,14 @@ const Stat = ({
         ]}
         numberOfLines={1}
         adjustsFontSizeToFit
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
         {value}
       </Text>
-      <Text style={[styles.caption, highlighted && styles.textHighlighted]}>
+      <Text
+        style={[styles.caption, highlighted && styles.textHighlighted]}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
         {caption}
       </Text>
     </View>

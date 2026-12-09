@@ -209,12 +209,12 @@ describe('SwmAttributionContent', () => {
     expect(screen.queryByText('Optimized by')).toBeNull();
   });
 
-  it('keeps the Software Mansion AI Labs name on one line under its role', () => {
+  it('lets the Software Mansion AI Labs name wrap under its role', () => {
     renderContent(gemma);
     expect(screen.getByText('Optimized by')).toBeTruthy();
     expect(
       screen.getByText('Software Mansion AI Labs').props.numberOfLines
-    ).toBe(1);
+    ).toBeUndefined();
   });
 
   it('opens the model page and the UTM-tagged Software Mansion page as links', () => {

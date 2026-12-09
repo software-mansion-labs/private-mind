@@ -7,17 +7,16 @@ import { space } from '../../constants/design-system';
 
 interface Props {
   title: string;
-  children: React.ReactNode;
-  fill?: boolean;
+  children?: React.ReactNode;
 }
 
-export const SettingsSection = ({ title, children, fill = false }: Props) => {
+export const SettingsSection = ({ title, children }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
   return (
-    <View style={[styles.section, fill && styles.fill]}>
+    <View style={styles.section}>
       <Text style={styles.title}>{title}</Text>
-      <View style={[styles.rows, fill && styles.fill]}>{children}</View>
+      {children !== undefined && <View style={styles.rows}>{children}</View>}
     </View>
   );
 };
@@ -37,8 +36,5 @@ const createStyles = (theme: Theme) =>
     },
     rows: {
       gap: space.two,
-    },
-    fill: {
-      flex: 1,
     },
   });

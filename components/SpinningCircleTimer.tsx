@@ -11,6 +11,7 @@ import Animated, {
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { Theme } from '../styles/colors';
+import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 
 interface SpinningCircleProps {
   size?: number;
@@ -80,7 +81,12 @@ export const SpinningCircleTimer = ({
           />
         </Svg>
       </Animated.View>
-      <Text style={styles.timeText}>{displayTime}</Text>
+      <Text
+        style={styles.timeText}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
+        {displayTime}
+      </Text>
     </View>
   );
 };

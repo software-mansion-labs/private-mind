@@ -58,7 +58,12 @@ jest.mock('../components/benchmark/BenchmarkModal', () => ({
   BenchmarkModal: () => null,
 }));
 jest.mock('../components/bottomSheets/BenchmarkResultSheet', () => () => null);
-jest.mock('../components/benchmark/BenchmarkHistory', () => () => null);
+jest.mock(
+  '../components/benchmark/BenchmarkHistory',
+  () =>
+    ({ header }: { header?: React.ReactElement }) =>
+      header ?? null
+);
 
 jest.mock('../components/benchmark/ModelSelector', () => {
   const { Pressable, Text } = require('react-native');
