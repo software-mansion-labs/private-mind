@@ -14,7 +14,7 @@ import NewChatHero, {
 import { NEW_CHAT_HEADING } from '../constants/chat-screen';
 
 const sharedValue = (value: number) =>
-  ({ get: () => value } as unknown as SharedValue<number>);
+  ({ get: () => value }) as unknown as SharedValue<number>;
 
 const heroTransform = (barHeight: number, keyboardLift: number) => {
   render(
