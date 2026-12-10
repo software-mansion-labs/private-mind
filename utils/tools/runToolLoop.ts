@@ -16,6 +16,7 @@ import {
 } from './narratedToolCall';
 import { toolResultForPeople } from './toolResultForPeople';
 import { stripSpecialTokens } from '../specialTokens';
+import { cutThinkingOffAnswer } from '../thinking';
 
 const REASONING_MAX_CHARS = 2000;
 const THINK_OPEN = '<think>';
@@ -29,12 +30,31 @@ const clippedReasoning = (text: string): string | undefined => {
     : `${trimmed.slice(0, REASONING_MAX_CHARS).trimEnd()}…`;
 };
 
-export const strayReasoningOf = (written: string): string | undefined => {
+const strayReasoningOf = (written: string): string | undefined => {
   const close = written.indexOf(THINK_CLOSE);
   if (close <= 0) return undefined;
   return clippedReasoning(
     stripSpecialTokens(written.slice(0, close)).split(THINK_OPEN).join('')
   );
+};
+
+export interface SeparatedToolAnswer<R extends ToolRoundResult> {
+  result: R;
+  reasoning?: string;
+}
+
+export const separateStrayReasoning = <R extends ToolRoundResult>(
+  result: R
+): SeparatedToolAnswer<R> => {
+  const written = result.writtenText ?? '';
+  const reasoning = strayReasoningOf(written);
+  if (!reasoning) return { result };
+  const afterClose = written.slice(
+    written.indexOf(THINK_CLOSE) + THINK_CLOSE.length
+  );
+  const answer = cutThinkingOffAnswer(afterClose).text.trim();
+  if (!answer) return { result };
+  return { result: { ...result, response: answer }, reasoning };
 };
 
 const roundReasoningOf = (

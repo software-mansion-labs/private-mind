@@ -140,7 +140,7 @@ import {
 import {
   passagesFromToolResults,
   runToolLoop,
-  strayReasoningOf,
+  separateStrayReasoning,
   type ToolUse,
 } from '../utils/tools/runToolLoop';
 import { declinedReplyIn } from '../utils/tools/declinedReply';
@@ -2057,16 +2057,17 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         effectivePrepared = [...guided, ...loop.exchange];
         toolUses = loop.uses;
-        toolAnswerReasoning =
+        const answer =
           loop.uses.length > 0
-            ? strayReasoningOf(loop.result.writtenText ?? '')
-            : undefined;
+            ? separateStrayReasoning(loop.result)
+            : { result: loop.result };
+        toolAnswerReasoning = answer.reasoning;
         toolPassages =
           loop.uses.length > 0
             ? passagesFromToolResults(loop.exchange, activeToolSet)
             : null;
-        if (loop.result.response) streamFirstTokenTime = performance.now();
-        return loop.result;
+        if (answer.result.response) streamFirstTokenTime = performance.now();
+        return answer.result;
       };
       try {
         if (preparedWelcomeOnly) {

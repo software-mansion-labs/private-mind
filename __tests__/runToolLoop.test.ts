@@ -2,6 +2,7 @@ import {
   CALL_NOW_NUDGE,
   passagesFromToolResults,
   runToolLoop,
+  separateStrayReasoning,
   type RunToolLoopOptions,
   type ToolRoundResult,
 } from '../utils/tools/runToolLoop';
@@ -673,5 +674,55 @@ describe('runToolLoop with a stable catalog and an allowed list for the turn', (
     expect(result.uses).toEqual([
       expect.objectContaining({ name: 'calculate', status: 'ok' }),
     ]);
+  });
+});
+
+describe('separateStrayReasoning', () => {
+  const reasoning =
+    'Wednesday, 10 December 2026? Actually need to answer: "Jakie wydarzenia mam jutro w calendar?" The tool read_calendar with date "2026-12-11" and days 1 returned "no events". I should respond in Polish. Let me phrase: "Na Twoim kalendarzu na jutro nie ma żadnych wydarzeń." Thus answer in Polish.';
+  const answer =
+    'Na Twoim kalendarzu na jutro – Piątek, 11 grudnia 2026 – nie wpisano żadnych wydarzeń.';
+  const shownWithReasoning = `${reasoning}${answer}`;
+
+  it('shows only the answer after the close tag and moves the English reasoning before it to the sheet (Galaxy S26 Ultra, Polish calendar question)', () => {
+    expect(
+      separateStrayReasoning({
+        response: shownWithReasoning,
+        writtenText: `${reasoning}</think>${answer}`,
+      })
+    ).toEqual({
+      result: {
+        response: answer,
+        writtenText: `${reasoning}</think>${answer}`,
+      },
+      reasoning,
+    });
+  });
+
+  it('keeps the answer as it is when the model wrote no close tag', () => {
+    const result = { response: answer, writtenText: answer };
+
+    expect(separateStrayReasoning(result)).toEqual({ result });
+  });
+
+  it('keeps the text before the close tag as the answer when nothing follows the tag', () => {
+    const result = { response: answer, writtenText: `${answer}</think>` };
+
+    expect(separateStrayReasoning(result)).toEqual({ result });
+  });
+
+  it('shows the answer after a think block the model opened itself', () => {
+    expect(
+      separateStrayReasoning({
+        response: answer,
+        writtenText: `<think>plan</think>\n\n${answer}`,
+      })
+    ).toEqual({
+      result: {
+        response: answer,
+        writtenText: `<think>plan</think>\n\n${answer}`,
+      },
+      reasoning: 'plan',
+    });
   });
 });
