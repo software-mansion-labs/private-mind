@@ -97,7 +97,8 @@ const createStyles = (theme: Theme) =>
     },
     input: {
       flex: 1,
-      paddingVertical: space.twoHalf,
+      alignSelf: 'stretch',
+      paddingVertical: 0,
       paddingHorizontal: 0,
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.md,
