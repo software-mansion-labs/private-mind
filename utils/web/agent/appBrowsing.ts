@@ -1,0 +1,42 @@
+import {
+  URL_FETCH_ACCEPTED_CONTENT_TYPE,
+  URL_FETCH_MAX_BYTES,
+  URL_FETCH_TIMEOUT_MS,
+  URL_FETCH_USER_AGENT,
+} from '../../../constants/web';
+import { fetchTextWithLimit } from '../security/outboundFetch';
+import { webViewScrapeProvider } from '../scrape/webViewScrapeProvider';
+import type { ChatTool } from '../../tools/chatTools';
+import type { AgentPage } from './agentPage';
+import { createBrowsingTools } from './browsingTools';
+import { githubSiteResults, type FetchText } from './githubPages';
+import { createPageLoader, type RenderPage } from './pageLoader';
+
+const fetchText: FetchText = (url, accept, signal) =>
+  fetchTextWithLimit(url, {
+    timeoutMs: URL_FETCH_TIMEOUT_MS,
+    signal,
+    headers: { 'User-Agent': URL_FETCH_USER_AGENT, 'Accept': accept },
+    maxBytes: URL_FETCH_MAX_BYTES,
+    contentTypePattern: URL_FETCH_ACCEPTED_CONTENT_TYPE,
+  });
+
+export interface AppBrowsingOptions {
+  goal: string;
+  render?: RenderPage;
+  onPageRead?: (page: AgentPage) => void;
+}
+
+export const createAppBrowsingTools = ({
+  goal,
+  render,
+  onPageRead,
+}: AppBrowsingOptions): ChatTool[] =>
+  createBrowsingTools({
+    goal,
+    search: (query, signal) => webViewScrapeProvider.search(query, { signal }),
+    siteSearch: (query, signal) =>
+      githubSiteResults(query, fetchText, signal, goal),
+    loader: createPageLoader({ fetchText, render }),
+    onPageRead,
+  });

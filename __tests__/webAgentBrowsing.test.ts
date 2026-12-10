@@ -1,0 +1,409 @@
+import { createBrowsingTools } from '../utils/web/agent/browsingTools';
+import {
+  clearGithubApiCache,
+  githubRouteOf,
+  githubSiteResults,
+  loadGithubPage,
+  mentionedRepo,
+} from '../utils/web/agent/githubPages';
+import { rankLinks } from '../utils/web/agent/linkRanking';
+import { describePage, findInPage } from '../utils/web/agent/pageObservation';
+import { createPageLoader } from '../utils/web/agent/pageLoader';
+import { parseRenderedPage } from '../utils/web/agent/pageRenderer';
+import type { AgentPage } from '../utils/web/agent/agentPage';
+
+const page = (overrides: Partial<AgentPage> = {}): AgentPage => ({
+  url: 'https://example.com/shop',
+  title: 'Shop',
+  text: 'Welcome to the shop.',
+  links: [],
+  via: 'fetch',
+  ...overrides,
+});
+
+const tool = (tools: ReturnType<typeof createBrowsingTools>, name: string) =>
+  tools.find((candidate) => candidate.schema.name === name)!;
+
+describe('rankLinks', () => {
+  it('puts links that name the asked thing first and drops sign-in chrome', () => {
+    const ranked = rankLinks(
+      [
+        { url: 'https://github.com/login', text: 'Sign in' },
+        { url: 'https://github.com/o/r/actions', text: 'Actions' },
+        { url: 'https://github.com/o/r/pulls', text: 'Pull requests 15' },
+        { url: 'https://github.com/o/r/issues', text: 'Issues 18' },
+      ],
+      'How many pull requests are open?',
+      'https://github.com/o/r',
+      3
+    );
+    expect(ranked.map((link) => link.text)).toEqual([
+      'Pull requests 15',
+      'Actions',
+      'Issues 18',
+    ]);
+  });
+});
+
+describe('githubRouteOf', () => {
+  it.each([
+    ['https://github.com/o/r', 'repo'],
+    ['https://github.com/o/r/pulls', 'pulls'],
+    ['https://github.com/o/r/issues', 'issues'],
+    ['https://github.com/o/r/pull/635', 'pull'],
+    ['https://github.com/o/r/issues/12', 'issue'],
+    ['https://github.com/o/r/releases/latest', 'releases'],
+    ['https://github.com/o/r/commits/main', 'commits'],
+    ['https://github.com/o/r/blob/main/package.json', 'file'],
+    ['https://github.com/o/r/tree/main/utils', 'tree'],
+  ])('routes %s to %s', (url, kind) => {
+    expect(githubRouteOf(url)?.kind).toBe(kind);
+  });
+
+  it('reads closed lists from the search filter', () => {
+    expect(
+      githubRouteOf('https://github.com/o/r/pulls?q=is%3Apr+is%3Aclosed')
+    ).toEqual({ kind: 'pulls', repo: 'o/r', state: 'closed' });
+  });
+
+  it('leaves GitHub own pages alone', () => {
+    expect(githubRouteOf('https://github.com/features/copilot')).toBeNull();
+  });
+});
+
+describe('mentionedRepo', () => {
+  it('finds owner/repo in a question', () => {
+    expect(
+      mentionedRepo(
+        'How many stars does software-mansion-labs/private-mind have?'
+      )
+    ).toBe('software-mansion-labs/private-mind');
+  });
+
+  it('ignores dates and fractions', () => {
+    expect(mentionedRepo('What happened on 12/10 at 3/4 past?')).toBeNull();
+  });
+});
+
+describe('GitHub pages through the API', () => {
+  beforeEach(clearGithubApiCache);
+
+  const api = (routes: Record<string, unknown>) =>
+    jest.fn(async (url: string) => {
+      const hit = Object.entries(routes).find(([path]) => url.endsWith(path));
+      if (!hit) throw new Error(`unexpected ${url}`);
+      return typeof hit[1] === 'string' ? hit[1] : JSON.stringify(hit[1]);
+    });
+
+  it('lists open pull requests with numbers, authors and drafts', async () => {
+    const fetchText = api({
+      '/repos/o/r/pulls?state=open&per_page=25': [
+        {
+          number: 658,
+          title: 'fix(chat): keep scroll',
+          user: { login: 'KatPo' },
+          created_at: '2026-12-09T10:00:00Z',
+          draft: false,
+          html_url: 'https://github.com/o/r/pull/658',
+          labels: [],
+        },
+        {
+          number: 635,
+          title: 'feat(web): follow links',
+          user: { login: 'kfaracik' },
+          created_at: '2026-12-05T10:00:00Z',
+          draft: true,
+          html_url: 'https://github.com/o/r/pull/635',
+          labels: [{ name: 'web' }],
+        },
+      ],
+    });
+    const loaded = await loadGithubPage(
+      'https://github.com/o/r/pulls',
+      fetchText
+    );
+    expect(loaded!.text).toContain('2 open pull requests in o/r');
+    expect(loaded!.text).toContain('#658 fix(chat): keep scroll · by KatPo');
+    expect(loaded!.text).toContain(
+      '#635 feat(web): follow links · by kfaracik · opened 2026-12-05 · draft · labels: web'
+    );
+    expect(loaded!.links[1]).toEqual({
+      url: 'https://github.com/o/r/pull/635',
+      text: '#635 feat(web): follow links',
+    });
+  });
+
+  it('falls back to the HTML page when the API refuses', async () => {
+    const fetchText = jest.fn(async (url: string) => {
+      if (url.startsWith('https://api.github.com')) throw new Error('HTTP 403');
+      return `<html><head><title>o/r</title></head><body><main><p>${'Readable repository text. '.repeat(40)}</p></main></body></html>`;
+    });
+    const loaded = await createPageLoader({ fetchText }).load(
+      'https://github.com/o/r/pulls'
+    );
+    expect(loaded.via).toBe('fetch');
+    expect(loaded.text).toContain('Readable repository text.');
+  });
+
+  it('offers the repository pages first when the query names a repository', async () => {
+    const results = await githubSiteResults(
+      'o/r open pull requests',
+      jest.fn()
+    );
+    expect(results.map((result) => result.url).slice(0, 2)).toEqual([
+      'https://github.com/o/r',
+      'https://github.com/o/r/pulls',
+    ]);
+  });
+
+  it('picks the repository whose name matches over popular look-alikes and mirrors', async () => {
+    const fetchText = api({
+      '/search/repositories?q=private%20mind%20software%20mansion&per_page=10':
+        {
+          items: [
+            {
+              full_name: 'someone/awesome-ai-apps',
+              html_url: 'https://github.com/someone/awesome-ai-apps',
+              description: 'Private and on-device AI apps',
+              stargazers_count: 25000,
+            },
+            {
+              full_name: 'tester/private-mind-mirror',
+              html_url: 'https://github.com/tester/private-mind-mirror',
+              description: 'Test mirror of software-mansion-labs/private-mind',
+              stargazers_count: 0,
+            },
+            {
+              full_name: 'software-mansion-labs/private-mind',
+              html_url: 'https://github.com/software-mansion-labs/private-mind',
+              description: 'Your private AI mind.',
+              stargazers_count: 418,
+            },
+          ],
+        },
+    });
+    const results = await githubSiteResults(
+      'Private Mind Software Mansion github repo',
+      fetchText
+    );
+    expect(results[0]).toMatchObject({
+      url: 'https://github.com/software-mansion-labs/private-mind',
+      snippet: 'Your private AI mind.',
+    });
+  });
+
+  it('uses the repository named in the question when the query drops it', async () => {
+    const results = await githubSiteResults(
+      'pull request 635 files',
+      jest.fn(),
+      undefined,
+      'Does pull request 635 in software-mansion-labs/private-mind change followLinks.ts?'
+    );
+    expect(results[0]!.url).toBe(
+      'https://github.com/software-mansion-labs/private-mind/pull/635'
+    );
+  });
+
+  it('lists merged pull requests with the most recently merged first', async () => {
+    const fetchText = api({
+      [`/search/issues?q=${encodeURIComponent('repo:o/r is:pr is:merged')}&sort=updated&order=desc&per_page=25`]:
+        {
+          total_count: 2,
+          items: [
+            {
+              number: 650,
+              title: 'older merge',
+              user: { login: 'a' },
+              created_at: '2026-12-01T00:00:00Z',
+              html_url: 'https://github.com/o/r/pull/650',
+              pull_request: { merged_at: '2026-12-02T00:00:00Z' },
+            },
+            {
+              number: 656,
+              title: 'pause downloads',
+              user: { login: 'b' },
+              created_at: '2026-12-08T00:00:00Z',
+              html_url: 'https://github.com/o/r/pull/656',
+              pull_request: { merged_at: '2026-12-09T00:00:00Z' },
+            },
+          ],
+        },
+    });
+    const loaded = await loadGithubPage(
+      'https://github.com/o/r/pulls?q=is%3Apr+is%3Amerged',
+      fetchText
+    );
+    expect(loaded!.text).toContain(
+      '2 merged pull requests in o/r, most recently merged first'
+    );
+    expect(loaded!.text.indexOf('#656')).toBeLessThan(
+      loaded!.text.indexOf('#650')
+    );
+    expect(loaded!.text).toContain('merged 2026-12-09');
+  });
+});
+
+describe('page loader', () => {
+  it('renders the page when the fetched HTML is an empty script shell', async () => {
+    const render = jest.fn(async (url: string) =>
+      page({
+        url,
+        text: 'Rendered menu: pizza 32 zł. '.repeat(40),
+        via: 'render',
+      })
+    );
+    const loaded = await createPageLoader({
+      fetchText: async () =>
+        '<html><body><div id="root"></div><noscript>You need to enable JavaScript to run this app.</noscript></body></html>',
+      render,
+    }).load('https://example.com/menu');
+    expect(render).toHaveBeenCalledWith('https://example.com/menu', undefined);
+    expect(loaded.via).toBe('render');
+  });
+
+  it('refuses private network addresses', async () => {
+    await expect(
+      createPageLoader({ fetchText: jest.fn() }).load(
+        'http://192.168.1.1/admin'
+      )
+    ).rejects.toThrow();
+  });
+});
+
+describe('page observation', () => {
+  it('shows the passage that answers the goal and numbers the links', () => {
+    const observation = describePage(
+      page({
+        text: `${'Intro about the shop. '.repeat(60)}Opening hours: Monday to Friday 9–18.${' Footer text.'.repeat(60)}`,
+        links: [
+          { url: 'https://example.com/contact', text: 'Contact' },
+          { url: 'https://example.com/hours', text: 'Opening hours' },
+        ],
+      }),
+      'opening hours',
+      { contentChars: 300, links: 5 }
+    );
+    expect(observation.text).toContain('Opening hours: Monday to Friday 9–18.');
+    expect(observation.text).toContain('[1] Opening hours — /hours');
+    expect(observation.choices[0]!.url).toBe('https://example.com/hours');
+  });
+
+  it('finds a phrase further down the page', () => {
+    const found = findInPage(
+      page({ text: `${'filler '.repeat(500)}The license is MIT.` }),
+      'license',
+      5
+    );
+    expect(found.text).toContain('The license is MIT.');
+  });
+
+  it('says so when the phrase is missing', () => {
+    expect(findInPage(page(), 'refund', 5).text).toContain(
+      '"refund" does not appear'
+    );
+  });
+});
+
+describe('browsing tools', () => {
+  const loaderFor = (pages: Record<string, AgentPage>) => ({
+    load: jest.fn(async (url: string) => {
+      const found = pages[url];
+      if (!found) throw new Error(`no page ${url}`);
+      return found;
+    }),
+  });
+
+  it('opens a search result by its number, then a link on that page by its number', async () => {
+    const loader = loaderFor({
+      'https://a.example/': page({
+        url: 'https://a.example/',
+        title: 'A',
+        links: [{ url: 'https://a.example/menu', text: 'Menu' }],
+      }),
+      'https://a.example/menu': page({
+        url: 'https://a.example/menu',
+        title: 'Menu',
+        text: 'Margherita 32 zł',
+      }),
+    });
+    const tools = createBrowsingTools({
+      goal: 'What is on the menu?',
+      search: async () => [
+        { title: 'A', url: 'https://a.example/', snippet: 'Restaurant A' },
+      ],
+      loader,
+    });
+    expect(
+      await tool(tools, 'web_search').execute({ query: 'restaurant A' })
+    ).toContain('[1] A — https://a.example/');
+    expect(await tool(tools, 'open_page').execute({ target: '1' })).toContain(
+      '[1] Menu — /menu'
+    );
+    expect(await tool(tools, 'open_page').execute({ target: '[1]' })).toContain(
+      'Margherita 32 zł'
+    );
+  });
+
+  it('opens a bare domain and explains a number that is not on the list', async () => {
+    const loader = loaderFor({
+      'https://github.com/o/r': page({
+        url: 'https://github.com/o/r',
+        title: 'o/r',
+      }),
+    });
+    const tools = createBrowsingTools({
+      goal: 'repo',
+      search: async () => [],
+      loader,
+    });
+    expect(
+      await tool(tools, 'open_page').execute({ target: 'github.com/o/r' })
+    ).toContain('Page: o/r');
+    expect(await tool(tools, 'open_page').execute({ target: '7' })).toMatch(
+      /^Error: there is no \[7\]/
+    );
+  });
+
+  it('keeps the site results when the web search engine fails', async () => {
+    const tools = createBrowsingTools({
+      goal: 'o/r',
+      search: async () => {
+        throw new Error('HTTP 429');
+      },
+      siteSearch: async () => [
+        {
+          title: 'o/r — GitHub repository',
+          url: 'https://github.com/o/r',
+          snippet: '',
+        },
+      ],
+      loader: loaderFor({}),
+    });
+    expect(await tool(tools, 'web_search').execute({ query: 'o/r' })).toContain(
+      '[1] o/r — GitHub repository — https://github.com/o/r'
+    );
+  });
+});
+
+describe('parseRenderedPage', () => {
+  it('accepts only the message carrying its own nonce and drops unsafe links', () => {
+    const raw = JSON.stringify({
+      type: 'page-render',
+      nonce: 4,
+      url: 'https://spa.example/',
+      title: 'SPA',
+      text: 'Rendered text',
+      links: [
+        { url: 'https://spa.example/a', text: 'A' },
+        { url: 'http://127.0.0.1/admin', text: 'Local' },
+        { url: 'javascript:alert(1)', text: 'Script' },
+      ],
+    });
+    expect(parseRenderedPage(raw, 5)).toBeNull();
+    expect(parseRenderedPage(raw, 4)).toMatchObject({
+      text: 'Rendered text',
+      links: [{ url: 'https://spa.example/a', text: 'A' }],
+      via: 'render',
+    });
+  });
+});

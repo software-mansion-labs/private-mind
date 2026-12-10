@@ -18,6 +18,15 @@ import {
 import { deviceActions } from '../../../utils/tools/deviceActions';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
+import {
+  MAX_WEB_AGENT_ROUNDS,
+  WEB_BROWSING_GUIDANCE,
+} from '../../../constants/tool-calling';
+import type { AgentPage } from '../../../utils/web/agent/agentPage';
+import { createAppBrowsingTools } from '../../../utils/web/agent/appBrowsing';
+import type { RenderPage } from '../../../utils/web/agent/pageLoader';
+import { webViewPageRenderer } from '../../../utils/web/agent/pageRenderer';
+import { sourcesFromPages } from '../../../utils/web/agent/agentSources';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
 
 export interface ToolTurnParams {
@@ -29,6 +38,8 @@ export interface ToolTurnParams {
   webSearchEnabled: boolean;
   searchWeb: (query: string, signal?: AbortSignal) => Promise<string>;
   searchDocuments?: (query: string, signal?: AbortSignal) => Promise<string>;
+  renderPage?: RenderPage;
+  onPageRead?: (page: AgentPage) => void;
 }
 
 const toolsAllowedThisTurn = ({
@@ -68,10 +79,23 @@ export const chatToolsForTurn = (
 ): ChatToolSet | undefined => {
   if (!toolsAllowedThisTurn(params)) return undefined;
   const online = params.webSearchEnabled && isWebSearchReady(params.model);
+  const pagesRead: AgentPage[] = [];
   const all = createChatTools({
     now: () => new Date(),
     readDeviceStatus,
     searchWeb: online ? params.searchWeb : undefined,
+    browsing: online
+      ? createAppBrowsingTools({
+          goal: params.question,
+          render:
+            params.renderPage ??
+            ((url, signal) => webViewPageRenderer.render(url, signal)),
+          onPageRead: (page) => {
+            pagesRead.push(page);
+            params.onPageRead?.(page);
+          },
+        })
+      : undefined,
     searchDocuments: params.searchDocuments,
     searchConversations: searchOtherChats(params.chatId),
     convertCurrency: online ? convertCurrencyOnline : undefined,
@@ -82,5 +106,14 @@ export const chatToolsForTurn = (
     { hasDocuments: !!params.searchDocuments, webEnabled: online },
     all.tools
   );
-  return tools.length > 0 ? { ...all, tools } : undefined;
+  if (tools.length === 0) return undefined;
+  const browses = tools.some((tool) => tool.schema.name === 'open_page');
+  return browses
+    ? {
+        tools,
+        guidance: `${all.guidance}\n\n${WEB_BROWSING_GUIDANCE}`,
+        maxRounds: MAX_WEB_AGENT_ROUNDS,
+        readSources: () => sourcesFromPages(pagesRead),
+      }
+    : { ...all, tools };
 };

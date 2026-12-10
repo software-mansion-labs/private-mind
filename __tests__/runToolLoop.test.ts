@@ -1,4 +1,8 @@
-import { runToolLoop, type ToolRoundResult } from '../utils/tools/runToolLoop';
+import {
+  FINAL_ANSWER_NUDGE,
+  runToolLoop,
+  type ToolRoundResult,
+} from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import type { LLMMessage } from '../types/llmMessage';
 
@@ -140,7 +144,38 @@ describe('runToolLoop', () => {
     expect(result.outcome).toBe('round-cap');
     expect(result.result.response).toBe('Final answer.');
     expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
-    expect(calls[2].messages).toHaveLength(QUESTION.length + 4);
+    expect(calls[2].messages).toHaveLength(QUESTION.length + 5);
+    expect(calls[2].messages.at(-1)).toEqual(FINAL_ANSWER_NUDGE);
+  });
+
+  it('does not run the same call twice and tells the model to use the first result', async () => {
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      CALCULATE_CALL,
+      'It is 391.',
+    ]);
+    const result = await loop(generate, { maxRounds: 3 });
+    const toolResults = result.exchange.filter(
+      (message) => message.role === 'tool'
+    );
+    expect(toolResults[0]!.content).toContain('391');
+    expect(toolResults[1]!.content).toMatch(
+      /^Error: you already made this exact call/
+    );
+    expect(result.uses.map((use) => use.status)).toEqual(['ok', 'error']);
+  });
+
+  it('tells the model how many steps are left when asked to', async () => {
+    const { generate } = scripted([CALCULATE_CALL, DATE_CALL, 'Done.']);
+    const result = await loop(generate, {
+      maxRounds: 3,
+      remindStepsLeft: true,
+    });
+    const toolResults = result.exchange.filter(
+      (message) => message.role === 'tool'
+    );
+    expect(toolResults[0]!.content).toContain('(2 tool steps left.');
+    expect(toolResults[1]!.content).toContain('(1 tool step left.');
   });
 
   it('strips a call the model still writes in its last answer', async () => {

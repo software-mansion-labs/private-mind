@@ -1734,6 +1734,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       } = built;
       let memoryStats: ConversationMemoryStats | undefined;
       let toolUses: ToolUse[] = [];
+      let browsedSources: SourceDocument[] = [];
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
       };
@@ -1890,7 +1891,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         const loop = await runToolLoop({
           messages: guided,
           toolSet: activeToolSet,
-          maxRounds: MAX_TOOL_ROUNDS,
+          maxRounds: activeToolSet.maxRounds ?? MAX_TOOL_ROUNDS,
+          remindStepsLeft: activeToolSet.maxRounds !== undefined,
           generate: (messages, withTools) =>
             generateTurnAnswer(messages, {
               tools: withTools ? schemas : undefined,
@@ -1914,6 +1916,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         effectivePrepared = [...guided, ...loop.exchange];
         toolUses = loop.uses;
+        browsedSources = activeToolSet.readSources?.() ?? [];
         if (toolTurnVisibleAt > 0) streamFirstTokenTime = toolTurnVisibleAt;
         return loop.result;
       };
@@ -2330,13 +2333,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 effectiveContent,
                 preferredSourceDocuments ?? []
               );
-        const citedSourceDocuments = pickCitationsByAnswer(
-          effectiveSeen,
-          humanizedResponse,
-          preferredSourceDocuments ?? [],
-          sourcesPresentInContext(effectiveContent),
-          currentQuestion
-        );
+        const citedSourceDocuments =
+          browsedSources.length > 0
+            ? browsedSources
+            : pickCitationsByAnswer(
+                effectiveSeen,
+                humanizedResponse,
+                preferredSourceDocuments ?? [],
+                sourcesPresentInContext(effectiveContent),
+                currentQuestion
+              );
         const groundingCaveats = context.some((chunk) => chunk.trim())
           ? detectGroundingCaveats(
               humanizedResponse,

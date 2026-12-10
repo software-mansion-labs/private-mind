@@ -29,6 +29,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   confirmAction?: (request: ToolConfirmationRequest) => Promise<boolean>;
   signal?: AbortSignal;
   now?: () => number;
+  remindStepsLeft?: boolean;
 }
 
 export interface ToolLoopResult<R extends ToolRoundResult> {
@@ -71,6 +72,23 @@ const withoutLeftoverCall = <R extends ToolRoundResult>(result: R): R =>
 type ToolRun = { content: string; status: ToolUse['status'] };
 
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
+
+export const FINAL_ANSWER_NUDGE: LLMMessage = {
+  role: 'user',
+  content:
+    'Stop using tools now. Answer my question with what the results above say. If they do not answer it, say what you found and what is missing.',
+};
+
+const REPEATED_CALL_RESULT =
+  'Error: you already made this exact call and its result is above. Use that result, try something different, or answer now.';
+
+const callKey = (call: LLMToolCall): string =>
+  `${call.name}:${JSON.stringify(call.arguments)}`;
+
+const stepsLeftNote = (left: number): string =>
+  left > 0
+    ? `\n\n(${left} tool ${left === 1 ? 'step' : 'steps'} left. If the results above answer the question, answer now.)`
+    : '\n\n(No tool steps left. Answer now with what you found.)';
 
 const statusOf = (content: string): ToolUse['status'] => {
   if (content.startsWith(CANCELLED_PREFIX)) return 'cancelled';
@@ -127,8 +145,10 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   confirmAction,
   signal,
   now = Date.now,
+  remindStepsLeft = false,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
   const exchange: LLMMessage[] = [];
+  const madeCalls = new Set<string>();
   const uses: ToolUse[] = [];
   const publish = () => onToolUses?.(uses.map((use) => ({ ...use })));
 
@@ -182,16 +202,21 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
       uses.push(use);
       publish();
-      const { content, status } = await runTool(
-        tool,
-        call,
-        confirmAction,
-        signal
-      );
+      const repeated = madeCalls.has(callKey(call));
+      madeCalls.add(callKey(call));
+      const { content, status } = repeated
+        ? { content: REPEATED_CALL_RESULT, status: 'error' as const }
+        : await runTool(tool, call, confirmAction, signal);
       use.status = status;
       use.ms = now() - startedAt;
       publish();
-      exchange.push({ role: 'tool', content, toolName: call.name });
+      exchange.push({
+        role: 'tool',
+        content: remindStepsLeft
+          ? `${content}${stepsLeftNote(maxRounds - round - 1)}`
+          : content,
+        toolName: call.name,
+      });
     }
     if (isStopped()) {
       return {
@@ -212,7 +237,10 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     }
   }
 
-  const final = await generate([...messages, ...exchange], false);
+  const final = await generate(
+    [...messages, ...exchange, FINAL_ANSWER_NUDGE],
+    false
+  );
   return {
     result: withoutLeftoverCall(final),
     exchange,

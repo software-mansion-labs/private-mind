@@ -12,6 +12,8 @@ type ToolName =
   | 'calculate'
   | 'get_device_status'
   | 'web_search'
+  | 'open_page'
+  | 'find_in_page'
   | 'search_documents'
   | 'search_conversations'
   | 'convert_units'
@@ -29,6 +31,8 @@ const TOOL_ORDER: ToolName[] = [
   'open_link',
   'search_documents',
   'web_search',
+  'open_page',
+  'find_in_page',
   'search_conversations',
   'convert_units',
   'get_device_status',
@@ -41,8 +45,16 @@ const DEFAULT_TOOLS: ReadonlySet<ToolName> = new Set([
   'get_current_datetime',
 ]);
 
+const WEB_TOOLS: ReadonlySet<string> = new Set([
+  'web_search',
+  'open_page',
+  'find_in_page',
+]);
+
 const STATE_GATED: ReadonlySet<ToolName> = new Set([
   'web_search',
+  'open_page',
+  'find_in_page',
   'search_documents',
 ]);
 
@@ -194,6 +206,16 @@ const CUES: Record<ToolName, string[]> = {
     'ताज़ा',
     'वर्तमान',
   ],
+  open_page: [
+    'github',
+    'website',
+    'page',
+    'strona',
+    'stronie',
+    'webseite',
+    'वेबसाइट',
+  ],
+  find_in_page: [],
   search_documents: [
     'document',
     'file',
@@ -413,7 +435,7 @@ export const cuedToolNames = (question: string): Set<string> => {
 
 const stateOffers = (name: string, state: ToolTurnState): boolean =>
   (name === 'search_documents' && state.hasDocuments) ||
-  (name === 'web_search' && state.webEnabled);
+  (WEB_TOOLS.has(name) && state.webEnabled);
 
 const scoreOf = (
   tool: ChatTool,

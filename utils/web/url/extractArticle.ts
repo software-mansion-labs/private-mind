@@ -961,6 +961,15 @@ export const extractArticle = async (
 ): Promise<ExtractedArticle> => {
   const fetched = await fetchHtml(url, timeoutMs, signal);
   const extractStartedAt = Date.now();
+  const article = articleFromHtml(fetched, url);
+  onExtractMs?.(Date.now() - extractStartedAt);
+  return article;
+};
+
+export const articleFromHtml = (
+  fetched: string,
+  url: string
+): ExtractedArticle => {
   const html =
     fetched.length > URL_PARSE_MAX_CHARS
       ? fetched.slice(0, URL_PARSE_MAX_CHARS)
@@ -986,7 +995,6 @@ export const extractArticle = async (
     if (structured.length > text.length) text = structured;
   }
   text = sanitizeUntrustedText(text);
-  onExtractMs?.(Date.now() - extractStartedAt);
 
   if (hasChallengeMarkers(html) && text.length < BOT_WALL_MAX_TEXT_CHARS) {
     return { url, title, text: '', siteName: hostname(url) };
