@@ -699,6 +699,19 @@ describe('separateStrayReasoning', () => {
     });
   });
 
+  it('keeps the answer before the close tag, and nothing in the sheet, when the model only repeats it after the tag (Galaxy S26 Ultra, document question)', () => {
+    const before =
+      "The rental contract states that either party may end the agreement early with three months' written notice, delivered by email or registered letter.";
+    const repeated =
+      "According to your rental contract, either party may end the tenancy early by giving three months' written notice, which can be delivered via email or registered letter.";
+    const result = {
+      response: before,
+      writtenText: `${before}</think>${repeated}`,
+    };
+
+    expect(separateStrayReasoning(result)).toEqual({ result });
+  });
+
   it('keeps the answer as it is when the model wrote no close tag', () => {
     const result = { response: answer, writtenText: answer };
 

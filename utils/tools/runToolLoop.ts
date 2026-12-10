@@ -49,6 +49,7 @@ export const separateStrayReasoning = <R extends ToolRoundResult>(
   const written = result.writtenText ?? '';
   const reasoning = strayReasoningOf(written);
   if (!reasoning) return { result };
+  if (cutThinkingOffAnswer(written).answerEnded) return { result };
   const afterClose = written.slice(
     written.indexOf(THINK_CLOSE) + THINK_CLOSE.length
   );
