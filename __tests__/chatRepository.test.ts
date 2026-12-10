@@ -927,6 +927,40 @@ describe('retrievalStats survive a reload', () => {
     });
   });
 
+  it('keeps the tools a turn used, so the tool rows return after a reload', async () => {
+    const tools = [
+      {
+        name: 'calculate',
+        label: 'Calculated',
+        argument: '17*23',
+        status: 'ok',
+        ms: 2,
+      },
+      {
+        name: 'web_search',
+        label: 'Searched the web',
+        status: 'error',
+        ms: 900,
+      },
+    ];
+    const getAllAsync = jest.fn().mockResolvedValue([
+      {
+        id: 1,
+        chatId: 1,
+        role: 'assistant',
+        content: 'Answered.',
+        retrievalStats: JSON.stringify({
+          tools: [...tools, { name: 'calculate', status: 'unknown', ms: 1 }],
+        }),
+      },
+    ]);
+    const mockDb = { getAllAsync } as Partial<SQLiteDatabase> as SQLiteDatabase;
+
+    const messages = await getChatMessages(mockDb, 1);
+
+    expect(messages[0].retrievalStats).toEqual({ tools });
+  });
+
   it('leaves a message written before the column existed without stats', async () => {
     const getAllAsync = jest
       .fn()

@@ -15,6 +15,7 @@ import {
   type Prompt,
 } from 'react-native-executorch/llm';
 import type { LLMMessage as ExecutorchMessage } from '../types/llmMessage';
+import type { ToolSchema } from './tools/chatTools';
 import { scheduleOnRN } from 'react-native-worklets';
 import { decodeImageRgba } from '../modules/image-pixels';
 import { toLocalPath } from './localPath';
@@ -95,6 +96,66 @@ const generateTurnWorklet = (
 };
 
 const generateTurn = wrapAsync(generateTurnWorklet);
+
+const prefillTurnWorklet = (runner: LLMRunner, prompt: Prompt) => {
+  'worklet';
+  return runner.prefill(prompt);
+};
+
+const prefillTurn = wrapAsync(prefillTurnWorklet);
+
+interface TemplateParts {
+  chatTemplate: string;
+  bosToken?: string;
+  eosToken?: string;
+}
+
+interface ToolSession {
+  key: string;
+  history: ChatMessage[];
+  pos: number;
+}
+
+const toolDefinitionsOf = (tools: ToolSchema[]) =>
+  tools.map((tool) => ({
+    type: 'function',
+    function: tool,
+    execute: () => '',
+  }));
+
+const extendsHistory = (
+  committed: readonly ChatMessage[],
+  history: readonly ChatMessage[]
+): boolean =>
+  committed.length <= history.length &&
+  committed.every(
+    (message, index) =>
+      JSON.stringify(message) === JSON.stringify(history[index])
+  );
+
+const toToolChatMessage = (message: ExecutorchMessage): ChatMessage => {
+  if (message.role === 'tool') {
+    return {
+      role: 'tool',
+      content: message.content,
+      ...(message.toolName && { name: message.toolName }),
+    };
+  }
+  if (message.role === 'assistant' && message.toolCalls?.length) {
+    return {
+      role: 'assistant',
+      content: message.content,
+      toolCalls: message.toolCalls.map((call) => ({
+        type: 'function',
+        function: { name: call.name, arguments: call.arguments },
+      })),
+    };
+  }
+  return {
+    role: message.role,
+    content: textOf(message.content),
+  } as ChatMessage;
+};
 
 const tokenString = (value: unknown): string | undefined => {
   if (typeof value === 'string') return value;
@@ -201,10 +262,16 @@ export class LLMEngine {
   private promptTokens = 0;
   private stalled = false;
   private disposed = false;
+  private toolPreprocessor: {
+    key: string;
+    preprocessor: ChatPreprocessor;
+  } | null = null;
+  private toolSession: ToolSession | null = null;
 
   private constructor(
     private readonly runner: LLMRunner,
     private readonly preprocessor: ChatPreprocessor,
+    private readonly templateParts: TemplateParts,
     private readonly stopTokens: readonly string[],
     private readonly imageSide: number | null,
     private readonly onToken: (token: string) => void
@@ -239,6 +306,7 @@ export class LLMEngine {
     return new LLMEngine(
       runner,
       preprocessor,
+      { chatTemplate, bosToken, eosToken },
       stopTokens,
       preprocessorConfig ? imageSideFor(preprocessorConfig) : null,
       onToken
@@ -261,11 +329,18 @@ export class LLMEngine {
 
   async generate(
     messages: ExecutorchMessage[],
-    { maxNewTokens }: { maxNewTokens?: number } = {}
+    {
+      maxNewTokens,
+      tools,
+    }: { maxNewTokens?: number; tools?: ToolSchema[] } = {}
   ): Promise<string> {
     this.generatedTokens = 0;
     this.promptTokens = 0;
     this.stalled = false;
+    if (tools?.length && !messages.some((message) => message.mediaPath)) {
+      return this.generateWithTools(messages, tools, maxNewTokens);
+    }
+    this.toolSession = null;
     const history = await Promise.all(
       messages.map((message) => this.toChatMessage(message))
     );
@@ -300,6 +375,82 @@ export class LLMEngine {
     }
   }
 
+  private toolPreprocessorFor(tools: ToolSchema[]): {
+    key: string;
+    preprocessor: ChatPreprocessor;
+  } {
+    const key = JSON.stringify(tools);
+    if (this.toolPreprocessor?.key === key) return this.toolPreprocessor;
+    this.toolPreprocessor?.preprocessor.dispose();
+    this.toolSession = null;
+    this.toolPreprocessor = {
+      key,
+      preprocessor: createChatPreprocessor({
+        ...this.templateParts,
+        tools: toolDefinitionsOf(tools),
+      }),
+    };
+    return this.toolPreprocessor;
+  }
+
+  private async generateWithTools(
+    messages: ExecutorchMessage[],
+    tools: ToolSchema[],
+    maxNewTokens?: number
+  ): Promise<string> {
+    const { key, preprocessor } = this.toolPreprocessorFor(tools);
+    const history = messages.map(toToolChatMessage);
+    const enableThinking = enableThinkingFrom(this.templateFlags);
+    const session = this.toolSession;
+    const committed =
+      session?.key === key && extendsHistory(session.history, history)
+        ? session
+        : { key, history: [], pos: 0 };
+    this.toolSession = null;
+    const countToken = (token: string) => {
+      this.generatedTokens += 1;
+      this.onToken(token);
+    };
+    try {
+      this.runner.reset(committed.pos);
+      const added = history.length - committed.history.length;
+      let prefilledTokens = 0;
+      if (added > 0) {
+        const delta = preprocessor.process(history, added, {
+          addGenPrompt: false,
+          enableThinking,
+        });
+        prefilledTokens =
+          (await prefillTurn(this.runner, delta))?.numTokens ?? 0;
+        preprocessor.clear();
+      }
+      const pos = this.runner.getKVCacheState().pos;
+      const answerPrompt = preprocessor.process(history, 0, {
+        addGenPrompt: true,
+        enableThinking,
+      });
+      const { response, stats, stalled } = await generateTurn(
+        this.runner,
+        answerPrompt,
+        {
+          config: maxNewTokens
+            ? { ...this.sampling, maxNewTokens }
+            : this.sampling,
+          stopTokens: this.stopTokens,
+          stall: this.stall,
+          onToken: countToken,
+        }
+      );
+      this.toolSession = { key, history, pos };
+      this.generatedTokens = stats.numTokens;
+      this.promptTokens = prefilledTokens + stats.prefill.numTokens;
+      this.stalled = stalled;
+      return response;
+    } finally {
+      preprocessor.clear();
+    }
+  }
+
   interrupt(): void {
     if (this.disposed) return;
     this.runner.stop();
@@ -324,6 +475,8 @@ export class LLMEngine {
   delete(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.toolSession = null;
+    this.toolPreprocessor?.preprocessor.dispose();
     this.preprocessor.dispose();
     this.runner.dispose();
   }

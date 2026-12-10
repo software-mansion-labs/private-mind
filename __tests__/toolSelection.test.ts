@@ -1,0 +1,145 @@
+import prompts from './fixtures/toolPrompts.json';
+import { createChatTools, type ChatTool } from '../utils/tools/chatTools';
+import {
+  cuedToolNames,
+  selectToolsForTurn,
+} from '../utils/tools/toolSelection';
+import { MAX_TOOLS_PER_TURN } from '../constants/tool-calling';
+
+const allTools = (): ChatTool[] =>
+  createChatTools({
+    now: () => new Date(2026, 10, 26),
+    readDeviceStatus: async () => ({
+      batteryLevel: 1,
+      charging: true,
+      freeStorageBytes: 1,
+      totalStorageBytes: 1,
+    }),
+    searchWeb: async () => '',
+    searchDocuments: async () => '',
+    searchConversations: async () => '',
+    convertCurrency: async () => '',
+    actions: {
+      copyText: async () => {},
+      openUrl: async () => true,
+      openMap: async () => true,
+      clock: { setTimer: async () => true, setAlarm: async () => true },
+    },
+  }).tools;
+
+type Prompt = (typeof prompts)[number] & { web?: boolean; docs?: boolean };
+
+type Turn = { text: string; web?: boolean; docs?: boolean };
+
+const offeredFor = (prompt: Turn) =>
+  selectToolsForTurn(
+    prompt.text,
+    { hasDocuments: prompt.docs === true, webEnabled: prompt.web === true },
+    allTools()
+  ).map((tool) => tool.schema.name);
+
+const missesOf = (prompt: Prompt) =>
+  prompt.expect.filter((name) => !offeredFor(prompt).includes(name));
+
+const ACTIONS = [
+  'set_timer',
+  'set_reminder',
+  'copy_to_clipboard',
+  'open_link',
+  'open_map',
+];
+
+describe('selectToolsForTurn', () => {
+  it('knows all twelve tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(12);
+  });
+
+  it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
+    for (const prompt of prompts as Prompt[]) {
+      expect(offeredFor(prompt).length).toBeLessThanOrEqual(MAX_TOOLS_PER_TURN);
+    }
+  });
+
+  it('offers the date and the calculator when nothing else is cued', () => {
+    expect(offeredFor({ text: 'Write a haiku about autumn.' })).toEqual([
+      'calculate',
+      'get_current_datetime',
+    ]);
+  });
+
+  it('offers an action only when the question names it', () => {
+    expect(offeredFor({ text: 'Tell me about Paris.' })).not.toEqual(
+      expect.arrayContaining(['open_map'])
+    );
+    expect(offeredFor({ text: 'Show Paris on the map.' })).toContain(
+      'open_map'
+    );
+  });
+
+  it('offers document search whenever the chat has documents', () => {
+    expect(offeredFor({ text: 'What is the deposit?', docs: true })).toContain(
+      'search_documents'
+    );
+  });
+
+  it('offers web search whenever Web is on, and never when it is off', () => {
+    expect(offeredFor({ text: 'Hello', web: true })).toContain('web_search');
+    expect(offeredFor({ text: 'Search the latest news' })).not.toContain(
+      'web_search'
+    );
+  });
+
+  it('puts a cued action ahead of the defaults when the list is full', () => {
+    const offered = offeredFor({
+      text: 'Remind me at 18:30 to check the battery, today, and copy 5 km in miles',
+      docs: true,
+      web: true,
+    });
+    expect(offered.slice(0, 2)).toEqual(['set_reminder', 'copy_to_clipboard']);
+    expect(offered).toHaveLength(MAX_TOOLS_PER_TURN);
+  });
+
+  it('reads cues in Polish and Hindi', () => {
+    expect(cuedToolNames('Ustaw minutnik na 15 minut')).toContain('set_timer');
+    expect(cuedToolNames('ताज महल नक्शे पर दिखाओ')).toContain('open_map');
+  });
+
+  it('cues the calculator on bare arithmetic', () => {
+    expect(cuedToolNames('17*23?')).toContain('calculate');
+  });
+
+  it('offers the expected tool for every prompt in the evaluation set', () => {
+    const misses = (prompts as Prompt[])
+      .filter((prompt) => missesOf(prompt).length > 0)
+      .map((prompt) => `${prompt.id}: ${missesOf(prompt).join(',')}`);
+    expect(misses).toEqual([]);
+  });
+
+  it('keeps actions away from most questions that only talk about them', () => {
+    const offeredAnAction = (prompts as Prompt[])
+      .filter((prompt) => prompt.cat === 'no-action' || prompt.cat === 'none')
+      .filter((prompt) =>
+        offeredFor(prompt).some((name) => ACTIONS.includes(name))
+      )
+      .map((prompt) => prompt.id);
+    expect(offeredAnAction).toEqual([
+      'na-en-1',
+      'na-en-2',
+      'na-en-3',
+      'na-pl-1',
+      'na-pl-2',
+      'na-hi-1',
+    ]);
+  });
+});
+
+describe('selection on prompts it was not tuned on', () => {
+  const heldOut = require('./fixtures/toolPromptsHeldOut.json') as Prompt[];
+
+  it('misses only the cues it has no word for', () => {
+    const misses = heldOut
+      .filter((prompt) => missesOf(prompt).length > 0)
+      .map((prompt) => prompt.id);
+    expect(misses).toEqual([]);
+  });
+});
