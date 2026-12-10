@@ -81,6 +81,7 @@ import Toast from 'react-native-toast-message';
 import { useEmbeddingDownloadPrompt } from './useEmbeddingDownloadPrompt';
 import type { SendRefusal } from './send/sendRefusal';
 import { UNSUPPORTED_CPU_REFUSAL } from '../../constants/cpu-support';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
   BAR_GROW_DURATION,
   BAR_GROW_LAYOUT,
@@ -909,6 +910,7 @@ const ChatBar = ({
                       numberOfLines={3}
                       onFocus={() => loadSelectedModel()}
                       placeholder="Ask anything"
+                      maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                       placeholderTextColor={theme.text.onChatBarMuted}
                       value={userInput}
                       editable={!isHoldingInput}

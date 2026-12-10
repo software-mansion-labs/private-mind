@@ -57,25 +57,29 @@ export const menuAnchor = (
   { target, side }: MenuPlacement,
   window: Size,
   keyboardHeight: number,
-  menuHeight: number
+  menuHeight: number,
+  topLimit = 0
 ): PopoverAnchor => {
   const left = menuLeft(target, window.width);
+  const liftsOverKeyboard = keyboardHeight > 0 && menuHeight > 0;
 
   if (side === 'above') {
     const bottom = window.height - target.y + MENU_GAP;
+    if (keyboardHeight <= 0) return { bottom, left };
+    const clearOfKeyboard = keyboardHeight + MENU_GAP;
+    const highestBottom =
+      menuHeight > 0 ? window.height - topLimit - menuHeight : clearOfKeyboard;
     return {
-      bottom:
-        keyboardHeight > 0
-          ? Math.max(bottom, keyboardHeight + MENU_GAP)
-          : bottom,
+      bottom: Math.max(bottom, Math.min(clearOfKeyboard, highestBottom)),
       left,
     };
   }
 
   const top = target.y + target.height + MENU_GAP;
+  if (!liftsOverKeyboard) return { top, left };
   const lowestTop = window.height - keyboardHeight - MENU_GAP - menuHeight;
   return {
-    top: keyboardHeight > 0 && menuHeight > 0 ? Math.min(top, lowestTop) : top,
+    top: Math.min(top, Math.max(lowestTop, topLimit)),
     left,
   };
 };

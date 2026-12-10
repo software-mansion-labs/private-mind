@@ -7,11 +7,14 @@ jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
 }));
 
-import NewChatHero, { heroPushUp } from '../components/chat-screen/NewChatHero';
+import NewChatHero, {
+  heroOpacityBelowHeader,
+  heroPushUp,
+} from '../components/chat-screen/NewChatHero';
 import { NEW_CHAT_HEADING } from '../constants/chat-screen';
 
 const sharedValue = (value: number) =>
-  ({ get: () => value }) as unknown as SharedValue<number>;
+  ({ get: () => value } as unknown as SharedValue<number>);
 
 const heroTransform = (barHeight: number, keyboardLift: number) => {
   render(
@@ -45,5 +48,17 @@ describe('the new chat hero', () => {
   it('rests when the keyboard is closed and rises once it opens', () => {
     expect(heroTransform(250, 0)).toBe(0);
     expect(heroTransform(250, -302)).toBeLessThan(0);
+  });
+
+  it('stays fully visible while it clears the header', () => {
+    expect(heroOpacityBelowHeader(120, 100)).toBe(1);
+  });
+
+  it('fades out as it slides under the header', () => {
+    const halfway = heroOpacityBelowHeader(88, 100);
+
+    expect(halfway).toBeGreaterThan(0);
+    expect(halfway).toBeLessThan(1);
+    expect(heroOpacityBelowHeader(40, 100)).toBe(0);
   });
 });

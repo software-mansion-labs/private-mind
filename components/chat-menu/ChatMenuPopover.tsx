@@ -25,7 +25,7 @@ import { useHoldKeyboardWhileOpen } from '../../hooks/useHoldKeyboardWhileOpen';
 import { MAX_CHAT_TITLE_LENGTH } from '../../utils/chatLabel';
 import { SvgComponent } from '../../utils/SvgComponent';
 import Popover from '../menu/Popover';
-import { MenuPlacement, menuAnchor } from './placement';
+import { MENU_GAP, MenuPlacement, menuAnchor } from './placement';
 import PopoverRow from '../menu/PopoverRow';
 import EditIcon from '../../assets/icons/edit.svg';
 import ShareIcon from '../../assets/icons/upload.svg';
@@ -99,7 +99,13 @@ const ChatMenuPopover = ({
   return (
     <Popover
       visible={visible}
-      anchor={menuAnchor(placement, window, keyboardHeight, menuHeight)}
+      anchor={menuAnchor(
+        placement,
+        window,
+        keyboardHeight,
+        menuHeight,
+        theme.insets.top + MENU_GAP
+      )}
       onLayout={(event) => setMenuHeight(event.nativeEvent.layout.height)}
       onClose={onClose}
       closeLabel="Close chat options"
