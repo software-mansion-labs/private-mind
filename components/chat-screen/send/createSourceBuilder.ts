@@ -141,7 +141,7 @@ export const createSourceBuilder = ({
         history: [],
         readDigest: () => undefined,
         embeddings,
-        modelProfile: room.modelProfile,
+        modelProfile: { ...room.modelProfile, webPlanner: 'verbatim' },
         context: [],
         systemPrompt,
         signal: toolSignal ?? signal,
