@@ -1,5 +1,5 @@
 import React, { RefObject, useEffect, useState } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
@@ -7,6 +7,11 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space, textStyles } from '../../constants/design-system';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+  FULL_WIDTH_BUTTON_MAX_SCALE,
+} from '../../constants/font-scale';
 import DeviceInfo from 'react-native-device-info';
 import BenchmarkStatsCard from '../benchmark/BenchmarkStatsCard';
 import ModelFamilyTile from '../model-hub/ModelFamilyTile';
@@ -89,8 +94,13 @@ const BenchmarkResultSheet = ({ bottomSheetModalRef, handleDelete }: Props) => {
         };
 
         return (
-          <BottomSheetView style={styles.container}>
-            <Text style={styles.title}>Benchmark results</Text>
+          <BottomSheetScrollView contentContainerStyle={styles.container}>
+            <Text
+              style={styles.title}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              Benchmark results
+            </Text>
             <ModelRow>
               <ModelFamilyTile
                 family={getModelFamily(
@@ -112,7 +122,12 @@ const BenchmarkResultSheet = ({ bottomSheetModalRef, handleDelete }: Props) => {
                   height={DEVICE_ICON_SIZE}
                   style={styles.deviceIcon}
                 />
-                <Text style={styles.deviceText}>{deviceLine}</Text>
+                <Text
+                  style={styles.deviceText}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                >
+                  {deviceLine}
+                </Text>
               </View>
             )}
             <Pressable
@@ -124,9 +139,14 @@ const BenchmarkResultSheet = ({ bottomSheetModalRef, handleDelete }: Props) => {
               ]}
               testID="benchmark-result-delete"
             >
-              <Text style={styles.deleteText}>Delete result</Text>
+              <Text
+                style={styles.deleteText}
+                maxFontSizeMultiplier={FULL_WIDTH_BUTTON_MAX_SCALE}
+              >
+                Delete result
+              </Text>
             </Pressable>
-          </BottomSheetView>
+          </BottomSheetScrollView>
         );
       }}
     </BackDismissibleSheetModal>
@@ -161,7 +181,7 @@ const createStyles = (theme: Theme) =>
       color: theme.text.defaultTertiary,
     },
     deleteButton: {
-      height: DELETE_BUTTON_HEIGHT,
+      minHeight: DELETE_BUTTON_HEIGHT,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: radius.full,

@@ -156,7 +156,7 @@ const createStyles = (theme: Theme) =>
       color: theme.text.primary,
     },
     importButton: {
-      height: IMPORT_BUTTON_HEIGHT,
+      minHeight: IMPORT_BUTTON_HEIGHT,
       borderWidth: 0,
     },
     importButtonText: {

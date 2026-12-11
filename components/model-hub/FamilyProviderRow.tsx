@@ -5,6 +5,7 @@ import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { radius, space } from '../../constants/design-system';
 import BuildingIcon from '../../assets/icons/building.svg';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const ICON_TILE_SIZE = 28;
 const ICON_SIZE = 16;
@@ -30,7 +31,7 @@ const FamilyProviderRow = ({ provider }: Props) => {
           color={theme.label.periwinkle.foreground}
         />
       </View>
-      <Text style={styles.text}>
+      <Text style={styles.text} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}>
         <Text style={styles.label}>Made by </Text>
         <Text style={styles.value}>{provider}</Text>
       </Text>

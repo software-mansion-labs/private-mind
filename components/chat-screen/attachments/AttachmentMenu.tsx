@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { Theme } from '../../../styles/colors';
 import { SvgComponent } from '../../../utils/SvgComponent';
@@ -10,7 +10,8 @@ import AttachmentIcon from '../../../assets/icons/attachment.svg';
 import LightBulbIcon from '../../../assets/icons/light_bulb.svg';
 import WebIcon from '../../../assets/icons/web.svg';
 import ProcessorIcon from '../../../assets/icons/processor.svg';
-import MenuRow from '../../menu/MenuRow';
+import MenuRow, { MENU_ROW } from '../../menu/MenuRow';
+import { SWITCH_TRACK_WIDTH } from '../../../constants/switch';
 import { ThemedSwitch } from '../../ThemedSwitch';
 import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 import { CONVERSATION_MEMORY_LABEL } from '../../../constants/conversation-memory-copy';
@@ -112,6 +113,20 @@ const toolsOf = ({
     : []),
 ];
 
+const MENU_FIXED_WIDTH =
+  MENU.paddingHorizontal * 2 +
+  MENU_ROW.regular.paddingHorizontal * 2 +
+  MENU_ROW.regular.iconSlot +
+  MENU_ROW.regular.gap * 2 +
+  SWITCH_TRACK_WIDTH;
+const MENU_LABEL_WIDTH = MENU.width - MENU_FIXED_WIDTH;
+
+export const useAttachmentMenuWidth = (maxWidth: number) => {
+  const { fontScale } = useWindowDimensions();
+  const labelScale = Math.min(Math.max(fontScale, 1), CAPPED_TEXT_MAX_SCALE);
+  return Math.min(MENU_FIXED_WIDTH + MENU_LABEL_WIDTH * labelScale, maxWidth);
+};
+
 export const attachmentMenuHeight = (tools: MenuTools) => {
   const toolRows = toolsOf(tools).length + (tools.contextSize ? 1 : 0);
   return menuHeight({
@@ -131,6 +146,7 @@ const flip = (tool: Tool) => {
 };
 
 interface Props extends MenuTools {
+  width?: number;
   onSelect: (action: MenuAction) => void;
   imagesEnabled?: boolean;
   attachmentsBlocked?: boolean;
@@ -138,6 +154,7 @@ interface Props extends MenuTools {
 }
 
 const AttachmentMenu = ({
+  width = MENU.width,
   onSelect,
   imagesEnabled = true,
   attachmentsBlocked = false,
@@ -150,7 +167,9 @@ const AttachmentMenu = ({
   const rowsBelowDivider = tools.length + (contextSize ? 1 : 0);
 
   return (
-    <View style={[styles.root, { height: attachmentMenuHeight(menuTools) }]}>
+    <View
+      style={[styles.root, { width, height: attachmentMenuHeight(menuTools) }]}
+    >
       {ITEMS.map((item) => {
         const dimmed =
           attachmentsBlocked || (!imagesEnabled && item.action !== 'files');
@@ -220,7 +239,6 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     root: {
       ...PANEL_CONTENT,
-      width: MENU.width,
       paddingVertical: MENU.paddingVertical,
       paddingHorizontal: MENU.paddingHorizontal,
     },

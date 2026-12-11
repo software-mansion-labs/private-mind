@@ -9,6 +9,7 @@ import { useUpdateNetworkCheck } from '../../hooks/useUpdateNetworkCheck';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { radius, space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { MODEL_UPDATE_TEXT } from '../../constants/model-update';
 import { useModelStore } from '../../store/modelStore';
 import { useModelUpdateSheetStore } from '../../store/modelUpdateSheetStore';
@@ -87,8 +88,16 @@ const ModelUpdateSheet = () => {
           <View style={styles.list}>
             {asked.map((model) => (
               <View key={model.id} style={styles.row}>
-                <Text style={styles.rowName}>{model.modelName}</Text>
-                <Text style={styles.rowMeta}>
+                <Text
+                  style={styles.rowName}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                >
+                  {model.modelName}
+                </Text>
+                <Text
+                  style={styles.rowMeta}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                >
                   {`${(model.modelSize ?? 0).toFixed(2)} GB`}
                 </Text>
               </View>
@@ -139,6 +148,7 @@ const createStyles = (theme: Theme) =>
     },
     row: {
       flexDirection: 'row',
+      gap: space.two,
       justifyContent: 'space-between',
       alignItems: 'center',
       padding: space.three,

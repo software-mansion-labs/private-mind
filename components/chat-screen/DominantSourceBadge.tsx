@@ -9,6 +9,7 @@ import WebFavicon from './WebFavicon';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
 import ArrowUpRightIcon from '../../assets/icons/arrow-up-right.svg';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   source?: SourceDocument;
@@ -37,7 +38,11 @@ const DominantSourceBadge = ({ source }: Props) => {
       ) : (
         <View style={styles.dot} />
       )}
-      <Text style={styles.text} numberOfLines={1}>
+      <Text
+        style={styles.text}
+        numberOfLines={1}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
         Source: {source.name}
       </Text>
       {source.url ? (

@@ -30,6 +30,7 @@ import DownloadProgressBar from '../model-hub/DownloadProgressBar';
 import DownloadProgressDetails from '../model-hub/DownloadProgressDetails';
 import ModelRow from '../model-hub/ModelRow';
 import ModelRowText from '../model-hub/ModelRowText';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import SourceIcon from '../../assets/icons/source.svg';
 import SoundwaveIcon from '../../assets/icons/soundwave.svg';
 import VolumeIcon from '../../assets/icons/volume.svg';
@@ -203,7 +204,12 @@ const StartingFeatureRow = ({
       >
         {!downloaded && (
           <View style={styles.meta}>
-            <Text style={styles.size}>{formatSize(sizeGb)}</Text>
+            <Text
+              style={styles.size}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              {formatSize(sizeGb)}
+            </Text>
           </View>
         )}
         {downloading && (
@@ -278,7 +284,11 @@ const SectionHeaderRow = ({
     }
     if (allDownloaded || selectable.length === 0) return null;
     return (
-      <Text style={styles.size} testID="starting-features-size">
+      <Text
+        style={styles.size}
+        testID="starting-features-size"
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
         {sectionSizeLabel(selectable, ticked)}
       </Text>
     );

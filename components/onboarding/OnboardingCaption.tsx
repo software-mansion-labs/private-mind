@@ -11,6 +11,7 @@ import Animated, { AnimatedStyle } from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
   CONTENT_PADDING,
   LABEL_ICON_SIZE,
@@ -55,10 +56,16 @@ function OnboardingCaption({
           height={iconHeight}
           style={styles.labelIcon}
         />
-        <Text style={styles.labelText}>{slide.label}</Text>
+        <Text
+          style={styles.labelText}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {slide.label}
+        </Text>
       </Animated.View>
       <Animated.Text
         style={[styles.title, leading && styles.titleLeading, titleStyle]}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       >
         {slide.title}
       </Animated.Text>

@@ -2,7 +2,7 @@ import React, { RefObject, useMemo, useState } from 'react';
 import {
   BottomSheetModal,
   BottomSheetFlatList,
-  BottomSheetView,
+  BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { router, usePathname } from 'expo-router';
@@ -18,6 +18,10 @@ import {
   stroke,
   textStyles,
 } from '../../constants/design-system';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 import { Model } from '../../database/modelRepository';
 import { MODEL_UPDATE_TEXT } from '../../constants/model-update';
 import { requiresUpdate } from '../../utils/modelUpdate';
@@ -116,7 +120,12 @@ const ModelSelectSheet = ({
       {hasModels ? (
         <View style={styles.content}>
           <View style={styles.header}>
-            <Text style={styles.title}>Select a model</Text>
+            <Text
+              style={styles.title}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              Select a model
+            </Text>
             <BottomSheetSearchInput
               value={search}
               onChangeText={setSearch}
@@ -178,7 +187,12 @@ const ModelSelectSheet = ({
                     />
                   </View>
                   <View style={styles.seeAllLabel}>
-                    <Text style={styles.seeAllText}>See all models</Text>
+                    <Text
+                      style={styles.seeAllText}
+                      maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                    >
+                      See all models
+                    </Text>
                     <ChevronRightIcon
                       width={SEE_ALL_CHEVRON_SIZE}
                       height={SEE_ALL_CHEVRON_SIZE}
@@ -215,13 +229,18 @@ const ModelSelectSheet = ({
           />
         </View>
       ) : (
-        <BottomSheetView style={styles.emptyContent}>
-          <Text style={styles.title}>You have no available models yet</Text>
+        <BottomSheetScrollView contentContainerStyle={styles.emptyContent}>
+          <Text
+            style={styles.title}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
+            You have no available models yet
+          </Text>
           <Text style={styles.subText}>
             To use Private Mind you need to have at least one model downloaded
           </Text>
           <PrimaryButton text="Download a Model" onPress={goToModelHub} />
-        </BottomSheetView>
+        </BottomSheetScrollView>
       )}
       {ConfirmElement}
     </BackDismissibleSheetModal>
@@ -282,11 +301,13 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
     },
     seeAllLabel: {
+      flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.one,
     },
     seeAllText: {
+      flexShrink: 1,
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.md,
       lineHeight: lineHeights.md,

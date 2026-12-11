@@ -4,20 +4,22 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   title: string;
-  children: React.ReactNode;
-  fill?: boolean;
+  children?: React.ReactNode;
 }
 
-export const SettingsSection = ({ title, children, fill = false }: Props) => {
+export const SettingsSection = ({ title, children }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
   return (
-    <View style={[styles.section, fill && styles.fill]}>
-      <Text style={styles.title}>{title}</Text>
-      <View style={[styles.rows, fill && styles.fill]}>{children}</View>
+    <View style={styles.section}>
+      <Text style={styles.title} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}>
+        {title}
+      </Text>
+      {children !== undefined && <View style={styles.rows}>{children}</View>}
     </View>
   );
 };
@@ -37,8 +39,5 @@ const createStyles = (theme: Theme) =>
     },
     rows: {
       gap: space.two,
-    },
-    fill: {
-      flex: 1,
     },
   });

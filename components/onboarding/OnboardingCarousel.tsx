@@ -24,6 +24,7 @@ import SecondaryButton from '../SecondaryButton';
 import OnboardingPagination from './OnboardingPagination';
 import OnboardingSlide from './OnboardingSlide';
 import OnboardingSplitCaption from './OnboardingSplitCaption';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { useOnboardingLayout } from '../../hooks/useOnboardingLayout';
 import {
   CARD_INSET,
@@ -250,7 +251,10 @@ function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
         accessibilityRole="button"
         accessibilityLabel="Skip onboarding"
       >
-        <Text style={[styles.skipText, isSplit && styles.skipTextOnPanel]}>
+        <Text
+          style={[styles.skipText, isSplit && styles.skipTextOnPanel]}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           Skip
         </Text>
       </Pressable>

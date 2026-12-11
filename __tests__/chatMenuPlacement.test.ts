@@ -138,4 +138,28 @@ describe('staying clear of the keyboard while renaming', () => {
     );
     expect(anchor.top).toBe(330 + 44 + MENU_GAP);
   });
+
+  it('keeps the rename field on screen when the menu is taller than the room above the keyboard', () => {
+    const tallMenu = 600;
+    const anchor = menuAnchor(
+      { target: row(60), side: 'below' },
+      WINDOW,
+      KEYBOARD,
+      tallMenu,
+      INSETS.top
+    );
+    expect(anchor.top).toBe(INSETS.top);
+  });
+
+  it('stops a tall menu above its row from rising past the top of the screen', () => {
+    const tallMenu = 600;
+    const anchor = menuAnchor(
+      { target: row(700), side: 'above' },
+      WINDOW,
+      KEYBOARD,
+      tallMenu,
+      INSETS.top
+    );
+    expect(anchor.bottom).toBe(800 - INSETS.top - tallMenu);
+  });
 });

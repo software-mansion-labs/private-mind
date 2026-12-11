@@ -36,6 +36,7 @@ interface Props extends PanelDrivers {
   gridWidth: number;
   gridHeight: number;
   menuMaxBottom: number;
+  menuWidth: number;
   menuHeight: number;
   sheetTop: number;
   sheetHeight: number;
@@ -45,12 +46,11 @@ interface Props extends PanelDrivers {
   grid: ReactNode;
 }
 
-const OPEN_START_SCALE = COMPOSER.plusWell / MENU.width;
-
 const AttachmentPanel = ({
   gridWidth,
   gridHeight,
   menuMaxBottom,
+  menuWidth,
   menuHeight,
   sheetTop,
   sheetHeight,
@@ -67,6 +67,7 @@ const AttachmentPanel = ({
 }: Props) => {
   const { theme } = useTheme();
   const dark = isDarkTheme(theme);
+  const openStartScale = COMPOSER.plusWell / menuWidth;
 
   const rect = useDerivedValue(() => {
     const bottom = composerBottom.get();
@@ -80,7 +81,7 @@ const AttachmentPanel = ({
     return {
       x: GUTTER,
       y: mix(m, menuTop, sheetTop),
-      w: mix(m, MENU.width, gridWidth),
+      w: mix(m, menuWidth, gridWidth),
       h: mix(m, menuHeight, sheetHeight),
       r: mix(m, MENU.radius, GRID.panelRadius),
     };
@@ -102,7 +103,7 @@ const AttachmentPanel = ({
       borderRadius: r,
       opacity: openFade.get(),
       transformOrigin: [PLUS_CENTER_X - x, plusCenterY - y, 0],
-      transform: [{ scale: mix(open.get(), OPEN_START_SCALE, 1) }],
+      transform: [{ scale: mix(open.get(), openStartScale, 1) }],
     };
   });
 
@@ -110,7 +111,7 @@ const AttachmentPanel = ({
     opacity:
       menuOpacity.get() *
       interpolate(morph.get(), [0, 0.35], [1, 0], Extrapolation.CLAMP),
-    transform: [{ scale: rect.get().w / MENU.width }],
+    transform: [{ scale: rect.get().w / menuWidth }],
   }));
 
   const gridStyle = useAnimatedStyle(() => ({
@@ -152,7 +153,7 @@ const AttachmentPanel = ({
           pointerEvents={interactive === 'menu' ? 'auto' : 'none'}
           style={[
             styles.content,
-            { width: MENU.width, height: menuHeight },
+            { width: menuWidth, height: menuHeight },
             menuStyle,
           ]}
         >

@@ -479,6 +479,7 @@ export default function ChatScreen({
       {showHero && (
         <NewChatHero
           screenHeight={rootFrame.height}
+          headerBottom={headerHeight}
           barHeight={barHeight}
           keyboardLift={keyboardLift}
           onWhatsNewOpenChange={setWhatsNewOpen}

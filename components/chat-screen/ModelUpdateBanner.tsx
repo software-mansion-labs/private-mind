@@ -1,5 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -12,6 +18,12 @@ import { useModelUpdate } from '../../hooks/useModelUpdate';
 import { Glass } from '../Glass';
 import { COMPOSER, COMPOSER_CARD_RADIUS } from './attachments/constants';
 import ChooseModelPill, { CHOOSE_MODEL_LABEL } from './ChooseModelPill';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
+
+const STACK_ABOVE_FONT_SCALE = 1.3;
 
 interface Props {
   model: Model;
@@ -27,6 +39,8 @@ const ModelUpdateBanner = ({
   onChooseModel,
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
+  const stacked = !!onChooseModel || fontScale > STACK_ABOVE_FONT_SCALE;
   const download = useModelStore((state) => state.downloadStates[model.id]);
   const updating = download?.status === ModelState.Downloading;
   const { updateModel, downloadReplacement, ConfirmElement } = useModelUpdate();
@@ -57,7 +71,7 @@ const ModelUpdateBanner = ({
       style={[
         styles.banner,
         floating ? styles.floating : styles.docked,
-        onChooseModel && styles.stacked,
+        stacked && styles.stacked,
       ]}
       testID="model-update-banner"
     >
@@ -65,8 +79,9 @@ const ModelUpdateBanner = ({
         style={[
           styles.text,
           !floating && styles.dockedText,
-          onChooseModel && styles.stackedText,
+          stacked && styles.stackedText,
         ]}
+        maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
       >
         {message()}
       </Text>
@@ -78,7 +93,12 @@ const ModelUpdateBanner = ({
           style={({ pressed }) => [styles.action, pressed && pressedOpacity]}
           testID="model-update-banner-action"
         >
-          <Text style={styles.actionText}>{actionLabel()}</Text>
+          <Text
+            style={styles.actionText}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {actionLabel()}
+          </Text>
         </Pressable>
         {onChooseModel && (
           <Pressable

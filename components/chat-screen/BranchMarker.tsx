@@ -7,6 +7,9 @@ import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import ForkIcon from '../../assets/icons/fork.svg';
 import { pressedOpacity } from '../../styles/pressable';
 import { space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+
+const MARKER_MAX_LINES = 2;
 
 type BranchMarkerProps = {
   marker: ChatBranchMarker;
@@ -26,7 +29,11 @@ export default function BranchMarker({ marker, onPress }: BranchMarkerProps) {
         accessibilityLabel={`Open source conversation: ${marker.sourceChatTitle}`}
       >
         <ForkIcon width={14} height={14} style={styles.icon} />
-        <Text style={styles.text} numberOfLines={1}>
+        <Text
+          style={styles.text}
+          numberOfLines={MARKER_MAX_LINES}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           Branched from:{' '}
           <Text style={styles.sourceTitle}>
             {marker.sourceChatTitle || 'source conversation'}

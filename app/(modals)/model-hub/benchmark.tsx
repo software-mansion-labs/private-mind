@@ -85,21 +85,26 @@ const BenchmarkScreen = () => {
   return (
     <BottomSheetModalProvider>
       <View style={styles.container}>
-        <SettingsSection title="Model">
-          <ModelSelector model={selectedModel} onSelect={selectModel} />
-          <PrimaryButton
-            disabled={!selectedModel || isRunning}
-            text="Run benchmark"
-            style={styles.runButton}
-            onPress={() => startBenchmark(selectedModel)}
-          />
-        </SettingsSection>
-        <SettingsSection title="History" fill>
-          <BenchmarkHistory
-            modalRef={bottomSheetModalRef}
-            benchmarkList={benchmarkList}
-          />
-        </SettingsSection>
+        <BenchmarkHistory
+          modalRef={bottomSheetModalRef}
+          benchmarkList={benchmarkList}
+          topInset={headerHeight}
+          contentContainerStyle={styles.listContent}
+          header={
+            <View style={styles.header}>
+              <SettingsSection title="Model">
+                <ModelSelector model={selectedModel} onSelect={selectModel} />
+                <PrimaryButton
+                  disabled={!selectedModel || isRunning}
+                  text="Run benchmark"
+                  style={styles.runButton}
+                  onPress={() => startBenchmark(selectedModel)}
+                />
+              </SettingsSection>
+              <SettingsSection title="History" />
+            </View>
+          }
+        />
       </View>
 
       <GlassScreenHeader title="Benchmark" onBack={() => router.back()} sheet />
@@ -126,10 +131,15 @@ const createStyles = (theme: Theme, headerHeight: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      gap: space.six,
+      backgroundColor: theme.bg.softPrimary,
+    },
+    listContent: {
       paddingTop: headerHeight + space.six,
       paddingHorizontal: space.four,
-      backgroundColor: theme.bg.softPrimary,
+    },
+    header: {
+      gap: space.six,
+      marginBottom: space.two,
     },
     runButton: {
       marginTop: space.two,

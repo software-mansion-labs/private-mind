@@ -36,6 +36,7 @@ import {
 } from '../../../utils/modelFamily';
 import { isModelCompatible } from '../../../utils/modelCompatibility';
 import { radius, space, stroke } from '../../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
@@ -156,10 +157,16 @@ const ModelHubScreen = () => {
         />
       </View>
       <View style={styles.emptyTextContainer}>
-        <Text style={styles.emptyTitle}>
+        <Text
+          style={styles.emptyTitle}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           {tab === 'mine' ? 'No custom models yet' : 'No models found'}
         </Text>
-        <Text style={styles.emptySubtitle}>
+        <Text
+          style={styles.emptySubtitle}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           {tab === 'mine'
             ? 'Add a remote or local model with the + button.'
             : 'Adjust your search or switch tabs.'}
@@ -237,10 +244,16 @@ const ModelHubScreen = () => {
                 {tab !== 'mine' && deletableDownloaded.length > 0 && (
                   <View style={styles.storageFooter}>
                     <View style={styles.storageInfo}>
-                      <Text style={styles.storageTitle}>
+                      <Text
+                        style={styles.storageTitle}
+                        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                      >
                         {totalDownloadedSizeGB.toFixed(2)} GB downloaded
                       </Text>
-                      <Text style={styles.storageSubtitle}>
+                      <Text
+                        style={styles.storageSubtitle}
+                        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                      >
                         Across {deletableDownloaded.length} model
                         {deletableDownloaded.length === 1 ? '' : 's'}
                       </Text>
@@ -248,6 +261,7 @@ const ModelHubScreen = () => {
                     <SecondaryButton
                       text="Clear all"
                       onPress={handleClearAll}
+                      maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                       textStyle={{ color: theme.text.error }}
                       style={{ borderColor: theme.text.error }}
                     />

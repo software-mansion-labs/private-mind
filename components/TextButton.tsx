@@ -12,6 +12,7 @@ import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { Theme } from '../styles/colors';
 import { DIMMED_OPACITY, pressedOpacity } from '../styles/pressable';
 import { radius, space, stroke } from '../constants/design-system';
+import { FULL_WIDTH_BUTTON_MAX_SCALE } from '../constants/font-scale';
 
 interface Props {
   text: string;
@@ -36,7 +37,12 @@ const TextButton = ({
       disabled={disabled}
       style={({ pressed }) => [styles.button, style, pressed && pressedOpacity]}
     >
-      <Text style={[styles.text, textStyle]}>{text}</Text>
+      <Text
+        style={[styles.text, textStyle]}
+        maxFontSizeMultiplier={FULL_WIDTH_BUTTON_MAX_SCALE}
+      >
+        {text}
+      </Text>
     </Pressable>
   );
 };
@@ -46,7 +52,7 @@ export default TextButton;
 const createStyles = (theme: Theme, disabled: boolean) =>
   StyleSheet.create({
     button: {
-      height: 40,
+      minHeight: 40,
       paddingHorizontal: space.twoHalf,
       alignItems: 'center',
       justifyContent: 'center',

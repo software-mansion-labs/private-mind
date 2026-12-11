@@ -36,7 +36,7 @@ jest.mock('../components/bottomSheets/BackDismissibleSheetModal', () => {
 
 jest.mock('@gorhom/bottom-sheet', () => {
   const { View } = jest.requireActual('react-native');
-  return { BottomSheetView: View };
+  return { BottomSheetView: View, BottomSheetScrollView: View };
 });
 
 jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({

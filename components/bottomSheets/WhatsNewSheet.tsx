@@ -8,6 +8,10 @@ import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { space, textStyles } from '../../constants/design-system';
 import { LATEST_RELEASE } from '../../constants/latest-release';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 
 interface Props {
   ref?: Ref<BottomSheetModal | null>;
@@ -35,10 +39,24 @@ const WhatsNewSheet = ({ ref, version, onOpenChange }: Props) => {
         testID="whats-new-sheet"
       >
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>What's new</Text>
-          <Text style={styles.version}>v{version}</Text>
+          <Text
+            style={styles.eyebrow}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            What's new
+          </Text>
+          <Text
+            style={styles.version}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            v{version}
+          </Text>
         </View>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           {LATEST_RELEASE.title}
         </Text>
         <View style={styles.list}>

@@ -92,7 +92,10 @@ export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
       style={[styles.wrapper, animatedStyle]}
       pointerEvents={collapsed ? 'none' : 'auto'}
     >
-      <View onLayout={handleSectionLayout}>
+      <View
+        onLayout={handleSectionLayout}
+        style={height ? styles.measuredContent : undefined}
+      >
         <DrawerItem
           icon={<CubeIcon width={20} height={20} style={styles.icon} />}
           label="Manage models"
@@ -108,6 +111,12 @@ const createStyles = (theme: Theme) =>
     wrapper: {
       overflow: 'hidden',
       marginBottom: SECTION_GAP,
+    },
+    measuredContent: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
     },
     icon: {
       color: theme.text.primary,

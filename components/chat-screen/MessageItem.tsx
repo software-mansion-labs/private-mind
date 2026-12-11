@@ -58,6 +58,7 @@ import { parseThinkingContent, stripThinkMarkers } from '../../utils/thinking';
 import { stripSpecialTokens } from '../../utils/specialTokens';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface MessageItemProps {
   message: Message;
@@ -328,7 +329,12 @@ const MessageItem = memo(
                 height={16}
                 style={styles.sourcesButtonIcon}
               />
-              <Text style={styles.sourcesButtonLabel}>Sources</Text>
+              <Text
+                style={styles.sourcesButtonLabel}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              >
+                Sources
+              </Text>
             </Pressable>
           )}
           {readAloudPlan && (
@@ -420,6 +426,7 @@ const MessageItem = memo(
                 <Animated.Text
                   style={styles.modelName}
                   entering={FadeIn.duration(WEB_TRACE_TRANSITION_MS)}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                 >
                   {modelName}
                 </Animated.Text>

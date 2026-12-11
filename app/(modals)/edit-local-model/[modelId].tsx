@@ -18,6 +18,7 @@ import { LocalModelFormState } from '../add-local-model';
 import { CustomKeyboardAvoidingView } from '../../../components/CustomKeyboardAvoidingView';
 import { Feedback } from '../../../utils/Feedback';
 import { space } from '../../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 
 type LocalFile = {
   name: string;
@@ -101,14 +102,24 @@ export default function EditLocalModelScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Model Name</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Model Name
+            </Text>
             <TextFieldInput
               value={modelName}
               onChangeText={(text) => setFormField('modelName', text)}
             />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Model File</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Model File
+            </Text>
             <UploadInput
               fileInfo={localModelPath}
               onChange={(file) => setFormField('localModelPath', file)}
@@ -117,14 +128,24 @@ export default function EditLocalModelScreen() {
             <InfoAlert text="Model file is permanently linked to this model and cannot be changed" />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer File</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer File
+            </Text>
             <UploadInput
               fileInfo={localTokenizerPath}
               onChange={(file) => setFormField('localTokenizerPath', file)}
             />
           </View>
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer Config File</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer Config File
+            </Text>
             <UploadInput
               fileInfo={localTokenizerConfigPath}
               onChange={(file) =>

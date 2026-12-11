@@ -134,12 +134,20 @@ jest.mock('@gorhom/bottom-sheet', () => {
     children?: React.ReactNode;
     style?: StyleProp<ViewStyle>;
   }) => <View style={style}>{children}</View>;
+  const BottomSheetScrollView = ({
+    children,
+    contentContainerStyle,
+  }: {
+    children?: React.ReactNode;
+    contentContainerStyle?: StyleProp<ViewStyle>;
+  }) => <View style={contentContainerStyle}>{children}</View>;
   const BottomSheetBackdrop = () => null;
 
   return {
     BottomSheetModal,
     BottomSheetFlatList,
     BottomSheetView,
+    BottomSheetScrollView,
     BottomSheetBackdrop,
   };
 });

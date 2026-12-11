@@ -9,6 +9,7 @@ import {
   stroke,
   textStyles,
 } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { type SwmModelRole } from '../../constants/family-descriptions';
 import {
   ABOUT_SWM_LABEL,
@@ -61,8 +62,6 @@ interface Row {
   detail: string;
 }
 
-const NAME_MIN_FONT_SCALE = 0.8;
-
 const attributionRows = ({
   family,
   provider,
@@ -109,16 +108,26 @@ const AttributionRow = ({ row }: { row: Row }) => {
         />
       </View>
       <View style={styles.rowText}>
-        {row.prefix && <Text style={styles.rowPrefix}>{row.prefix}</Text>}
+        {row.prefix && (
+          <Text
+            style={styles.rowPrefix}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
+            {row.prefix}
+          </Text>
+        )}
         <Text
           style={styles.rowTitle}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={NAME_MIN_FONT_SCALE}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
         >
           {row.title}
         </Text>
-        <Text style={styles.rowDetail}>{row.detail}</Text>
+        <Text
+          style={styles.rowDetail}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          {row.detail}
+        </Text>
       </View>
     </View>
   );
@@ -144,7 +153,12 @@ const SwmAttributionContent = ({ data, topInset, titleRef }: Props) => {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         />
-        <Text ref={titleRef} style={styles.title} accessibilityRole="header">
+        <Text
+          ref={titleRef}
+          style={styles.title}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           {ATTRIBUTION_SHEET_TITLE}
         </Text>
       </View>

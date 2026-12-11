@@ -21,6 +21,10 @@ import Toast from 'react-native-toast-message';
 import { Theme } from '../../styles/colors';
 import { CustomKeyboardAvoidingView } from '../../components/CustomKeyboardAvoidingView';
 import { space } from '../../constants/design-system';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 
 export interface RemoteModelFormState {
   remoteModelPath: string;
@@ -102,13 +106,21 @@ export default function AddRemoteModelScreen() {
           showsVerticalScrollIndicator={false}
           ref={scrollViewRef}
         >
-          <Text style={styles.description}>
+          <Text
+            style={styles.description}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
             Add a model from HuggingFace or other external sources. You'll need
             the model and tokenizer URLs.
           </Text>
 
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Model URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Model URL
+            </Text>
             <TextFieldInput
               value={remoteModelPath}
               multiline={true}
@@ -118,7 +130,12 @@ export default function AddRemoteModelScreen() {
           </View>
 
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer URL
+            </Text>
             <TextFieldInput
               value={remoteTokenizerPath}
               multiline={true}
@@ -129,7 +146,12 @@ export default function AddRemoteModelScreen() {
           </View>
 
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer Config URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer Config URL
+            </Text>
             <TextFieldInput
               value={remoteTokenizerConfigPath}
               multiline={true}
