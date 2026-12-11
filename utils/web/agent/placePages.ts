@@ -13,7 +13,7 @@ const NOMINATIM_MIN_GAP_MS = 1100;
 const PLACE_INTENT =
   /(?<![\p{L}\p{N}])(?:open\p{L}*|hours?|closed|when|address|where|ticket\p{L}*|admission|museum|restaurant|bar|cafe|café|godzin\p{L}*|otwar\p{L}*|czynn\p{L}*|bilet\p{L}*|muzeum|muzeach|restauracj\p{L}*|adres\p{L}*|gdzie|öffnungszeit\p{L}*|geöffnet|eintritt\p{L}*|museum\p{L}*|खुल\p{L}*|समय|संग्रहालय)(?![\p{L}\p{N}])/iu;
 const OFFICIAL_INTENT =
-  /(?<![\p{L}\p{N}])(?:official|website|site|price\p{L}*|cost\p{L}*|how much|ticket\p{L}*|menu\p{L}*|strona|stron\p{L}*|cen\p{L}*|kosztuj\p{L}*|ile|bilet\p{L}*|menu|karta|preis\p{L}*|kostet|speisekarte|कीमत|मेन्यू)(?![\p{L}\p{N}])/iu;
+  /(?<![\p{L}\p{N}])(?:official|website|ticket\p{L}*|admission|menu\p{L}*|museum\p{L}*|restaurant\p{L}*|strona|stron\p{L}*|bilet\p{L}*|wstęp\p{L}*|menu|karta|karcie|muzeum|restauracj\p{L}*|speisekarte|eintritt\p{L}*|मेन्यू|टिकट)(?![\p{L}\p{N}])/iu;
 const QUESTION_WORDS =
   /(?<![\p{L}\p{N}])(?:what|when|where|which|how|much|many|is|are|the|a|an|of|in|at|on|to|for|does|do|o|której|którym|jakie|jaka|jaki|ile|kosztuje|kosztują|czy|jest|są|w|we|na|do|z|wann|hat|das|die|der|was|wie|viel|kostet|open\p{L}*|hours?|price\p{L}*|cost\p{L}*|ticket\p{L}*|menu\p{L}*|godzin\p{L}*|otwier\p{L}*|otwar\p{L}*|bilet\p{L}*|cen\p{L}*|geöffnet|öffnungszeit\p{L}*|speisekarte|preis\p{L}*)(?![\p{L}\p{N}])/giu;
 
@@ -91,6 +91,18 @@ export const placeResults = async (
     .slice(0, PLACES_MAX);
 };
 
+const NOT_A_PLACE =
+  /\((?:[^)]*\b)?(?:film|tv|series|serial|album|song|novel|book|band|game|episode|program\p{L}*)\b/iu;
+
+const titleNamesIt = (title: string, name: string): boolean => {
+  if (!title || NOT_A_PLACE.test(title)) return false;
+  const named = foldForMatching(name);
+  const titleTerms = goalTermsOf(title.replace(/\(.*?\)/g, ' '));
+  return (
+    titleTerms.length > 0 && titleTerms.every((term) => named.includes(term))
+  );
+};
+
 export const officialSiteResults = async (
   question: string,
   fetchText: FetchText,
@@ -107,6 +119,7 @@ export const officialSiteResults = async (
     )
   ) as { query?: { pages?: Record<string, Json> } };
   const article = Object.values(found.query?.pages ?? {})[0];
+  if (!titleNamesIt(str(article?.title), name)) return [];
   const item = str((article?.pageprops as Json | undefined)?.wikibase_item);
   if (!item) return [];
   const claims = JSON.parse(

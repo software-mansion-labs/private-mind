@@ -80,6 +80,28 @@ describe('placeResults', () => {
 });
 
 describe('officialSiteResults', () => {
+  it('ignores an article about something else with the same name', async () => {
+    const results = await officialSiteResults(
+      'Pod Aniołami Kraków menu',
+      replying([
+        [
+          /wikipedia/,
+          {
+            query: {
+              pages: {
+                '1': {
+                  title: 'Pod Aniołami (serial)',
+                  pageprops: { wikibase_item: 'Q1' },
+                },
+              },
+            },
+          },
+        ],
+      ])
+    );
+    expect(results).toEqual([]);
+  });
+
   it('follows Wikipedia to Wikidata for the official website', async () => {
     const results = await officialSiteResults(
       'Dishoom Covent Garden menu',

@@ -238,6 +238,22 @@ describe('runToolLoop', () => {
     expect(result.uses.map((use) => use.status)).toEqual(['ok', 'ok']);
   });
 
+  it('sends a first answer back once when the check asks for more, then accepts the next', async () => {
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      'Too early.',
+      'Checked answer.',
+    ]);
+    const beforeAnswer = jest.fn(() => 'Check it first.');
+    const result = await loop(generate, { maxRounds: 5, beforeAnswer });
+    expect(result.result.response).toBe('Checked answer.');
+    expect(result.exchange.at(-1)).toEqual({
+      role: 'user',
+      content: 'Check it first.',
+    });
+    expect(beforeAnswer).toHaveBeenCalledTimes(1);
+  });
+
   it('tells the model how many steps are left when asked to', async () => {
     const { generate } = scripted([CALCULATE_CALL, DATE_CALL, 'Done.']);
     const result = await loop(generate, {

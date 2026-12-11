@@ -278,3 +278,14 @@ export const createBrowsingTools = ({
 
   return [webSearch, openPage, findOnPage];
 };
+
+export const OPEN_A_PAGE_FIRST =
+  'Before answering, open the most relevant result with open_page and check the answer on that page. Search results are short excerpts and can belong to another item or date.';
+
+export const answeredWithoutReading = (
+  uses: { name: string; status: string }[]
+): string | null =>
+  uses.some((use) => use.name === 'web_search') &&
+  !uses.some((use) => use.name === 'open_page' && use.status === 'ok')
+    ? OPEN_A_PAGE_FIRST
+    : null;

@@ -38,6 +38,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   remindStepsLeft?: boolean;
   fitsPrompt?: (messages: LLMMessage[]) => boolean;
   checkIn?: CheckIn;
+  beforeAnswer?: (uses: ToolUse[]) => string | null;
 }
 
 export interface CheckIn {
@@ -184,7 +185,9 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   remindStepsLeft = false,
   fitsPrompt = () => true,
   checkIn,
+  beforeAnswer,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
+  let sentBack = false;
   const loopStartedAt = now();
   let nextCheckAt = checkIn ? loopStartedAt + checkIn.everyMs : Infinity;
   let outcome: ToolLoopOutcome = 'round-cap';
@@ -225,6 +228,13 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     }
     const parsed = parseToolCalls(result.writtenText ?? result.response ?? '');
     if (parsed.kind === 'none') {
+      const sendBack =
+        !sentBack && round < maxRounds - 1 ? beforeAnswer?.(uses) : null;
+      if (sendBack) {
+        sentBack = true;
+        exchange.push({ role: 'user', content: sendBack });
+        continue;
+      }
       return {
         result,
         exchange,

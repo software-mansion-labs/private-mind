@@ -1,4 +1,8 @@
-import { createBrowsingTools } from '../utils/web/agent/browsingTools';
+import {
+  OPEN_A_PAGE_FIRST,
+  answeredWithoutReading,
+  createBrowsingTools,
+} from '../utils/web/agent/browsingTools';
 import {
   clearGithubApiCache,
   githubRouteOf,
@@ -495,5 +499,22 @@ describe('agent sources', () => {
       [1, 'https://a.example/'],
       [2, 'https://b.example/'],
     ]);
+  });
+});
+
+describe('answeredWithoutReading', () => {
+  it('asks to open a page only when the model searched and read nothing', () => {
+    expect(answeredWithoutReading([{ name: 'web_search', status: 'ok' }])).toBe(
+      OPEN_A_PAGE_FIRST
+    );
+    expect(
+      answeredWithoutReading([
+        { name: 'web_search', status: 'ok' },
+        { name: 'open_page', status: 'ok' },
+      ])
+    ).toBeNull();
+    expect(
+      answeredWithoutReading([{ name: 'calculate', status: 'ok' }])
+    ).toBeNull();
   });
 });

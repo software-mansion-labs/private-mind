@@ -138,6 +138,7 @@ import {
   WEB_AGENT_CHECK_IN_MS,
   WEB_AGENT_CHECK_IN_REPLY_MS,
 } from '../constants/tool-calling';
+import { answeredWithoutReading } from '../utils/web/agent/browsingTools';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
@@ -1956,6 +1957,10 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 abortController.signal
               ),
           signal: abortController.signal,
+          beforeAnswer:
+            activeToolSet.maxRounds !== undefined
+              ? answeredWithoutReading
+              : undefined,
           checkIn:
             activeToolSet.maxRounds !== undefined
               ? {
