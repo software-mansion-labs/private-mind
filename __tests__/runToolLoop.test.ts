@@ -53,6 +53,38 @@ const loop = (
   });
 
 describe('runToolLoop', () => {
+  it('marks a tool use that hit a sign-in page and keeps the page address for a Sign in button', async () => {
+    const tools: ChatToolSet = {
+      tools: [
+        {
+          label: 'Opened a page',
+          kind: 'info',
+          schema: {
+            name: 'open_page',
+            description: 'Open a page',
+            parameters: {
+              type: 'object',
+              properties: { target: { type: 'string' } },
+              required: ['target'],
+            },
+          },
+          execute: async () =>
+            'Sign-in needed: https://github.com/settings/profile\ngithub.com shows a sign-in page instead of the content.',
+        },
+      ],
+      guidance: '',
+    };
+    const { generate } = scripted([
+      '<tool_call>\n<function=open_page>\n<parameter=target>\nhttps://github.com/settings/profile\n</parameter>\n</function>\n</tool_call>',
+      'Please sign in to github.com and ask again.',
+    ]);
+    const result = await loop(generate, { toolSet: tools });
+    expect(result.uses[0]).toMatchObject({
+      status: 'sign-in',
+      signInUrl: 'https://github.com/settings/profile',
+    });
+  });
+
   it('returns the first answer as it is when the model calls no tool', async () => {
     const { generate, calls } = scripted(['Hello there.']);
     const result = await loop(generate);

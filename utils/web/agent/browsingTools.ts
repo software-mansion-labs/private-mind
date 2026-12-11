@@ -1,4 +1,5 @@
 import type { ChatTool } from '../../tools/chatTools';
+import { SIGN_IN_NEEDED_PREFIX } from '../../tools/runToolLoop';
 import { stringArgument } from '../../tools/toolArguments';
 import { hostname } from '../hostname';
 import type { WebSearchResult } from '../types';
@@ -116,7 +117,7 @@ const searchKey = (query: string): string =>
 const BLOCKED_STATUS = /HTTP (40[13]|429|451)|blocked|captcha|challenge/i;
 
 export const signInNeeded = (url: string): string =>
-  `${hostname(url)} shows a sign-in page instead of the content. Do not open it again. If no other page answers the question, reply by asking the user to sign in to ${hostname(url)} in Private Mind (Settings > Websites and sign-ins) and to ask again.`;
+  `${SIGN_IN_NEEDED_PREFIX} ${url}\n${hostname(url)} shows a sign-in page instead of the content. Do not open it again. If no other page answers the question, reply by asking the user to sign in to ${hostname(url)} in Private Mind (Settings > Websites and sign-ins) and to ask again.`;
 
 const unreadablePage = (url: string, error: unknown): string => {
   const reason = String((error as Error)?.message ?? error);

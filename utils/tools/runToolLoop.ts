@@ -86,7 +86,14 @@ const withoutLeftoverCall = <R extends ToolRoundResult>(result: R): R =>
     ? result
     : { ...result, response: withoutToolCallMarkup(result.response) };
 
-type ToolRun = { content: string; status: ToolUse['status'] };
+type ToolRun = {
+  content: string;
+  status: ToolUse['status'];
+  signInUrl?: string;
+};
+
+export const SIGN_IN_NEEDED_PREFIX = 'Sign-in needed:';
+const SIGN_IN_NEEDED_LINE = /^Sign-in needed: (https?:\/\/\S+)/;
 
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
 
@@ -141,9 +148,11 @@ const executeTool = async (
 ): Promise<ToolRun> => {
   try {
     const content = await tool.execute(call.arguments, signal);
+    const signInUrl = SIGN_IN_NEEDED_LINE.exec(content)?.[1];
     return {
       content: clipped(content, tool.maxResultChars ?? TOOL_RESULT_MAX_CHARS),
-      status: statusOf(content),
+      status: signInUrl ? 'sign-in' : statusOf(content),
+      ...(signInUrl ? { signInUrl } : {}),
     };
   } catch (error) {
     return {
@@ -275,10 +284,11 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       publish();
       const repeated = !tool.repeatable && madeCalls.has(callKey(call));
       madeCalls.add(callKey(call));
-      const { content, status } = repeated
+      const { content, status, signInUrl } = repeated
         ? { content: REPEATED_CALL_RESULT, status: 'error' as const }
         : await runTool(tool, call, confirmAction, signal);
       use.status = status;
+      if (signInUrl) use.signInUrl = signInUrl;
       use.ms = now() - startedAt;
       publish();
       exchange.push({
