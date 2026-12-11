@@ -352,6 +352,41 @@ describe('browsing tools', () => {
     );
   });
 
+  it('reads the menu page a restaurant page links to when the question is about the menu', async () => {
+    const loader = loaderFor({
+      'https://dishoom.example/': page({
+        url: 'https://dishoom.example/',
+        title: 'Dishoom',
+        text: 'Bombay cafés in London. Book a table.',
+        links: [
+          { url: 'https://dishoom.example/careers', text: 'Careers' },
+          { url: 'https://dishoom.example/menu', text: 'Menu' },
+        ],
+      }),
+      'https://dishoom.example/menu': page({
+        url: 'https://dishoom.example/menu',
+        title: 'All Day Menu',
+        text: 'Chicken Ruby 14.50\nHouse Black Daal 8.90',
+      }),
+    });
+    const read: string[] = [];
+    const tools = createBrowsingTools({
+      goal: 'What is on the menu at Dishoom Covent Garden?',
+      search: async () => [],
+      loader,
+      onPageRead: (opened) => read.push(opened.url),
+    });
+    const result = await tool(tools, 'open_page').execute({
+      target: 'https://dishoom.example/',
+    });
+    expect(result).toContain('This page links to "Menu", which was opened too');
+    expect(result).toContain('Chicken Ruby 14.50');
+    expect(read).toEqual([
+      'https://dishoom.example/',
+      'https://dishoom.example/menu',
+    ]);
+  });
+
   it('opens a bare domain and explains a number that is not on the list', async () => {
     const loader = loaderFor({
       'https://github.com/o/r': page({

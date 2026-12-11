@@ -5,6 +5,11 @@ import type { WebSearchResult } from '../types';
 import type { AgentPage, NumberedChoice, PageLoader } from './agentPage';
 import { goalTermsOf } from './linkRanking';
 import {
+  linkIntentsOf,
+  linksWorthOpening,
+  pageIsAlreadyOnIntent,
+} from '../followLinks';
+import {
   describePage,
   findInPage,
   type ObservationBudget,
@@ -38,9 +43,10 @@ export const DEFAULT_OBSERVATION_BUDGET: ObservationBudget = {
 const SEARCH_RESULTS_SHOWN = 6;
 const SNIPPET_MAX_CHARS = 200;
 const EXCERPT_MAX_CHARS = 900;
-const PAGE_RESULT_MAX_CHARS = 4000;
+const PAGE_RESULT_MAX_CHARS = 5600;
 const SEARCH_RESULT_MAX_CHARS = 4500;
 const FIND_PHRASE_MAX_CHARS = 80;
+const FOLLOWED_EXCERPT_CHARS = 1500;
 const BARE_DOMAIN = /^[\w-]+(?:\.[\w-]+)+(?:[/?#].*)?$/;
 const CHOICE_NUMBER = /^\W*(\d{1,3})\W*$/;
 
@@ -144,6 +150,37 @@ export const createBrowsingTools = ({
   };
   const focus = () => [goal, session.lastQuery].filter(Boolean).join(' ');
 
+  const intents = linkIntentsOf(goal);
+
+  const followIntentLink = async (
+    page: AgentPage,
+    signal?: AbortSignal
+  ): Promise<string | null> => {
+    if (intents.length === 0 || pageIsAlreadyOnIntent(page, intents)) {
+      return null;
+    }
+    const [link] = linksWorthOpening({
+      question: goal,
+      queries: [session.lastQuery].filter(Boolean),
+      pages: [
+        { title: page.title, url: page.url, snippet: '', links: page.links },
+      ],
+      intents,
+      skip: new Set([...session.pages.keys(), ...session.failed.keys()]),
+      max: 1,
+    });
+    if (!link) return null;
+    const linked = await loader.load(link.url, signal).catch(() => null);
+    if (!linked) return null;
+    session.pages.set(link.url, linked);
+    onPageRead?.(linked);
+    const excerpt = describePage(linked, focus(), {
+      contentChars: FOLLOWED_EXCERPT_CHARS,
+      links: 0,
+    });
+    return `This page links to "${link.text}", which was opened too:\n${excerpt.text}`;
+  };
+
   const webSearch: ChatTool = {
     label: 'Searched the web',
     kind: 'info',
@@ -242,7 +279,8 @@ export const createBrowsingTools = ({
       onPageRead?.(page);
       const observation = describePage(page, focus(), budget);
       session.choices = observation.choices;
-      return observation.text;
+      const followed = await followIntentLink(page, signal);
+      return followed ? `${observation.text}\n\n${followed}` : observation.text;
     },
   };
 
