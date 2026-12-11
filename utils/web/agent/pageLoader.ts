@@ -1,5 +1,6 @@
 import { assertPublicHttpUrl } from '../security/outboundFetch';
 import { articleFromHtml } from '../url/extractArticle';
+import { embeddedOpeningHours } from './embeddedHours';
 import { formatVerifiedProduct } from '../webResultsToContext';
 import type { AgentPage, PageLoader } from './agentPage';
 import { loadGithubPage, type FetchText } from './githubPages';
@@ -27,14 +28,13 @@ const fetchedPage = async (
   fetchText: FetchText,
   signal?: AbortSignal
 ): Promise<AgentPage> => {
-  const article = articleFromHtml(
-    await fetchText(url, 'text/html', signal),
-    url
-  );
+  const html = await fetchText(url, 'text/html', signal);
+  const article = articleFromHtml(html, url);
+  const hours = embeddedOpeningHours(html);
   return {
     url,
     title: article.title,
-    text: `${formatVerifiedProduct(article.product)}${article.text}`,
+    text: `${formatVerifiedProduct(article.product)}${hours ? `${hours}\n` : ''}${article.text}`,
     links: article.links ?? [],
     via: 'fetch',
   };
