@@ -95,8 +95,7 @@
         "foregroundImage": "./assets/icons/icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.swmansion.privatemind",
-      "edgeToEdgeEnabled": true
+      "package": "com.swmansion.privatemind"
     }
   }
 }

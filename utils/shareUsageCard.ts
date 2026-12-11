@@ -51,7 +51,7 @@ export const buildUsageShareMessage = (
 
 export const writeShareCardImage = (pngBase64: string): string => {
   const file = new File(Paths.cache, SHARE_CARD_FILE_NAME);
-  file.write(pngBase64, { encoding: 'base64' });
+  file.writeSync(pngBase64, { encoding: 'base64' });
   return file.uri;
 };
 

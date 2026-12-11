@@ -161,9 +161,10 @@ describe('opening the share sheet', () => {
 
   it('hands iOS the image and the text through the system share sheet', async () => {
     setPlatform('ios');
-    const share = jest
-      .spyOn(Share, 'share')
-      .mockResolvedValue({ action: Share.sharedAction });
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.sharedAction,
+      activityType: undefined,
+    });
 
     await shareUsageCard('iVBORw0KGgo=', 'message text');
 

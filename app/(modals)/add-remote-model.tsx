@@ -1,5 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { Text, StyleSheet, Alert, Platform, View } from 'react-native';
+import {
+  Text,
+  StyleSheet,
+  Alert,
+  Platform,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useModelStore } from '../../store/modelStore';
 import GlassScreenHeader, {
@@ -25,7 +32,7 @@ export default function AddRemoteModelScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight(true);
   const { styles } = useThemedStyles(createStyles, headerHeight);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const addModelToDB = useModelStore((state) => state.addModelToDB);
 
   const [

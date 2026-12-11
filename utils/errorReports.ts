@@ -139,7 +139,7 @@ export const recordErrorReport = (
       currentErrorReportContext(),
       new Date()
     );
-    errorReportsFile().write(
+    errorReportsFile().writeSync(
       JSON.stringify(withNewestReport(readErrorReports(), report))
     );
     reportsRecordedThisSession += 1;

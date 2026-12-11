@@ -1,10 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type {
-  NativeSyntheticEvent,
-  Text,
-  TextLayoutEventData,
-  View,
-} from 'react-native';
+import type { HostInstance, TextLayoutEvent, ViewInstance } from 'react-native';
 import { useHeadingAnchor } from '../components/chat-screen/useHeadingAnchor';
 
 const LINE = { x: 0, y: 2, width: 200, height: 40, ascender: 30 };
@@ -12,11 +7,11 @@ const LINE = { x: 0, y: 2, width: 200, height: 40, ascender: 30 };
 const textLayout = (lineCount: number) =>
   ({
     nativeEvent: { lines: Array.from({ length: lineCount }, () => LINE) },
-  }) as unknown as NativeSyntheticEvent<TextLayoutEventData>;
+  }) as unknown as TextLayoutEvent;
 
 const renderAnchor = () => {
   const frame = { x: 20, y: 300, width: 240 };
-  const container = { current: {} as View };
+  const container = { current: {} as ViewInstance };
   const hook = renderHook(
     ({ height }: { height: number }) => useHeadingAnchor(container, height),
     { initialProps: { height: 800 } }
@@ -26,7 +21,7 @@ const renderAnchor = () => {
       _host: unknown,
       onSuccess: (x: number, y: number, width: number) => void
     ) => onSuccess(frame.x, frame.y, frame.width),
-  } as unknown as Text;
+  } as unknown as HostInstance;
   return { hook, frame };
 };
 

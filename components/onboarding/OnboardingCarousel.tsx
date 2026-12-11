@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   LayoutChangeEvent,
-  ScrollView,
   StyleSheet,
   Text,
   Pressable,
   View,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native';
 import Animated, {
   FadeIn,
@@ -51,7 +51,7 @@ function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
   const { isSplit, panelWidth, columnLeft, columnRight } =
     useOnboardingLayout();
   const pageWidth = isSplit ? screenWidth - panelWidth : screenWidth;
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollX = useSharedValue(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [textAreaHeight, setTextAreaHeight] = useState(0);

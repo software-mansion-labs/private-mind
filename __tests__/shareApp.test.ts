@@ -8,9 +8,10 @@ describe('sharing the app from Settings', () => {
   });
 
   it('offers a message that carries the site link', async () => {
-    const share = jest
-      .spyOn(Share, 'share')
-      .mockResolvedValue({ action: Share.dismissedAction });
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.dismissedAction,
+      activityType: undefined,
+    });
 
     await shareApp();
 
@@ -21,10 +22,16 @@ describe('sharing the app from Settings', () => {
   it('reports a completed share as shared and a dismissed sheet as not', async () => {
     const share = jest.spyOn(Share, 'share');
 
-    share.mockResolvedValueOnce({ action: Share.sharedAction });
+    share.mockResolvedValueOnce({
+      action: Share.sharedAction,
+      activityType: undefined,
+    });
     expect(await shareApp()).toBe(true);
 
-    share.mockResolvedValueOnce({ action: Share.dismissedAction });
+    share.mockResolvedValueOnce({
+      action: Share.dismissedAction,
+      activityType: undefined,
+    });
     expect(await shareApp()).toBe(false);
   });
 

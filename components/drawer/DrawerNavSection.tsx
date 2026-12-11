@@ -73,7 +73,7 @@ export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
       marginBottom: interpolate(progress.get(), [0, 1], [0, SECTION_GAP]),
       opacity: progress.get(),
     };
-  }, [height]);
+  });
 
   const handleSectionLayout = (event: LayoutChangeEvent) => {
     const measured = event.nativeEvent.layout.height;

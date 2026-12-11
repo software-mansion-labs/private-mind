@@ -21,6 +21,11 @@ export const File = jest
       text: jest.fn(async () => writtenFiles.get(uri) ?? ''),
       textSync: jest.fn(() => writtenFiles.get(uri) ?? ''),
       write: jest.fn(async (contents: string) => {
+        await Promise.resolve();
+        writtenFiles.set(uri, contents);
+        existingFiles.add(uri);
+      }),
+      writeSync: jest.fn((contents: string) => {
         writtenFiles.set(uri, contents);
         existingFiles.add(uri);
       }),

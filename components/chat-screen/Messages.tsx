@@ -20,7 +20,7 @@ import {
   StyleSheet,
   Text,
   View,
-  type View as ViewType,
+  type ViewInstance,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { showCopiedToast } from '../../utils/copiedToast';
@@ -178,7 +178,7 @@ interface LongPressableMessageProps {
   children: ReactNode;
   messageId: number;
   enabled: boolean;
-  onLongPress: (messageId: number, target: ViewType | null) => void;
+  onLongPress: (messageId: number, target: ViewInstance | null) => void;
 }
 
 const LongPressableMessage = memo(
@@ -188,7 +188,7 @@ const LongPressableMessage = memo(
     enabled,
     onLongPress,
   }: LongPressableMessageProps) => {
-    const targetRef = useRef<ViewType>(null);
+    const targetRef = useRef<ViewInstance>(null);
     const handleLongPress = useCallback(() => {
       onLongPress(messageId, targetRef.current);
     }, [messageId, onLongPress]);
@@ -372,8 +372,7 @@ const Messages = ({
     release: releaseSendFreeze,
   } = useSendKeyboardFreeze(keyboardLift, extraContentPadding);
   const scrollFreeze = useDerivedValue(
-    () => freeze || !!frozenWhile?.value || sendFrozen.value,
-    [freeze, frozenWhile]
+    () => freeze || !!frozenWhile?.value || sendFrozen.value
   );
   const scrollButtonAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -1071,7 +1070,7 @@ const Messages = ({
   };
 
   const handleUserLongPress = useCallback(
-    (messageId: number, target: ViewType | null) => {
+    (messageId: number, target: ViewInstance | null) => {
       const {
         chatHistory: history,
         activeUserActionsId: activeId,

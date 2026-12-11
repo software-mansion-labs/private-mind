@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type HostInstance,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -63,7 +64,7 @@ const FamilyScreen = () => {
   const wifiWarningSheetRef = useRef<BottomSheetModal<WarningSheetData> | null>(
     null
   );
-  const attributionTitleRef = useRef<Text>(null);
+  const attributionTitleRef = useRef<HostInstance>(null);
   const [attributionOpen, setAttributionOpen] = useState(false);
 
   const familyModels = useMemo(

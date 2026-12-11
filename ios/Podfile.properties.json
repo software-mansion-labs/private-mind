@@ -6,5 +6,7 @@
   "expo.sqlite.useSQLCipher": "false",
   "ios.deploymentTarget": "17.0",
   "expo.camera.barcode-scanner-enabled": "false",
-  "expo-image.disable-libdav1d": "false"
+  "expo-image.disable-libdav1d": "false",
+  "expo.inlineModules.watchedDirectories": "[]",
+  "expo.inlineModules.xcodeProjectTargets": "{\"mainTarget\":\"PrivateMind\",\"targets\":[]}"
 }

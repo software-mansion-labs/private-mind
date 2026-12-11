@@ -1,5 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { Text, StyleSheet, Alert, Platform, View } from 'react-native';
+import {
+  Text,
+  StyleSheet,
+  Alert,
+  Platform,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useModelStore } from '../../../store/modelStore';
 import GlassScreenHeader, {
@@ -25,7 +32,7 @@ interface EditModelFormState extends RemoteModelFormState {
 export default function EditRemoteModelScreen() {
   const { modelId: rawModelId } = useLocalSearchParams<{ modelId: string }>();
   const modelId = parseInt(rawModelId);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const router = useRouter();
 
   const headerHeight = useGlassScreenHeaderHeight(true);
