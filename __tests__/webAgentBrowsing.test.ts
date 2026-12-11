@@ -245,6 +245,18 @@ describe('GitHub pages through the API', () => {
     });
   });
 
+  it('offers the releases page first for a question about what is new', async () => {
+    const results = await githubSiteResults(
+      'Private Mind GitHub',
+      jest.fn(),
+      undefined,
+      'Co nowego jest w najnowszym wydaniu software-mansion-labs/private-mind?'
+    );
+    expect(results[0]!.url).toBe(
+      'https://github.com/software-mansion-labs/private-mind/releases'
+    );
+  });
+
   it('uses the repository named in the question when the query drops it', async () => {
     const results = await githubSiteResults(
       'pull request 635 files',

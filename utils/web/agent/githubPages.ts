@@ -185,23 +185,29 @@ const loadRepo = async (
 ) => {
   const info = await getJson<Json>(fetchText, `/repos/${repo}`, signal);
   const branch = str(info.default_branch) || 'main';
-  const [readme, contents, commits, openPulls, openIssues] = await Promise.all([
-    fetchText(`${RAW}/${repo}/${branch}/README.md`, 'text/plain', signal).catch(
-      () => ''
-    ),
-    getJson<Json[]>(
-      fetchText,
-      `/repos/${repo}/contents?ref=${branch}`,
-      signal
-    ).catch(() => [] as Json[]),
-    getJson<Json[]>(
-      fetchText,
-      `/repos/${repo}/commits?per_page=1&sha=${branch}`,
-      signal
-    ).catch(() => [] as Json[]),
-    openCount(repo, 'pr', fetchText, signal),
-    openCount(repo, 'issue', fetchText, signal),
-  ]);
+  const [readme, contents, commits, openPulls, openIssues, newest] =
+    await Promise.all([
+      fetchText(
+        `${RAW}/${repo}/${branch}/README.md`,
+        'text/plain',
+        signal
+      ).catch(() => ''),
+      getJson<Json[]>(
+        fetchText,
+        `/repos/${repo}/contents?ref=${branch}`,
+        signal
+      ).catch(() => [] as Json[]),
+      getJson<Json[]>(
+        fetchText,
+        `/repos/${repo}/commits?per_page=1&sha=${branch}`,
+        signal
+      ).catch(() => [] as Json[]),
+      openCount(repo, 'pr', fetchText, signal),
+      openCount(repo, 'issue', fetchText, signal),
+      getJson<Json>(fetchText, `/repos/${repo}/releases/latest`, signal).catch(
+        () => null
+      ),
+    ]);
   const openSplit =
     openPulls !== null && openIssues !== null
       ? `open pull requests: ${openPulls}, open issues: ${openIssues}`
@@ -214,6 +220,9 @@ const loadRepo = async (
   const text = [
     `Repository ${repo}: ${str(info.description)}`,
     `Stars: ${str(info.stargazers_count)}, forks: ${str(info.forks_count)}, ${openSplit}, main language: ${str(info.language)}, default branch: ${branch}, last push: ${day(info.pushed_at)}, license: ${str((info.license as Json | null)?.spdx_id)}, homepage: ${str(info.homepage)}`,
+    newest
+      ? `Latest release: ${str(newest.name) || str(newest.tag_name)} (tag ${str(newest.tag_name)}), published ${day(newest.published_at)}; its notes are on the Releases link.`
+      : '',
     latest ? `Latest commit on ${branch}: ${commitLine(latest)}` : '',
     readme ? `README:\n${clip(readme, README_MAX_CHARS)}` : '',
   ]
@@ -571,10 +580,22 @@ const numberedEntries = (repo: string, query: string): WebSearchResult[] => {
   ];
 };
 
+const RELEASE_INTENT =
+  /(?<![\p{L}\p{N}])(?:releases?|version\p{L}*|changelog|what'?s new|co nowego|wydani\p{L}*|wersj\p{L}*|nowości|neuerungen|was ist neu|रिलीज़|संस्करण)(?![\p{L}\p{N}])/iu;
+
 const MERGED_INTENT = /merged|scalon\p{L}*|zmergowan\p{L}*|gemerged/iu;
 const CLOSED_INTENT = /closed|zamknię\p{L}*|geschlossen/iu;
 
 const stateEntries = (repo: string, asked: string): WebSearchResult[] => [
+  ...(RELEASE_INTENT.test(asked)
+    ? [
+        {
+          title: `Releases · ${repo}`,
+          url: `${WEB}/${repo}/releases`,
+          snippet: 'Published releases, newest first, with their notes.',
+        },
+      ]
+    : []),
   ...(MERGED_INTENT.test(asked)
     ? [
         {
