@@ -226,9 +226,11 @@ export const createBrowsingTools = ({
         : [];
       const searchWeb = site.length === 0 && readSearch ? readSearch : search;
       const [web, facts] = await Promise.all([
-        searchWeb(query, signal).catch((error: unknown) =>
-          site.length > 0 || factSearch ? [] : Promise.reject(error)
-        ),
+        site.length > 0
+          ? []
+          : searchWeb(query, signal).catch((error: unknown) =>
+              factSearch ? [] : Promise.reject(error)
+            ),
         site.length === 0 && factSearch
           ? factSearch(query, signal).catch(() => [])
           : [],

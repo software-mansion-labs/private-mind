@@ -527,6 +527,33 @@ describe('browsing tools', () => {
     expect(again).toContain('[1] Menu — https://dishoom.example/menu');
   });
 
+  it('answers from the site alone when the site knows the subject, without third-party pages', async () => {
+    const search = jest.fn(async () => [
+      {
+        title: 'Repo tracker',
+        url: 'https://tracker.example/o/r',
+        snippet: '22 open PRs',
+      },
+    ]);
+    const tools = createBrowsingTools({
+      goal: 'open PRs in o/r',
+      search,
+      siteSearch: async () => [
+        {
+          title: 'Pull requests · o/r',
+          url: 'https://github.com/o/r/pulls',
+          snippet: '',
+        },
+      ],
+      loader: loaderFor({}),
+    });
+    const listed = await tool(tools, 'web_search').execute({
+      query: 'o/r open pull requests',
+    });
+    expect(search).not.toHaveBeenCalled();
+    expect(listed).not.toContain('tracker.example');
+  });
+
   it('keeps the site results when the web search engine fails', async () => {
     const tools = createBrowsingTools({
       goal: 'o/r',
