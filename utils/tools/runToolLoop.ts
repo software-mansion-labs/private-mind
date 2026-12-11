@@ -93,7 +93,7 @@ const FAILURE_PREFIXES = ['Error:', 'Failed:'];
 export const FINAL_ANSWER_NUDGE: LLMMessage = {
   role: 'user',
   content:
-    'Stop using tools now. Answer my question with what the results above say. If they do not answer it, say what you found and what is missing.',
+    'Stop using tools now and answer my question directly. Start with the answer itself: the names, numbers, prices, dates or hours the results give. Do not describe the pages or the steps you took. If the results do not answer it, say so in one sentence and give the closest facts they do contain.',
 };
 
 const REPEATED_CALL_RESULT =
