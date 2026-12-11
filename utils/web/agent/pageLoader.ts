@@ -19,9 +19,18 @@ const THIN_PAGE_CHARS = 600;
 const NEEDS_SCRIPT =
   /enable javascript|requires javascript|javascript is (?:disabled|required)|you need to enable javascript/i;
 
+const SIGN_IN_WALL =
+  /^(?:sign in|log in|login|sign-in|zaloguj(?: się)?|anmelden|einloggen)\b|\bsign in to\b/i;
+const SIGN_IN_WALL_LOOKAHEAD_CHARS = 300;
+
+const looksLikeSignInWall = (page: AgentPage): boolean =>
+  SIGN_IN_WALL.test(page.title ?? '') ||
+  SIGN_IN_WALL.test(page.text.slice(0, SIGN_IN_WALL_LOOKAHEAD_CHARS).trim());
+
 const looksUnrendered = (page: AgentPage): boolean =>
   page.text.length < THIN_PAGE_CHARS ||
-  NEEDS_SCRIPT.test(page.text.slice(0, 2000));
+  NEEDS_SCRIPT.test(page.text.slice(0, 2000)) ||
+  looksLikeSignInWall(page);
 
 const fetchedPage = async (
   url: string,
@@ -49,7 +58,13 @@ const renderedOr = async (
   if (!render) return fallback;
   const rendered = await render(url, signal).catch(() => null);
   if (!rendered) return fallback;
-  return !fallback || rendered.text.length > fallback.text.length
+  const getsPastSignIn =
+    !!fallback &&
+    looksLikeSignInWall(fallback) &&
+    !looksLikeSignInWall(rendered);
+  return !fallback ||
+    getsPastSignIn ||
+    rendered.text.length > fallback.text.length
     ? rendered
     : fallback;
 };

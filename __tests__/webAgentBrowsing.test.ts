@@ -340,6 +340,24 @@ describe('page loader', () => {
     expect(loaded.text.split('\n')[0]).toContain('599.99');
   });
 
+  it('reads a page behind a sign-in wall through the signed-in browser session', async () => {
+    const render = jest.fn(async (url: string) =>
+      page({
+        url,
+        title: 'Team notes',
+        text: 'Team notes: the release ships on Friday.',
+        via: 'render',
+      })
+    );
+    const loaded = await createPageLoader({
+      fetchText: async () =>
+        `<html><head><title>Log in · Team Forum</title></head><body><main><p>${'Username or email address. Password. '.repeat(30)}</p></main></body></html>`,
+      render,
+    }).load('https://forum.example/t/release-plan');
+    expect(loaded.via).toBe('render');
+    expect(loaded.text).toContain('ships on Friday');
+  });
+
   it('refuses private network addresses', async () => {
     await expect(
       createPageLoader({ fetchText: jest.fn() }).load(
