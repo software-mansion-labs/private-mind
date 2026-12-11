@@ -283,7 +283,7 @@ export const models = {
       EN: {
         TINY: {
           COREML_FP16: whisperVariant('coreml'),
-          XNNPACK_FP32: whisperVariant('xnnpack'),
+          XNNPACK_INT8: whisperVariant('xnnpack'),
         },
       },
     },
@@ -300,9 +300,12 @@ export const createTextEmbedder = jest.fn(async () => ({
   dispose: jest.fn(),
 }));
 
-export const ResourceFetcher = {
-  fetch: jest.fn(),
-};
+export const getResourceCachePath = (source: string): string =>
+  /^https?:\/\//.test(source)
+    ? `/rne-cache/react-native-executorch/${source.split('?')[0].split('/').pop()}`
+    : source;
+
+export const download = jest.fn(async <T>(source: T): Promise<T> => source);
 
 export enum RnExecutorchErrorCode {
   DownloadInterrupted = 118,
@@ -319,16 +322,6 @@ export class RnExecutorchError extends Error {
     this.code = code;
   }
 }
-
-const actualResourceFetcherUtils = () =>
-  jest.requireActual(
-    '../node_modules/react-native-executorch/lib/module/legacy/src/utils/ResourceFetcherUtils'
-  ).ResourceFetcherUtils;
-
-export const ResourceFetcherUtils = {
-  getFilenameFromUri: (uri: string): string =>
-    actualResourceFetcherUtils().getFilenameFromUri(uri),
-};
 
 export const wrapAsync =
   <Args extends unknown[], R>(fn: (...args: Args) => R) =>

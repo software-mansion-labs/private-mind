@@ -1,7 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import {
   existingFiles,
   fileModificationTimes,
@@ -20,6 +18,7 @@ import {
   localWhisperModel,
   whisperModel,
 } from '../utils/sttModelFiles';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../utils/storageSpace', () => ({
   ensureStorageFor: jest.fn(),
@@ -32,10 +31,9 @@ const PUBLISHED_SHA256 = 'a'.repeat(64);
 const DAMAGED_SHA256 = 'b'.repeat(64);
 
 const hash = ReactNativeBlobUtil.fs.hash as jest.Mock;
-const fetchFromFetcher = ResourceFetcher.fetch as jest.Mock;
-const deleteResources = ExpoResourceFetcher.deleteResources as jest.Mock;
-const listDownloadedFiles =
-  ExpoResourceFetcher.listDownloadedFiles as jest.Mock;
+const fetchFromFetcher = ModelFileFetcher.fetch as jest.Mock;
+const deleteResources = ModelFileFetcher.deleteResources as jest.Mock;
+const listDownloadedFiles = ModelFileFetcher.listDownloadedFiles as jest.Mock;
 
 const publishWeights = (path: string) => {
   global.fetch = jest.fn(async () => ({
@@ -155,6 +153,7 @@ describe('the document search model', () => {
   it('is not hashed again when it was already on the phone', async () => {
     listDownloadedFiles.mockResolvedValue([
       'file:///rne/lfm_2_5_embedding_350m_xnnpack_8da4w.pte',
+      'file:///rne/tokenizer.json',
     ]);
 
     await expect(fetchEmbeddingModelFiles(() => {})).resolves.toBe(true);

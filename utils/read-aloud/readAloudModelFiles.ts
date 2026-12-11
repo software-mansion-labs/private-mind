@@ -1,4 +1,3 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import {
   models,
   type ReverbDefaultVoiceName,
@@ -11,7 +10,6 @@ import {
   FALLBACK_VOICE_CODEC_ENCODER_BYTES,
 } from '../../constants/read-aloud';
 import { File } from 'expo-file-system';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from '../cancelFetching';
 import { ensureStorageFor } from '../storageSpace';
 import { toLocalPath } from '../localPath';
@@ -23,6 +21,7 @@ import {
   voiceTranscriberFiles,
   voiceTranscriberSources,
 } from './custom-voice/voiceTranscriberFiles';
+import { ModelFileFetcher, downloadedPathOf } from '../modelFileFetcher';
 
 const MEGABYTE = 1_000_000;
 const GIGABYTE = 1_000 * MEGABYTE;
@@ -50,9 +49,6 @@ export const readAloudModelPageUrl = (): string | undefined =>
 
 const lastSegment = (source: string): string =>
   source.split('?')[0]!.split('/').pop() ?? source;
-
-export const fileNameOnDisk = (source: string): string =>
-  source.replace(/^https?:\/\//, '').replace(/[^a-zA-Z0-9._-]/g, '_');
 
 interface SourceSize {
   source: string;
@@ -120,7 +116,7 @@ const withRemoteBytes = (sizes: SourceSize[]): Promise<SourceSize[]> =>
   Promise.all(
     sizes.map(async ({ source, bytes }) => {
       try {
-        const remote = await ExpoResourceFetcher.getFilesTotalSize(source);
+        const remote = await ModelFileFetcher.getFilesTotalSize(source);
         return { source, bytes: remote || bytes };
       } catch {
         return { source, bytes };
@@ -139,11 +135,10 @@ export const missingReadAloudBytes = async (
 ): Promise<number> => {
   const sizes = sourceSizes(voice, withEncoder);
   try {
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
-    const missing = sizes.filter(
-      ({ source }) =>
-        !files.some((file) => file.endsWith(fileNameOnDisk(source)))
+    const onDisk = await Promise.all(
+      sizes.map(({ source }) => downloadedPathOf(source))
     );
+    const missing = sizes.filter((_, index) => onDisk[index] === null);
     return totalBytes(await withRemoteBytes(missing));
   } catch {
     return totalBytes(await withRemoteBytes(sizes));
@@ -155,9 +150,8 @@ export const isReadAloudDownloaded = async (
   withEncoder = false
 ): Promise<boolean> => {
   try {
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
-    return readAloudSources(voice, withEncoder).every((source) =>
-      files.some((file) => file.endsWith(fileNameOnDisk(source)))
+    return await ModelFileFetcher.isDownloaded(
+      ...readAloudSources(voice, withEncoder)
     );
   } catch {
     return false;
@@ -176,7 +170,7 @@ export const localReadAloudModel = async (
   if (missingBytes > 0) ensureStorageFor(missingBytes);
   const sources = readAloudSources(voice, withEncoder);
   const fetched = sourcesFetchedWith(voice, withEncoder);
-  const paths = await ResourceFetcher.fetch(onProgress, ...fetched);
+  const paths = await ModelFileFetcher.fetch(onProgress, ...fetched);
   if (!paths || paths.length < fetched.length) {
     throw new Error(READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE);
   }
@@ -247,18 +241,22 @@ export const allReadAloudSources = (): string[] => [
 
 export const readAloudDiskBytes = async (): Promise<number> => {
   try {
-    const names = allReadAloudSources().map(fileNameOnDisk);
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
-    return files
-      .filter((file) => names.some((name) => file.endsWith(name)))
-      .reduce((total, file) => total + (new File(file).size ?? 0), 0);
+    const paths = await Promise.all(
+      allReadAloudSources().map(downloadedPathOf)
+    );
+    return paths
+      .filter((path): path is string => path !== null)
+      .reduce(
+        (total, path) => total + (new File(`file://${path}`).size ?? 0),
+        0
+      );
   } catch {
     return 0;
   }
 };
 
 export const removeReadAloudFiles = (): Promise<void> =>
-  ExpoResourceFetcher.deleteResources(...allReadAloudSources());
+  ModelFileFetcher.deleteResources(...allReadAloudSources());
 
 export const formatReadAloudSize = (bytes: number): string =>
   bytes >= GIGABYTE

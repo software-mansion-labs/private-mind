@@ -1,18 +1,18 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
-import {
-  RnExecutorchError,
-  RnExecutorchErrorCode,
-} from 'react-native-executorch/legacy';
 import {
   CANCEL_DEADLINE_MS,
   cancelFetchingSources,
 } from '../utils/cancelFetching';
+import {
+  ModelFileFetcher,
+  ModelFileFetchError,
+  ModelFileFetchErrorCode,
+} from '../utils/modelFileFetcher';
 
-const cancelFetching = ExpoResourceFetcher.cancelFetching as jest.Mock;
+const cancelFetching = ModelFileFetcher.cancelFetching as jest.Mock;
 
 const notActiveYet = () =>
-  new RnExecutorchError(
-    RnExecutorchErrorCode.ResourceFetcherNotActive,
+  new ModelFileFetchError(
+    ModelFileFetchErrorCode.NotActive,
     'None of given sources are currently during downloading process.'
   );
 

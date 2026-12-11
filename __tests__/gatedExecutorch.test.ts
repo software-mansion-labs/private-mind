@@ -37,12 +37,10 @@ const EXECUTORCH_JSI_GLOBAL = '__rnexecutorch_jsi__';
 
 const NAMES_THAT_BUILD_NO_MODULE = new Set([
   'REVERB_FRAME_RATE',
-  'ResourceFetcher',
-  'ResourceFetcherUtils',
-  'RnExecutorchErrorCode',
   'WHISPER_SAMPLE_RATE_HZ',
   'createChatPreprocessor',
-  'initExecutorch',
+  'download',
+  'getResourceCachePath',
   'models',
   'parseTokenizerConfig',
   'speech',
@@ -188,8 +186,8 @@ describe('the one place that may build an ExecuTorch module', () => {
       "import { useSpeechToText } from 'react-native-executorch';",
     ],
     [
-      'a module class from the legacy entry',
-      "import { LLMModule } from 'react-native-executorch/legacy';",
+      'a module class from a subpath entry',
+      "import { LLMModule } from 'react-native-executorch/llm';",
     ],
     ['a namespace', "import * as rne from 'react-native-executorch';"],
     ['a default import', "import rne from 'react-native-executorch';"],
@@ -211,8 +209,7 @@ describe('the one place that may build an ExecuTorch module', () => {
   it.each([
     "import type { TextEmbedder } from 'react-native-executorch';",
     "import { type WhisperSpeechToText, models } from 'react-native-executorch';",
-    "import { ResourceFetcher } from 'react-native-executorch/legacy';",
-    "import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';",
+    "import { download, getResourceCachePath } from 'react-native-executorch';",
     "export type { ReverbVoice } from 'react-native-executorch';",
   ])('lets through an import that builds nothing: %s', (source) => {
     expect(ungatedUses('new.ts', source)).toEqual([]);

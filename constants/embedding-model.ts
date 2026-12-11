@@ -6,7 +6,7 @@ export interface ModelSourceConfig {
 }
 
 const LFM_2_5_EMBEDDING_HF_BASE =
-  'https://huggingface.co/software-mansion/react-native-executorch-lfm2.5-embedding-350m/resolve/main';
+  'https://huggingface.co/software-mansion/LFM2.5-Embedding-350M-ExecuTorch/resolve/v1.0.0';
 
 export const LFM_2_5_EMBEDDING_MODEL_FILE =
   'lfm_2_5_embedding_350m_xnnpack_8da4w.pte';

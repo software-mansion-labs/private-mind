@@ -4,13 +4,13 @@ import {
   createTextEmbedder,
   createWhisperSpeechToText,
 } from 'react-native-executorch';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { createLLMRunner } from 'react-native-executorch/llm';
 import { LFMEmbeddings } from '../utils/lfmEmbeddings';
 import { LLMEngine } from '../utils/llmEngine';
 import { useSTTStore } from '../store/sttStore';
 import { isWhisperDownloaded } from '../utils/sttModelFiles';
 import { UnsupportedCpuError } from '../utils/cpuSupport';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../utils/sttModelFiles', () => ({
   isWhisperDownloaded: jest.fn(async () => true),
@@ -57,7 +57,7 @@ describe('native ExecuTorch modules on a CPU without LSE atomics', () => {
 
     await expect(embeddings.load()).rejects.toBeInstanceOf(UnsupportedCpuError);
     expect(createTextEmbedder).not.toHaveBeenCalled();
-    expect(ResourceFetcher.fetch).not.toHaveBeenCalled();
+    expect(ModelFileFetcher.fetch).not.toHaveBeenCalled();
     expect(embeddings.isLoaded()).toBe(false);
   });
 

@@ -143,6 +143,27 @@ describe('resolveModelCatalog', () => {
     expect(result.models[0].modelName).toBe('Remote Model');
   });
 
+  it('ignores a catalog cached from another manifest, whose files this runner may not load', async () => {
+    await AsyncStorage.setItem(
+      'model_catalog_cache_v2',
+      JSON.stringify(VALID_MANIFEST)
+    );
+    mockFetchOnce(() =>
+      Promise.resolve({
+        ok: false,
+        status: 404,
+        text: () => Promise.resolve(''),
+      })
+    );
+
+    const result = await resolveModelCatalog({ appVersion: '1.3.5' });
+
+    expect(result.origin).toBe('fallback');
+    expect(result.models.map((m) => m.modelName)).toEqual(
+      DEFAULT_MODELS.map((m) => m.modelName)
+    );
+  });
+
   it('falls back to the cache when the response is not ok', async () => {
     await AsyncStorage.setItem(
       MODEL_CATALOG_CACHE_KEY,

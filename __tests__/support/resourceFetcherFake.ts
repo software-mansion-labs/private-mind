@@ -1,9 +1,8 @@
 import {
-  ResourceFetcher,
-  RnExecutorchError,
-  RnExecutorchErrorCode,
-} from 'react-native-executorch/legacy';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher';
+  ModelFileFetcher,
+  ModelFileFetchError,
+  ModelFileFetchErrorCode,
+} from '../../utils/modelFileFetcher';
 
 type ProgressListener = (progress: number) => void;
 
@@ -42,8 +41,8 @@ export const installFakeResourceFetcher = (): FakeResourceFetcher => {
 
   const downloadOne = (source: string, report: ProgressListener) => {
     if (active.has(source)) {
-      throw new RnExecutorchError(
-        RnExecutorchErrorCode.ResourceFetcherDownloadInProgress,
+      throw new ModelFileFetchError(
+        ModelFileFetchErrorCode.InProgress,
         'Already downloading this file'
       );
     }
@@ -53,7 +52,7 @@ export const installFakeResourceFetcher = (): FakeResourceFetcher => {
     });
   };
 
-  (ResourceFetcher.fetch as jest.Mock).mockImplementation(
+  (ModelFileFetcher.fetch as jest.Mock).mockImplementation(
     async (report: ProgressListener, ...sources: string[]) => {
       await new Promise<void>((resolve) => sizeLookups.push(resolve));
 
@@ -66,16 +65,16 @@ export const installFakeResourceFetcher = (): FakeResourceFetcher => {
     }
   );
 
-  (ExpoResourceFetcher.getFilesTotalSize as jest.Mock).mockImplementation(
+  (ModelFileFetcher.getFilesTotalSize as jest.Mock).mockImplementation(
     async (source: string) => sizes.get(source) ?? 0
   );
 
-  (ExpoResourceFetcher.cancelFetching as jest.Mock).mockImplementation(
+  (ModelFileFetcher.cancelFetching as jest.Mock).mockImplementation(
     async (...sources: string[]) => {
       const source = sources.find((candidate) => active.has(candidate));
       if (source === undefined) {
-        throw new RnExecutorchError(
-          RnExecutorchErrorCode.ResourceFetcherNotActive,
+        throw new ModelFileFetchError(
+          ModelFileFetchErrorCode.NotActive,
           'None of given sources are currently during downloading process.'
         );
       }
@@ -83,8 +82,8 @@ export const installFakeResourceFetcher = (): FakeResourceFetcher => {
       const download = active.get(source)!;
       active.delete(source);
       download.reject(
-        new RnExecutorchError(
-          RnExecutorchErrorCode.DownloadInterrupted,
+        new ModelFileFetchError(
+          ModelFileFetchErrorCode.Interrupted,
           'Download was canceled.'
         )
       );

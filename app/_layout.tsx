@@ -28,8 +28,6 @@ import { Stack } from 'expo-router';
 import { VectorStoreProvider } from '../context/VectorStoreContext';
 import * as SplashScreen from 'expo-splash-screen';
 import SplashScreenAnimation from '../components/SplashScreenAnimation';
-import { initExecutorch } from 'react-native-executorch/legacy';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { removeBundledModelLeftovers } from '../utils/bundledModelCleanup';
 import { noteAppLaunch } from '../utils/reviewPrompt';
 import { useDownloadsSurviveBackground } from '../hooks/useDownloadsSurviveBackground';
@@ -38,8 +36,6 @@ import { installGlobalErrorHandler } from '../utils/globalErrorHandler';
 import ErrorReportContextTracker from '../components/ErrorReportContextTracker';
 
 installGlobalErrorHandler();
-
-initExecutorch({ resourceFetcher: ExpoResourceFetcher });
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: false, duration: 0 });
