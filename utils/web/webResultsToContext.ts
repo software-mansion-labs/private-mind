@@ -66,7 +66,7 @@ const joinWithinBudget = (
   return `${head}${kept.join(separator)}`;
 };
 
-const formatVerifiedProduct = (
+export const formatVerifiedProduct = (
   product: StructuredProduct | undefined
 ): string => {
   if (!product) return '';

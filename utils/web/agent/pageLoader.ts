@@ -1,5 +1,6 @@
 import { assertPublicHttpUrl } from '../security/outboundFetch';
 import { articleFromHtml } from '../url/extractArticle';
+import { formatVerifiedProduct } from '../webResultsToContext';
 import type { AgentPage, PageLoader } from './agentPage';
 import { loadGithubPage, type FetchText } from './githubPages';
 
@@ -33,7 +34,7 @@ const fetchedPage = async (
   return {
     url,
     title: article.title,
-    text: article.text,
+    text: `${formatVerifiedProduct(article.product)}${article.text}`,
     links: article.links ?? [],
     via: 'fetch',
   };

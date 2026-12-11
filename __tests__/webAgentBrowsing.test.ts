@@ -289,6 +289,20 @@ describe('page loader', () => {
     expect(loaded.via).toBe('render');
   });
 
+  it('puts the price a shop declares in its structured data at the top of the page text', async () => {
+    const jsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      'name': 'Air Max 90',
+      'offers': { '@type': 'Offer', 'price': '599.99', 'priceCurrency': 'PLN' },
+    });
+    const loaded = await createPageLoader({
+      fetchText: async () =>
+        `<html><head><title>Air Max 90</title><script type="application/ld+json">${jsonLd}</script></head><body><main><p>${'Opis produktu. '.repeat(60)}</p></main></body></html>`,
+    }).load('https://shop.example/air-max-90');
+    expect(loaded.text.split('\n')[0]).toContain('599.99');
+  });
+
   it('refuses private network addresses', async () => {
     await expect(
       createPageLoader({ fetchText: jest.fn() }).load(
