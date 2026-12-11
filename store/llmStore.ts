@@ -90,6 +90,7 @@ import {
   truncateAtRepeatedClause,
 } from '../utils/loopDetection';
 import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
+import { answerAfterNarration } from '../utils/web/agent/answerAfterNarration';
 import {
   digestReplyIsComplete,
   updateConversationDigest,
@@ -2115,6 +2116,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         !isRepetitionFromTheStart(unclosedThinkText(finalResponse).trim())
       ) {
         finalResponse = unclosedThinkAsAnswer(finalResponse);
+      }
+      if (finalResponse && toolUses.length > 0) {
+        finalResponse = answerAfterNarration(finalResponse);
       }
       if (
         openingWelcome &&
