@@ -61,6 +61,12 @@ jest.mock('../store/readAloudStore', () => {
   };
 });
 
+let mockReadAloudSupported = true;
+
+jest.mock('../hooks/read-aloud/useReadAloudSupported', () => ({
+  useReadAloudSupported: () => mockReadAloudSupported,
+}));
+
 const phoneBeforeTests = getLocales();
 
 const phoneIn = (languageCode: string) =>
@@ -84,6 +90,7 @@ const renderFeatures = async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockReadAloudSupported = true;
   jest.mocked(getLocales).mockReturnValue(phoneBeforeTests);
   jest.mocked(isReadAloudModelDownloaded).mockResolvedValue(false);
   useSettingsStore.setState({ readAloudVoices: {} });
@@ -101,6 +108,17 @@ describe('the read-aloud voice among the starting features', () => {
       sizeGb: 0.438,
       status: 'available',
     });
+  });
+
+  it('is left out on a phone that does not offer read aloud', async () => {
+    mockReadAloudSupported = false;
+    const { result } = await renderFeatures();
+
+    expect(readAloudOf(result)).toBeUndefined();
+    expect(result.current.features.map((feature) => feature.key)).toEqual([
+      'documents',
+      'dictation',
+    ]);
   });
 
   it('downloads the voice of the chosen read-aloud language', async () => {

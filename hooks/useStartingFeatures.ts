@@ -18,6 +18,7 @@ import {
   readAloudDownloadBytes,
 } from '../utils/read-aloud/readAloudModelFiles';
 import { chosenVoiceKey } from '../utils/read-aloud/readAloudVoices';
+import { useReadAloudSupported } from './read-aloud/useReadAloudSupported';
 import {
   READ_ALOUD_STARTING_FEATURE_DESCRIPTION,
   READ_ALOUD_STARTING_FEATURE_NAME,
@@ -85,6 +86,7 @@ export const useStartingFeatures = () => {
   );
   const readAloudVoice = chosenVoiceKey(readAloudLanguage, voiceChoices);
   const voiceDownload = useReadAloudStore((state) => state.voiceDownload);
+  const readAloudSupported = useReadAloudSupported();
   const [voiceOnDisk, setVoiceOnDisk] = useState(false);
   const [voiceChecked, setVoiceChecked] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -115,7 +117,7 @@ export const useStartingFeatures = () => {
 
   const speechDownloaded = speechReady || speechOnDisk;
 
-  const features: StartingFeature[] = [
+  const allFeatures: StartingFeature[] = [
     {
       key: 'documents',
       name: 'Documents & web search',
@@ -150,6 +152,10 @@ export const useStartingFeatures = () => {
       progress: voiceOnDisk ? 1 : (voiceDownload?.progress ?? 0),
     },
   ];
+
+  const features = allFeatures.filter(
+    (feature) => feature.key !== 'readAloud' || readAloudSupported
+  );
 
   const downloadDocuments = async () => {
     const store = await waitForVectorStore(() => vectorStoreRef.current);
