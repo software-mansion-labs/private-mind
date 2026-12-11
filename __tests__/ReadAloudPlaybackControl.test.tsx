@@ -56,6 +56,7 @@ jest.mock('../store/readAloudStore', () => {
       synthesisProgress: 0,
       totalSeconds: null,
       getPlaybackFraction: jest.fn(() => 0),
+      getElapsedSeconds: jest.fn(() => 0),
       pause: jest.fn(),
       resume: jest.fn(),
       replay: jest.fn(),

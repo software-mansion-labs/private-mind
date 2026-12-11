@@ -85,6 +85,9 @@ export default function ReadAloudPlaybackControl({
   const phase = useReadAloudStore((state) => state.phase);
   const totalSeconds = useReadAloudStore((state) => state.totalSeconds);
   const downloadProgress = useReadAloudStore((state) => state.downloadProgress);
+  const getElapsedSeconds = useReadAloudStore(
+    (state) => state.getElapsedSeconds
+  );
   const getPlaybackFraction = useReadAloudStore(
     (state) => state.getPlaybackFraction
   );
@@ -113,8 +116,16 @@ export default function ReadAloudPlaybackControl({
     getPlaybackFraction
   );
 
+  const lengthStillGrowing = totalSeconds === null;
+  const secondsSoFar = usePlaybackFraction(
+    fillSource === 'playback' && lengthStillGrowing,
+    visible,
+    getElapsedSeconds
+  );
   const elapsed = formatPlaybackClock(
-    elapsedSecondsOf(playbackFraction, totalSeconds)
+    lengthStillGrowing
+      ? secondsSoFar
+      : elapsedSecondsOf(playbackFraction, totalSeconds)
   );
   const clock = {
     elapsed,

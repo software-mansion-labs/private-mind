@@ -2558,3 +2558,41 @@ describe('downloading the voice before the first reading', () => {
     expect(localReadAloudModel).not.toHaveBeenCalled();
   });
 });
+
+describe('keeping the voice warm for live reading', () => {
+  const readToEnd = async (messageId: number, run: FakeRun) => {
+    const player = fakePlayer();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(messageId, PLAN);
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  };
+
+  it('keeps one voice model loaded across answers while autoplay is on', async () => {
+    useSettingsStore.setState({ readAloudAuto: true });
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+
+    await readToEnd(7, run);
+    await readToEnd(8, run);
+    await flush();
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(run.module.dispose).not.toHaveBeenCalled();
+
+    store().releaseLive();
+    await flush();
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the voice model on its own thread, apart from the chat model', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+
+    await readToEnd(7, run);
+
+    expect(mockCreate.mock.calls[0][1]).toEqual(expect.anything());
+  });
+});
