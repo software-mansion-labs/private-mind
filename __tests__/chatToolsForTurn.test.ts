@@ -1,4 +1,10 @@
-import { toolsUsedInPreviousAnswer } from '../components/chat-screen/send/chatToolsForTurn';
+import {
+  chatToolsForTurn,
+  toolsUsedInPreviousAnswer,
+} from '../components/chat-screen/send/chatToolsForTurn';
+import { toolPromptLayout } from '../constants/tool-calling';
+import { useSettingsStore } from '../store/settingsStore';
+import type { Model } from '../database/modelRepository';
 import { useLLMStore } from '../store/llmStore';
 import type { Message } from '../database/chatRepository';
 
@@ -35,5 +41,38 @@ describe('toolsUsedInPreviousAnswer', () => {
     });
 
     expect(toolsUsedInPreviousAnswer(7)).toEqual([]);
+  });
+});
+
+describe('chatToolsForTurn with the stable tool catalog', () => {
+  const lfm3 = { modelName: 'LFM 3 - 1.7B', id: 1 } as unknown as Model;
+  const turnFor = (question: string) =>
+    chatToolsForTurn({
+      question,
+      chatId: 7,
+      model: lfm3,
+      thinkingEnabled: false,
+      webSearchEnabled: false,
+      searchWeb: async () => '',
+    });
+
+  beforeEach(() => {
+    toolPromptLayout.stablePrefix = true;
+    useSettingsStore.setState({ toolCallingEnabled: true });
+    useLLMStore.setState({ activeChatId: 7, activeChatMessages: [] });
+  });
+
+  afterEach(() => {
+    toolPromptLayout.stablePrefix = false;
+  });
+
+  it('sends a question no tool fits without the catalog', () => {
+    expect(turnFor('Write me a haiku about autumn.')).toBeUndefined();
+  });
+
+  it('sends the whole catalog, with the turn allowed only its own tools, when a tool fits', () => {
+    const turn = turnFor('What is 17 times 23?');
+    expect(turn?.allowed).toContain('calculate');
+    expect(turn!.tools.length).toBeGreaterThan(turn!.allowed!.length);
   });
 });

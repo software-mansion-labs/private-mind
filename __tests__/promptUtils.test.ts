@@ -3466,7 +3466,15 @@ describe('prepareMessagesForLLM with a stable system prefix', () => {
     expect(prepared('Hi!')[0]).toEqual(
       prepared('Jaka jest stolica Francji?')[0]
     );
-    expect(prepared('Hi!')[0].content).toBe(baseSettings.systemPrompt);
+    expect(
+      prepared('Hi!')[0].content.startsWith(baseSettings.systemPrompt)
+    ).toBe(true);
+  });
+
+  it("puts today's date into the system message, not after the question", () => {
+    const [system, ...rest] = prepared('What day is it today?');
+    expect(system.content).toContain('CURRENT DATE');
+    expect(rest.at(-1)!.content).not.toContain('CURRENT DATE');
   });
 
   it('moves what the question adds to the system prompt onto the question itself', () => {

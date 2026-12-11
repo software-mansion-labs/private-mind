@@ -293,6 +293,12 @@ export const answerLanguageAnchor = (
     : ' (Answer in the same language as this message.)';
 };
 
+const CURRENT_DATE_HEADER =
+  '\n\nCURRENT DATE — from the device clock, correct, and outranking any date found elsewhere:\n';
+
+const dayFactsForTheWholeDay = (): string =>
+  `${CURRENT_DATE_HEADER}${calendarFacts()}`;
+
 const getDateInstruction = (
   sources?: SourceDocument[],
   question?: string
@@ -309,7 +315,7 @@ const getDateInstruction = (
     ? '\nResolve "today", "tomorrow" and weekday names against those lines, quote them exactly, and never ask the user what day it is.'
     : '';
 
-  return `\n\nCURRENT DATE — from the device clock, correct, and outranking any date found elsewhere:\n${calendarFacts(language?.code)}${resolveLine}`;
+  return `${CURRENT_DATE_HEADER}${calendarFacts(language?.code)}${resolveLine}`;
 };
 
 const getIntentInstruction = (
@@ -817,7 +823,9 @@ export const prepareMessagesForLLM = (
     );
     systemPrompt += getNoFreshContextInstruction(hasPriorWebAnswer);
   }
-  systemPrompt += getDateInstruction(sourceDocuments, question);
+  if (!stableSystemPrefix) {
+    systemPrompt += getDateInstruction(sourceDocuments, question);
+  }
 
   const turnInstructions = stableSystemPrefix
     ? turnInstructionsOf(
@@ -828,7 +836,8 @@ export const prepareMessagesForLLM = (
         systemPrompt.slice(stableBase.length)
       )
     : '';
-  if (stableSystemPrefix) systemPrompt = stableBase;
+  if (stableSystemPrefix)
+    systemPrompt = `${stableBase}${dayFactsForTheWholeDay()}`;
 
   const nonEventMessages = withoutAnsweredOpeningGreeting(
     activeChatMessages.filter(

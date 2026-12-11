@@ -146,6 +146,7 @@ export const chatToolsForTurn = (
     },
     all.tools
   );
+  if (tools.length === 0) return undefined;
   if (toolPromptLayout.stablePrefix) {
     return {
       ...all,
@@ -153,5 +154,5 @@ export const chatToolsForTurn = (
       allowed: tools.map((tool) => tool.schema.name),
     };
   }
-  return tools.length > 0 ? { ...all, tools } : undefined;
+  return { ...all, tools };
 };
