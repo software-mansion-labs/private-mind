@@ -1402,6 +1402,7 @@ const Messages = ({
           applyWorkaroundForContentInsetHitTestBug
           keyboardShouldPersistTaps="handled"
           scrollsChildToFocus={false}
+          scrollsToTop={false}
           maintainVisibleContentPosition={KEEP_VISIBLE_ROW_ON_PREPEND}
           contentContainerStyle={contentContainerStyle}
           {...scrollIndicatorProps(
