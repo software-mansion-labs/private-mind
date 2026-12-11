@@ -14,6 +14,7 @@ import type { AttachedDocument } from '../../../utils/planTurnWindow';
 import { gatherDocumentSources } from './gatherDocumentSources';
 import { gatherWebSources } from './gatherWebSources';
 import { planSourceRoom } from './planSourceRoom';
+import { withWebAgentWindow } from '../../../utils/planTurnWindow';
 import { chatToolsForTurn } from './chatToolsForTurn';
 import { resultsFromWebContext } from '../../../utils/web/agent/agentSources';
 import { searchChatDocuments } from './searchChatDocuments';
@@ -176,6 +177,11 @@ export const createSourceBuilder = ({
       readWeb: readWebForTool,
       searchDocuments: searchDocumentsForTool,
     });
+    const turnWindow =
+      toolSet?.maxRounds !== undefined && room.turnWindow && model
+        ? withWebAgentWindow(room.turnWindow, model, thinkingEnabled)
+        : room.turnWindow;
+    if (turnWindow) retrievalStats.window = turnWindow.stats;
     const offersTool = (name: string) =>
       !!toolSet?.tools.some((tool) => tool.schema.name === name);
 
@@ -240,7 +246,7 @@ export const createSourceBuilder = ({
       retrievalStats,
       recallSimilarities,
       answersFromDocument,
-      ceilingTokens: room.turnWindow?.ceilingTokens,
+      ceilingTokens: turnWindow?.ceilingTokens,
       conversationMemory: memory,
       toolSet,
     };

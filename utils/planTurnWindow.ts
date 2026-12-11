@@ -93,6 +93,52 @@ const attachedDocumentTokens = async (
   }
 };
 
+const windowEnvironmentOf = (
+  model: Model,
+  memory: ConversationMemory,
+  thinkingEnabled: boolean
+): WindowEnvironment => {
+  const deviceRamGB = deviceMemoryGBOrZero();
+  return {
+    memory,
+    thinking: thinkingEnabled && !!model.thinking,
+    deviceRamGB,
+    modelCapacityTokens: modelContextCapacity(model.id),
+    modelFitsDevice: isModelCompatibleWithRam(model, deviceRamGB),
+  };
+};
+
+export const withWebAgentWindow = (
+  turnWindow: TurnWindow,
+  model: Model,
+  thinkingEnabled: boolean
+): TurnWindow => {
+  const environment = windowEnvironmentOf(
+    model,
+    turnWindow.memory,
+    thinkingEnabled
+  );
+  if (largeWindowBlocker(environment) !== null) return turnWindow;
+  if (turnWindow.ceilingTokens >= LARGE_CONTEXT_WINDOW_TOKENS) {
+    return turnWindow;
+  }
+  return {
+    ...turnWindow,
+    ceilingTokens: LARGE_CONTEXT_WINDOW_TOKENS,
+    stats: {
+      tokens: getConversationWindowTokens(
+        model,
+        conversationWindowFor(model, {
+          memory: turnWindow.memory,
+          thinkingEnabled,
+          ceilingTokens: LARGE_CONTEXT_WINDOW_TOKENS,
+        })
+      ),
+      reason: 'web-agent',
+    },
+  };
+};
+
 export const planTurnWindow = async ({
   model,
   memory,
@@ -100,14 +146,7 @@ export const planTurnWindow = async ({
   attachedDocuments,
   vectorStore,
 }: PlanTurnWindowParams): Promise<TurnWindow> => {
-  const deviceRamGB = deviceMemoryGBOrZero();
-  const environment: WindowEnvironment = {
-    memory,
-    thinking: thinkingEnabled && !!model.thinking,
-    deviceRamGB,
-    modelCapacityTokens: modelContextCapacity(model.id),
-    modelFitsDevice: isModelCompatibleWithRam(model, deviceRamGB),
-  };
+  const environment = windowEnvironmentOf(model, memory, thinkingEnabled);
   const documentAttached = attachedDocuments.length > 0;
   const wholeDocumentBudgetTokens = wholeDocumentBudgetAtLargeWindow(
     model,

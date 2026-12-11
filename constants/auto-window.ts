@@ -14,7 +14,8 @@ export type AutoWindowReason =
   | 'memory-gate'
   | 'no-document'
   | 'document-too-large'
-  | 'whole-document';
+  | 'whole-document'
+  | 'web-agent';
 
 export interface WindowEnvironment {
   memory: ConversationMemory;
