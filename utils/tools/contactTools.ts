@@ -252,11 +252,13 @@ const sendEmailTool = (deps: ContactToolDeps): ChatTool => ({
     );
     if ('error' in recipient) return recipient;
     const subject = stringArgument(args, 'subject') ?? '';
+    const body = stringArgument(args, 'body') ?? '';
     return {
       title: `Email ${recipient.name}?`,
       detail: [
         withContactsNote(describeRecipient(recipient), recipient),
         subject,
+        clippedText(body, PREVIEW_MAX_CHARS),
       ]
         .filter(Boolean)
         .join('\n'),

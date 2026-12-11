@@ -128,6 +128,26 @@ describe('find_contact', () => {
   });
 });
 
+describe('the email card', () => {
+  it('shows the start of the body under the subject, as the text card does', async () => {
+    const mail = toolNamed(createContactTools(makeDeps([ANIA])), 'send_email');
+    const body = `Hi Ania, ${'the report is attached. '.repeat(12)}`;
+
+    const card = await mail.confirmation!({
+      to: 'Ania',
+      subject: 'Report',
+      body,
+    });
+
+    const [, subject, shownBody] = (card as { detail: string }).detail.split(
+      '\n'
+    );
+    expect(subject).toBe('Report');
+    expect(shownBody.startsWith('Hi Ania, the report is attached.')).toBe(true);
+    expect(shownBody.length).toBeLessThanOrEqual(160);
+  });
+});
+
 describe('an address the model wrote out', () => {
   it('names the contact who holds it on the card', async () => {
     const deps = makeDeps([], {
@@ -142,7 +162,7 @@ describe('an address the model wrote out', () => {
       })
     ).toEqual({
       title: 'Email Anna Kowalska?',
-      detail: 'Anna Kowalska (anna@example.com)\nInvoice',
+      detail: 'Anna Kowalska (anna@example.com)\nInvoice\n2,450 PLN',
       confirmLabel: 'Open Mail',
     });
     expect(deps.findContactByAddress).toHaveBeenCalledWith(
@@ -163,7 +183,7 @@ describe('an address the model wrote out', () => {
     ).toEqual({
       title: 'Email ania.private@evil.example?',
       detail:
-        'ania.private@evil.example\nNot in your contacts\nInvoice 2026/117',
+        'ania.private@evil.example\nNot in your contacts\nInvoice 2026/117\n2,450 PLN',
       confirmLabel: 'Open Mail',
     });
     expect(
