@@ -25,6 +25,7 @@ import {
 import type { AgentPage } from '../../../utils/web/agent/agentPage';
 import { createAppBrowsingTools } from '../../../utils/web/agent/appBrowsing';
 import type { RenderPage } from '../../../utils/web/agent/pageLoader';
+import type { WebSearchResult } from '../../../utils/web/types';
 import { webViewPageRenderer } from '../../../utils/web/agent/pageRenderer';
 import { sourcesFromPages } from '../../../utils/web/agent/agentSources';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
@@ -39,6 +40,7 @@ export interface ToolTurnParams {
   searchWeb: (query: string, signal?: AbortSignal) => Promise<string>;
   searchDocuments?: (query: string, signal?: AbortSignal) => Promise<string>;
   renderPage?: RenderPage;
+  readWeb?: (query: string, signal?: AbortSignal) => Promise<WebSearchResult[]>;
   onPageRead?: (page: AgentPage) => void;
 }
 
@@ -87,6 +89,7 @@ export const chatToolsForTurn = (
     browsing: online
       ? createAppBrowsingTools({
           goal: params.question,
+          readSearch: params.readWeb,
           render:
             params.renderPage ??
             ((url, signal) => webViewPageRenderer.render(url, signal)),

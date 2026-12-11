@@ -2,6 +2,7 @@ import {
   type ConversationMemory,
   estimatePromptTokens,
   getAnswerTokenLimit,
+  getConversationWindowTokens,
 } from '../constants/context-window';
 import {
   chosenConversationMemory,
@@ -1037,6 +1038,8 @@ interface TurnWindowChoice {
   ceilingTokens?: number;
 }
 
+const TOOL_TURN_RESERVE_TOKENS = 1600;
+
 const answerTokenLimitFor = (
   model: Model | null,
   messages: ExecutorchMessage[],
@@ -1893,6 +1896,19 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           toolSet: activeToolSet,
           maxRounds: activeToolSet.maxRounds ?? MAX_TOOL_ROUNDS,
           remindStepsLeft: activeToolSet.maxRounds !== undefined,
+          fitsPrompt: (messages) =>
+            !currentModel ||
+            estimatePromptTokens(promptTextOf(messages)) +
+              TOOL_TURN_RESERVE_TOKENS <=
+              getConversationWindowTokens(
+                currentModel,
+                conversationWindowFor(currentModel, {
+                  memory: conversationMemory,
+                  thinkingEnabled: settings.thinkingEnabled,
+                  carriesSources: true,
+                  ceilingTokens,
+                })
+              ),
           generate: (messages, withTools) =>
             generateTurnAnswer(messages, {
               tools: withTools ? schemas : undefined,

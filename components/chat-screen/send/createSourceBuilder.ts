@@ -15,6 +15,7 @@ import { gatherDocumentSources } from './gatherDocumentSources';
 import { gatherWebSources } from './gatherWebSources';
 import { planSourceRoom } from './planSourceRoom';
 import { chatToolsForTurn } from './chatToolsForTurn';
+import { resultsFromWebContext } from '../../../utils/web/agent/agentSources';
 import { searchChatDocuments } from './searchChatDocuments';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
@@ -131,6 +132,25 @@ export const createSourceBuilder = ({
       });
       return found?.context.join('\n\n') ?? '';
     };
+    const readWebForTool = async (query: string, toolSignal?: AbortSignal) => {
+      const found = await gatherWebSources({
+        webSearchEnabled: true,
+        userInput: query,
+        documentAttachedHere: false,
+        answersFromDocument: false,
+        history: [],
+        readDigest: () => undefined,
+        embeddings,
+        modelProfile: room.modelProfile,
+        context: [],
+        systemPrompt,
+        signal: toolSignal ?? signal,
+        runWithModelOffloaded,
+      });
+      return found
+        ? resultsFromWebContext(found.context, found.sourceDocuments)
+        : [];
+    };
     const searchDocumentsForTool =
       vectorStore && hasRagSources
         ? (query: string) =>
@@ -153,6 +173,7 @@ export const createSourceBuilder = ({
       imagePath,
       webSearchEnabled,
       searchWeb: searchWebForTool,
+      readWeb: readWebForTool,
       searchDocuments: searchDocumentsForTool,
     });
     const offersTool = (name: string) =>

@@ -30,6 +30,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   signal?: AbortSignal;
   now?: () => number;
   remindStepsLeft?: boolean;
+  fitsPrompt?: (messages: LLMMessage[]) => boolean;
 }
 
 export interface ToolLoopResult<R extends ToolRoundResult> {
@@ -81,6 +82,26 @@ export const FINAL_ANSWER_NUDGE: LLMMessage = {
 
 const REPEATED_CALL_RESULT =
   'Error: you already made this exact call and its result is above. Use that result, try something different, or answer now.';
+
+const DROPPED_RESULT = '(older tool result dropped to make room)';
+const KEPT_RECENT_RESULTS = 1;
+
+const shrinkToFit = (
+  messages: LLMMessage[],
+  exchange: LLMMessage[],
+  fitsPrompt: (messages: LLMMessage[]) => boolean
+): LLMMessage[] => {
+  const shrunk = [...exchange];
+  const toolIndexes = shrunk
+    .map((message, index) => (message.role === 'tool' ? index : -1))
+    .filter((index) => index >= 0)
+    .slice(0, -KEPT_RECENT_RESULTS);
+  for (const index of toolIndexes) {
+    if (fitsPrompt([...messages, ...shrunk, FINAL_ANSWER_NUDGE])) break;
+    shrunk[index] = { ...shrunk[index]!, content: DROPPED_RESULT };
+  }
+  return shrunk;
+};
 
 const callKey = (call: LLMToolCall): string =>
   `${call.name}:${JSON.stringify(call.arguments)}`;
@@ -146,6 +167,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   signal,
   now = Date.now,
   remindStepsLeft = false,
+  fitsPrompt = () => true,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
   const exchange: LLMMessage[] = [];
   const madeCalls = new Set<string>();
@@ -153,6 +175,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   const publish = () => onToolUses?.(uses.map((use) => ({ ...use })));
 
   for (let round = 0; round < maxRounds; round += 1) {
+    if (round > 0 && !fitsPrompt([...messages, ...exchange])) break;
     const result = await generate([...messages, ...exchange], true);
     if (isStopped()) {
       return {
@@ -238,7 +261,11 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   }
 
   const final = await generate(
-    [...messages, ...exchange, FINAL_ANSWER_NUDGE],
+    [
+      ...messages,
+      ...shrinkToFit(messages, exchange, fitsPrompt),
+      FINAL_ANSWER_NUDGE,
+    ],
     false
   );
   return {

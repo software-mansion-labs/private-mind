@@ -7,6 +7,7 @@ import {
 import { fetchTextWithLimit } from '../security/outboundFetch';
 import { webViewScrapeProvider } from '../scrape/webViewScrapeProvider';
 import type { ChatTool } from '../../tools/chatTools';
+import type { WebSearchResult } from '../types';
 import type { AgentPage } from './agentPage';
 import { createBrowsingTools } from './browsingTools';
 import { githubSiteResults, type FetchText } from './githubPages';
@@ -23,18 +24,24 @@ const fetchText: FetchText = (url, accept, signal) =>
 
 export interface AppBrowsingOptions {
   goal: string;
+  readSearch?: (
+    query: string,
+    signal?: AbortSignal
+  ) => Promise<WebSearchResult[]>;
   render?: RenderPage;
   onPageRead?: (page: AgentPage) => void;
 }
 
 export const createAppBrowsingTools = ({
   goal,
+  readSearch,
   render,
   onPageRead,
 }: AppBrowsingOptions): ChatTool[] =>
   createBrowsingTools({
     goal,
     search: (query, signal) => webViewScrapeProvider.search(query, { signal }),
+    readSearch,
     siteSearch: (query, signal) =>
       githubSiteResults(query, fetchText, signal, goal),
     loader: createPageLoader({ fetchText, render }),

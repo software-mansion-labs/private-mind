@@ -11,6 +11,10 @@ import { describePage, findInPage } from '../utils/web/agent/pageObservation';
 import { createPageLoader } from '../utils/web/agent/pageLoader';
 import { parseRenderedPage } from '../utils/web/agent/pageRenderer';
 import type { AgentPage } from '../utils/web/agent/agentPage';
+import {
+  resultsFromWebContext,
+  sourcesFromPages,
+} from '../utils/web/agent/agentSources';
 
 const page = (overrides: Partial<AgentPage> = {}): AgentPage => ({
   url: 'https://example.com/shop',
@@ -364,6 +368,31 @@ describe('browsing tools', () => {
     );
   });
 
+  it('tells the model a blocked site cannot be read and does not try it twice', async () => {
+    const loader = {
+      load: jest.fn(async () => {
+        throw new Error('HTTP 403 for https://shop.example/p');
+      }),
+    };
+    const tools = createBrowsingTools({
+      goal: 'price',
+      search: async () => [
+        { title: 'Shop', url: 'https://shop.example/p', snippet: '' },
+      ],
+      loader,
+    });
+    await tool(tools, 'web_search').execute({ query: 'price' });
+    const first = await tool(tools, 'open_page').execute({ target: '1>' });
+    const second = await tool(tools, 'open_page').execute({
+      target: 'https://shop.example/p',
+    });
+    expect(first).toBe(
+      'Error: shop.example cannot be read (the site refuses automated reading). Do not open it again; open a different result or link instead.'
+    );
+    expect(second).toBe(first);
+    expect(loader.load).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the site results when the web search engine fails', async () => {
     const tools = createBrowsingTools({
       goal: 'o/r',
@@ -405,5 +434,46 @@ describe('parseRenderedPage', () => {
       links: [{ url: 'https://spa.example/a', text: 'A' }],
       via: 'render',
     });
+  });
+});
+
+describe('agent sources', () => {
+  it('pairs each pipeline excerpt with its source and drops the block labels', () => {
+    expect(
+      resultsFromWebContext(
+        [
+          '\n --- Source 1: Tickets --- \n Adults €22. \n --- End of Source 1 ---',
+        ],
+        [
+          { kind: 'web', name: 'Tickets', url: 'https://museum.example/t' },
+          { kind: 'web', name: 'Unread', url: 'https://other.example/' },
+        ]
+      )
+    ).toEqual([
+      {
+        title: 'Tickets',
+        url: 'https://museum.example/t',
+        snippet: '',
+        content: 'Adults €22.',
+      },
+      {
+        title: 'Unread',
+        url: 'https://other.example/',
+        snippet: '',
+        content: '',
+      },
+    ]);
+  });
+
+  it('cites the pages read, latest first, once each', () => {
+    const sources = sourcesFromPages([
+      page({ url: 'https://a.example/', title: 'A' }),
+      page({ url: 'https://b.example/', title: 'B' }),
+      page({ url: 'https://a.example/', title: 'A' }),
+    ]);
+    expect(sources.map((source) => [source.ordinal, source.url])).toEqual([
+      [1, 'https://a.example/'],
+      [2, 'https://b.example/'],
+    ]);
   });
 });

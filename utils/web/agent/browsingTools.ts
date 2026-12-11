@@ -16,6 +16,10 @@ export interface BrowsingDeps {
     query: string,
     signal?: AbortSignal
   ) => Promise<WebSearchResult[]>;
+  readSearch?: (
+    query: string,
+    signal?: AbortSignal
+  ) => Promise<WebSearchResult[]>;
   loader: PageLoader;
   budget?: ObservationBudget;
   searchResults?: number;
@@ -28,30 +32,37 @@ export const DEFAULT_OBSERVATION_BUDGET: ObservationBudget = {
 };
 const SEARCH_RESULTS_SHOWN = 6;
 const SNIPPET_MAX_CHARS = 200;
+const EXCERPT_MAX_CHARS = 900;
 const PAGE_RESULT_MAX_CHARS = 4000;
-const SEARCH_RESULT_MAX_CHARS = 2000;
+const SEARCH_RESULT_MAX_CHARS = 4500;
 const BARE_DOMAIN = /^[\w-]+(?:\.[\w-]+)+(?:[/?#].*)?$/;
-const CHOICE_NUMBER = /^\s*\[?#?(\d{1,3})\]?\s*$/;
+const CHOICE_NUMBER = /^\W*(\d{1,3})\W*$/;
 
 interface BrowsingSession {
   choices: NumberedChoice[];
   current: AgentPage | null;
   pages: Map<string, AgentPage>;
+  failed: Map<string, string>;
   lastQuery: string;
 }
 
 const clip = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
+const describeResult = (result: WebSearchResult, index: number): string => {
+  const head = `[${index + 1}] ${result.title} — ${result.url}`;
+  const excerpt = result.content?.replace(/\s+/g, ' ').trim();
+  return excerpt
+    ? `${head}\n    From the page: ${clip(excerpt, EXCERPT_MAX_CHARS)}`
+    : `${head}\n    ${clip(result.snippet.replace(/\s+/g, ' ').trim(), SNIPPET_MAX_CHARS)}`;
+};
+
 const describeResults = (query: string, results: WebSearchResult[]): string =>
   results.length === 0
     ? `No results for "${query}". Try a different query.`
     : [
-        `Results for "${query}" (call open_page with a number to read one):`,
-        ...results.map(
-          (result, index) =>
-            `[${index + 1}] ${result.title} — ${result.url}\n    ${clip(result.snippet.replace(/\s+/g, ' ').trim(), SNIPPET_MAX_CHARS)}`
-        ),
+        `Results for "${query}" (call open_page with a number to read more of one):`,
+        ...results.map(describeResult),
       ].join('\n');
 
 const targetUrl = (
@@ -75,6 +86,16 @@ const targetUrl = (
   };
 };
 
+const BLOCKED_STATUS = /HTTP (40[13]|429|451)|blocked|captcha|challenge/i;
+
+const unreadablePage = (url: string, error: unknown): string => {
+  const reason = String((error as Error)?.message ?? error);
+  const why = BLOCKED_STATUS.test(reason)
+    ? 'the site refuses automated reading'
+    : 'it could not be loaded';
+  return `Error: ${hostname(url)} cannot be read (${why}). Do not open it again; open a different result or link instead.`;
+};
+
 const pagePreview = (args: Record<string, unknown>): string | undefined => {
   const target = stringArgument(args, 'target');
   if (!target) return undefined;
@@ -87,6 +108,7 @@ export const createBrowsingTools = ({
   goal,
   search,
   siteSearch,
+  readSearch,
   loader,
   budget = DEFAULT_OBSERVATION_BUDGET,
   searchResults = SEARCH_RESULTS_SHOWN,
@@ -96,6 +118,7 @@ export const createBrowsingTools = ({
     choices: [],
     current: null,
     pages: new Map(),
+    failed: new Map(),
     lastQuery: '',
   };
   const focus = () => [goal, session.lastQuery].filter(Boolean).join(' ');
@@ -118,12 +141,13 @@ export const createBrowsingTools = ({
       const query = stringArgument(args, 'query');
       if (!query) return 'Error: web_search needs a "query" argument.';
       session.lastQuery = query;
-      const [site, web] = await Promise.all([
-        siteSearch ? siteSearch(query, signal).catch(() => []) : [],
-        search(query, signal).catch((error: unknown) =>
-          siteSearch ? [] : Promise.reject(error)
-        ),
-      ]);
+      const site = siteSearch
+        ? await siteSearch(query, signal).catch(() => [])
+        : [];
+      const searchWeb = site.length === 0 && readSearch ? readSearch : search;
+      const web = await searchWeb(query, signal).catch((error: unknown) =>
+        site.length > 0 ? [] : Promise.reject(error)
+      );
       const seen = new Set(site.map((result) => result.url));
       const results = [
         ...site,
@@ -163,7 +187,18 @@ export const createBrowsingTools = ({
       if (!target) return 'Error: open_page needs a "target" argument.';
       const url = targetUrl(target, session);
       if (typeof url !== 'string') return url.error;
-      const page = session.pages.get(url) ?? (await loader.load(url, signal));
+      const earlierFailure = session.failed.get(url);
+      if (earlierFailure) return earlierFailure;
+      let page = session.pages.get(url);
+      if (!page) {
+        try {
+          page = await loader.load(url, signal);
+        } catch (error) {
+          const refusal = unreadablePage(url, error);
+          session.failed.set(url, refusal);
+          return refusal;
+        }
+      }
       session.pages.set(url, page);
       session.current = page;
       onPageRead?.(page);
