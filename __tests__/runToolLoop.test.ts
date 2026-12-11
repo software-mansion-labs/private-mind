@@ -165,6 +165,58 @@ describe('runToolLoop', () => {
     expect(result.uses.map((use) => use.status)).toEqual(['ok', 'error']);
   });
 
+  it('asks whether to keep going once the time is up and answers when told to stop', async () => {
+    let clock = 0;
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      DATE_CALL,
+      'Here is what I found.',
+    ]);
+    const keepGoing = jest.fn(
+      async (_progress: { elapsedMs: number }) => false
+    );
+    const result = await loop(
+      jest.fn(async (messages: LLMMessage[], withTools: boolean) => {
+        clock += 50_000;
+        return generate(messages, withTools);
+      }),
+      {
+        maxRounds: 5,
+        now: () => clock,
+        checkIn: { everyMs: 75_000, keepGoing },
+      }
+    );
+    expect(keepGoing).toHaveBeenCalledTimes(1);
+    expect(keepGoing.mock.calls[0]![0]).toMatchObject({ elapsedMs: 100_000 });
+    expect(result.outcome).toBe('time-cap');
+    expect(result.result.response).toBe('Here is what I found.');
+    expect(calls.at(-1)!.withTools).toBe(false);
+  });
+
+  it('keeps browsing when the user says so and asks again only after another period', async () => {
+    let clock = 0;
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      DATE_CALL,
+      CALCULATE_CALL.replace('17*23', '2+2'),
+      'Done.',
+    ]);
+    const keepGoing = jest.fn(async (_progress: { elapsedMs: number }) => true);
+    const result = await loop(
+      jest.fn(async (messages: LLMMessage[], withTools: boolean) => {
+        clock += 50_000;
+        return generate(messages, withTools);
+      }),
+      {
+        maxRounds: 5,
+        now: () => clock,
+        checkIn: { everyMs: 75_000, keepGoing },
+      }
+    );
+    expect(result.outcome).toBe('answered');
+    expect(keepGoing).toHaveBeenCalledTimes(1);
+  });
+
   it('tells the model how many steps are left when asked to', async () => {
     const { generate } = scripted([CALCULATE_CALL, DATE_CALL, 'Done.']);
     const result = await loop(generate, {

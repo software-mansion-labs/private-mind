@@ -13,6 +13,8 @@ export const TOOL_USE_GUIDANCE =
   'its own language using that result.';
 export const MAX_TOOLS_PER_TURN = 5;
 export const MAX_WEB_AGENT_ROUNDS = 8;
+export const WEB_AGENT_CHECK_IN_MS = 75_000;
+export const WEB_AGENT_CHECK_IN_REPLY_MS = 30_000;
 export const WEB_BROWSING_GUIDANCE =
   'To answer from the web, work step by step: call web_search with the ' +
   "user's own words, then open_page with a result number to read a page. " +

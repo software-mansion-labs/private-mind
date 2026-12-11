@@ -3,6 +3,7 @@ import { stringArgument } from '../../tools/toolArguments';
 import { hostname } from '../hostname';
 import type { WebSearchResult } from '../types';
 import type { AgentPage, NumberedChoice, PageLoader } from './agentPage';
+import { goalTermsOf } from './linkRanking';
 import {
   describePage,
   findInPage,
@@ -43,6 +44,7 @@ interface BrowsingSession {
   current: AgentPage | null;
   pages: Map<string, AgentPage>;
   failed: Map<string, string>;
+  searches: Map<string, WebSearchResult[]>;
   lastQuery: string;
 }
 
@@ -86,6 +88,12 @@ const targetUrl = (
   };
 };
 
+const SAME_SEARCH_NOTE =
+  'This search asks for the same words as an earlier one, so here are its results again. Open one of them instead of searching again.';
+
+const searchKey = (query: string): string =>
+  goalTermsOf(query).sort().join(' ') || query.trim().toLowerCase();
+
 const BLOCKED_STATUS = /HTTP (40[13]|429|451)|blocked|captcha|challenge/i;
 
 const unreadablePage = (url: string, error: unknown): string => {
@@ -119,6 +127,7 @@ export const createBrowsingTools = ({
     current: null,
     pages: new Map(),
     failed: new Map(),
+    searches: new Map(),
     lastQuery: '',
   };
   const focus = () => [goal, session.lastQuery].filter(Boolean).join(' ');
@@ -141,6 +150,15 @@ export const createBrowsingTools = ({
       const query = stringArgument(args, 'query');
       if (!query) return 'Error: web_search needs a "query" argument.';
       session.lastQuery = query;
+      const key = searchKey(query);
+      const earlier = session.searches.get(key);
+      if (earlier) {
+        session.choices = earlier.map((result) => ({
+          url: result.url,
+          text: result.title,
+        }));
+        return `${SAME_SEARCH_NOTE}\n${describeResults(query, earlier)}`;
+      }
       const site = siteSearch
         ? await siteSearch(query, signal).catch(() => [])
         : [];
@@ -153,6 +171,7 @@ export const createBrowsingTools = ({
         ...site,
         ...web.filter((result) => !seen.has(result.url)),
       ].slice(0, searchResults + site.length);
+      session.searches.set(key, results);
       session.choices = results.map((result) => ({
         url: result.url,
         text: result.title,

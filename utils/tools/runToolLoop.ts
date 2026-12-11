@@ -12,7 +12,13 @@ import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
 export type ToolUse = ToolUseStat;
 
 export type ToolLoopOutcome =
-  'no-call' | 'answered' | 'malformed' | 'round-cap' | 'stopped' | 'declined';
+  | 'no-call'
+  | 'answered'
+  | 'malformed'
+  | 'round-cap'
+  | 'time-cap'
+  | 'stopped'
+  | 'declined';
 
 export interface ToolRoundResult {
   response: string | null;
@@ -31,6 +37,15 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   now?: () => number;
   remindStepsLeft?: boolean;
   fitsPrompt?: (messages: LLMMessage[]) => boolean;
+  checkIn?: CheckIn;
+}
+
+export interface CheckIn {
+  everyMs: number;
+  keepGoing: (progress: {
+    elapsedMs: number;
+    uses: ToolUse[];
+  }) => Promise<boolean>;
 }
 
 export interface ToolLoopResult<R extends ToolRoundResult> {
@@ -168,7 +183,11 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   now = Date.now,
   remindStepsLeft = false,
   fitsPrompt = () => true,
+  checkIn,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
+  const loopStartedAt = now();
+  let nextCheckAt = checkIn ? loopStartedAt + checkIn.everyMs : Infinity;
+  let outcome: ToolLoopOutcome = 'round-cap';
   const exchange: LLMMessage[] = [];
   const madeCalls = new Set<string>();
   const uses: ToolUse[] = [];
@@ -176,6 +195,25 @@ export const runToolLoop = async <R extends ToolRoundResult>({
 
   for (let round = 0; round < maxRounds; round += 1) {
     if (round > 0 && !fitsPrompt([...messages, ...exchange])) break;
+    if (checkIn && round > 0 && now() >= nextCheckAt) {
+      const keepGoing = await checkIn.keepGoing({
+        elapsedMs: now() - loopStartedAt,
+        uses: uses.map((use) => ({ ...use })),
+      });
+      if (isStopped()) {
+        return {
+          result: { response: '' } as R,
+          exchange,
+          uses,
+          outcome: 'stopped',
+        };
+      }
+      if (!keepGoing) {
+        outcome = 'time-cap';
+        break;
+      }
+      nextCheckAt = now() + checkIn.everyMs;
+    }
     const result = await generate([...messages, ...exchange], true);
     if (isStopped()) {
       return {
@@ -272,6 +310,6 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     result: withoutLeftoverCall(final),
     exchange,
     uses,
-    outcome: 'round-cap',
+    outcome,
   };
 };

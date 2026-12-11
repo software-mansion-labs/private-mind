@@ -4,6 +4,7 @@ export interface ToolConfirmationRequest {
   title: string;
   detail: string;
   confirmLabel: string;
+  cancelLabel?: string;
 }
 
 export interface PendingToolConfirmation extends ToolConfirmationRequest {

@@ -393,6 +393,26 @@ describe('browsing tools', () => {
     expect(loader.load).toHaveBeenCalledTimes(1);
   });
 
+  it('does not search again for the same words in a different order', async () => {
+    const search = jest.fn(async () => [
+      { title: 'Menu', url: 'https://dishoom.example/menu', snippet: '' },
+    ]);
+    const tools = createBrowsingTools({
+      goal: 'menu',
+      search,
+      loader: loaderFor({}),
+    });
+    await tool(tools, 'web_search').execute({
+      query: 'Dishoom Covent Garden menu',
+    });
+    const again = await tool(tools, 'web_search').execute({
+      query: 'menu Dishoom covent garden',
+    });
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(again).toContain('same words as an earlier one');
+    expect(again).toContain('[1] Menu — https://dishoom.example/menu');
+  });
+
   it('keeps the site results when the web search engine fails', async () => {
     const tools = createBrowsingTools({
       goal: 'o/r',

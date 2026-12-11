@@ -9,6 +9,7 @@ import SecondaryButton from '../SecondaryButton';
 import { useToolConfirmationStore } from '../../store/toolConfirmationStore';
 
 const DETAIL_MAX_LINES = 4;
+const CANCEL_LABEL = 'Cancel';
 
 type ToolConfirmationCardProps = {
   messageLocalId?: number;
@@ -41,7 +42,7 @@ export default function ToolConfirmationCard({
       </Text>
       <View style={styles.actions}>
         <SecondaryButton
-          text="Cancel"
+          text={pending.cancelLabel ?? CANCEL_LABEL}
           onPress={handleCancel}
           style={styles.button}
         />

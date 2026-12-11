@@ -133,7 +133,11 @@ import {
   type ToolCallGate,
 } from '../utils/tools/toolCallFormat';
 import { runToolLoop, type ToolUse } from '../utils/tools/runToolLoop';
-import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
+import {
+  MAX_TOOL_ROUNDS,
+  WEB_AGENT_CHECK_IN_MS,
+  WEB_AGENT_CHECK_IN_REPLY_MS,
+} from '../constants/tool-calling';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
@@ -1040,6 +1044,34 @@ interface TurnWindowChoice {
 
 const TOOL_TURN_RESERVE_TOKENS = 1600;
 
+const pagesReadIn = (uses: ToolUse[]): number =>
+  uses.filter((use) => use.name === 'open_page' && use.status === 'ok').length;
+
+const askToKeepBrowsing = (
+  messageLocalId: number,
+  elapsedMs: number,
+  uses: ToolUse[],
+  signal: AbortSignal
+): Promise<boolean> => {
+  const pages = pagesReadIn(uses);
+  const seconds = Math.round(elapsedMs / 1000);
+  const answer = useToolConfirmationStore.getState().ask(
+    messageLocalId,
+    {
+      title: 'Still searching the web',
+      detail: `${seconds} s so far, ${pages} ${pages === 1 ? 'page' : 'pages'} read. Keep looking, or answer with what was found?`,
+      confirmLabel: 'Keep looking',
+      cancelLabel: 'Answer now',
+    },
+    signal
+  );
+  const timer = setTimeout(
+    () => useToolConfirmationStore.getState().respond(false),
+    WEB_AGENT_CHECK_IN_REPLY_MS
+  );
+  return answer.finally(() => clearTimeout(timer));
+};
+
 const answerTokenLimitFor = (
   model: Model | null,
   messages: ExecutorchMessage[],
@@ -1924,6 +1956,19 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 abortController.signal
               ),
           signal: abortController.signal,
+          checkIn:
+            activeToolSet.maxRounds !== undefined
+              ? {
+                  everyMs: WEB_AGENT_CHECK_IN_MS,
+                  keepGoing: ({ elapsedMs, uses }) =>
+                    askToKeepBrowsing(
+                      assistantPlaceholder.localId ?? -1,
+                      elapsedMs,
+                      uses,
+                      abortController.signal
+                    ),
+                }
+              : undefined,
         });
         if (loop.outcome === 'malformed') {
           console.warn('Malformed tool call, answered without tools', {
