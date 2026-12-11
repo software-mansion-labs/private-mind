@@ -675,6 +675,21 @@ describe('edit_calendar_event', () => {
       expect(deps.updateEvent).not.toHaveBeenCalled();
     });
 
+    it.each(['20:00–22:00 -> 21:00–23:00', '20:00-22:00 → 21:00-23:00'])(
+      'moves the event to the slot after the arrow in %s',
+      async (moveTo) => {
+        const { edit } = calendarWith([CINEMA]);
+        expect(
+          await edit.confirmation!({ event: 'Cinema', move_to: moveTo })
+        ).toEqual({
+          title: 'Change the event?',
+          detail:
+            'Cinema\nFriday, 4 December 2026, 20:00–22:00 → Friday, 4 December 2026, 21:00–23:00',
+          confirmLabel: 'Change',
+        });
+      }
+    );
+
     it('finds the event by its hour alone in currently', async () => {
       const { edit } = calendarWith([KINO]);
       expect(

@@ -543,6 +543,11 @@ const listedEventOf = (
   return match ? { clock: match[1], name: match[2].trim() } : null;
 };
 
+const MOVE_ARROW = /\s*(?:->|→|=>|⟶)\s*/;
+
+const targetAfterArrow = (text: string | null): string | null =>
+  text ? (text.split(MOVE_ARROW).at(-1)?.trim() ?? null) || null : null;
+
 const namesATime = (text: string, now: Date): boolean =>
   CLOCK_ONLY.test(text) || !!windowWithin(text, now);
 
@@ -552,7 +557,7 @@ const canonicalEditArgs = (
 ): EditArgs => {
   const event = stringArgument(args, 'event');
   const currently = stringArgument(args, 'currently');
-  const moveTo = stringArgument(args, 'move_to');
+  const moveTo = targetAfterArrow(stringArgument(args, 'move_to'));
   const listedEvent = listedEventOf(event);
   const listedNow = listedEventOf(currently);
   const listedMove = listedEventOf(moveTo);
