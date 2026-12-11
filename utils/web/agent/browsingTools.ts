@@ -46,6 +46,7 @@ const EXCERPT_MAX_CHARS = 900;
 const PAGE_RESULT_MAX_CHARS = 5600;
 const SEARCH_RESULT_MAX_CHARS = 4500;
 const FIND_PHRASE_MAX_CHARS = 80;
+const FIND_PHRASE_KEPT_WORDS = 4;
 const FOLLOWED_EXCERPT_CHARS = 1500;
 const BARE_DOMAIN = /^[\w-]+(?:\.[\w-]+)+(?:[/?#].*)?$/;
 const CHOICE_NUMBER = /^\W*(\d{1,3})\W*$/;
@@ -163,7 +164,19 @@ export const createBrowsingTools = ({
       question: goal,
       queries: [session.lastQuery].filter(Boolean),
       pages: [
-        { title: page.title, url: page.url, snippet: '', links: page.links },
+        {
+          title: page.title,
+          url: page.url,
+          snippet: '',
+          links: page.links.filter(
+            (candidate) =>
+              hostname(candidate.url) === hostname(page.url) &&
+              pageIsAlreadyOnIntent(
+                { title: candidate.text, url: candidate.url },
+                intents
+              )
+          ),
+        },
       ],
       intents,
       skip: new Set([...session.pages.keys(), ...session.failed.keys()]),
@@ -303,12 +316,14 @@ export const createBrowsingTools = ({
       const phrase =
         stringArgument(args, 'text') ?? stringArgument(args, 'query');
       if (!phrase) return 'Error: find_in_page needs a "text" argument.';
-      if (phrase.length > FIND_PHRASE_MAX_CHARS) {
-        return 'Error: find_in_page looks for a short word or phrase (a few words), not a passage. Try again with the key word only.';
-      }
+
+      const sought =
+        phrase.length > FIND_PHRASE_MAX_CHARS
+          ? phrase.split(/\s+/).slice(0, FIND_PHRASE_KEPT_WORDS).join(' ')
+          : phrase;
       if (!session.current)
         return 'Error: no page is open yet. Call open_page first.';
-      const observation = findInPage(session.current, phrase, budget.links);
+      const observation = findInPage(session.current, sought, budget.links);
       if (observation.choices.length > 0) session.choices = observation.choices;
       return observation.text;
     },

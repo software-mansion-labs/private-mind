@@ -407,6 +407,47 @@ describe('browsing tools', () => {
     ]);
   });
 
+  it('does not follow a link elsewhere or one that only shares a word with the question', async () => {
+    const loader = loaderFor({
+      'https://bank.example/': page({
+        url: 'https://bank.example/',
+        title: 'Bank',
+        links: [
+          { url: 'https://bank.example/share-price', text: 'SBI Share Price' },
+          { url: 'https://other.example/prices', text: 'Price list' },
+        ],
+      }),
+    });
+    const tools = createBrowsingTools({
+      goal: 'How much is Spotify Premium in India?',
+      search: async () => [],
+      loader,
+    });
+    const result = await tool(tools, 'open_page').execute({
+      target: 'https://bank.example/',
+    });
+    expect(result).not.toContain('which was opened too');
+    expect(loader.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('searches the page for the first words of a pasted passage', async () => {
+    const tools = createBrowsingTools({
+      goal: 'license',
+      search: async () => [],
+      loader: loaderFor({
+        'https://a.example/': page({
+          url: 'https://a.example/',
+          text: 'Intro. The license is MIT. Footer.',
+        }),
+      }),
+    });
+    await tool(tools, 'open_page').execute({ target: 'https://a.example/' });
+    const found = await tool(tools, 'find_in_page').execute({
+      text: 'The license is MIT and here the model pasted the whole paragraph it had already seen above',
+    });
+    expect(found).toContain('The license is MIT.');
+  });
+
   it('opens a bare domain and explains a number that is not on the list', async () => {
     const loader = loaderFor({
       'https://github.com/o/r': page({
