@@ -623,13 +623,79 @@ describe('edit_calendar_event', () => {
     ).toMatchObject({ detail: expect.stringMatching(/^डॉक्टर\n/) });
   });
 
-  it('says a move_to with no day or hour may be the name (iOS simulator: inc-pl-1)', async () => {
-    const { edit } = calendarWith([DENTIST]);
+  describe('arguments copied from a calendar listing earlier in the chat (Galaxy S26 Ultra, follow-up after read_calendar)', () => {
+    const CINEMA: CalendarEntry = {
+      id: 'cinema',
+      title: 'Cinema',
+      start: at(4, 20),
+      end: at(4, 22),
+      allDay: false,
+    };
+    const KINO: CalendarEntry = {
+      id: 'kino',
+      title: 'Kino',
+      start: at(5, 20),
+      end: at(5, 22),
+      allDay: false,
+    };
+
+    it('says a listed slot in move_to is where the event is now, not where to move it', async () => {
+      const { deps, edit } = calendarWith([CINEMA]);
+      expect(
+        await edit.confirmation!({ move_to: '20:00–21:00: Cinema' })
+      ).toEqual({
+        error: expect.stringMatching(
+          /^Error: move_to "20:00" is where "Cinema" is now \(Friday, 4 December 2026, 20:00–22:00\), not where to move it\./
+        ),
+      });
+      expect(deps.updateEvent).not.toHaveBeenCalled();
+    });
+
+    it('moves the event to a listed slot at another hour', async () => {
+      const { edit } = calendarWith([CINEMA]);
+      expect(
+        await edit.confirmation!({ move_to: '21:00–23:00: Cinema' })
+      ).toEqual({
+        title: 'Change the event?',
+        detail:
+          'Cinema\nFriday, 4 December 2026, 20:00–22:00 → Friday, 4 December 2026, 21:00–23:00',
+        confirmLabel: 'Change',
+      });
+    });
+
+    it('finds the event by its hour and says the name in move_to is no time (Polish, swapped arguments)', async () => {
+      const { deps, edit } = calendarWith([KINO]);
+      expect(
+        await edit.confirmation!({ move_to: 'kino', currently: '20:00–22:00' })
+      ).toEqual({
+        error: expect.stringMatching(
+          /^Error: move_to held "Kino", the event's name, not a time\./
+        ),
+      });
+      expect(deps.updateEvent).not.toHaveBeenCalled();
+    });
+
+    it('finds the event by its hour alone in currently', async () => {
+      const { edit } = calendarWith([KINO]);
+      expect(
+        await edit.confirmation!({ currently: '20:00', move_to: '21:00' })
+      ).toEqual({
+        title: 'Change the event?',
+        detail:
+          'Kino\nSaturday, 5 December 2026, 20:00–22:00 → Saturday, 5 December 2026, 21:00–23:00',
+        confirmLabel: 'Change',
+      });
+    });
+  });
+
+  it('says a move_to with no day or hour is the event and asks for the new time, or to ask the user (iOS simulator: inc-pl-1)', async () => {
+    const { deps, edit } = calendarWith([DENTIST]);
     expect(await edit.confirmation!({ move_to: 'dentystę' })).toEqual({
       error: expect.stringMatching(
-        /^Error: move_to "dentystę" is no day or hour\. If it is the event's name, pass it as event/
+        /^Error: move_to held "Dentysta", the event's name, not a time\..*if they named none, ask them where to move it\.$/
       ),
     });
+    expect(deps.updateEvent).not.toHaveBeenCalled();
   });
 
   it('refuses a change that changes nothing (iOS simulator: amb-pl-2)', async () => {

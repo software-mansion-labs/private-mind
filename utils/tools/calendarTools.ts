@@ -526,6 +526,66 @@ const windowWithin = (
   return null;
 };
 
+const LISTED_EVENT =
+  /^[-•*]?\s*(\d{1,2}[:.]\d{2})(?:\s*[–-]\s*\d{1,2}[:.]\d{2})?\s*:\s*(.+)$/;
+
+type MoveToKind = 'time' | 'listed-slot' | 'event-name';
+
+interface EditArgs {
+  args: Record<string, unknown>;
+  moveTo: MoveToKind;
+}
+
+const listedEventOf = (
+  text: string | null
+): { clock: string; name: string } | null => {
+  const match = text ? LISTED_EVENT.exec(text.trim()) : null;
+  return match ? { clock: match[1], name: match[2].trim() } : null;
+};
+
+const namesATime = (text: string, now: Date): boolean =>
+  CLOCK_ONLY.test(text) || !!windowWithin(text, now);
+
+const canonicalEditArgs = (
+  args: Record<string, unknown>,
+  now: Date
+): EditArgs => {
+  const event = stringArgument(args, 'event');
+  const currently = stringArgument(args, 'currently');
+  const moveTo = stringArgument(args, 'move_to');
+  const listedEvent = listedEventOf(event);
+  const listedNow = listedEventOf(currently);
+  const listedMove = listedEventOf(moveTo);
+  const canonical: Record<string, unknown> = {
+    ...args,
+    event: listedEvent?.name ?? event ?? listedNow?.name ?? listedMove?.name,
+    currently: listedNow?.clock ?? currently ?? listedEvent?.clock,
+    move_to: listedMove?.clock ?? moveTo,
+  };
+  if (listedMove) return { args: canonical, moveTo: 'listed-slot' };
+  const movedName = moveTo?.replace(TRAILING_PUNCTUATION, '');
+  if (movedName && !canonical.event && !namesATime(movedName, now)) {
+    return {
+      args: { ...canonical, event: movedName, move_to: undefined },
+      moveTo: 'event-name',
+    };
+  }
+  return { args: canonical, moveTo: 'time' };
+};
+
+const searchAtClock = (
+  clock: { hour: number; minute: number },
+  name: string | null,
+  now: Date
+): EventSearch => ({
+  from: startOfDay(now),
+  days: MAX_DAYS,
+  part: null,
+  hour: clock.hour,
+  name,
+  where: `at ${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}${name ? ` named "${name}"` : ''} in the next ${MAX_DAYS} days`,
+});
+
 const searchByName = (name: string, now: Date): EventSearch => ({
   from: startOfDay(now),
   days: MAX_DAYS,
@@ -542,6 +602,11 @@ const eventSearchOf = (
   const name = editArgument(args, 'event');
   const when = editArgument(args, 'currently');
   if (when) {
+    const clockOnly = CLOCK_ONLY.exec(when.trim());
+    const clock = clockOnly
+      ? clockOf(clockOnly[1], clockOnly[2], clockOnly[3])
+      : null;
+    if (clock) return searchAtClock(clock, name, now);
     const found = windowWithin(when, now);
     if (!found) return searchByName(name ?? when, now);
     const words = [name, found.rest].filter(Boolean).join(' ');
@@ -621,10 +686,16 @@ const slotOf = (start: Date, end: Date): string =>
 const changeOf = (
   entry: CalendarEntry,
   args: Record<string, unknown>,
-  now: Date
+  now: Date,
+  moveTo: MoveToKind = 'time'
 ): EventChange | EditFailure => {
   const rawStart = editArgument(args, 'move_to');
   const newTitle = stringArgument(args, 'rename_to');
+  if (moveTo === 'event-name' && !newTitle) {
+    return {
+      error: `Error: move_to held "${entry.title}", the event's name, not a time. Call again with event "${entry.title}" and move_to set to the new day or hour the user asked for; if they named none, ask them where to move it.`,
+    };
+  }
   if (!rawStart && !newTitle) {
     return {
       error:
@@ -647,6 +718,15 @@ const changeOf = (
       error: `Error: "${rawStart}" is in the past; it is now ${describeDay(now)}, ${clockTextOf(now)}. If the user named the day, count it from today and call again; ask the user only if they did not.`,
     };
   }
+  if (
+    moveTo === 'listed-slot' &&
+    !newTitle &&
+    start.getTime() === entry.start.getTime()
+  ) {
+    return {
+      error: `Error: move_to "${rawStart}" is where "${entry.title}" is now (${slotOf(entry.start, entry.end)}), not where to move it. Call again with move_to set to the new day or hour the user asked for; if they named none, ask them where to move it.`,
+    };
+  }
   const length = entry.end.getTime() - entry.start.getTime();
   const title = newTitle ?? entry.title;
   if (title === entry.title && start.getTime() === entry.start.getTime()) {
@@ -658,10 +738,11 @@ const changeOf = (
 };
 
 const editOf = async (
-  args: Record<string, unknown>,
+  rawArgs: Record<string, unknown>,
   deps: CalendarToolDeps
 ): Promise<EventEdit | EditFailure> => {
   const now = deps.now();
+  const { args, moveTo } = canonicalEditArgs(rawArgs, now);
   const search = eventSearchOf(args, now);
   if ('error' in search) return search;
   const entries = await deps.readEvents(
@@ -689,7 +770,7 @@ const editOf = async (
       error: `Error: "${entry.title}" is in a calendar Private Mind cannot change. Tell the user to change it in their calendar app.`,
     };
   }
-  const change = changeOf(entry, args, now);
+  const change = changeOf(entry, args, now, moveTo);
   if ('error' in change) return change;
   return { entry: { ...entry, id: entry.id }, change };
 };
@@ -756,7 +837,8 @@ const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
       required: [],
     },
   },
-  saysWhatUserNeverSaid: (args, userWords) => {
+  saysWhatUserNeverSaid: (rawArgs, userWords) => {
+    const { args } = canonicalEditArgs(rawArgs, deps.now());
     const unsaid = namedWordsOf(args, deps.now()).find(
       (words) => !titleMatches(userWords, words)
     );
