@@ -16,6 +16,10 @@ import {
   isAllowedRenderNavigation,
   webViewPageRenderer,
 } from '../utils/web/agent/pageRenderer';
+import {
+  SITE_PERMISSION_GUARD_JS,
+  handleSitePermissionMessage,
+} from '../utils/web/sitePermissions';
 
 type Navigation = { uri: string; nonce: number };
 
@@ -41,8 +45,11 @@ const WebPageRenderHost = () => {
   }, [extractor]);
 
   const handleMessage = useCallback(
-    (event: { nativeEvent: { data: string } }) =>
-      webViewPageRenderer.handleMessage(event.nativeEvent.data),
+    (event: { nativeEvent: { data: string; url?: string } }) => {
+      const { data, url } = event.nativeEvent;
+      if (handleSitePermissionMessage(data, url)) return;
+      webViewPageRenderer.handleMessage(data);
+    },
     []
   );
 
@@ -57,9 +64,12 @@ const WebPageRenderHost = () => {
           onShouldStartLoadWithRequest={(request) =>
             isAllowedRenderNavigation(request.url)
           }
-          incognito
           javaScriptEnabled
           domStorageEnabled
+          injectedJavaScriptBeforeContentLoaded={SITE_PERMISSION_GUARD_JS}
+          injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
+          mediaCapturePermissionGrantType="deny"
+          geolocationEnabled={false}
           mediaPlaybackRequiresUserAction
           allowsInlineMediaPlayback={false}
           setSupportMultipleWindows={false}
