@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import {
   SCRAPE_HOST_OFFSCREEN_HEIGHT,
@@ -16,6 +17,7 @@ import {
   isAllowedRenderNavigation,
   webViewPageRenderer,
 } from '../utils/web/agent/pageRenderer';
+import { setSignInBrowserOpener } from '../utils/web/agent/signInPrompt';
 import {
   SITE_PERMISSION_GUARD_JS,
   handleSitePermissionMessage,
@@ -26,6 +28,13 @@ type Navigation = { uri: string; nonce: number };
 const WebPageRenderHost = () => {
   const webRef = useRef<WebView>(null);
   const [nav, setNav] = useState<Navigation | null>(null);
+
+  useEffect(() => {
+    setSignInBrowserOpener((url) =>
+      router.push({ pathname: '/settings/web-browser', params: { url } })
+    );
+    return () => setSignInBrowserOpener(null);
+  }, []);
 
   useEffect(() => {
     webViewPageRenderer.attachHost({

@@ -10,6 +10,7 @@ import type { ChatTool } from '../../tools/chatTools';
 import type { WebSearchResult } from '../types';
 import type { AgentPage } from './agentPage';
 import { createBrowsingTools } from './browsingTools';
+import { askToSignIn } from './signInPrompt';
 import { placeAndSiteResults } from './placePages';
 import { githubSiteResults, type FetchText } from './githubPages';
 import { createPageLoader, type RenderPage } from './pageLoader';
@@ -49,4 +50,5 @@ export const createAppBrowsingTools = ({
       githubSiteResults(query, fetchText, signal, goal),
     loader: createPageLoader({ fetchText, render }),
     onPageRead,
+    askToSignIn,
   });

@@ -308,6 +308,74 @@ describe('GitHub pages through the API', () => {
   });
 });
 
+describe('pages behind a sign-in', () => {
+  const signInWall = page({
+    url: 'https://github.com/settings/profile',
+    title: 'Sign in to GitHub · GitHub',
+    text: 'Username or email address',
+    via: 'render',
+    needsSignIn: true,
+  });
+  const profile = page({
+    url: 'https://github.com/settings/profile',
+    title: 'Your profile',
+    text: 'Public profile. Name: Ada Lovelace',
+    via: 'render',
+  });
+
+  const browsingWith = (
+    loads: AgentPage[],
+    askToSignIn: (url: string) => Promise<boolean>
+  ) => {
+    const load = jest.fn(async () => loads.shift()!);
+    const tools = createBrowsingTools({
+      goal: 'What is my GitHub name?',
+      search: async () => [],
+      loader: { load },
+      askToSignIn,
+    });
+    return { load, openPage: tool(tools, 'open_page') };
+  };
+
+  it('asks the user to sign in and reads the page again once they have', async () => {
+    const askToSignIn = jest.fn(async () => true);
+    const { load, openPage } = browsingWith([signInWall, profile], askToSignIn);
+    const result = await openPage.execute({
+      target: 'https://github.com/settings/profile',
+    });
+    expect(askToSignIn).toHaveBeenCalledWith(
+      'https://github.com/settings/profile',
+      undefined
+    );
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result).toContain('Ada Lovelace');
+  });
+
+  it('has the answer ask the user to sign in when they skip, and asks only once', async () => {
+    const askToSignIn = jest.fn(async () => false);
+    const { openPage } = browsingWith([signInWall], askToSignIn);
+    const first = await openPage.execute({
+      target: 'https://github.com/settings/profile',
+    });
+    const again = await openPage.execute({
+      target: 'https://github.com/settings/profile',
+    });
+    expect(first).toContain('asking the user to sign in to github.com');
+    expect(again).toBe(first);
+    expect(askToSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a page that is still a sign-in page after rendering', async () => {
+    const loaded = await createPageLoader({
+      fetchText: async () =>
+        `<html><head><title>Log in · Team Forum</title></head><body><main><p>${'Email. Password. '.repeat(60)}</p></main></body></html>`,
+      render: async (url) =>
+        page({ url, title: 'Log in · Team Forum', text: 'Email. Password.' }),
+    }).load('https://forum.example/t/release-plan');
+    expect(loaded.needsSignIn).toBe(true);
+  });
+});
+
 describe('page loader', () => {
   it('renders the page when the fetched HTML is an empty script shell', async () => {
     const render = jest.fn(async (url: string) =>

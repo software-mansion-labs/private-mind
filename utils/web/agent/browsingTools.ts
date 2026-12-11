@@ -34,6 +34,7 @@ export interface BrowsingDeps {
   budget?: ObservationBudget;
   searchResults?: number;
   onPageRead?: (page: AgentPage) => void;
+  askToSignIn?: (url: string, signal?: AbortSignal) => Promise<boolean>;
 }
 
 export const DEFAULT_OBSERVATION_BUDGET: ObservationBudget = {
@@ -114,6 +115,9 @@ const searchKey = (query: string): string =>
 
 const BLOCKED_STATUS = /HTTP (40[13]|429|451)|blocked|captcha|challenge/i;
 
+export const signInNeeded = (url: string): string =>
+  `${hostname(url)} shows a sign-in page instead of the content. Do not open it again. If no other page answers the question, reply by asking the user to sign in to ${hostname(url)} in Private Mind (Settings > Websites and sign-ins) and to ask again.`;
+
 const unreadablePage = (url: string, error: unknown): string => {
   const reason = String((error as Error)?.message ?? error);
   const why = BLOCKED_STATUS.test(reason)
@@ -140,7 +144,9 @@ export const createBrowsingTools = ({
   budget = DEFAULT_OBSERVATION_BUDGET,
   searchResults = SEARCH_RESULTS_SHOWN,
   onPageRead,
+  askToSignIn,
 }: BrowsingDeps): ChatTool[] => {
+  const askedToSignIn = new Set<string>();
   const session: BrowsingSession = {
     choices: [],
     current: null,
@@ -283,11 +289,22 @@ export const createBrowsingTools = ({
       if (!page) {
         try {
           page = await loader.load(url, signal);
+          if (page.needsSignIn && askToSignIn && !askedToSignIn.has(url)) {
+            askedToSignIn.add(url);
+            if (await askToSignIn(url, signal)) {
+              page = await loader.load(url, signal);
+            }
+          }
         } catch (error) {
           const refusal = unreadablePage(url, error);
           session.failed.set(url, refusal);
           return refusal;
         }
+      }
+      if (page.needsSignIn) {
+        const refusal = signInNeeded(url);
+        session.failed.set(url, refusal);
+        return refusal;
       }
       session.pages.set(url, page);
       session.current = page;

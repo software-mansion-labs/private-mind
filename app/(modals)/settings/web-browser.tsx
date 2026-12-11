@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
@@ -20,6 +20,7 @@ import {
   isBrowsableUrl,
   isGoogleSignInPage,
 } from '../../../utils/web/browserAddress';
+import { notifyBrowserClosed } from '../../../utils/web/agent/signInPrompt';
 import {
   BROWSER_ADDRESS_PLACEHOLDER,
   BROWSER_GOOGLE_BLOCKED,
@@ -33,6 +34,7 @@ export default function WebBrowserScreen() {
   const { styles } = useThemedStyles(createStyles);
   const { url: initialUrl } = useLocalSearchParams<{ url?: string }>();
   const webRef = useRef<WebView>(null);
+  useEffect(() => notifyBrowserClosed, []);
   const [uri, setUri] = useState<string | null>(initialUrl ?? null);
   const [address, setAddress] = useState(initialUrl ?? '');
   const [currentUrl, setCurrentUrl] = useState(initialUrl ?? '');

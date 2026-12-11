@@ -6,6 +6,7 @@ export interface AgentPage {
   text: string;
   links: PageLink[];
   via: 'fetch' | 'api' | 'render';
+  needsSignIn?: boolean;
 }
 
 export interface PageLoader {

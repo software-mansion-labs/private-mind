@@ -87,7 +87,9 @@ export const createPageLoader = ({
     });
     if (fetched && !looksUnrendered(fetched)) return fetched;
     const best = await renderedOr(fetched, url, render, signal);
-    if (best) return best;
+    if (best) {
+      return looksLikeSignInWall(best) ? { ...best, needsSignIn: true } : best;
+    }
     throw fetchError ?? new Error(`Could not load ${url}`);
   },
 });

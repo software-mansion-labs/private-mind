@@ -25,4 +25,10 @@ export const WEBSITES_SIGN_OUT_UNAVAILABLE =
 
 export const BROWSER_ADDRESS_PLACEHOLDER = 'Type a web address';
 export const BROWSER_GOOGLE_BLOCKED =
-  'Google doesn’t allow signing in with a Google account inside apps. Use the site’s own email and password instead.';
+  'Sign in here with this site’s own email and password. Google accounts can’t sign in inside apps.';
+
+export const signInCardTitle = (host: string) => `Sign in to ${host}`;
+export const SIGN_IN_CARD_DETAIL =
+  'This page needs your account. Sign in, then close the browser and Private Mind keeps reading.';
+export const SIGN_IN_CARD_CONFIRM = 'Sign in';
+export const SIGN_IN_CARD_SKIP = 'Skip';

@@ -137,8 +137,21 @@ import {
   MAX_TOOL_ROUNDS,
   WEB_AGENT_CHECK_IN_MS,
   WEB_AGENT_CHECK_IN_REPLY_MS,
+  WEB_AGENT_SIGN_IN_REPLY_MS,
 } from '../constants/tool-calling';
 import { answeredWithoutReading } from '../utils/web/agent/browsingTools';
+import {
+  openSignInBrowser,
+  setSignInPrompter,
+  waitForBrowserClose,
+} from '../utils/web/agent/signInPrompt';
+import { hostname } from '../utils/web/hostname';
+import {
+  SIGN_IN_CARD_CONFIRM,
+  SIGN_IN_CARD_DETAIL,
+  SIGN_IN_CARD_SKIP,
+  signInCardTitle,
+} from '../constants/copy/websites';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
@@ -1073,6 +1086,35 @@ const askToKeepBrowsing = (
   return answer.finally(() => clearTimeout(timer));
 };
 
+const askToSignInToSite = async (
+  messageLocalId: number,
+  url: string,
+  signal?: AbortSignal
+): Promise<boolean> => {
+  const turnSignal = signal ?? new AbortController().signal;
+  const timer = setTimeout(
+    () => useToolConfirmationStore.getState().respond(false),
+    WEB_AGENT_SIGN_IN_REPLY_MS
+  );
+  const wantsToSignIn = await useToolConfirmationStore
+    .getState()
+    .ask(
+      messageLocalId,
+      {
+        title: signInCardTitle(hostname(url)),
+        detail: SIGN_IN_CARD_DETAIL,
+        confirmLabel: SIGN_IN_CARD_CONFIRM,
+        cancelLabel: SIGN_IN_CARD_SKIP,
+      },
+      turnSignal
+    )
+    .finally(() => clearTimeout(timer));
+  if (!wantsToSignIn || turnSignal.aborted) return false;
+  if (!openSignInBrowser(url)) return false;
+  await waitForBrowserClose(turnSignal);
+  return !turnSignal.aborted;
+};
+
 const answerTokenLimitFor = (
   model: Model | null,
   messages: ExecutorchMessage[],
@@ -1924,6 +1966,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         );
         const schemas = toolSchemasOf(activeToolSet);
         toolTurnVisibleAt = 0;
+        setSignInPrompter((url, signal) =>
+          askToSignInToSite(assistantPlaceholder.localId ?? -1, url, signal)
+        );
         const loop = await runToolLoop({
           messages: guided,
           toolSet: activeToolSet,
@@ -1974,7 +2019,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                     ),
                 }
               : undefined,
-        });
+        }).finally(() => setSignInPrompter(null));
         if (loop.outcome === 'malformed') {
           console.warn('Malformed tool call, answered without tools', {
             call: loop.malformedCall?.slice(0, 200),
