@@ -93,6 +93,10 @@ export const chatToolsForTurn = (
           render:
             params.renderPage ??
             ((url, signal) => webViewPageRenderer.render(url, signal)),
+          press: params.renderPage
+            ? undefined
+            : (pageUrl, button, signal) =>
+                webViewPageRenderer.press(pageUrl, button, signal),
           onPageRead: (page) => {
             pagesRead.push(page);
             params.onPageRead?.(page);

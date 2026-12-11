@@ -1,5 +1,10 @@
 import type { PageLink } from '../types';
 
+export interface PageControl {
+  index: number;
+  label: string;
+}
+
 export interface AgentPage {
   url: string;
   title: string;
@@ -7,6 +12,7 @@ export interface AgentPage {
   links: PageLink[];
   via: 'fetch' | 'api' | 'render';
   needsSignIn?: boolean;
+  controls?: PageControl[];
 }
 
 export interface PageLoader {

@@ -14,6 +14,7 @@ import { rankLinks } from '../utils/web/agent/linkRanking';
 import { describePage, findInPage } from '../utils/web/agent/pageObservation';
 import { createPageLoader } from '../utils/web/agent/pageLoader';
 import { parseRenderedPage } from '../utils/web/agent/pageRenderer';
+import { buildPressJs } from '../utils/web/agent/pageExtractorJs';
 import type { AgentPage } from '../utils/web/agent/agentPage';
 import {
   resultsFromWebContext,
@@ -776,5 +777,149 @@ describe('answeredWithoutReading', () => {
     expect(
       answeredWithoutReading([{ name: 'calculate', status: 'ok' }])
     ).toBeNull();
+  });
+});
+
+describe('pressing a button on a rendered page', () => {
+  const menuPage = page({
+    url: 'https://bistro.example/menu',
+    title: 'Menu',
+    text: 'Our menu. Soups and mains.',
+    via: 'render',
+    controls: [
+      { index: 1, label: 'Newsletter' },
+      { index: 2, label: 'Show all prices' },
+      { index: 3, label: 'Accept cookies' },
+    ],
+  });
+  const expanded = page({
+    url: 'https://bistro.example/menu',
+    title: 'Menu',
+    text: 'Our menu. Tomato soup 18 zł. Pierogi 32 zł.',
+    via: 'render',
+  });
+
+  const browsing = (press?: jest.Mock) => {
+    const tools = createBrowsingTools({
+      goal: 'Ile kosztują pierogi w Bistro?',
+      search: async () => [],
+      loader: { load: async () => menuPage },
+      press,
+    });
+    return {
+      names: tools.map((candidate) => candidate.schema.name),
+      openPage: tool(tools, 'open_page'),
+      click: tool(tools, 'click_on_page'),
+    };
+  };
+
+  it('lists the buttons under the page, by their own numbers', async () => {
+    const { openPage } = browsing(jest.fn());
+    const shown = await openPage.execute({ target: menuPage.url });
+    expect(shown).toContain('(button 2) Show all prices');
+    expect(shown).toContain('call click_on_page');
+  });
+
+  it('presses the button and returns the page as it looks afterwards', async () => {
+    const press = jest.fn(async () => expanded);
+    const { openPage, click } = browsing(press);
+    await openPage.execute({ target: menuPage.url });
+    const result = await click.execute({ button: '2' });
+    expect(press).toHaveBeenCalledWith(menuPage.url, 2, undefined);
+    expect(result).toMatch(/^Pressed "Show all prices"\. The page now shows:/);
+    expect(result).toContain('Pierogi 32 zł');
+  });
+
+  it('refuses a button number the page did not list', async () => {
+    const press = jest.fn();
+    const { openPage, click } = browsing(press);
+    await openPage.execute({ target: menuPage.url });
+    expect(await click.execute({ button: '9' })).toMatch(
+      /^Error: there is no such button/
+    );
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('says so when the page is gone before the press', async () => {
+    const { openPage, click } = browsing(jest.fn(async () => null));
+    await openPage.execute({ target: menuPage.url });
+    expect(await click.execute({ button: '2' })).toMatch(
+      /^Error: pressing "Show all prices" did not work/
+    );
+  });
+
+  it('offers no button tool where pages cannot be pressed', () => {
+    expect(browsing().names).not.toContain('click_on_page');
+  });
+
+  it('keeps only buttons with a label from a rendered page', () => {
+    const parsed = parseRenderedPage(
+      JSON.stringify({
+        type: 'page-render',
+        nonce: 4,
+        url: 'https://bistro.example/menu',
+        title: 'Menu',
+        text: 'Menu',
+        links: [],
+        controls: [
+          { index: 1, label: 'Show more' },
+          { index: 'x', label: 'Broken' },
+          { index: 3, label: ' ' },
+        ],
+      }),
+      4
+    );
+    expect(parsed?.controls).toEqual([{ index: 1, label: 'Show more' }]);
+  });
+});
+
+describe('the hidden page kept for a press', () => {
+  const { WebViewPageRenderer } = jest.requireActual(
+    '../utils/web/agent/pageRenderer'
+  );
+  const rendered = (nonce: number, text: string) =>
+    JSON.stringify({
+      type: 'page-render',
+      nonce,
+      url: 'https://bistro.example/menu',
+      title: 'Menu',
+      text,
+      links: [],
+      controls: [{ index: 1, label: 'Show more' }],
+    });
+
+  it('runs the press on the page it rendered, then lets it go after a while', async () => {
+    jest.useFakeTimers();
+    const renderer = new WebViewPageRenderer();
+    const host = { navigate: jest.fn(), run: jest.fn(), reset: jest.fn() };
+    renderer.attachHost(host);
+    const first = renderer.render('https://bistro.example/menu');
+    await Promise.resolve();
+    renderer.handleMessage(rendered(host.navigate.mock.calls[0][1], 'Menu'));
+    expect((await first)?.controls).toHaveLength(1);
+    expect(host.reset).not.toHaveBeenCalled();
+
+    const pressed = renderer.press('https://bistro.example/menu', 1);
+    await Promise.resolve();
+    await Promise.resolve();
+    const [script, nonce] = host.run.mock.calls[0];
+    expect(script).toContain('[data-pm-press="1"]');
+    renderer.handleMessage(rendered(nonce, 'Menu. Pierogi 32 zł'));
+    expect((await pressed)?.text).toContain('Pierogi');
+
+    jest.advanceTimersByTime(90_000);
+    expect(host.reset).toHaveBeenCalled();
+    expect(await renderer.press('https://bistro.example/menu', 1)).toBeNull();
+    jest.useRealTimers();
+  });
+});
+
+describe('the press script', () => {
+  it('is one valid script that presses and then reads the page again', () => {
+    const script = buildPressJs(3, 7);
+    // eslint-disable-next-line no-new-func
+    expect(() => new Function(script)).not.toThrow();
+    expect(script.match(/\ntrue;\n/g)).toHaveLength(1);
+    expect(script).toContain('nonce: 7');
   });
 });

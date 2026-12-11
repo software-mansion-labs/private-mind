@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { WebView } from 'react-native-webview';
@@ -28,6 +22,7 @@ type Navigation = { uri: string; nonce: number };
 const WebPageRenderHost = () => {
   const webRef = useRef<WebView>(null);
   const [nav, setNav] = useState<Navigation | null>(null);
+  const activeNonce = useRef(0);
 
   useEffect(() => {
     setSignInBrowserOpener((url) =>
@@ -38,20 +33,22 @@ const WebPageRenderHost = () => {
 
   useEffect(() => {
     webViewPageRenderer.attachHost({
-      navigate: (uri, nonce) => setNav({ uri, nonce }),
+      navigate: (uri, nonce) => {
+        activeNonce.current = nonce;
+        setNav({ uri, nonce });
+      },
+      run: (script, nonce) => {
+        activeNonce.current = nonce;
+        webRef.current?.injectJavaScript(script);
+      },
       reset: () => setNav(null),
     });
     return () => webViewPageRenderer.detachHost();
   }, []);
 
-  const extractor = useMemo(
-    () => (nav ? buildPageExtractorJs(nav.nonce) : undefined),
-    [nav]
-  );
-
   const handleLoadEnd = useCallback(() => {
-    if (extractor) webRef.current?.injectJavaScript(extractor);
-  }, [extractor]);
+    webRef.current?.injectJavaScript(buildPageExtractorJs(activeNonce.current));
+  }, []);
 
   const handleMessage = useCallback(
     (event: { nativeEvent: { data: string; url?: string } }) => {

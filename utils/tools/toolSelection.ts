@@ -14,6 +14,7 @@ type ToolName =
   | 'web_search'
   | 'open_page'
   | 'find_in_page'
+  | 'click_on_page'
   | 'search_documents'
   | 'search_conversations'
   | 'convert_units'
@@ -33,6 +34,7 @@ const TOOL_ORDER: ToolName[] = [
   'web_search',
   'open_page',
   'find_in_page',
+  'click_on_page',
   'search_conversations',
   'convert_units',
   'get_device_status',
@@ -49,12 +51,14 @@ const WEB_TOOLS: ReadonlySet<string> = new Set([
   'web_search',
   'open_page',
   'find_in_page',
+  'click_on_page',
 ]);
 
 const STATE_GATED: ReadonlySet<ToolName> = new Set([
   'web_search',
   'open_page',
   'find_in_page',
+  'click_on_page',
   'search_documents',
 ]);
 
@@ -216,6 +220,7 @@ const CUES: Record<ToolName, string[]> = {
     'वेबसाइट',
   ],
   find_in_page: [],
+  click_on_page: [],
   search_documents: [
     'document',
     'file',

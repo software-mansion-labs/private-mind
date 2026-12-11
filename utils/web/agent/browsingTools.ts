@@ -36,6 +36,11 @@ export interface BrowsingDeps {
   searchResults?: number;
   onPageRead?: (page: AgentPage) => void;
   askToSignIn?: (url: string, signal?: AbortSignal) => Promise<boolean>;
+  press?: (
+    pageUrl: string,
+    button: number,
+    signal?: AbortSignal
+  ) => Promise<AgentPage | null>;
 }
 
 export const DEFAULT_OBSERVATION_BUDGET: ObservationBudget = {
@@ -146,6 +151,7 @@ export const createBrowsingTools = ({
   searchResults = SEARCH_RESULTS_SHOWN,
   onPageRead,
   askToSignIn,
+  press,
 }: BrowsingDeps): ChatTool[] => {
   const askedToSignIn = new Set<string>();
   const session: BrowsingSession = {
@@ -349,7 +355,60 @@ export const createBrowsingTools = ({
     },
   };
 
-  return [webSearch, openPage, findOnPage];
+  const clickOnPage: ChatTool = {
+    label: 'Pressed a button',
+    kind: 'info',
+    repeatable: true,
+    maxResultChars: PAGE_RESULT_MAX_CHARS,
+    preview: (args) => {
+      const button = stringArgument(args, 'button');
+      return button ? `button ${button}` : undefined;
+    },
+    schema: {
+      name: 'click_on_page',
+      description:
+        'Press a button on the page opened last, such as "Show more", a tab or a cookie banner. button is a number from the "Buttons on this page" list. Returns the page as it looks afterwards.',
+      parameters: {
+        type: 'object',
+        properties: {
+          button: {
+            type: 'string',
+            description: 'a button number from the last page',
+          },
+        },
+        required: ['button'],
+      },
+    },
+    execute: async (args, signal) => {
+      const raw =
+        stringArgument(args, 'button') ?? stringArgument(args, 'target');
+      const number = raw?.match(CHOICE_NUMBER)?.[1];
+      if (!number) return 'Error: click_on_page needs a button number.';
+      const page = session.current;
+      const control = page?.controls?.find(
+        (candidate) => candidate.index === Number(number)
+      );
+      if (!page || !control || !press) {
+        return 'Error: there is no such button on the page opened last. Use a number from its "Buttons on this page" list, or open_page instead.';
+      }
+      const after = await press(page.url, control.index, signal).catch(
+        () => null
+      );
+      if (!after) {
+        return `Error: pressing "${control.label}" did not work. Answer from what you have read, or open a different page.`;
+      }
+      session.current = after;
+      session.pages.set(after.url, after);
+      onPageRead?.(after);
+      const observation = describePage(after, focus(), budget);
+      session.choices = observation.choices;
+      return `Pressed "${control.label}". The page now shows:\n${observation.text}`;
+    },
+  };
+
+  return press
+    ? [webSearch, openPage, findOnPage, clickOnPage]
+    : [webSearch, openPage, findOnPage];
 };
 
 export const OPEN_A_PAGE_FIRST =

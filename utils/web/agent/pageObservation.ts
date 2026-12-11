@@ -1,7 +1,7 @@
 import { hostname } from '../hostname';
 import { selectRelevantContent } from '../webResultsToContext';
 import type { PageLink } from '../types';
-import type { AgentPage, NumberedChoice } from './agentPage';
+import type { AgentPage, NumberedChoice, PageControl } from './agentPage';
 import { goalTermsOf, rankLinks } from './linkRanking';
 import { foldForMatching } from '../../queryTerms';
 
@@ -40,6 +40,31 @@ export const numberedLinks = (
     )
     .join('\n');
 
+const CONTROLS_SHOWN = 8;
+const REVEALS_MORE =
+  /more|show|all|expand|menu|price|hour|accept|agree|więcej|pokaż|rozwiń|cen|godzin|akceptuj|zgadzam|mehr|alle|anzeigen|preis|akzeptieren|और|देखें/iu;
+
+const controlScore = (control: PageControl, terms: string[]): number => {
+  const label = foldForMatching(control.label);
+  return (
+    terms.filter((term) => label.includes(term)).length * 2 +
+    (REVEALS_MORE.test(control.label) ? 1 : 0)
+  );
+};
+
+export const controlsWorthPressing = (
+  controls: PageControl[] | undefined,
+  goal: string
+): PageControl[] => {
+  const terms = goalTermsOf(goal);
+  return (controls ?? [])
+    .map((control) => ({ control, score: controlScore(control, terms) }))
+    .sort((a, b) => b.score - a.score || a.control.index - b.control.index)
+    .slice(0, CONTROLS_SHOWN)
+    .map(({ control }) => control)
+    .sort((a, b) => a.index - b.index);
+};
+
 export const describePage = (
   page: AgentPage,
   goal: string,
@@ -55,6 +80,14 @@ export const describePage = (
   if (choices.length > 0) {
     sections.push(
       `Links on this page (call open_page with a number to follow one):\n${numberedLinks(choices, page.url)}`
+    );
+  }
+  const controls = controlsWorthPressing(page.controls, goal);
+  if (controls.length > 0) {
+    sections.push(
+      `Buttons on this page (call click_on_page with a button number to press one, for example to show more or open a tab):\n${controls
+        .map((control) => `(button ${control.index}) ${control.label}`)
+        .join('\n')}`
     );
   }
   return { text: sections.join('\n\n'), choices };
