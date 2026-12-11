@@ -10,6 +10,7 @@ import type { ChatTool } from '../../tools/chatTools';
 import type { WebSearchResult } from '../types';
 import type { AgentPage } from './agentPage';
 import { createBrowsingTools } from './browsingTools';
+import { placeAndSiteResults } from './placePages';
 import { githubSiteResults, type FetchText } from './githubPages';
 import { createPageLoader, type RenderPage } from './pageLoader';
 
@@ -42,6 +43,8 @@ export const createAppBrowsingTools = ({
     goal,
     search: (query, signal) => webViewScrapeProvider.search(query, { signal }),
     readSearch,
+    factSearch: (query, signal) =>
+      placeAndSiteResults(query, fetchText, signal),
     siteSearch: (query, signal) =>
       githubSiteResults(query, fetchText, signal, goal),
     loader: createPageLoader({ fetchText, render }),

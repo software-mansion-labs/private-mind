@@ -21,6 +21,10 @@ export interface BrowsingDeps {
     query: string,
     signal?: AbortSignal
   ) => Promise<WebSearchResult[]>;
+  factSearch?: (
+    query: string,
+    signal?: AbortSignal
+  ) => Promise<WebSearchResult[]>;
   loader: PageLoader;
   budget?: ObservationBudget;
   searchResults?: number;
@@ -124,6 +128,7 @@ export const createBrowsingTools = ({
   search,
   siteSearch,
   readSearch,
+  factSearch,
   loader,
   budget = DEFAULT_OBSERVATION_BUDGET,
   searchResults = SEARCH_RESULTS_SHOWN,
@@ -170,14 +175,20 @@ export const createBrowsingTools = ({
         ? await siteSearch(query, signal).catch(() => [])
         : [];
       const searchWeb = site.length === 0 && readSearch ? readSearch : search;
-      const web = await searchWeb(query, signal).catch((error: unknown) =>
-        site.length > 0 ? [] : Promise.reject(error)
-      );
-      const seen = new Set(site.map((result) => result.url));
+      const [web, facts] = await Promise.all([
+        searchWeb(query, signal).catch((error: unknown) =>
+          site.length > 0 || factSearch ? [] : Promise.reject(error)
+        ),
+        site.length === 0 && factSearch
+          ? factSearch(query, signal).catch(() => [])
+          : [],
+      ]);
+      const leading = [...site, ...facts];
+      const seen = new Set(leading.map((result) => result.url));
       const results = [
-        ...site,
+        ...leading,
         ...web.filter((result) => !seen.has(result.url)),
-      ].slice(0, searchResults + site.length);
+      ].slice(0, searchResults + leading.length);
       session.searches.set(key, results);
       session.choices = results.map((result) => ({
         url: result.url,
