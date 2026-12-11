@@ -103,6 +103,26 @@ describe('GitHub pages through the API', () => {
       return typeof hit[1] === 'string' ? hit[1] : JSON.stringify(hit[1]);
     });
 
+  it('gives open pull requests and open issues separately on the repository page', async () => {
+    const fetchText = api({
+      '/repos/o/r': {
+        default_branch: 'main',
+        stargazers_count: 418,
+        open_issues_count: 33,
+      },
+      'README.md': '# R\n![22 open pull requests](badge)',
+      '/contents?ref=main': [],
+      '/commits?per_page=1&sha=main': [],
+      [`/search/issues?q=${encodeURIComponent('repo:o/r is:pr is:open')}&per_page=1`]:
+        { total_count: 15 },
+      [`/search/issues?q=${encodeURIComponent('repo:o/r is:issue is:open')}&per_page=1`]:
+        { total_count: 18 },
+    });
+    const loaded = await loadGithubPage('https://github.com/o/r', fetchText);
+    expect(loaded!.text).toContain('open pull requests: 15, open issues: 18');
+    expect(loaded!.text).not.toContain('together');
+  });
+
   it('lists open pull requests with numbers, authors and drafts', async () => {
     const fetchText = api({
       '/repos/o/r/pulls?state=open&per_page=25': [

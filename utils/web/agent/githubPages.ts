@@ -164,6 +164,20 @@ const commitLine = (commit: Json): string => {
   return `${str(commit.sha).slice(0, 7)} on ${day(author.date)} by ${str(author.name)}: ${str(detail.message).split('\n')[0]}`;
 };
 
+const openCount = async (
+  repo: string,
+  kind: 'pr' | 'issue',
+  fetchText: FetchText,
+  signal?: AbortSignal
+): Promise<number | null> => {
+  const found = await getJson<{ total_count?: number }>(
+    fetchText,
+    `/search/issues?q=${encodeURIComponent(`repo:${repo} is:${kind} is:open`)}&per_page=1`,
+    signal
+  ).catch(() => null);
+  return typeof found?.total_count === 'number' ? found.total_count : null;
+};
+
 const loadRepo = async (
   repo: string,
   fetchText: FetchText,
@@ -171,7 +185,7 @@ const loadRepo = async (
 ) => {
   const info = await getJson<Json>(fetchText, `/repos/${repo}`, signal);
   const branch = str(info.default_branch) || 'main';
-  const [readme, contents, commits] = await Promise.all([
+  const [readme, contents, commits, openPulls, openIssues] = await Promise.all([
     fetchText(`${RAW}/${repo}/${branch}/README.md`, 'text/plain', signal).catch(
       () => ''
     ),
@@ -185,7 +199,13 @@ const loadRepo = async (
       `/repos/${repo}/commits?per_page=1&sha=${branch}`,
       signal
     ).catch(() => [] as Json[]),
+    openCount(repo, 'pr', fetchText, signal),
+    openCount(repo, 'issue', fetchText, signal),
   ]);
+  const openSplit =
+    openPulls !== null && openIssues !== null
+      ? `open pull requests: ${openPulls}, open issues: ${openIssues}`
+      : `open issues and pull requests together: ${str(info.open_issues_count)}`;
   const latest = commits[0];
   const files = contents.map((entry) => ({
     url: str(entry.html_url),
@@ -193,7 +213,7 @@ const loadRepo = async (
   }));
   const text = [
     `Repository ${repo}: ${str(info.description)}`,
-    `Stars: ${str(info.stargazers_count)}, forks: ${str(info.forks_count)}, open issues and pull requests together: ${str(info.open_issues_count)}, main language: ${str(info.language)}, default branch: ${branch}, last push: ${day(info.pushed_at)}, license: ${str((info.license as Json | null)?.spdx_id)}, homepage: ${str(info.homepage)}`,
+    `Stars: ${str(info.stargazers_count)}, forks: ${str(info.forks_count)}, ${openSplit}, main language: ${str(info.language)}, default branch: ${branch}, last push: ${day(info.pushed_at)}, license: ${str((info.license as Json | null)?.spdx_id)}, homepage: ${str(info.homepage)}`,
     latest ? `Latest commit on ${branch}: ${commitLine(latest)}` : '',
     readme ? `README:\n${clip(readme, README_MAX_CHARS)}` : '',
   ]
