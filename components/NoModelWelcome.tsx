@@ -4,7 +4,7 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
 } from 'react-native-reanimated';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { Theme } from '../styles/colors';
 import { space, textStyles } from '../constants/design-system';
@@ -34,7 +34,7 @@ interface Props {
 const NoModelWelcome = ({ onChooseModel, onImportChat, playSwarm }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const [screenHeight, setScreenHeight] = useState(0);
-  const containerRef = useRef<View>(null);
+  const containerRef = useRef<ViewInstance>(null);
   const heading = useHeadingAnchor(containerRef, screenHeight);
   const opacityBeforeSwarm = useReducedMotion() ? 1 : 0;
   const headingReveal = useSharedValue(opacityBeforeSwarm);

@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, Text, ScrollView, Image } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  Text,
+  ScrollView,
+  Image,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import Toast from 'react-native-toast-message';
@@ -102,7 +109,7 @@ function SelectStartingModelScreen() {
     cancel: cancelFeature,
   } = useStartingFeatures();
   const isContinuingRef = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const revealFeaturesRef = useRef(false);
   const cancelledFeaturesRef = useRef(new Set<StartingFeatureKey>());
   const { initPhantomChat } = useChatStore();

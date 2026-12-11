@@ -2,9 +2,9 @@ import React, { RefObject } from 'react';
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   useWindowDimensions,
+  type TextInputInstance,
 } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
 import Animated, {
@@ -47,7 +47,7 @@ interface Props {
   onOpenSearch?: () => void;
   onCloseSearch: () => void;
   onBlur?: () => void;
-  inputRef?: RefObject<TextInput | null>;
+  inputRef?: RefObject<TextInputInstance | null>;
   progress?: SharedValue<number>;
   expansion?: SharedValue<number>;
 }

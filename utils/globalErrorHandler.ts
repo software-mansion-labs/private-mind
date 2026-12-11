@@ -35,8 +35,10 @@ export const chainedGlobalErrorHandler =
 const globalErrorUtils = (): ErrorUtils | undefined =>
   (globalThis as { ErrorUtils?: ErrorUtils }).ErrorUtils;
 
+type HandlerSlot = Pick<ErrorUtils, 'getGlobalHandler' | 'setGlobalHandler'>;
+
 export const installGlobalErrorHandler = (
-  errorUtils: ErrorUtils | undefined = globalErrorUtils()
+  errorUtils: HandlerSlot | undefined = globalErrorUtils()
 ): void => {
   if (installed || !errorUtils) return;
   errorUtils.setGlobalHandler(

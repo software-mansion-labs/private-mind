@@ -1,5 +1,5 @@
 import React, { memo, useRef } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, type ViewInstance } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -47,7 +47,7 @@ export const DrawerItem = memo(
     variant = 'nav',
   }: Props) => {
     const { styles } = useThemedStyles(createStyles);
-    const rowRef = useRef<View>(null);
+    const rowRef = useRef<ViewInstance>(null);
 
     const handleLongPress = onLongPress
       ? () =>

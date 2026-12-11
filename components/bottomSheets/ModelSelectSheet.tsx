@@ -186,7 +186,7 @@ const ModelSelectSheet = ({
                     />
                   </View>
                 </PopoverRow>
-              ) : null
+              ) : undefined
             }
             renderItem={({ item }) =>
               item.kind === 'updateSection' ? (

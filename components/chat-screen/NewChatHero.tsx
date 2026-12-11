@@ -1,9 +1,8 @@
 import React, { RefObject } from 'react';
 import {
-  NativeSyntheticEvent,
   StyleSheet,
-  Text,
-  TextLayoutEventData,
+  type HostInstance,
+  type TextLayoutEvent,
 } from 'react-native';
 import Animated, {
   FadeIn,
@@ -36,8 +35,8 @@ interface Props {
   barHeight: SharedValue<number>;
   keyboardLift: SharedValue<number>;
   onWhatsNewOpenChange?: (open: boolean) => void;
-  headingRef?: RefObject<Text | null>;
-  onHeadingLayout?: (event: NativeSyntheticEvent<TextLayoutEventData>) => void;
+  headingRef?: RefObject<HostInstance | null>;
+  onHeadingLayout?: (event: TextLayoutEvent) => void;
   headingReveal?: SharedValue<number>;
   badgeReveal?: SharedValue<number>;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, useEffect } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, type ViewInstance } from 'react-native';
 import {
   Easing,
   interpolate,
@@ -36,7 +36,7 @@ export const useChatScreenLayout = ({
   headerTitleBottom,
   headerHeight,
 }: UseChatScreenLayoutOptions) => {
-  const rootRef = useRef<View>(null);
+  const rootRef = useRef<ViewInstance>(null);
   const [rootFrame, setRootFrame] = useState(lastRootFrame);
   const [userActionMenu, setUserActionMenu] =
     useState<UserMessageActionMenuState>({ isOpen: false });

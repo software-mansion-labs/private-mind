@@ -1,8 +1,8 @@
-diff --git a/node_modules/metro/src/node-haste/DependencyGraph.js b/node_modules/metro/src/node-haste/DependencyGraph.js
-index 8222d8c..6225ada 100644
---- a/node_modules/metro/src/node-haste/DependencyGraph.js
-+++ b/node_modules/metro/src/node-haste/DependencyGraph.js
-@@ -199,6 +199,18 @@ class DependencyGraph extends _events.default {
+diff --git a/node_modules/@expo/metro/node_modules/metro/src/node-haste/DependencyGraph.js b/node_modules/@expo/metro/node_modules/metro/src/node-haste/DependencyGraph.js
+index ea33307..ae40613 100644
+--- a/node_modules/@expo/metro/node_modules/metro/src/node-haste/DependencyGraph.js
++++ b/node_modules/@expo/metro/node_modules/metro/src/node-haste/DependencyGraph.js
+@@ -173,6 +173,18 @@ class DependencyGraph extends _nodeEvents.default {
    async getOrComputeSha1(mixedPath) {
      const result = await this._fileSystem.getOrComputeSha1(mixedPath);
      if (!result || !result.sha1) {

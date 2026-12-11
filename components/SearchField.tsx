@@ -6,6 +6,7 @@ import {
   TextInputProps,
   View,
   ViewStyle,
+  type TextInputInstance,
 } from 'react-native';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
@@ -43,7 +44,7 @@ type Props = Omit<TextInputProps, 'value' | 'onChangeText'> & {
   value: string;
   onChangeText: (text: string) => void;
   leading?: React.ReactNode;
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<TextInputInstance>;
   surfaceStyle?: StyleProp<ViewStyle>;
 };
 

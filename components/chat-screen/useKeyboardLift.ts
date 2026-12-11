@@ -81,5 +81,5 @@ export const useKeyboardLift = () => {
     return followsFrames.value
       ? frameHeight.value + frameProgress.value * restToKeyboardShift
       : height.value + progress.value * restToKeyboardShift;
-  }, [restToKeyboardShift, keyboardOwnedElsewhere]);
+  });
 };

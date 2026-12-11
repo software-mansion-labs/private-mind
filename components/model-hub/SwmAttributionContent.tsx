@@ -1,5 +1,5 @@
 import React, { Fragment, type Ref } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type HostInstance } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
@@ -42,7 +42,7 @@ export interface SwmAttributionData {
 interface Props {
   data: SwmAttributionData;
   topInset: number;
-  titleRef?: Ref<Text>;
+  titleRef?: Ref<HostInstance>;
 }
 
 const LOGO_WIDTH = 37;

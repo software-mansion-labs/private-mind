@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import AttachmentMenu, {
   attachmentMenuHeight,
 } from '../components/chat-screen/attachments/AttachmentMenu';
@@ -237,7 +237,9 @@ describe('menu height', () => {
     };
     const view = render(<AttachmentMenu onSelect={jest.fn()} {...tools} />);
 
-    const root = view.toJSON() as unknown as { props: { style: unknown } };
+    const root = view.toJSON() as unknown as {
+      props: { style: StyleProp<ViewStyle> };
+    };
     expect(StyleSheet.flatten(root.props.style)).toEqual(
       expect.objectContaining({ height: attachmentMenuHeight(tools) })
     );
