@@ -15,5 +15,12 @@ public class WebSessionModule: Module {
         promise.resolve(nil)
       }
     }.runOnQueue(.main)
+
+    AsyncFunction("shareCookiesWithFetch") { (promise: Promise) in
+      WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+        cookies.forEach { HTTPCookieStorage.shared.setCookie($0) }
+        promise.resolve(cookies.count)
+      }
+    }.runOnQueue(.main)
   }
 }

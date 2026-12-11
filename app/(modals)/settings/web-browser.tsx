@@ -21,6 +21,7 @@ import {
   isGoogleSignInPage,
 } from '../../../utils/web/browserAddress';
 import { notifyBrowserClosed } from '../../../utils/web/agent/signInPrompt';
+import { shareBrowserCookiesWithFetch } from '../../../modules/web-session';
 import {
   BROWSER_ADDRESS_PLACEHOLDER,
   BROWSER_GOOGLE_BLOCKED,
@@ -34,7 +35,12 @@ export default function WebBrowserScreen() {
   const { styles } = useThemedStyles(createStyles);
   const { url: initialUrl } = useLocalSearchParams<{ url?: string }>();
   const webRef = useRef<WebView>(null);
-  useEffect(() => notifyBrowserClosed, []);
+  useEffect(
+    () => () => {
+      void shareBrowserCookiesWithFetch().finally(notifyBrowserClosed);
+    },
+    []
+  );
   const [uri, setUri] = useState<string | null>(initialUrl ?? null);
   const [address, setAddress] = useState(initialUrl ?? '');
   const [currentUrl, setCurrentUrl] = useState(initialUrl ?? '');

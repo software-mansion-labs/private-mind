@@ -19,5 +19,10 @@ class WebSessionModule : Module() {
         promise.resolve(null)
       }
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("shareCookiesWithFetch") { promise: Promise ->
+      CookieManager.getInstance().flush()
+      promise.resolve(0)
+    }.runOnQueue(Queues.MAIN)
   }
 }
