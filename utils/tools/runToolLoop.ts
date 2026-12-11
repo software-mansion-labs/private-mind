@@ -106,6 +106,21 @@ export const FINAL_ANSWER_NUDGE: LLMMessage = {
 const REPEATED_CALL_RESULT =
   'Error: you already made this exact call and its result is above. Use that result, try something different, or answer now.';
 
+const RESTARTED_ANSWER = /[a-z][.!?](?=[A-Z][a-z]|I )/;
+const RESTART_MIN_CHARS = 40;
+
+export const withoutRestartedAnswer = (text: string): string => {
+  const restart = RESTARTED_ANSWER.exec(text.slice(RESTART_MIN_CHARS));
+  return restart ? text.slice(0, RESTART_MIN_CHARS + restart.index + 2) : text;
+};
+
+const firstAnswerOf = <R extends ToolRoundResult>(result: R): R => {
+  const cleaned = withoutLeftoverCall(result);
+  return cleaned.response === null
+    ? cleaned
+    : { ...cleaned, response: withoutRestartedAnswer(cleaned.response) };
+};
+
 const DROPPED_RESULT = '(older tool result dropped to make room)';
 const KEPT_RECENT_RESULTS = 1;
 
@@ -310,7 +325,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     if (uses.some((use) => use.status === 'cancelled')) {
       const answer = await generate([...messages, ...exchange], false);
       return {
-        result: withoutLeftoverCall(answer),
+        result: firstAnswerOf(answer),
         exchange,
         uses,
         outcome: 'declined',

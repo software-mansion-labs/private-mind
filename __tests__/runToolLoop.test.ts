@@ -1,6 +1,7 @@
 import {
   FINAL_ANSWER_NUDGE,
   runToolLoop,
+  withoutRestartedAnswer,
   type ToolRoundResult,
 } from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
@@ -482,6 +483,27 @@ describe('runToolLoop with actions', () => {
       /^Cancelled: the user tapped Cancel\. set_timer did not run and nothing was done\./
     );
     expect(result.result.response).toBe('OK, no timer.');
+  });
+
+  it('keeps one answer when the model starts a second one after a Cancel', async () => {
+    const { tools } = withTimer();
+    const { generate } = scripted([
+      TIMER_CALL,
+      'I did not set the timer because you cancelled it. Let me know if you want to try again.I was unable to set the timer because it was cancelled.',
+    ]);
+    const result = await loop(generate, {
+      toolSet: tools,
+      confirmAction: async () => false,
+    });
+    expect(result.result.response).toBe(
+      'I did not set the timer because you cancelled it. Let me know if you want to try again.'
+    );
+  });
+
+  it('leaves an answer with ordinary sentence breaks whole', () => {
+    const text =
+      'The page lists three plans. The cheapest one costs 5 USD. U.S. users pay no tax.';
+    expect(withoutRestartedAnswer(text)).toBe(text);
   });
 
   it('treats a turn without a way to ask as a cancel', async () => {
