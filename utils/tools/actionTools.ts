@@ -1,4 +1,8 @@
+import type { LaunchOutcome } from '../../modules/phone-controls';
+import { parseCalendarStart } from './calendarTools';
+import { NO_TIME_GIVEN, userSaidATime } from './userSaidATime';
 import type { ChatTool, ToolConfirmation } from './chatTools';
+import { clockTextOf, describeDay } from './dateText';
 import { clippedText, missingArgument, stringArgument } from './toolArguments';
 
 export interface ClockActions {
@@ -9,13 +13,16 @@ export interface ClockActions {
 export interface ActionToolDeps {
   copyText: (text: string) => Promise<void>;
   openUrl: (url: string) => Promise<boolean>;
-  openMap: (place: string) => Promise<boolean>;
+  openMap: (place: string) => Promise<LaunchOutcome>;
   clock?: ClockActions;
+  clockExists?: boolean;
+  now?: () => Date;
 }
 
 export const CANCELLED_PREFIX = 'Cancelled:';
 
 const SECONDS_PER_MINUTE = 60;
+const ALARM_HORIZON_MS = 24 * 60 * 60 * 1000;
 const MAX_TIMER_MINUTES = 24 * 60;
 const HOURS_PER_HALF_DAY = 12;
 const COPY_MAX_CHARS = 5000;
@@ -59,9 +66,6 @@ export const parseClockTime = (raw: string): ClockTime | null => {
   return isValidTime(time) ? time : null;
 };
 
-const formatClockTime = ({ hour, minute }: ClockTime) =>
-  `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-
 export const parseTimerMinutes = (raw: string): number | null => {
   const value = Number(
     raw
@@ -90,10 +94,13 @@ export const normalizeLink = (raw: string): string | null => {
   return WEB_ADDRESS.test(withScheme) ? withScheme : null;
 };
 
+const NO_CLOCK_APP =
+  'This phone has no Clock app that takes timers or alarms, so nothing was set. Say so in one sentence and suggest setting it in their own clock app.';
+
 const outcome = (done: boolean, success: string, failure: string) =>
   done ? `Done: ${success}` : `Failed: ${failure}`;
 
-const timerTool = (clock: ClockActions): ChatTool => ({
+const timerTool = (clock?: ClockActions): ChatTool => ({
   label: 'Timer',
   kind: 'action',
   schema: {
@@ -109,6 +116,7 @@ const timerTool = (clock: ClockActions): ChatTool => ({
     },
   },
   confirmation: (args): ToolConfirmation => {
+    if (!clock) return { error: NO_CLOCK_APP };
     const raw = stringArgument(args, 'minutes');
     if (!raw) return { error: missingArgument('set_timer', 'minutes') };
     const minutes = parseTimerMinutes(raw);
@@ -123,6 +131,7 @@ const timerTool = (clock: ClockActions): ChatTool => ({
     };
   },
   execute: async (args) => {
+    if (!clock) return NO_CLOCK_APP;
     const minutes = parseTimerMinutes(stringArgument(args, 'minutes') ?? '');
     if (minutes === null) return missingArgument('set_timer', 'minutes');
     const label = stringArgument(args, 'label') ?? DEFAULT_TIMER_LABEL;
@@ -138,46 +147,101 @@ const timerTool = (clock: ClockActions): ChatTool => ({
   },
 });
 
-const reminderTool = (clock: ClockActions): ChatTool => ({
-  label: 'Reminder',
-  kind: 'action',
-  schema: {
-    name: 'set_reminder',
-    description:
-      'Set an alarm with a note in the Clock app for a time in the next 24 hours.',
-    parameters: {
-      type: 'object',
-      properties: {
-        time: { type: 'string', description: '24-hour HH:MM, e.g. 18:30' },
-        text: { type: 'string', description: 'what to remind about' },
-      },
-      required: ['time', 'text'],
-    },
-  },
-  confirmation: (args): ToolConfirmation => {
-    const raw = stringArgument(args, 'time');
-    if (!raw) return { error: missingArgument('set_reminder', 'time') };
-    const time = parseClockTime(raw);
-    if (!time) return { error: `Error: "${raw}" is not a time like 18:30.` };
-    const text = stringArgument(args, 'text') ?? DEFAULT_REMINDER_LABEL;
+const nextOccurrence = ({ hour, minute }: ClockTime, now: Date): Date => {
+  const today = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hour,
+    minute
+  );
+  return today > now
+    ? today
+    : new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() + 1,
+        hour,
+        minute
+      );
+};
+
+const ringMomentOf = (raw: string, now: Date): Date | null => {
+  const time = parseClockTime(raw);
+  return time ? nextOccurrence(time, now) : parseCalendarStart(raw, now);
+};
+
+const describeRingMoment = (moment: Date) =>
+  `${clockTextOf(moment)} on ${describeDay(moment)}`;
+
+type ReminderPlan = { moment: Date; text: string } | { error: string };
+
+const planReminder = (
+  args: Record<string, unknown>,
+  now: Date
+): ReminderPlan => {
+  const raw = stringArgument(args, 'time');
+  if (!raw) return { error: missingArgument('set_reminder', 'time') };
+  const moment = ringMomentOf(raw, now);
+  if (!moment) return { error: `Error: "${raw}" is not a time like 18:30.` };
+  if (moment <= now)
     return {
-      title: 'Set a reminder?',
-      detail: `${formatClockTime(time)} · ${text}`,
-      confirmLabel: 'Set reminder',
+      error: `Error: ${describeRingMoment(moment)} has already passed.`,
     };
-  },
-  execute: async (args) => {
-    const time = parseClockTime(stringArgument(args, 'time') ?? '');
-    if (!time) return missingArgument('set_reminder', 'time');
-    const text = stringArgument(args, 'text') ?? DEFAULT_REMINDER_LABEL;
-    const set = await clock.setAlarm(time.hour, time.minute, text);
-    return outcome(
-      set,
-      `an alarm "${text}" is set for ${formatClockTime(time)} in the Clock app.`,
-      'the Clock app did not accept the alarm.'
-    );
-  },
-});
+  if (moment.getTime() - now.getTime() > ALARM_HORIZON_MS)
+    return {
+      error: `Error: a Clock alarm only rings within 24 hours, and ${describeRingMoment(moment)} is later. Use add_calendar_event for that day.`,
+    };
+  const text = stringArgument(args, 'text') ?? DEFAULT_REMINDER_LABEL;
+  return { moment, text };
+};
+
+const reminderTool = (deps: ActionToolDeps): ChatTool => {
+  const now = deps.now ?? (() => new Date());
+  return {
+    label: 'Reminder',
+    kind: 'action',
+    schema: {
+      name: 'set_reminder',
+      description: 'Set a Clock alarm with a note, within 24 hours.',
+      parameters: {
+        type: 'object',
+        properties: {
+          time: { type: 'string', description: 'HH:MM or YYYY-MM-DD HH:MM' },
+          text: { type: 'string', description: 'note' },
+        },
+        required: ['time', 'text'],
+      },
+    },
+    saysWhatUserNeverSaid: (_args, userWords) =>
+      userSaidATime(userWords) ? undefined : NO_TIME_GIVEN,
+    confirmation: (args): ToolConfirmation => {
+      if (!deps.clock) return { error: NO_CLOCK_APP };
+      const plan = planReminder(args, now());
+      if ('error' in plan) return plan;
+      return {
+        title: 'Set a reminder?',
+        detail: `${clockTextOf(plan.moment)}, ${describeDay(plan.moment)} · ${plan.text}`,
+        confirmLabel: 'Set reminder',
+      };
+    },
+    execute: async (args) => {
+      if (!deps.clock) return NO_CLOCK_APP;
+      const plan = planReminder(args, now());
+      if ('error' in plan) return plan.error;
+      const set = await deps.clock.setAlarm(
+        plan.moment.getHours(),
+        plan.moment.getMinutes(),
+        plan.text
+      );
+      return outcome(
+        set,
+        `an alarm "${plan.text}" will ring at ${describeRingMoment(plan.moment)} in the Clock app.`,
+        'the Clock app did not accept the alarm.'
+      );
+    },
+  };
+};
 
 const copyTool = (deps: ActionToolDeps): ChatTool => ({
   label: 'Copy',
@@ -238,6 +302,13 @@ const openLinkTool = (deps: ActionToolDeps): ChatTool => ({
   },
 });
 
+const describeMapOutcome = (result: LaunchOutcome, place: string): string => {
+  if (result === 'launched') return `Done: showing "${place}" in the maps app.`;
+  if (result === 'choosing-app')
+    return `Not shown yet: Android asked the user which app should show "${place}". Tell them to pick one.`;
+  return 'Failed: no maps app could open it.';
+};
+
 const openMapTool = (deps: ActionToolDeps): ChatTool => ({
   label: 'Open map',
   kind: 'action',
@@ -258,16 +329,14 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
   execute: async (args) => {
     const place = stringArgument(args, 'place');
     if (!place) return missingArgument('open_map', 'place');
-    return outcome(
-      await deps.openMap(place),
-      `showing "${place}" in the maps app.`,
-      'no maps app could open it.'
-    );
+    return describeMapOutcome(await deps.openMap(place), place);
   },
 });
 
 export const createActionTools = (deps: ActionToolDeps): ChatTool[] => [
-  ...(deps.clock ? [timerTool(deps.clock), reminderTool(deps.clock)] : []),
+  ...(deps.clockExists === false
+    ? []
+    : [timerTool(deps.clock), reminderTool(deps)]),
   copyTool(deps),
   openLinkTool(deps),
   openMapTool(deps),

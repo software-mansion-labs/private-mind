@@ -28,7 +28,7 @@ import Animated, {
 import ThinkingBlock from './ThinkingBlock';
 import AnimatedChatLoading from './AnimatedChatLoading';
 import WebSearchBlock from './WebSearchBlock';
-import ToolUseRows from './ToolUseRows';
+import ToolUseBlock from './ToolUseBlock';
 import ToolConfirmationCard from './ToolConfirmationCard';
 import GroundingCaveatBadges from './GroundingCaveatBadges';
 import AttributedAnswer from './AttributedAnswer';
@@ -258,6 +258,7 @@ const MessageItem = memo(
     );
 
     const normalContent = contentParts.normalContent;
+    const usedTools = !!message.retrievalStats?.tools?.length;
     const normalAfterThink = contentParts.normalAfterThink ?? '';
 
     const {
@@ -440,7 +441,15 @@ const MessageItem = memo(
                   results={webResults}
                 />
               )}
-              <ToolUseRows uses={message.retrievalStats?.tools} />
+              <ToolUseBlock
+                uses={message.retrievalStats?.tools}
+                reasoning={
+                  message.retrievalStats?.toolAnswerReasoning ??
+                  (contentParts.isThinkingComplete
+                    ? (contentParts.thinkingContent ?? undefined)
+                    : undefined)
+                }
+              />
               <ToolConfirmationCard messageLocalId={message.localId} />
               {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
@@ -464,6 +473,7 @@ const MessageItem = memo(
                   />
                 )}
                 {contentParts.hasThinking &&
+                  !usedTools &&
                   contentParts.thinkingContent?.trim() && (
                     <ThinkingBlock
                       id={message.id}

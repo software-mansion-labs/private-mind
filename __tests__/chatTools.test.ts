@@ -45,8 +45,31 @@ describe('chat tools', () => {
         actions: {
           copyText: async () => {},
           openUrl: async () => true,
-          openMap: async () => true,
+          openMap: async () => 'launched' as const,
           clock: { setTimer: async () => true, setAlarm: async () => true },
+        },
+        calendar: {
+          readEvents: async () => [],
+          addEvent: async () => 'unknown' as const,
+          updateEvent: async () => 'saved' as const,
+        },
+        contacts: {
+          findContacts: async () => [],
+          findContactByAddress: async () => null,
+          composeMessage: async () => true,
+          composeEmail: async () => true,
+          dial: async () => true,
+        },
+        messages: {
+          readMessages: async () => [],
+        },
+        phone: {
+          music: {
+            apps: async () => [],
+            play: async () => ({ result: 'launched' as const }),
+          },
+          setFlashlight: async () => true,
+          apps: { list: () => [], open: async () => true },
         },
       })
     )

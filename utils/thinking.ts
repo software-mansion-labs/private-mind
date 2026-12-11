@@ -62,6 +62,8 @@ const SENTENCE_SEPARATOR = '\u0000';
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
 const REASONING_OPENER =
   /^[\s"'“*_]*(?:(?:okay|ok|alright|so|hmm|well)\b[\s,.!]*)?(?:the user\b|we (?:need|have|should|must|want)\b|i (?:need|have|should|must|want)\b|let me\b|let[’']s\b|let us\b)/iu;
+const REASONING_SENTENCE =
+  /(?:^|[.!?:]\s+|\n\s*)[\s"'“*_]*(?:the user (?:asked|asks|wants|is asking|said)\b|(?:so|thus|therefore),? (?:the )?(?:final )?answer\b|thus\b|therefore,? (?:i|we)\b|let me\b|let[’']s (?:verify|compute|check|craft|see|think|calculate|count|phrase|write)\b|i (?:should|will|need to|must) (?:answer|respond|reply|output|phrase|translate|list)\b|i[’']ll (?:answer|respond|reply|translate)\b|wait[,:!.]|actually,? (?:need|we|i)\b)/iu;
 const LIST_MARKER = /^\s*(?:(\d+)([.)])|([-*•+]))\s/u;
 const OPENING_MIN_WORDS = 12;
 const SUBJECT_LEAD_TERMS = 2;
@@ -69,6 +71,9 @@ const SECOND_ANSWER_WINDOW_WORDS = 48;
 const RESTATED_HEAD_TERMS_MIN_PERCENT = 60;
 const TAIL_TERMS_FROM_HEAD_MIN_PERCENT = 60;
 const SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT = 33;
+
+const soundsLikeReasoning = (text: string): boolean =>
+  REASONING_OPENER.test(text) || REASONING_SENTENCE.test(text);
 
 const endsASentence = (visible: string): boolean =>
   SENTENCE_END.test(visible.trimEnd());
@@ -210,7 +215,7 @@ const tailAfter = (head: string): HeldTail => {
       SECOND_ANSWER_WINDOW_WORDS,
       Math.max(OPENING_MIN_WORDS, wordsOf(head).length)
     ),
-    headIsReasoning: REASONING_OPENER.test(head),
+    headIsReasoning: soundsLikeReasoning(head),
     nextListMarker: listMarkerOf(lastLineOf(head), 1),
   };
 };

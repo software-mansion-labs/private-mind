@@ -1,4 +1,11 @@
-import { runToolLoop, type ToolRoundResult } from '../utils/tools/runToolLoop';
+import {
+  CALL_NOW_NUDGE,
+  passagesFromToolResults,
+  runToolLoop,
+  separateStrayReasoning,
+  type RunToolLoopOptions,
+  type ToolRoundResult,
+} from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import type { LLMMessage } from '../types/llmMessage';
 
@@ -36,9 +43,9 @@ const scripted = (replies: (string | null)[]) => {
 
 const loop = (
   generate: ReturnType<typeof scripted>['generate'],
-  overrides: Partial<Parameters<typeof runToolLoop>[0]> = {}
+  overrides: Partial<RunToolLoopOptions<ToolRoundResult>> = {}
 ) =>
-  runToolLoop({
+  runToolLoop<ToolRoundResult>({
     messages: QUESTION,
     toolSet: toolSet(),
     maxRounds: 3,
@@ -82,6 +89,7 @@ describe('runToolLoop', () => {
         name: 'calculate',
         label: 'Calculated',
         argument: '17*23',
+        detail: '17*23 = 391',
         status: 'ok',
         ms: 0,
       },
@@ -96,7 +104,7 @@ describe('runToolLoop', () => {
       },
       { response: '17 × 23 = 391.' },
     ];
-    const result = await runToolLoop({
+    const result = await runToolLoop<ToolRoundResult>({
       messages: QUESTION,
       toolSet: toolSet(),
       maxRounds: 3,
@@ -106,6 +114,28 @@ describe('runToolLoop', () => {
     });
 
     expect(result.outcome).toBe('answered');
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('17 × 23 = 391.');
+  });
+
+  it('recovers bare arguments when the tool is named only before a stray close tag', async () => {
+    const bareArguments = '```json\n{"expression": "17*23"}\n```';
+    const replies: ToolRoundResult[] = [
+      {
+        response: bareArguments,
+        writtenText: `I will use \`calculate\`.</think>${bareArguments}`,
+      },
+      { response: '17 × 23 = 391.' },
+    ];
+    const result = await runToolLoop({
+      messages: QUESTION,
+      toolSet: toolSet(),
+      maxRounds: 3,
+      generate: async () => replies.shift() ?? { response: '' },
+      isStopped: () => false,
+      now: () => 0,
+    });
+
     expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
     expect(result.result.response).toBe('17 × 23 = 391.');
   });
@@ -133,7 +163,7 @@ describe('runToolLoop', () => {
   it('answers without tools after the round cap, so a model that keeps calling still answers', async () => {
     const { generate, calls } = scripted([
       CALCULATE_CALL,
-      CALCULATE_CALL,
+      DATE_CALL,
       'Final answer.',
     ]);
     const result = await loop(generate, { maxRounds: 2 });
@@ -141,6 +171,178 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('Final answer.');
     expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
     expect(calls[2].messages).toHaveLength(QUESTION.length + 4);
+  });
+
+  it('answers instead of running the same call again', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      CALCULATE_CALL,
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('repeated');
+    expect(result.uses).toHaveLength(1);
+    expect(result.result.response).toBe('It is 391.');
+    expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
+  });
+
+  it('runs a call the model wrote as a JSON block naming the tool', async () => {
+    const { generate } = scripted([
+      'I will use it.\n```json\n{"tool": "calculate", "arguments": {"expression": "17*23"}}\n```',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({ name: 'calculate', status: 'ok' });
+    expect(result.outcome).toBe('answered');
+  });
+
+  it('runs bare arguments in a JSON block when the text names the one tool they fit', async () => {
+    const { generate } = scripted([
+      'I used the `calculate` tool:\n```json\n{"expression": "12345 / 0.37"}\n```',
+      'About 33364.86.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '12345 / 0.37',
+    });
+  });
+
+  it('runs a call the model wrote as its whole answer in bare JSON', async () => {
+    const { generate } = scripted([
+      '<think>\n\n</think>\n\n{"name": "calculate", "arguments": {"expression": "17*23"}}',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({ name: 'calculate', status: 'ok' });
+    expect(result.result.response).toBe('391.');
+  });
+
+  it('reads the parameters key and python tag Llama writes its calls with', async () => {
+    const { generate } = scripted([
+      '<|python_tag|>{"name": "calculate", "parameters": {"expression": "17*23"}}',
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '17*23',
+    });
+  });
+
+  it('runs a call Gemma 4 wrote in its keyed syntax once its markers were decoded away', async () => {
+    const { generate } = scripted([
+      'call:calculate{expression:<|"|>12, 5 * 2<|"|>}',
+      '24.',
+    ]);
+    const result = await loop(generate);
+    expect(result.uses[0]).toMatchObject({
+      name: 'calculate',
+      argument: '12, 5 * 2',
+    });
+  });
+
+  it('leaves keyed syntax alone when it names a tool that was not offered', async () => {
+    const { generate } = scripted(['call:send_email{to:Ania}']);
+    const result = await loop(generate);
+    expect(result.uses).toHaveLength(0);
+  });
+
+  it('leaves a JSON answer alone when it names no offered tool', async () => {
+    const { generate } = scripted(['{"name": "Ania", "age": 30}']);
+    const result = await loop(generate);
+    expect(result.uses).toHaveLength(0);
+    expect(result.result.response).toBe('{"name": "Ania", "age": 30}');
+  });
+
+  it('asks once for the call when the model only names a tool', async () => {
+    const { generate, calls } = scripted([
+      "I'll use the `calculate` tool to work it out.",
+      CALCULATE_CALL,
+      '391.',
+    ]);
+    const result = await loop(generate);
+    expect(calls[1].messages.at(-1)?.content).toBe(CALL_NOW_NUDGE);
+    expect(result.uses).toHaveLength(1);
+    expect(result.result.response).toBe('391.');
+  });
+
+  it('asks once for the call when the tool is named only before a stray close tag', async () => {
+    const replies: ToolRoundResult[] = [
+      {
+        response: 'It is about 400.',
+        writtenText: "I'll use the `calculate` tool.</think>It is about 400.",
+      },
+      { response: CALCULATE_CALL },
+      { response: '391.' },
+    ];
+    const seen: LLMMessage[][] = [];
+    const result = await runToolLoop({
+      messages: QUESTION,
+      toolSet: toolSet(),
+      maxRounds: 3,
+      generate: async (messages) => {
+        seen.push(messages);
+        return replies.shift() ?? { response: '' };
+      },
+      isStopped: () => false,
+      now: () => 0,
+    });
+
+    expect(seen[1].at(-1)?.content).toBe(CALL_NOW_NUDGE);
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('391.');
+  });
+
+  it('does not ask for the call when the reply ran out of tokens, since replaying it would overflow the window', async () => {
+    const runaway = `Maybe the calculate tool? ${'Let me count again. '.repeat(50)}`;
+    const generate = jest.fn(async () => ({
+      response: runaway,
+      reachedTokenLimit: true,
+    }));
+    const result = await runToolLoop<ToolRoundResult>({
+      messages: QUESTION,
+      toolSet: toolSet(),
+      maxRounds: 3,
+      generate,
+      isStopped: () => false,
+      now: () => 0,
+    });
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.outcome).toBe('no-call');
+    expect(result.exchange).toEqual([]);
+  });
+
+  it('takes an answer that names a tool after it already ran, without asking again', async () => {
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      'The `calculate` tool says 391.',
+    ]);
+    const result = await loop(generate);
+    expect(calls).toHaveLength(2);
+    expect(result).toMatchObject({
+      outcome: 'answered',
+      result: { response: 'The `calculate` tool says 391.' },
+    });
+  });
+
+  it('answers afresh without the ask when the model still makes no call, so the answer never discusses the ask', async () => {
+    const { generate, calls } = scripted([
+      "I'll use the `calculate` tool.",
+      'User says I described a tool call, so I must make one now.',
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result).toMatchObject({
+      outcome: 'no-call',
+      exchange: [],
+      result: { response: 'It is 391.' },
+    });
+    expect(calls[2].withTools).toBe(false);
+    expect(
+      calls[2].messages.some((message) => message.content === CALL_NOW_NUDGE)
+    ).toBe(false);
   });
 
   it('strips a call the model still writes in its last answer', async () => {
@@ -165,6 +367,17 @@ describe('runToolLoop', () => {
       uses: [],
     });
     expect(calls[1]).toEqual({ messages: QUESTION, withTools: false });
+  });
+
+  it('runs a call written out in a fenced block before a dangling call marker (S26: doc-hi-1)', async () => {
+    const { generate } = scripted([
+      'I will use `calculate` for this.\n\n```{"expression": "17*23"}```<tool_call>',
+      'It is 391.',
+    ]);
+    const result = await loop(generate);
+    expect(result.outcome).toBe('answered');
+    expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    expect(result.result.response).toBe('It is 391.');
   });
 
   it('treats a call to a tool it was not given as malformed', async () => {
@@ -291,7 +504,7 @@ describe('runToolLoop with actions', () => {
       actions: {
         copyText: async () => {},
         openUrl: async () => true,
-        openMap: async () => true,
+        openMap: async () => 'launched' as const,
         clock: { setTimer, setAlarm: async () => true },
       },
     });
@@ -307,6 +520,7 @@ describe('runToolLoop with actions', () => {
       title: 'Start a timer?',
       detail: '10 min',
       confirmLabel: 'Start timer',
+      toolName: 'set_timer',
     });
     expect(setTimer).toHaveBeenCalledWith(600, 'Timer');
     expect(result.uses[0].status).toBe('ok');
@@ -349,6 +563,34 @@ describe('runToolLoop with actions', () => {
     expect(calls[1].messages.at(-1)?.content).toMatch(/not a timer length/);
   });
 
+  it('waits for a card that has to look something up before the user sees it', async () => {
+    const base = toolSet();
+    const calculate = base.tools.find(
+      (tool) => tool.schema.name === 'calculate'
+    )!;
+    const execute = jest.fn(async () => 'Done.');
+    const slowCard = {
+      ...calculate,
+      kind: 'action' as const,
+      execute,
+      confirmation: async () => ({
+        title: 'Text Anna Kowalska?',
+        detail: '+48 600 100 200',
+        confirmLabel: 'Open Messages',
+      }),
+    };
+    const confirmAction = jest.fn(async () => true);
+    const { generate } = scripted([CALCULATE_CALL, 'Opened.']);
+    await loop(generate, {
+      toolSet: { ...base, tools: [slowCard] },
+      confirmAction,
+    });
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Text Anna Kowalska?' })
+    );
+    expect(execute).toHaveBeenCalled();
+  });
+
   it('never shows the card again after a Cancel, so the answer comes without tools', async () => {
     const { tools, setTimer } = withTimer();
     const confirmAction = jest.fn(async () => false);
@@ -358,5 +600,142 @@ describe('runToolLoop with actions', () => {
     expect(calls.map((call) => call.withTools)).toEqual([true, false]);
     expect(confirmAction).toHaveBeenCalledTimes(1);
     expect(setTimer).not.toHaveBeenCalled();
+  });
+});
+
+describe('passagesFromToolResults', () => {
+  const tools = createChatTools({
+    now: () => new Date(2026, 11, 4, 9, 0),
+    readDeviceStatus: async () => ({
+      batteryLevel: 0.5,
+      charging: false,
+      freeStorageBytes: null,
+      totalStorageBytes: null,
+    }),
+    searchDocuments: async () => '',
+  });
+
+  it('keeps the excerpts a search returned and leaves out what other tools returned', () => {
+    const exchange: LLMMessage[] = [
+      {
+        role: 'tool',
+        content: 'Rent: 2,400 PLN per month.',
+        toolName: 'search_documents',
+      },
+      {
+        role: 'tool',
+        content: 'Friday, 4 December 2026',
+        toolName: 'get_current_datetime',
+      },
+    ];
+    expect(passagesFromToolResults(exchange, tools)).toBe(
+      'Rent: 2,400 PLN per month.'
+    );
+  });
+
+  it('gives nothing when no tool that returns passages ran', () => {
+    const exchange: LLMMessage[] = [
+      {
+        role: 'tool',
+        content: 'Battery level: 50%, not charging',
+        toolName: 'get_device_status',
+      },
+    ];
+    expect(passagesFromToolResults(exchange, tools)).toBe('');
+  });
+});
+
+describe('runToolLoop with a stable catalog and an allowed list for the turn', () => {
+  it('runs no tool the turn does not allow and tells the model to answer without it', async () => {
+    const { generate, calls } = scripted([DATE_CALL, 'It is Thursday.']);
+    const result = await loop(generate, {
+      toolSet: { ...toolSet(), allowed: ['calculate'] },
+    });
+    expect(result.uses).toEqual([
+      expect.objectContaining({
+        name: 'get_current_datetime',
+        status: 'error',
+        detail: 'get_current_datetime is not available for this message.',
+      }),
+    ]);
+    expect(calls[1].messages.at(-1)).toEqual({
+      role: 'tool',
+      content:
+        'Error: get_current_datetime is not available for this message. Answer without it.',
+      toolName: 'get_current_datetime',
+    });
+  });
+
+  it('runs a tool the turn allows', async () => {
+    const { generate } = scripted([CALCULATE_CALL, '391.']);
+    const result = await loop(generate, {
+      toolSet: { ...toolSet(), allowed: ['calculate'] },
+    });
+    expect(result.uses).toEqual([
+      expect.objectContaining({ name: 'calculate', status: 'ok' }),
+    ]);
+  });
+});
+
+describe('separateStrayReasoning', () => {
+  const reasoning =
+    'Wednesday, 10 December 2026? Actually need to answer: "Jakie wydarzenia mam jutro w calendar?" The tool read_calendar with date "2026-12-11" and days 1 returned "no events". I should respond in Polish. Let me phrase: "Na Twoim kalendarzu na jutro nie ma żadnych wydarzeń." Thus answer in Polish.';
+  const answer =
+    'Na Twoim kalendarzu na jutro – Piątek, 11 grudnia 2026 – nie wpisano żadnych wydarzeń.';
+  const shownWithReasoning = `${reasoning}${answer}`;
+
+  it('shows only the answer after the close tag and moves the English reasoning before it to the sheet (Galaxy S26 Ultra, Polish calendar question)', () => {
+    expect(
+      separateStrayReasoning({
+        response: shownWithReasoning,
+        writtenText: `${reasoning}</think>${answer}`,
+      })
+    ).toEqual({
+      result: {
+        response: answer,
+        writtenText: `${reasoning}</think>${answer}`,
+      },
+      reasoning,
+    });
+  });
+
+  it('keeps the answer before the close tag, and nothing in the sheet, when the model only repeats it after the tag (Galaxy S26 Ultra, document question)', () => {
+    const before =
+      "The rental contract states that either party may end the agreement early with three months' written notice, delivered by email or registered letter.";
+    const repeated =
+      "According to your rental contract, either party may end the tenancy early by giving three months' written notice, which can be delivered via email or registered letter.";
+    const result = {
+      response: before,
+      writtenText: `${before}</think>${repeated}`,
+    };
+
+    expect(separateStrayReasoning(result)).toEqual({ result });
+  });
+
+  it('keeps the answer as it is when the model wrote no close tag', () => {
+    const result = { response: answer, writtenText: answer };
+
+    expect(separateStrayReasoning(result)).toEqual({ result });
+  });
+
+  it('keeps the text before the close tag as the answer when nothing follows the tag', () => {
+    const result = { response: answer, writtenText: `${answer}</think>` };
+
+    expect(separateStrayReasoning(result)).toEqual({ result });
+  });
+
+  it('shows the answer after a think block the model opened itself', () => {
+    expect(
+      separateStrayReasoning({
+        response: answer,
+        writtenText: `<think>plan</think>\n\n${answer}`,
+      })
+    ).toEqual({
+      result: {
+        response: answer,
+        writtenText: `<think>plan</think>\n\n${answer}`,
+      },
+      reasoning: 'plan',
+    });
   });
 });

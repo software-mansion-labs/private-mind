@@ -76,6 +76,18 @@
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
         }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Private Mind reads your calendar on this phone when you ask about your schedule, and moves an event only after you confirm it. Nothing leaves the device."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Private Mind looks up a contact on this phone when you ask it to text, email or call someone. Nothing leaves the device."
+        }
       ]
     ],
     "newArchEnabled": true,
@@ -89,7 +101,8 @@
     },
     "android": {
       "blockedPermissions": [
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.WRITE_CONTACTS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icons/icon.png",

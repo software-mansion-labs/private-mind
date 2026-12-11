@@ -35,6 +35,13 @@ describe('knowledge tools', () => {
     expect(convert.preview?.({ value: '42', from: 'km' })).toBeUndefined();
   });
 
+  it('reads pounds next to a weight as pounds of weight, not sterling', async () => {
+    const convert = toolNamed(createKnowledgeTools({}), 'convert_units')!;
+    await expect(
+      convert.execute({ value: '5', from: 'GBP', to: 'kg' })
+    ).resolves.toMatch(/^5 lb = 2\.26/);
+  });
+
   it('says what went wrong with a conversion', async () => {
     const convert = toolNamed(createKnowledgeTools({}), 'convert_units')!;
     await expect(

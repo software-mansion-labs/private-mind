@@ -390,6 +390,27 @@ describe('a second answer shorter than the window after a stray close tag, with 
   });
 });
 
+describe('an answer followed by reasoning before a stray close tag, with thinking off', () => {
+  const listThenReasoning = `Jutro (poniedziałek, 12 grudnia 2026) w kalendarzu masz:
+
+- 09:00–09:15: Standup
+- 14:00–14:45: Dentysta (Clinika Uśmiechu)
+
+Therefore answer in Polish. I already have them. The user asked: "Co mam jutro w kalendarzu?" So I list them.
+
+Let's craft nicely.`;
+  const answer = `Jutro, 12 grudnia 2026, w Twoim kalendarzu masz:
+
+- **09:00 – 09:15**: Standup
+- **14:00 – 14:45**: Dentysta (Smile Clinic)`;
+
+  it('shows the answer after the tag and lets it finish when the text before it turns into reasoning (Galaxy S26 Ultra, Polish calendar question)', () => {
+    expect(
+      cutThinkingOffAnswer(`${listThenReasoning}${THINK_CLOSE_TAG}${answer}`)
+    ).toEqual({ text: answer, answerEnded: false });
+  });
+});
+
 describe('reasoning before a stray close tag, with thinking off', () => {
   const [{ raw: reasoningThenAnswer }] = reasoningBeforeStrayClose;
   const { answer: reasoning, restart: answer } =

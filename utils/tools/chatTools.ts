@@ -1,9 +1,15 @@
 import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
+import type { ToolAccess } from '../../database/chatRepository';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import { calculate } from './calculator';
-import { stringArgument } from './toolArguments';
+import { missingArgument, stringArgument } from './toolArguments';
+import { clockTextOf, describeDay, isoDayOf, twoDigits } from './dateText';
 import { createKnowledgeTools, type KnowledgeToolDeps } from './knowledgeTools';
 import { createActionTools, type ActionToolDeps } from './actionTools';
+import { createCalendarTools, type CalendarToolDeps } from './calendarTools';
+import { createContactTools, type ContactToolDeps } from './contactTools';
+import { createMessageTools, type MessageToolDeps } from './messageTools';
+import { createPhoneTools, type PhoneControlDeps } from './phoneTools';
 
 export type ToolParameterSchema = {
   type: 'string';
@@ -22,24 +28,41 @@ export type ToolSchema = {
 
 export type ToolKind = 'info' | 'action';
 
-export type ToolConfirmation = ToolConfirmationRequest | { error: string };
+export type ToolOutput = { content: string; access?: ToolAccess };
+
+export const needsAccess = (
+  access: ToolAccess,
+  content: string
+): ToolOutput => ({ content, access });
+
+export type ToolConfirmation =
+  ToolConfirmationRequest | { error: string; access?: ToolAccess };
 
 export interface ChatTool {
   schema: ToolSchema;
   label: string;
   kind: ToolKind;
+  returnsPassages?: boolean;
   maxResultChars?: number;
+  resultWhenCancelled?: string;
+  saysWhatUserNeverSaid?: (
+    args: Record<string, unknown>,
+    userWords: string
+  ) => string | undefined;
   preview?: (args: Record<string, unknown>) => string | undefined;
-  confirmation?: (args: Record<string, unknown>) => ToolConfirmation;
+  confirmation?: (
+    args: Record<string, unknown>
+  ) => ToolConfirmation | Promise<ToolConfirmation>;
   execute: (
     args: Record<string, unknown>,
     signal?: AbortSignal
-  ) => Promise<string>;
+  ) => Promise<string | ToolOutput>;
 }
 
 export interface ChatToolSet {
   tools: ChatTool[];
   guidance: string;
+  allowed?: string[];
 }
 
 export interface DeviceStatus {
@@ -53,37 +76,17 @@ export interface ChatToolDeps extends KnowledgeToolDeps {
   now: () => Date;
   readDeviceStatus: () => Promise<DeviceStatus>;
   searchWeb?: (query: string, signal?: AbortSignal) => Promise<string>;
+  webSearchNeedsConsent?: boolean;
   actions?: ActionToolDeps;
+  calendar?: Omit<CalendarToolDeps, 'now'>;
+  contacts?: ContactToolDeps;
+  messages?: MessageToolDeps;
+  phone?: PhoneControlDeps;
 }
 
-const WEEKDAYS = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 const BYTES_PER_GB = 1024 ** 3;
 const WEB_RESULT_MAX_CHARS = 3000;
 const MINUTES_PER_HOUR = 60;
-
-const twoDigits = (value: number) => String(value).padStart(2, '0');
 
 const utcOffsetOf = (date: Date): string => {
   const offset = -date.getTimezoneOffset();
@@ -94,10 +97,8 @@ const utcOffsetOf = (date: Date): string => {
 };
 
 export const describeDateTime = (date: Date): string =>
-  `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ` +
-  `${date.getFullYear()} (${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-` +
-  `${twoDigits(date.getDate())}), local time ${twoDigits(date.getHours())}:` +
-  `${twoDigits(date.getMinutes())}, ${utcOffsetOf(date)}`;
+  `${describeDay(date)} (${isoDayOf(date)}), local time ${clockTextOf(date)}, ` +
+  utcOffsetOf(date);
 
 const gigabytes = (bytes: number) => `${(bytes / BYTES_PER_GB).toFixed(1)} GB`;
 
@@ -152,7 +153,7 @@ const calculatorTool: ChatTool = {
   schema: {
     name: 'calculate',
     description:
-      'Evaluate an arithmetic expression exactly. Supports + - * / ^ % ( ) sqrt round.',
+      'Exact arithmetic: + - * / ^ % ( ) sqrt round. Use it for any multi-digit multiplication, division or percentage.',
     parameters: {
       type: 'object',
       properties: {
@@ -182,15 +183,35 @@ const deviceStatusTool = (deps: ChatToolDeps): ChatTool => ({
   execute: async () => describeDeviceStatus(await deps.readDeviceStatus()),
 });
 
+const WEB_SEARCH_DECLINED =
+  'Cancelled: the user chose not to search the web. Answer from what you know in one or two sentences and say it may be out of date; if you do not know, say so.';
+
+const webSearchConsent = (args: Record<string, unknown>): ToolConfirmation => {
+  const query = stringArgument(args, 'query');
+  if (!query) return { error: missingArgument('web_search', 'query') };
+  return {
+    title: 'Search the web?',
+    detail: `${query}\nWeb search is off in this chat; this searches once.`,
+    confirmLabel: 'Search',
+  };
+};
+
 const webSearchTool = (
-  searchWeb: NonNullable<ChatToolDeps['searchWeb']>
+  searchWeb: NonNullable<ChatToolDeps['searchWeb']>,
+  needsConsent: boolean
 ): ChatTool => ({
   label: 'Searched the web',
   kind: 'info',
+  returnsPassages: true,
   maxResultChars: WEB_RESULT_MAX_CHARS,
+  ...(needsConsent && {
+    confirmation: webSearchConsent,
+    resultWhenCancelled: WEB_SEARCH_DECLINED,
+  }),
   schema: {
     name: 'web_search',
-    description: 'Search the web for current facts. Returns page excerpts.',
+    description:
+      'Search the web for anything that changes: who holds an office now, prices, rates, news.',
     parameters: {
       type: 'object',
       properties: { query: { type: 'string', description: 'search query' } },
@@ -210,9 +231,17 @@ export const createChatTools = (deps: ChatToolDeps): ChatToolSet => ({
     dateTimeTool(deps),
     calculatorTool,
     deviceStatusTool(deps),
-    ...(deps.searchWeb ? [webSearchTool(deps.searchWeb)] : []),
+    ...(deps.searchWeb
+      ? [webSearchTool(deps.searchWeb, !!deps.webSearchNeedsConsent)]
+      : []),
     ...createKnowledgeTools(deps),
     ...(deps.actions ? createActionTools(deps.actions) : []),
+    ...(deps.calendar
+      ? createCalendarTools({ ...deps.calendar, now: deps.now })
+      : []),
+    ...(deps.contacts ? createContactTools(deps.contacts) : []),
+    ...(deps.messages ? createMessageTools(deps.messages) : []),
+    ...(deps.phone ? createPhoneTools(deps.phone) : []),
   ],
   guidance: TOOL_USE_GUIDANCE,
 });

@@ -143,6 +143,7 @@ export const createSourceBuilder = ({
               sources,
               embeddings,
               model,
+              sourceTokenBudget: room.sourceTokenBudget,
             })
         : undefined;
     const toolSet = chatToolsForTurn({

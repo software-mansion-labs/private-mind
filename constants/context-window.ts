@@ -138,6 +138,7 @@ export interface ConversationWindowInput {
   carriesSources?: boolean;
   ceilingTokens?: number;
   modelFitsDevice?: boolean;
+  reservedPromptTokens?: number;
 }
 
 const isLargeWindowAvailable = (deviceRamGB: number): boolean =>
@@ -211,10 +212,11 @@ export const getConversationTokenBudget = (
   input: ConversationWindowInput
 ): number => {
   const window = getConversationWindowTokens(model, input);
-  if (window === getContextWindowTokens(model)) {
-    return getPromptTokenBudget(model);
-  }
-  return Math.max(0, window - scaledGenerationReserve(window));
+  const budget =
+    window === getContextWindowTokens(model)
+      ? getPromptTokenBudget(model)
+      : window - scaledGenerationReserve(window);
+  return Math.max(0, budget - (input.reservedPromptTokens ?? 0));
 };
 
 export const GROUNDED_ANSWER_TOKEN_LIMIT = 1024;
