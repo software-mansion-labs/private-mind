@@ -1297,6 +1297,9 @@ const generateLLMResponse = (
   });
 };
 
+const followsAToolResult = (messages: ExecutorchMessage[]): boolean =>
+  messages.some((message) => message.role === 'tool');
+
 const withToolUses = (
   stats: RetrievalStats | undefined,
   uses: ToolUse[],
@@ -1991,18 +1994,23 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       const generateTurnAnswer = (
         messages: ExecutorchMessage[],
         toolGeneration?: ToolGeneration
-      ) =>
-        generateLLMResponse(
+      ) => {
+        const thinking =
+          !!settings.thinkingEnabled ||
+          (toolPromptLayout.thinkAfterToolResult &&
+            !!toolGeneration &&
+            followsAToolResult(messages));
+        return generateLLMResponse(
           messages,
           get,
           turnGenerationConfig,
-          chatTemplateFlagsFor(currentModel, !!settings.thinkingEnabled),
+          chatTemplateFlagsFor(currentModel, thinking),
           answerTokenLimitFor(
             currentModel,
             messages,
             {
               memory: conversationMemory,
-              thinkingEnabled: settings.thinkingEnabled,
+              thinkingEnabled: thinking,
               carriesSources: turnCarriesSources,
               ceilingTokens,
             },
@@ -2010,6 +2018,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           ),
           toolGeneration
         );
+      };
       const generateWithTools = async (activeToolSet: ChatToolSet) => {
         const guided = withToolGuidance(
           messagesWithSystemPrompt,

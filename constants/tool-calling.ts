@@ -18,7 +18,11 @@ export const TOOL_USE_GUIDANCE =
   'directly and briefly: no preamble, and do not describe your steps, the ' +
   'tools or the information you were given.';
 export const MAX_TOOLS_PER_TURN = 5;
-export const toolPromptLayout: { stablePrefix: boolean } = {
+export const toolPromptLayout: {
+  stablePrefix: boolean;
+  thinkAfterToolResult: boolean;
+} = {
   stablePrefix: false,
+  thinkAfterToolResult: false,
 };
 export const TURN_INSTRUCTIONS_OPEN = '[For this answer: ';
