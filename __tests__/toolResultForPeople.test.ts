@@ -33,6 +33,27 @@ describe('toolResultForPeople', () => {
     );
   });
 
+  it('keeps only the reason when a calendar change is refused', () => {
+    expect(
+      toolResultForPeople(
+        'Error: the user did not name "Cinema". Find the event only by when it is (currently), or ask the user which event they mean.',
+        'error'
+      )
+    ).toBe('You did not name "Cinema".');
+    expect(
+      toolResultForPeople(
+        'Error: move_to held "Kino", the event\'s name, not a time. Call again with event "Kino" and move_to set to the new day or hour the user asked for; if they named none, ask them where to move it.',
+        'error'
+      )
+    ).toBe('move_to held "Kino", the event\'s name, not a time.');
+    expect(
+      toolResultForPeople(
+        'Error: the user has not said an hour. Pass only the new day in move_to to keep the event at its hour, or ask the user for the hour.',
+        'error'
+      )
+    ).toBe('You have not said an hour.');
+  });
+
   it('says plainly that a cancelled action did nothing', () => {
     expect(
       toolResultForPeople(
