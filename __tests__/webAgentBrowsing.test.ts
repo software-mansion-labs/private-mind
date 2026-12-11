@@ -364,7 +364,7 @@ describe('browsing tools', () => {
       await tool(tools, 'open_page').execute({ target: 'github.com/o/r' })
     ).toContain('Page: o/r');
     expect(await tool(tools, 'open_page').execute({ target: '7' })).toMatch(
-      /^Error: there is no \[7\]/
+      /^Error: there is no list yet/
     );
   });
 

@@ -54,7 +54,11 @@ const clip = (text: string, max: number): string =>
 
 const describeResult = (result: WebSearchResult, index: number): string => {
   const head = `[${index + 1}] ${result.title} — ${result.url}`;
-  const excerpt = result.content?.replace(/\s+/g, ' ').trim();
+  const excerpt = result.content
+    ?.split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n      ');
   return excerpt
     ? `${head}\n    From the page: ${clip(excerpt, EXCERPT_MAX_CHARS)}`
     : `${head}\n    ${clip(result.snippet.replace(/\s+/g, ' ').trim(), SNIPPET_MAX_CHARS)}`;
@@ -62,7 +66,7 @@ const describeResult = (result: WebSearchResult, index: number): string => {
 
 const describeResults = (query: string, results: WebSearchResult[]): string =>
   results.length === 0
-    ? `No results for "${query}". Try a different query.`
+    ? `No results for "${query}". Try a shorter query: the name and one key word, without quotes.`
     : [
         `Results for "${query}" (call open_page with a number to read more of one):`,
         ...results.map(describeResult),
@@ -78,7 +82,9 @@ const targetUrl = (
     return choice
       ? choice.url
       : {
-          error: `Error: there is no [${numbered[1]}] in the last list. Use a number shown there or a full URL.`,
+          error: session.choices.length
+            ? `Error: there is no [${numbered[1]}] in the last list. Use a number from 1 to ${session.choices.length} or a full URL.`
+            : `Error: there is no list yet. Call web_search first, or open_page with a full URL.`,
         };
   }
   const trimmed = target.trim().replace(/^<|>$/g, '');
