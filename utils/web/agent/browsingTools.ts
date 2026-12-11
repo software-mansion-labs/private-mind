@@ -36,6 +36,7 @@ const SNIPPET_MAX_CHARS = 200;
 const EXCERPT_MAX_CHARS = 900;
 const PAGE_RESULT_MAX_CHARS = 4000;
 const SEARCH_RESULT_MAX_CHARS = 4500;
+const FIND_PHRASE_MAX_CHARS = 80;
 const BARE_DOMAIN = /^[\w-]+(?:\.[\w-]+)+(?:[/?#].*)?$/;
 const CHOICE_NUMBER = /^\W*(\d{1,3})\W*$/;
 
@@ -183,6 +184,7 @@ export const createBrowsingTools = ({
   const openPage: ChatTool = {
     label: 'Opened a page',
     kind: 'info',
+    repeatable: true,
     maxResultChars: PAGE_RESULT_MAX_CHARS,
     preview: pagePreview,
     schema: {
@@ -230,6 +232,7 @@ export const createBrowsingTools = ({
   const findOnPage: ChatTool = {
     label: 'Searched the page',
     kind: 'info',
+    repeatable: true,
     maxResultChars: PAGE_RESULT_MAX_CHARS,
     schema: {
       name: 'find_in_page',
@@ -245,6 +248,9 @@ export const createBrowsingTools = ({
       const phrase =
         stringArgument(args, 'text') ?? stringArgument(args, 'query');
       if (!phrase) return 'Error: find_in_page needs a "text" argument.';
+      if (phrase.length > FIND_PHRASE_MAX_CHARS) {
+        return 'Error: find_in_page looks for a short word or phrase (a few words), not a passage. Try again with the key word only.';
+      }
       if (!session.current)
         return 'Error: no page is open yet. Call open_page first.';
       const observation = findInPage(session.current, phrase, budget.links);

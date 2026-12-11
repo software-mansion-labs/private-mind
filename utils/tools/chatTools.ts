@@ -30,6 +30,7 @@ export interface ChatTool {
   label: string;
   kind: ToolKind;
   maxResultChars?: number;
+  repeatable?: boolean;
   preview?: (args: Record<string, unknown>) => string | undefined;
   confirmation?: (args: Record<string, unknown>) => ToolConfirmation;
   execute: (

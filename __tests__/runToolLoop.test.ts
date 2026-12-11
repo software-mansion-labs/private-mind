@@ -217,6 +217,27 @@ describe('runToolLoop', () => {
     expect(keepGoing).toHaveBeenCalledTimes(1);
   });
 
+  it('lets a tool marked repeatable run the same call again, since its argument can point somewhere new', async () => {
+    const { generate } = scripted([CALCULATE_CALL, CALCULATE_CALL, 'Done.']);
+    const toolSet = createChatTools({
+      now: () => new Date(2026, 0, 1),
+      readDeviceStatus: async () => ({
+        batteryLevel: null,
+        charging: null,
+        freeStorageBytes: null,
+        totalStorageBytes: null,
+      }),
+    });
+    const calculator = toolSet.tools.find(
+      (t) => t.schema.name === 'calculate'
+    )!;
+    const result = await loop(generate, {
+      maxRounds: 3,
+      toolSet: { ...toolSet, tools: [{ ...calculator, repeatable: true }] },
+    });
+    expect(result.uses.map((use) => use.status)).toEqual(['ok', 'ok']);
+  });
+
   it('tells the model how many steps are left when asked to', async () => {
     const { generate } = scripted([CALCULATE_CALL, DATE_CALL, 'Done.']);
     const result = await loop(generate, {

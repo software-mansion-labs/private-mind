@@ -263,7 +263,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
       uses.push(use);
       publish();
-      const repeated = madeCalls.has(callKey(call));
+      const repeated = !tool.repeatable && madeCalls.has(callKey(call));
       madeCalls.add(callKey(call));
       const { content, status } = repeated
         ? { content: REPEATED_CALL_RESULT, status: 'error' as const }
