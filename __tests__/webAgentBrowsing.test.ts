@@ -123,6 +123,31 @@ describe('GitHub pages through the API', () => {
     expect(loaded!.text).not.toContain('together');
   });
 
+  it('lists few enough releases to show whole, newest marked first', async () => {
+    const release = (tag: string, published: string) => ({
+      name: `v.${tag}`,
+      tag_name: tag,
+      published_at: published,
+      body: 'x'.repeat(3000),
+      html_url: `https://github.com/o/r/releases/tag/${tag}`,
+    });
+    const fetchText = api({
+      '/repos/o/r/releases?per_page=3': [
+        release('1.4.3', '2026-12-08T17:19:41Z'),
+        release('1.4.2', '2026-12-02T16:26:37Z'),
+        release('1.4.1', '2026-11-26T14:16:47Z'),
+      ],
+    });
+    const loaded = await loadGithubPage(
+      'https://github.com/o/r/releases',
+      fetchText
+    );
+    expect(loaded!.text).toContain(
+      'NEWEST: v.1.4.3 (tag 1.4.3), published 2026-12-08'
+    );
+    expect(loaded!.text.length).toBeLessThan(2200);
+  });
+
   it('lists open pull requests with numbers, authors and drafts', async () => {
     const fetchText = api({
       '/repos/o/r/pulls?state=open&per_page=25': [

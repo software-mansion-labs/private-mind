@@ -393,10 +393,14 @@ const loadIssue = async (
   );
 };
 
-const releaseText = (release: Json): string =>
+const releaseText = (
+  release: Json,
+  index: number,
+  notesChars: number
+): string =>
   [
-    `${str(release.name) || str(release.tag_name)} (tag ${str(release.tag_name)}), published ${day(release.published_at)}${release.prerelease ? ', pre-release' : ''}`,
-    clip(str(release.body), BODY_MAX_CHARS / 2),
+    `${index === 0 ? 'NEWEST: ' : ''}${str(release.name) || str(release.tag_name)} (tag ${str(release.tag_name)}), published ${day(release.published_at)}${release.prerelease ? ', pre-release' : ''}`,
+    clip(str(release.body), notesChars),
   ]
     .filter(Boolean)
     .join('\n');
@@ -411,11 +415,11 @@ const loadReleases = async (
     ? [await getJson<Json>(fetchText, `/repos/${repo}/releases/latest`, signal)]
     : await getJson<Json[]>(
         fetchText,
-        `/repos/${repo}/releases?per_page=5`,
+        `/repos/${repo}/releases?per_page=${RELEASES_LISTED}`,
         signal
       );
   const text = releases.length
-    ? `${latest ? 'Latest release' : 'Releases, newest first'} of ${repo}:\n\n${releases.map(releaseText).join('\n\n')}`
+    ? `${latest ? 'Latest release' : 'Releases, newest first'} of ${repo}:\n\n${releases.map((release, index) => releaseText(release, index, latest ? LATEST_NOTES_CHARS : LISTED_NOTES_CHARS)).join('\n\n')}`
     : `${repo} has no releases.`;
   const links = releases.map((release) => ({
     url: str(release.html_url),
@@ -535,6 +539,9 @@ const REPO_MENTION =
 const QUERY_NOISE =
   /(?<![\p{L}\p{N}])(?:github|repo\p{L}*|pull requests?|prs?|issues?|releases?|latest|newest|recent\p{L}*|open|closed|merged|commits?|code|source|app|files?|change[sd]?|main|branch|wydani\p{L}*|najnowsz\p{L}*|otwart\p{L}*|zgłoszeni\p{L}*|plik\p{L}*|co|nowego|jakie|what|which|does|did|the|in|on|of|na|w)(?![\p{L}\p{N}])/giu;
 const SITE_RESULTS_MAX = 3;
+const RELEASES_LISTED = 3;
+const LISTED_NOTES_CHARS = 450;
+const LATEST_NOTES_CHARS = 1800;
 const REPO_SEARCH_POOL = 10;
 const NUMBERED_PULL = /(?:pull request|\bPR|merge request)\s*#?\s*(\d{1,6})\b/i;
 const NUMBERED_ISSUE = /\b(?:issue|zgłoszeni\w*)\s*#?\s*(\d{1,6})\b/i;
