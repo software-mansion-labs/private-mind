@@ -23,6 +23,7 @@ import ShareIcon from '../../../assets/icons/upload.svg';
 import ChatIcon from '../../../assets/icons/chat.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
 import VolumeIcon from '../../../assets/icons/volume.svg';
+import WebIcon from '../../../assets/icons/web.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useImportChat } from '../../../hooks/useImportChat';
@@ -42,6 +43,7 @@ import { readAloudLanguageLabel } from '../../../utils/read-aloud/readAloudVoice
 import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesLanguageStore';
 import { Theme } from '../../../styles/colors';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
+import { WEBSITES_ROW_LABEL } from '../../../constants/copy/websites';
 import { space } from '../../../constants/design-system';
 import {
   SETTINGS_AUDIO_GROUP_TITLE,
@@ -99,6 +101,7 @@ const SettingsScreen = () => {
   const handleOpenReadAloud = () =>
     navigation.push('/settings/read-aloud-settings');
   const handleOpenAppInfo = () => navigation.push('/settings/app-info');
+  const handleOpenWebsites = () => navigation.push('/settings/websites');
   const handleOpenMyPrivateMind = () =>
     navigation.push('/settings/my-private-mind');
 
@@ -170,6 +173,13 @@ const SettingsScreen = () => {
             value={toolCallingEnabled}
             onValueChange={setToolCallingEnabled}
             testID="settings-tools-switch"
+          />
+          <SettingsRow
+            label={WEBSITES_ROW_LABEL}
+            icon={<WebIcon width={20} height={20} style={styles.rowIcon} />}
+            onPress={handleOpenWebsites}
+            showChevron
+            testID="settings-websites"
           />
         </SettingsGroup>
         {readAloudSettingsReachable && (
