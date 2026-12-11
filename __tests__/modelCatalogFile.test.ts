@@ -70,8 +70,27 @@ describe('catalog/model-catalog-v3.json (apps on the RNE 0.11 runner)', () => {
 
   it('lists every model of the /legacy catalog except the retired ones', () => {
     expect(names(rne011Catalog)).toEqual(
-      names(catalog).filter((name) => !RETIRED_MODEL_NAMES.includes(name))
+      expect.arrayContaining(
+        names(catalog).filter((name) => !RETIRED_MODEL_NAMES.includes(name))
+      )
     );
+  });
+
+  it('adds no retired model', () => {
+    expect(
+      names(rne011Catalog).filter((name) => RETIRED_MODEL_NAMES.includes(name))
+    ).toEqual([]);
+  });
+
+  it('gates every model the /legacy catalog does not list behind a minimum app version', () => {
+    const legacyNames = new Set(names(catalog));
+    const onlyOnRne011 = rne011Catalog.models.filter(
+      (m) => !legacyNames.has(m.modelName)
+    );
+
+    for (const model of onlyOnRne011) {
+      expect(model).toHaveProperty('minAppVersion');
+    }
   });
 
   it('points every model at an export newer than v0.9', () => {

@@ -46,6 +46,11 @@ export const RNE_0_11_SOURCES: Record<string, ModelSources> = {
     tokenizerSource: `${HF}Qwen2.5-ExecuTorch/resolve/v0.11.0/tokenizer.json`,
     tokenizerConfigSource: `${HF}Qwen2.5-ExecuTorch/resolve/v0.11.0/tokenizer_config.json`,
   },
+  'qwen3.5-0.8b-quantized': {
+    modelSource: `${HF}Qwen3.5-ExecuTorch/resolve/v0.11.0/0_8b/xnnpack/qwen_3_5_0_8b_xnnpack_8da4w.pte`,
+    tokenizerSource: `${HF}Qwen3.5-ExecuTorch/resolve/v0.11.0/0_8b/tokenizer.json`,
+    tokenizerConfigSource: `${HF}Qwen3.5-ExecuTorch/resolve/v0.11.0/0_8b/tokenizer_config.json`,
+  },
   'lfm2.5-1.2b-instruct-quantized': {
     modelSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/1_2b/xnnpack/lfm_2_5_1_2b_xnnpack_8da4w.pte`,
     tokenizerSource: `${HF}LFM2.5-ExecuTorch/resolve/v0.11.0/1_2b/tokenizer.json`,
