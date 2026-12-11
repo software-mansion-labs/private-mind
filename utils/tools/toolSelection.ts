@@ -433,6 +433,48 @@ export const cuedToolNames = (question: string): Set<string> => {
   return cued;
 };
 
+const ASKS_FOR_INFORMATION = cuePattern([
+  'tell me',
+  'what',
+  'which',
+  'who',
+  'how many',
+  'how much',
+  'when',
+  'read',
+  'summar',
+  'check',
+  'find',
+  'look up',
+  'powiedz',
+  'przeczytaj',
+  'sprawdz',
+  'znajdz',
+  'jaki',
+  'jaka',
+  'jakie',
+  'ile',
+  'kto',
+  'kiedy',
+  'podsumuj',
+  'was ',
+  'welche',
+  'wie viel',
+  'lies',
+  'que',
+  'cual',
+  'cuanto',
+  'बताओ',
+  'बताइए',
+  'क्या',
+  'कितन',
+  'पढ़',
+]);
+
+const readsRatherThanOpens = (folded: string, state: ToolTurnState) =>
+  state.webEnabled &&
+  (folded.includes('?') || ASKS_FOR_INFORMATION.test(folded));
+
 const stateOffers = (name: string, state: ToolTurnState): boolean =>
   (name === 'search_documents' && state.hasDocuments) ||
   (WEB_TOOLS.has(name) && state.webEnabled);
@@ -463,6 +505,9 @@ export const selectToolsForTurn = (
   available: ChatTool[]
 ): ChatTool[] => {
   const cued = cuedToolNames(question);
+  if (readsRatherThanOpens(foldForMatching(question), state)) {
+    cued.delete('open_link');
+  }
   return available
     .map((tool) => ({ tool, score: scoreOf(tool, cued, state) }))
     .filter(({ score }) => score > 0)
