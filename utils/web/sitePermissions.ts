@@ -97,21 +97,41 @@ export const parseSitePermissionRequest = (
   return { permission, host: hostOf(pageUrl) || 'A website' };
 };
 
-export const sitePermissionNotice = ({
-  permission,
-  host,
-}: SitePermissionRequest): string =>
-  `${host} asked for ${PERMISSION_NAMES[permission]}. Private Mind didn’t allow it.`;
+const NOTICE_GATHER_MS = 400;
+
+const spokenList = (items: string[]): string =>
+  items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+export const sitePermissionNotice = (
+  host: string,
+  permissions: SitePermission[]
+): string =>
+  `${host} asked for ${spokenList(permissions.map((permission) => PERMISSION_NAMES[permission]))}. Private Mind didn’t allow it.`;
 
 const shownThisSession = new Set<string>();
+const waiting = new Map<string, SitePermission[]>();
+let gatherTimer: ReturnType<typeof setTimeout> | null = null;
 
-export const announceSitePermission = (
-  request: SitePermissionRequest
-): void => {
-  const key = `${request.host}|${request.permission}`;
+const showWaitingNotices = (): void => {
+  gatherTimer = null;
+  const text = [...waiting]
+    .map(([host, permissions]) => sitePermissionNotice(host, permissions))
+    .join('\n');
+  waiting.clear();
+  if (text) Toast.show({ type: 'defaultToast', text1: text });
+};
+
+export const announceSitePermission = ({
+  host,
+  permission,
+}: SitePermissionRequest): void => {
+  const key = `${host}|${permission}`;
   if (shownThisSession.has(key)) return;
   shownThisSession.add(key);
-  Toast.show({ type: 'defaultToast', text1: sitePermissionNotice(request) });
+  waiting.set(host, [...(waiting.get(host) ?? []), permission]);
+  gatherTimer ??= setTimeout(showWaitingNotices, NOTICE_GATHER_MS);
 };
 
 export const handleSitePermissionMessage = (
@@ -124,5 +144,9 @@ export const handleSitePermissionMessage = (
   return true;
 };
 
-export const resetAnnouncedSitePermissions = (): void =>
+export const resetAnnouncedSitePermissions = (): void => {
   shownThisSession.clear();
+  waiting.clear();
+  if (gatherTimer) clearTimeout(gatherTimer);
+  gatherTimer = null;
+};

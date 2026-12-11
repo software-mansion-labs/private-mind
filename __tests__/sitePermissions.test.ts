@@ -86,7 +86,7 @@ describe('site permission guard', () => {
       permission: 'location',
       host: 'maps-ads.example',
     });
-    expect(sitePermissionNotice(request!)).toBe(
+    expect(sitePermissionNotice(request!.host, [request!.permission])).toBe(
       'maps-ads.example asked for your location. Private Mind didn’t allow it.'
     );
   });
@@ -103,15 +103,39 @@ describe('site permission guard', () => {
     ).toBeNull();
   });
 
-  it('shows one note per site and permission until the app restarts or the user signs out', () => {
+  it('gathers requests that arrive together into one note per site', () => {
+    jest.useFakeTimers();
+    const ask = (permission: string, url: string) =>
+      handleSitePermissionMessage(
+        JSON.stringify({ type: 'pm-site-permission', permission }),
+        url
+      );
+    expect(ask('location', 'https://a.example/x')).toBe(true);
+    ask('camera', 'https://a.example/x');
+    ask('notifications', 'https://a.example/x');
+    jest.runAllTimers();
+    expect(Toast.show).toHaveBeenCalledTimes(1);
+    expect(Toast.show).toHaveBeenCalledWith({
+      type: 'defaultToast',
+      text1:
+        'a.example asked for your location, your camera and to send notifications. Private Mind didn’t allow it.',
+    });
+    jest.useRealTimers();
+  });
+
+  it('does not repeat a note for the same site and permission until the user signs out', () => {
+    jest.useFakeTimers();
     const raw = '{"type":"pm-site-permission","permission":"location"}';
-    expect(handleSitePermissionMessage(raw, 'https://a.example/x')).toBe(true);
+    handleSitePermissionMessage(raw, 'https://a.example/x');
+    jest.runAllTimers();
     handleSitePermissionMessage(raw, 'https://a.example/y');
-    handleSitePermissionMessage(raw, 'https://b.example/');
-    expect(Toast.show).toHaveBeenCalledTimes(2);
+    jest.runAllTimers();
+    expect(Toast.show).toHaveBeenCalledTimes(1);
     resetAnnouncedSitePermissions();
     handleSitePermissionMessage(raw, 'https://a.example/x');
-    expect(Toast.show).toHaveBeenCalledTimes(3);
+    jest.runAllTimers();
+    expect(Toast.show).toHaveBeenCalledTimes(2);
+    jest.useRealTimers();
   });
 });
 
