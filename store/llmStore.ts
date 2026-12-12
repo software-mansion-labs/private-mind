@@ -2,6 +2,7 @@ import {
   type ConversationMemory,
   estimatePromptTokens,
   getAnswerTokenLimit,
+  getConversationWindowTokens,
 } from '../constants/context-window';
 import {
   chosenConversationMemory,
@@ -89,6 +90,7 @@ import {
   truncateAtRepeatedClause,
 } from '../utils/loopDetection';
 import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
+import { answerAfterNarration } from '../utils/web/agent/answerAfterNarration';
 import {
   digestReplyIsComplete,
   updateConversationDigest,
@@ -132,7 +134,25 @@ import {
   type ToolCallGate,
 } from '../utils/tools/toolCallFormat';
 import { runToolLoop, type ToolUse } from '../utils/tools/runToolLoop';
-import { MAX_TOOL_ROUNDS } from '../constants/tool-calling';
+import {
+  MAX_TOOL_ROUNDS,
+  WEB_AGENT_CHECK_IN_MS,
+  WEB_AGENT_CHECK_IN_REPLY_MS,
+  WEB_AGENT_SIGN_IN_REPLY_MS,
+} from '../constants/tool-calling';
+import { answeredWithoutReading } from '../utils/web/agent/browsingTools';
+import {
+  openSignInBrowser,
+  setSignInPrompter,
+  waitForBrowserClose,
+} from '../utils/web/agent/signInPrompt';
+import { hostname } from '../utils/web/hostname';
+import {
+  SIGN_IN_CARD_CONFIRM,
+  SIGN_IN_CARD_DETAIL,
+  SIGN_IN_CARD_SKIP,
+  signInCardTitle,
+} from '../constants/copy/websites';
 import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
@@ -1037,6 +1057,65 @@ interface TurnWindowChoice {
   ceilingTokens?: number;
 }
 
+const TOOL_TURN_RESERVE_TOKENS = 1600;
+
+const pagesReadIn = (uses: ToolUse[]): number =>
+  uses.filter((use) => use.name === 'open_page' && use.status === 'ok').length;
+
+const askToKeepBrowsing = (
+  messageLocalId: number,
+  elapsedMs: number,
+  uses: ToolUse[],
+  signal: AbortSignal
+): Promise<boolean> => {
+  const pages = pagesReadIn(uses);
+  const seconds = Math.round(elapsedMs / 1000);
+  const answer = useToolConfirmationStore.getState().ask(
+    messageLocalId,
+    {
+      title: 'Still searching the web',
+      detail: `${seconds} s so far, ${pages} ${pages === 1 ? 'page' : 'pages'} read. Keep looking, or answer with what was found?`,
+      confirmLabel: 'Keep looking',
+      cancelLabel: 'Answer now',
+    },
+    signal
+  );
+  const timer = setTimeout(
+    () => useToolConfirmationStore.getState().respond(false),
+    WEB_AGENT_CHECK_IN_REPLY_MS
+  );
+  return answer.finally(() => clearTimeout(timer));
+};
+
+const askToSignInToSite = async (
+  messageLocalId: number,
+  url: string,
+  signal?: AbortSignal
+): Promise<boolean> => {
+  const turnSignal = signal ?? new AbortController().signal;
+  const timer = setTimeout(
+    () => useToolConfirmationStore.getState().respond(false),
+    WEB_AGENT_SIGN_IN_REPLY_MS
+  );
+  const wantsToSignIn = await useToolConfirmationStore
+    .getState()
+    .ask(
+      messageLocalId,
+      {
+        title: signInCardTitle(hostname(url)),
+        detail: SIGN_IN_CARD_DETAIL,
+        confirmLabel: SIGN_IN_CARD_CONFIRM,
+        cancelLabel: SIGN_IN_CARD_SKIP,
+      },
+      turnSignal
+    )
+    .finally(() => clearTimeout(timer));
+  if (!wantsToSignIn || turnSignal.aborted) return false;
+  if (!openSignInBrowser(url)) return false;
+  await waitForBrowserClose(turnSignal);
+  return !turnSignal.aborted;
+};
+
 const answerTokenLimitFor = (
   model: Model | null,
   messages: ExecutorchMessage[],
@@ -1734,6 +1813,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       } = built;
       let memoryStats: ConversationMemoryStats | undefined;
       let toolUses: ToolUse[] = [];
+      let browsedSources: SourceDocument[] = [];
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
       };
@@ -1887,10 +1967,27 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         );
         const schemas = toolSchemasOf(activeToolSet);
         toolTurnVisibleAt = 0;
+        setSignInPrompter((url, signal) =>
+          askToSignInToSite(assistantPlaceholder.localId ?? -1, url, signal)
+        );
         const loop = await runToolLoop({
           messages: guided,
           toolSet: activeToolSet,
-          maxRounds: MAX_TOOL_ROUNDS,
+          maxRounds: activeToolSet.maxRounds ?? MAX_TOOL_ROUNDS,
+          remindStepsLeft: activeToolSet.maxRounds !== undefined,
+          fitsPrompt: (messages) =>
+            !currentModel ||
+            estimatePromptTokens(promptTextOf(messages)) +
+              TOOL_TURN_RESERVE_TOKENS <=
+              getConversationWindowTokens(
+                currentModel,
+                conversationWindowFor(currentModel, {
+                  memory: conversationMemory,
+                  thinkingEnabled: settings.thinkingEnabled,
+                  carriesSources: true,
+                  ceilingTokens,
+                })
+              ),
           generate: (messages, withTools) =>
             generateTurnAnswer(messages, {
               tools: withTools ? schemas : undefined,
@@ -1906,7 +2003,24 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 abortController.signal
               ),
           signal: abortController.signal,
-        });
+          beforeAnswer:
+            activeToolSet.maxRounds !== undefined
+              ? answeredWithoutReading
+              : undefined,
+          checkIn:
+            activeToolSet.maxRounds !== undefined
+              ? {
+                  everyMs: WEB_AGENT_CHECK_IN_MS,
+                  keepGoing: ({ elapsedMs, uses }) =>
+                    askToKeepBrowsing(
+                      assistantPlaceholder.localId ?? -1,
+                      elapsedMs,
+                      uses,
+                      abortController.signal
+                    ),
+                }
+              : undefined,
+        }).finally(() => setSignInPrompter(null));
         if (loop.outcome === 'malformed') {
           console.warn('Malformed tool call, answered without tools', {
             call: loop.malformedCall?.slice(0, 200),
@@ -1914,6 +2028,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         effectivePrepared = [...guided, ...loop.exchange];
         toolUses = loop.uses;
+        browsedSources = activeToolSet.readSources?.() ?? [];
         if (toolTurnVisibleAt > 0) streamFirstTokenTime = toolTurnVisibleAt;
         return loop.result;
       };
@@ -2001,6 +2116,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         !isRepetitionFromTheStart(unclosedThinkText(finalResponse).trim())
       ) {
         finalResponse = unclosedThinkAsAnswer(finalResponse);
+      }
+      if (finalResponse && toolUses.length > 0) {
+        finalResponse = answerAfterNarration(finalResponse);
       }
       if (
         openingWelcome &&
@@ -2330,13 +2448,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 effectiveContent,
                 preferredSourceDocuments ?? []
               );
-        const citedSourceDocuments = pickCitationsByAnswer(
-          effectiveSeen,
-          humanizedResponse,
-          preferredSourceDocuments ?? [],
-          sourcesPresentInContext(effectiveContent),
-          currentQuestion
-        );
+        const citedSourceDocuments =
+          browsedSources.length > 0
+            ? browsedSources
+            : pickCitationsByAnswer(
+                effectiveSeen,
+                humanizedResponse,
+                preferredSourceDocuments ?? [],
+                sourcesPresentInContext(effectiveContent),
+                currentQuestion
+              );
         const groundingCaveats = context.some((chunk) => chunk.trim())
           ? detectGroundingCaveats(
               humanizedResponse,

@@ -16,21 +16,25 @@ const onePoleCoefficient = (cutoffHz: number, sampleRate: number) =>
 const ROOM_NOISE_DB = -32;
 const FULL_HEIGHT_DB = -10;
 
+export const ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB = 18;
+
 const decibels = (peak: number) => 20 * Math.log10(Math.max(peak, 1e-6));
 
-const fullScale = (peak: number) =>
+const fullScale = (peak: number, boostDb: number) =>
   Math.min(
     1,
     Math.max(
       0,
-      (decibels(peak) - ROOM_NOISE_DB) / (FULL_HEIGHT_DB - ROOM_NOISE_DB)
+      (decibels(peak) + boostDb - ROOM_NOISE_DB) /
+        (FULL_HEIGHT_DB - ROOM_NOISE_DB)
     )
   );
 
 export function voiceLevels(
   samples: ArrayLike<number>,
   sampleRate: number,
-  windows: number
+  windows: number,
+  boostDb = 0
 ): VoiceLevels[] {
   const lowStep = onePoleCoefficient(LOW_CUTOFF_HZ, sampleRate);
   const highStep = onePoleCoefficient(HIGH_CUTOFF_HZ, sampleRate);
@@ -56,10 +60,10 @@ export function voiceLevels(
       high = Math.max(high, Math.abs(x - belowHigh));
     }
     result.push({
-      level: fullScale(all),
-      low: fullScale(low),
-      mid: fullScale(mid),
-      high: fullScale(high),
+      level: fullScale(all, boostDb),
+      low: fullScale(low, boostDb),
+      mid: fullScale(mid, boostDb),
+      high: fullScale(high, boostDb),
     });
   }
   return result;

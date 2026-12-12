@@ -1,5 +1,6 @@
 import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
+import type { SourceDocument } from '../../database/chatRepository';
 import { calculate } from './calculator';
 import { stringArgument } from './toolArguments';
 import { createKnowledgeTools, type KnowledgeToolDeps } from './knowledgeTools';
@@ -29,6 +30,7 @@ export interface ChatTool {
   label: string;
   kind: ToolKind;
   maxResultChars?: number;
+  repeatable?: boolean;
   preview?: (args: Record<string, unknown>) => string | undefined;
   confirmation?: (args: Record<string, unknown>) => ToolConfirmation;
   execute: (
@@ -40,6 +42,8 @@ export interface ChatTool {
 export interface ChatToolSet {
   tools: ChatTool[];
   guidance: string;
+  maxRounds?: number;
+  readSources?: () => SourceDocument[];
 }
 
 export interface DeviceStatus {
@@ -53,6 +57,7 @@ export interface ChatToolDeps extends KnowledgeToolDeps {
   now: () => Date;
   readDeviceStatus: () => Promise<DeviceStatus>;
   searchWeb?: (query: string, signal?: AbortSignal) => Promise<string>;
+  browsing?: ChatTool[];
   actions?: ActionToolDeps;
 }
 
@@ -210,7 +215,8 @@ export const createChatTools = (deps: ChatToolDeps): ChatToolSet => ({
     dateTimeTool(deps),
     calculatorTool,
     deviceStatusTool(deps),
-    ...(deps.searchWeb ? [webSearchTool(deps.searchWeb)] : []),
+    ...(deps.browsing ??
+      (deps.searchWeb ? [webSearchTool(deps.searchWeb)] : [])),
     ...createKnowledgeTools(deps),
     ...(deps.actions ? createActionTools(deps.actions) : []),
   ],

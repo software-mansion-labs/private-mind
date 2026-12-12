@@ -1,19 +1,24 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { space } from '../../constants/design-system';
 import PuzzleIcon from '../../assets/icons/puzzle.svg';
 import type { ToolUseStat, ToolUseStatus } from '../../database/chatRepository';
+import { openSignInBrowser } from '../../utils/web/agent/signInPrompt';
+import { hostname } from '../../utils/web/hostname';
+import { signInCardTitle } from '../../constants/copy/websites';
+import { pressedOpacity } from '../../styles/pressable';
 
 const TOOL_ICON_SIZE = 14;
 
 const STATUS_SUFFIX: Record<ToolUseStatus, string> = {
-  running: '…',
-  ok: '',
-  error: ' (failed)',
-  cancelled: ' (cancelled)',
+  'running': '…',
+  'ok': '',
+  'error': ' (failed)',
+  'cancelled': ' (cancelled)',
+  'sign-in': ' (needs sign-in)',
 };
 
 type ToolUseRowsProps = {
@@ -47,6 +52,21 @@ export default function ToolUseRows({ uses }: ToolUseRowsProps) {
           </Text>
         </View>
       ))}
+      {uses
+        .filter((use) => use.signInUrl)
+        .map((use) => (
+          <Pressable
+            key={`sign-in-${use.signInUrl}`}
+            onPress={() => openSignInBrowser(use.signInUrl!)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.signIn, pressed && pressedOpacity]}
+            testID="tool-use-sign-in"
+          >
+            <Text style={styles.signInLabel}>
+              {signInCardTitle(hostname(use.signInUrl!))}
+            </Text>
+          </Pressable>
+        ))}
     </View>
   );
 }
@@ -70,6 +90,19 @@ const createStyles = (theme: Theme) =>
     },
     icon: {
       color: theme.text.defaultSecondary,
+    },
+    signIn: {
+      alignSelf: 'flex-start',
+      borderRadius: 999,
+      backgroundColor: theme.text.contrastPrimary,
+      paddingHorizontal: space.three,
+      paddingVertical: space.two,
+    },
+    signInLabel: {
+      fontFamily: fontFamily.medium,
+      fontSize: fontSizes.sm,
+      lineHeight: lineHeights.sm,
+      color: theme.bg.main,
     },
     text: {
       flexShrink: 1,

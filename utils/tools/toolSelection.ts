@@ -12,6 +12,9 @@ type ToolName =
   | 'calculate'
   | 'get_device_status'
   | 'web_search'
+  | 'open_page'
+  | 'find_in_page'
+  | 'click_on_page'
   | 'search_documents'
   | 'search_conversations'
   | 'convert_units'
@@ -29,6 +32,9 @@ const TOOL_ORDER: ToolName[] = [
   'open_link',
   'search_documents',
   'web_search',
+  'open_page',
+  'find_in_page',
+  'click_on_page',
   'search_conversations',
   'convert_units',
   'get_device_status',
@@ -41,8 +47,18 @@ const DEFAULT_TOOLS: ReadonlySet<ToolName> = new Set([
   'get_current_datetime',
 ]);
 
+const WEB_TOOLS: ReadonlySet<string> = new Set([
+  'web_search',
+  'open_page',
+  'find_in_page',
+  'click_on_page',
+]);
+
 const STATE_GATED: ReadonlySet<ToolName> = new Set([
   'web_search',
+  'open_page',
+  'find_in_page',
+  'click_on_page',
   'search_documents',
 ]);
 
@@ -194,6 +210,17 @@ const CUES: Record<ToolName, string[]> = {
     'ताज़ा',
     'वर्तमान',
   ],
+  open_page: [
+    'github',
+    'website',
+    'page',
+    'strona',
+    'stronie',
+    'webseite',
+    'वेबसाइट',
+  ],
+  find_in_page: [],
+  click_on_page: [],
   search_documents: [
     'document',
     'file',
@@ -411,9 +438,51 @@ export const cuedToolNames = (question: string): Set<string> => {
   return cued;
 };
 
+const ASKS_FOR_INFORMATION = cuePattern([
+  'tell me',
+  'what',
+  'which',
+  'who',
+  'how many',
+  'how much',
+  'when',
+  'read',
+  'summar',
+  'check',
+  'find',
+  'look up',
+  'powiedz',
+  'przeczytaj',
+  'sprawdz',
+  'znajdz',
+  'jaki',
+  'jaka',
+  'jakie',
+  'ile',
+  'kto',
+  'kiedy',
+  'podsumuj',
+  'was ',
+  'welche',
+  'wie viel',
+  'lies',
+  'que',
+  'cual',
+  'cuanto',
+  'बताओ',
+  'बताइए',
+  'क्या',
+  'कितन',
+  'पढ़',
+]);
+
+const readsRatherThanOpens = (folded: string, state: ToolTurnState) =>
+  state.webEnabled &&
+  (folded.includes('?') || ASKS_FOR_INFORMATION.test(folded));
+
 const stateOffers = (name: string, state: ToolTurnState): boolean =>
   (name === 'search_documents' && state.hasDocuments) ||
-  (name === 'web_search' && state.webEnabled);
+  (WEB_TOOLS.has(name) && state.webEnabled);
 
 const scoreOf = (
   tool: ChatTool,
@@ -441,6 +510,9 @@ export const selectToolsForTurn = (
   available: ChatTool[]
 ): ChatTool[] => {
   const cued = cuedToolNames(question);
+  if (readsRatherThanOpens(foldForMatching(question), state)) {
+    cued.delete('open_link');
+  }
   return available
     .map((tool) => ({ tool, score: scoreOf(tool, cued, state) }))
     .filter(({ score }) => score > 0)

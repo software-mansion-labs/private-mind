@@ -17,6 +17,7 @@ import DrawerScreenShadow from '../../components/drawer/DrawerScreenShadow';
 import { getDrawerWidth } from '../../constants/drawer-layout';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import WebScrapeSheet from '../../components/bottomSheets/WebScrapeSheet';
+import WebPageRenderHost from '../../components/WebPageRenderHost';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
 import { useTurnInFlight } from '../../hooks/useTurnInFlight';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
@@ -148,6 +149,7 @@ const DrawerLayout = () => {
         />
       </Drawer>
       {WEB_SEARCH_ENABLED && <WebScrapeSheet />}
+      {WEB_SEARCH_ENABLED && <WebPageRenderHost />}
     </View>
   );
 };

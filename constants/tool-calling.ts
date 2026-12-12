@@ -12,3 +12,20 @@ export const TOOL_USE_GUIDANCE =
   'the user confirms it first. After a tool result, answer the question in ' +
   'its own language using that result.';
 export const MAX_TOOLS_PER_TURN = 5;
+export const MAX_WEB_AGENT_ROUNDS = 8;
+export const WEB_AGENT_CHECK_IN_MS = 75_000;
+export const WEB_AGENT_CHECK_IN_REPLY_MS = 30_000;
+export const WEB_AGENT_SIGN_IN_REPLY_MS = 60_000;
+export const WEB_BROWSING_GUIDANCE =
+  'To answer from the web, work step by step: call web_search with the ' +
+  "user's own words, then open_page with a result number to read a page. " +
+  'Prefer the official site of the place, product or project. Every page ' +
+  'lists numbered links; call open_page with one of those numbers to ' +
+  'follow it, or find_in_page to look for a word on the open page. When you ' +
+  'already know the address (for example https://github.com/owner/repo), ' +
+  'open it directly. For prices, opening hours, menus and specifications, ' +
+  'open the page before answering: a result excerpt can belong to a ' +
+  'different product or date. Stop as soon as the pages you read answer the ' +
+  'question, then answer in the language of the question. Use only what ' +
+  'the pages say: copy every number, price, date and time exactly as the ' +
+  'page writes it, together with what it refers to.';

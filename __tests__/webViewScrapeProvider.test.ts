@@ -116,6 +116,37 @@ describe('WebViewScrapeProvider engine chain', () => {
     expect(results).toEqual([hit('https://c.example/')]);
   });
 
+  it('serves a Brave result under the address its cloaked link leads to', async () => {
+    const cloaked =
+      'https://search.brave.com/go/v1/AY07_QV9_I8yaxG4cAEs4jcl3G986wxt3kLw8aspgKhfFF';
+    const provider = new WebViewScrapeProvider(
+      async () =>
+        '<a class="destination" href="https://www.nike.com/pl/w/kurtki">x</a>'
+    );
+    attach(provider, { brave: [hit(cloaked)] });
+
+    const results = await settle(provider.search('czerwona kurtka nike'));
+
+    expect(results).toEqual([hit('https://www.nike.com/pl/w/kurtki')]);
+  });
+
+  it('moves past Brave when none of its cloaked links can be opened', async () => {
+    const cloaked =
+      'https://search.brave.com/go/v1/AY07_QV9_I8yaxG4cAEs4jcl3G986wxt3kLw8aspgKhfFF';
+    const provider = new WebViewScrapeProvider(async () => {
+      throw new Error('Fetch timed out');
+    });
+    const navigated = attach(provider, {
+      brave: [hit(cloaked)],
+      mojeek: [hit('https://e.example/')],
+    });
+
+    const results = await settle(provider.search('czerwona kurtka nike'));
+
+    expect(results).toEqual([hit('https://e.example/')]);
+    expect(navigated).toHaveLength(engineIds.length);
+  });
+
   it('times out an engine that never answers and moves on', async () => {
     const provider = new WebViewScrapeProvider();
     const navigated = attach(provider, {

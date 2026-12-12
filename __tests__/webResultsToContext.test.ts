@@ -198,6 +198,63 @@ describe('webResultsToContext', () => {
     );
   });
 
+  it('renders a product list on one verified line with names, prices and urls', () => {
+    const { context } = webResultsToContext([
+      result({
+        content: 'Katalog kurtek. '.repeat(20),
+        product: {
+          items: [
+            {
+              name: 'Jacket 1',
+              price: '101',
+              currency: 'PLN',
+              availability: 'in stock',
+              url: 'https://shop.example/p/1',
+            },
+            { name: 'Jacket 2', price: '102', currency: 'PLN' },
+          ],
+        },
+      }),
+    ]);
+    expect(context[0]).toContain(
+      '[Verified product data] items: "Jacket 1": 101 PLN, in stock, https://shop.example/p/1 | "Jacket 2": 102 PLN\n'
+    );
+  });
+
+  it('caps the rendered product list', () => {
+    const items = Array.from({ length: 10 }, (_, n) => ({
+      name: `Jacket ${'x'.repeat(200)} ${n}`,
+      price: '100',
+      url: `https://shop.example/${'p'.repeat(90)}${n}`,
+    }));
+    const { context } = webResultsToContext([
+      result({
+        content: 'Katalog kurtek. '.repeat(20),
+        product: { items },
+      }),
+    ]);
+    const line = context[0]!
+      .split('\n')
+      .find((row) => row.includes('[Verified product data]'))!;
+    expect(line.length).toBeLessThan(1400);
+    expect(line).toContain('"Jacket');
+  });
+
+  it('renders variants without prices and says no prices were listed', () => {
+    const { context } = webResultsToContext([
+      result({
+        content: 'Smartfon. '.repeat(30),
+        product: {
+          name: 'Galaxy S25 Ultra',
+          variants: ['256GB Black', '512GB Silver'],
+        },
+      }),
+    ]);
+    expect(context[0]).toContain(
+      '[Verified product data] name="Galaxy S25 Ultra", variants (no prices listed): 256GB Black | 512GB Silver\n'
+    );
+  });
+
   it('omits the verified-product-data line when the source has no structured price', () => {
     const { context } = webResultsToContext([
       result({ content: 'Karta graficzna do gier. '.repeat(10) }),

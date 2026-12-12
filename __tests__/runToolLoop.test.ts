@@ -1,4 +1,9 @@
-import { runToolLoop, type ToolRoundResult } from '../utils/tools/runToolLoop';
+import {
+  FINAL_ANSWER_NUDGE,
+  runToolLoop,
+  withoutRestartedAnswer,
+  type ToolRoundResult,
+} from '../utils/tools/runToolLoop';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import type { LLMMessage } from '../types/llmMessage';
 
@@ -49,6 +54,38 @@ const loop = (
   });
 
 describe('runToolLoop', () => {
+  it('marks a tool use that hit a sign-in page and keeps the page address for a Sign in button', async () => {
+    const tools: ChatToolSet = {
+      tools: [
+        {
+          label: 'Opened a page',
+          kind: 'info',
+          schema: {
+            name: 'open_page',
+            description: 'Open a page',
+            parameters: {
+              type: 'object',
+              properties: { target: { type: 'string' } },
+              required: ['target'],
+            },
+          },
+          execute: async () =>
+            'Sign-in needed: https://github.com/settings/profile\ngithub.com shows a sign-in page instead of the content.',
+        },
+      ],
+      guidance: '',
+    };
+    const { generate } = scripted([
+      '<tool_call>\n<function=open_page>\n<parameter=target>\nhttps://github.com/settings/profile\n</parameter>\n</function>\n</tool_call>',
+      'Please sign in to github.com and ask again.',
+    ]);
+    const result = await loop(generate, { toolSet: tools });
+    expect(result.uses[0]).toMatchObject({
+      status: 'sign-in',
+      signInUrl: 'https://github.com/settings/profile',
+    });
+  });
+
   it('returns the first answer as it is when the model calls no tool', async () => {
     const { generate, calls } = scripted(['Hello there.']);
     const result = await loop(generate);
@@ -140,7 +177,127 @@ describe('runToolLoop', () => {
     expect(result.outcome).toBe('round-cap');
     expect(result.result.response).toBe('Final answer.');
     expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
-    expect(calls[2].messages).toHaveLength(QUESTION.length + 4);
+    expect(calls[2].messages).toHaveLength(QUESTION.length + 5);
+    expect(calls[2].messages.at(-1)).toEqual(FINAL_ANSWER_NUDGE);
+  });
+
+  it('does not run the same call twice and tells the model to use the first result', async () => {
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      CALCULATE_CALL,
+      'It is 391.',
+    ]);
+    const result = await loop(generate, { maxRounds: 3 });
+    const toolResults = result.exchange.filter(
+      (message) => message.role === 'tool'
+    );
+    expect(toolResults[0]!.content).toContain('391');
+    expect(toolResults[1]!.content).toMatch(
+      /^Error: you already made this exact call/
+    );
+    expect(result.uses.map((use) => use.status)).toEqual(['ok', 'error']);
+  });
+
+  it('asks whether to keep going once the time is up and answers when told to stop', async () => {
+    let clock = 0;
+    const { generate, calls } = scripted([
+      CALCULATE_CALL,
+      DATE_CALL,
+      'Here is what I found.',
+    ]);
+    const keepGoing = jest.fn(
+      async (_progress: { elapsedMs: number }) => false
+    );
+    const result = await loop(
+      jest.fn(async (messages: LLMMessage[], withTools: boolean) => {
+        clock += 50_000;
+        return generate(messages, withTools);
+      }),
+      {
+        maxRounds: 5,
+        now: () => clock,
+        checkIn: { everyMs: 75_000, keepGoing },
+      }
+    );
+    expect(keepGoing).toHaveBeenCalledTimes(1);
+    expect(keepGoing.mock.calls[0]![0]).toMatchObject({ elapsedMs: 100_000 });
+    expect(result.outcome).toBe('time-cap');
+    expect(result.result.response).toBe('Here is what I found.');
+    expect(calls.at(-1)!.withTools).toBe(false);
+  });
+
+  it('keeps browsing when the user says so and asks again only after another period', async () => {
+    let clock = 0;
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      DATE_CALL,
+      CALCULATE_CALL.replace('17*23', '2+2'),
+      'Done.',
+    ]);
+    const keepGoing = jest.fn(async (_progress: { elapsedMs: number }) => true);
+    const result = await loop(
+      jest.fn(async (messages: LLMMessage[], withTools: boolean) => {
+        clock += 50_000;
+        return generate(messages, withTools);
+      }),
+      {
+        maxRounds: 5,
+        now: () => clock,
+        checkIn: { everyMs: 75_000, keepGoing },
+      }
+    );
+    expect(result.outcome).toBe('answered');
+    expect(keepGoing).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a tool marked repeatable run the same call again, since its argument can point somewhere new', async () => {
+    const { generate } = scripted([CALCULATE_CALL, CALCULATE_CALL, 'Done.']);
+    const toolSet = createChatTools({
+      now: () => new Date(2026, 0, 1),
+      readDeviceStatus: async () => ({
+        batteryLevel: null,
+        charging: null,
+        freeStorageBytes: null,
+        totalStorageBytes: null,
+      }),
+    });
+    const calculator = toolSet.tools.find(
+      (t) => t.schema.name === 'calculate'
+    )!;
+    const result = await loop(generate, {
+      maxRounds: 3,
+      toolSet: { ...toolSet, tools: [{ ...calculator, repeatable: true }] },
+    });
+    expect(result.uses.map((use) => use.status)).toEqual(['ok', 'ok']);
+  });
+
+  it('sends a first answer back once when the check asks for more, then accepts the next', async () => {
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      'Too early.',
+      'Checked answer.',
+    ]);
+    const beforeAnswer = jest.fn(() => 'Check it first.');
+    const result = await loop(generate, { maxRounds: 5, beforeAnswer });
+    expect(result.result.response).toBe('Checked answer.');
+    expect(result.exchange.at(-1)).toEqual({
+      role: 'user',
+      content: 'Check it first.',
+    });
+    expect(beforeAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the model how many steps are left when asked to', async () => {
+    const { generate } = scripted([CALCULATE_CALL, DATE_CALL, 'Done.']);
+    const result = await loop(generate, {
+      maxRounds: 3,
+      remindStepsLeft: true,
+    });
+    const toolResults = result.exchange.filter(
+      (message) => message.role === 'tool'
+    );
+    expect(toolResults[0]!.content).toContain('(2 tool steps left.');
+    expect(toolResults[1]!.content).toContain('(1 tool step left.');
   });
 
   it('strips a call the model still writes in its last answer', async () => {
@@ -326,6 +483,27 @@ describe('runToolLoop with actions', () => {
       /^Cancelled: the user tapped Cancel\. set_timer did not run and nothing was done\./
     );
     expect(result.result.response).toBe('OK, no timer.');
+  });
+
+  it('keeps one answer when the model starts a second one after a Cancel', async () => {
+    const { tools } = withTimer();
+    const { generate } = scripted([
+      TIMER_CALL,
+      'I did not set the timer because you cancelled it. Let me know if you want to try again.I was unable to set the timer because it was cancelled.',
+    ]);
+    const result = await loop(generate, {
+      toolSet: tools,
+      confirmAction: async () => false,
+    });
+    expect(result.result.response).toBe(
+      'I did not set the timer because you cancelled it. Let me know if you want to try again.'
+    );
+  });
+
+  it('leaves an answer with ordinary sentence breaks whole', () => {
+    const text =
+      'The page lists three plans. The cheapest one costs 5 USD. U.S. users pay no tax.';
+    expect(withoutRestartedAnswer(text)).toBe(text);
   });
 
   it('treats a turn without a way to ask as a cancel', async () => {

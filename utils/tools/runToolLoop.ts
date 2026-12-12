@@ -12,7 +12,13 @@ import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
 export type ToolUse = ToolUseStat;
 
 export type ToolLoopOutcome =
-  'no-call' | 'answered' | 'malformed' | 'round-cap' | 'stopped' | 'declined';
+  | 'no-call'
+  | 'answered'
+  | 'malformed'
+  | 'round-cap'
+  | 'time-cap'
+  | 'stopped'
+  | 'declined';
 
 export interface ToolRoundResult {
   response: string | null;
@@ -29,6 +35,18 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   confirmAction?: (request: ToolConfirmationRequest) => Promise<boolean>;
   signal?: AbortSignal;
   now?: () => number;
+  remindStepsLeft?: boolean;
+  fitsPrompt?: (messages: LLMMessage[]) => boolean;
+  checkIn?: CheckIn;
+  beforeAnswer?: (uses: ToolUse[]) => string | null;
+}
+
+export interface CheckIn {
+  everyMs: number;
+  keepGoing: (progress: {
+    elapsedMs: number;
+    uses: ToolUse[];
+  }) => Promise<boolean>;
 }
 
 export interface ToolLoopResult<R extends ToolRoundResult> {
@@ -68,9 +86,68 @@ const withoutLeftoverCall = <R extends ToolRoundResult>(result: R): R =>
     ? result
     : { ...result, response: withoutToolCallMarkup(result.response) };
 
-type ToolRun = { content: string; status: ToolUse['status'] };
+type ToolRun = {
+  content: string;
+  status: ToolUse['status'];
+  signInUrl?: string;
+};
+
+export const SIGN_IN_NEEDED_PREFIX = 'Sign-in needed:';
+const SIGN_IN_NEEDED_LINE = /^Sign-in needed: (https?:\/\/\S+)/;
 
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
+
+export const FINAL_ANSWER_NUDGE: LLMMessage = {
+  role: 'user',
+  content:
+    'Stop using tools now and answer my question directly. Start with the answer itself: the names, numbers, prices, dates or hours the results give. Do not describe the pages or the steps you took. If the results do not answer it, say so in one sentence and give the closest facts they do contain.',
+};
+
+const REPEATED_CALL_RESULT =
+  'Error: you already made this exact call and its result is above. Use that result, try something different, or answer now.';
+
+const RESTARTED_ANSWER = /[a-z][.!?](?=[A-Z][a-z]|I )/;
+const RESTART_MIN_CHARS = 40;
+
+export const withoutRestartedAnswer = (text: string): string => {
+  const restart = RESTARTED_ANSWER.exec(text.slice(RESTART_MIN_CHARS));
+  return restart ? text.slice(0, RESTART_MIN_CHARS + restart.index + 2) : text;
+};
+
+const firstAnswerOf = <R extends ToolRoundResult>(result: R): R => {
+  const cleaned = withoutLeftoverCall(result);
+  return cleaned.response === null
+    ? cleaned
+    : { ...cleaned, response: withoutRestartedAnswer(cleaned.response) };
+};
+
+const DROPPED_RESULT = '(older tool result dropped to make room)';
+const KEPT_RECENT_RESULTS = 1;
+
+const shrinkToFit = (
+  messages: LLMMessage[],
+  exchange: LLMMessage[],
+  fitsPrompt: (messages: LLMMessage[]) => boolean
+): LLMMessage[] => {
+  const shrunk = [...exchange];
+  const toolIndexes = shrunk
+    .map((message, index) => (message.role === 'tool' ? index : -1))
+    .filter((index) => index >= 0)
+    .slice(0, -KEPT_RECENT_RESULTS);
+  for (const index of toolIndexes) {
+    if (fitsPrompt([...messages, ...shrunk, FINAL_ANSWER_NUDGE])) break;
+    shrunk[index] = { ...shrunk[index]!, content: DROPPED_RESULT };
+  }
+  return shrunk;
+};
+
+const callKey = (call: LLMToolCall): string =>
+  `${call.name}:${JSON.stringify(call.arguments)}`;
+
+const stepsLeftNote = (left: number): string =>
+  left > 0
+    ? `\n\n(${left} tool ${left === 1 ? 'step' : 'steps'} left. If the results above answer the question, answer now.)`
+    : '\n\n(No tool steps left. Answer now with what you found.)';
 
 const statusOf = (content: string): ToolUse['status'] => {
   if (content.startsWith(CANCELLED_PREFIX)) return 'cancelled';
@@ -86,9 +163,11 @@ const executeTool = async (
 ): Promise<ToolRun> => {
   try {
     const content = await tool.execute(call.arguments, signal);
+    const signInUrl = SIGN_IN_NEEDED_LINE.exec(content)?.[1];
     return {
       content: clipped(content, tool.maxResultChars ?? TOOL_RESULT_MAX_CHARS),
-      status: statusOf(content),
+      status: signInUrl ? 'sign-in' : statusOf(content),
+      ...(signInUrl ? { signInUrl } : {}),
     };
   } catch (error) {
     return {
@@ -127,12 +206,41 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   confirmAction,
   signal,
   now = Date.now,
+  remindStepsLeft = false,
+  fitsPrompt = () => true,
+  checkIn,
+  beforeAnswer,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
+  let sentBack = false;
+  const loopStartedAt = now();
+  let nextCheckAt = checkIn ? loopStartedAt + checkIn.everyMs : Infinity;
+  let outcome: ToolLoopOutcome = 'round-cap';
   const exchange: LLMMessage[] = [];
+  const madeCalls = new Set<string>();
   const uses: ToolUse[] = [];
   const publish = () => onToolUses?.(uses.map((use) => ({ ...use })));
 
   for (let round = 0; round < maxRounds; round += 1) {
+    if (round > 0 && !fitsPrompt([...messages, ...exchange])) break;
+    if (checkIn && round > 0 && now() >= nextCheckAt) {
+      const keepGoing = await checkIn.keepGoing({
+        elapsedMs: now() - loopStartedAt,
+        uses: uses.map((use) => ({ ...use })),
+      });
+      if (isStopped()) {
+        return {
+          result: { response: '' } as R,
+          exchange,
+          uses,
+          outcome: 'stopped',
+        };
+      }
+      if (!keepGoing) {
+        outcome = 'time-cap';
+        break;
+      }
+      nextCheckAt = now() + checkIn.everyMs;
+    }
     const result = await generate([...messages, ...exchange], true);
     if (isStopped()) {
       return {
@@ -144,6 +252,13 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     }
     const parsed = parseToolCalls(result.writtenText ?? result.response ?? '');
     if (parsed.kind === 'none') {
+      const sendBack =
+        !sentBack && round < maxRounds - 1 ? beforeAnswer?.(uses) : null;
+      if (sendBack) {
+        sentBack = true;
+        exchange.push({ role: 'user', content: sendBack });
+        continue;
+      }
       return {
         result,
         exchange,
@@ -182,16 +297,22 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
       uses.push(use);
       publish();
-      const { content, status } = await runTool(
-        tool,
-        call,
-        confirmAction,
-        signal
-      );
+      const repeated = !tool.repeatable && madeCalls.has(callKey(call));
+      madeCalls.add(callKey(call));
+      const { content, status, signInUrl } = repeated
+        ? { content: REPEATED_CALL_RESULT, status: 'error' as const }
+        : await runTool(tool, call, confirmAction, signal);
       use.status = status;
+      if (signInUrl) use.signInUrl = signInUrl;
       use.ms = now() - startedAt;
       publish();
-      exchange.push({ role: 'tool', content, toolName: call.name });
+      exchange.push({
+        role: 'tool',
+        content: remindStepsLeft
+          ? `${content}${stepsLeftNote(maxRounds - round - 1)}`
+          : content,
+        toolName: call.name,
+      });
     }
     if (isStopped()) {
       return {
@@ -204,7 +325,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     if (uses.some((use) => use.status === 'cancelled')) {
       const answer = await generate([...messages, ...exchange], false);
       return {
-        result: withoutLeftoverCall(answer),
+        result: firstAnswerOf(answer),
         exchange,
         uses,
         outcome: 'declined',
@@ -212,11 +333,18 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     }
   }
 
-  const final = await generate([...messages, ...exchange], false);
+  const final = await generate(
+    [
+      ...messages,
+      ...shrinkToFit(messages, exchange, fitsPrompt),
+      FINAL_ANSWER_NUDGE,
+    ],
+    false
+  );
   return {
     result: withoutLeftoverCall(final),
     exchange,
     uses,
-    outcome: 'round-cap',
+    outcome,
   };
 };

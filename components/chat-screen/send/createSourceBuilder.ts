@@ -14,7 +14,9 @@ import type { AttachedDocument } from '../../../utils/planTurnWindow';
 import { gatherDocumentSources } from './gatherDocumentSources';
 import { gatherWebSources } from './gatherWebSources';
 import { planSourceRoom } from './planSourceRoom';
+import { withWebAgentWindow } from '../../../utils/planTurnWindow';
 import { chatToolsForTurn } from './chatToolsForTurn';
+import { resultsFromWebContext } from '../../../utils/web/agent/agentSources';
 import { searchChatDocuments } from './searchChatDocuments';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
@@ -131,6 +133,25 @@ export const createSourceBuilder = ({
       });
       return found?.context.join('\n\n') ?? '';
     };
+    const readWebForTool = async (query: string, toolSignal?: AbortSignal) => {
+      const found = await gatherWebSources({
+        webSearchEnabled: true,
+        userInput: query,
+        documentAttachedHere: false,
+        answersFromDocument: false,
+        history: [],
+        readDigest: () => undefined,
+        embeddings,
+        modelProfile: { ...room.modelProfile, webPlanner: 'verbatim' },
+        context: [],
+        systemPrompt,
+        signal: toolSignal ?? signal,
+        runWithModelOffloaded,
+      });
+      return found
+        ? resultsFromWebContext(found.context, found.sourceDocuments)
+        : [];
+    };
     const searchDocumentsForTool =
       vectorStore && hasRagSources
         ? (query: string) =>
@@ -153,8 +174,14 @@ export const createSourceBuilder = ({
       imagePath,
       webSearchEnabled,
       searchWeb: searchWebForTool,
+      readWeb: readWebForTool,
       searchDocuments: searchDocumentsForTool,
     });
+    const turnWindow =
+      toolSet?.maxRounds !== undefined && room.turnWindow && model
+        ? withWebAgentWindow(room.turnWindow, model, thinkingEnabled)
+        : room.turnWindow;
+    if (turnWindow) retrievalStats.window = turnWindow.stats;
     const offersTool = (name: string) =>
       !!toolSet?.tools.some((tool) => tool.schema.name === name);
 
@@ -219,7 +246,7 @@ export const createSourceBuilder = ({
       retrievalStats,
       recallSimilarities,
       answersFromDocument,
-      ceilingTokens: room.turnWindow?.ceilingTokens,
+      ceilingTokens: turnWindow?.ceilingTokens,
       conversationMemory: memory,
       toolSet,
     };

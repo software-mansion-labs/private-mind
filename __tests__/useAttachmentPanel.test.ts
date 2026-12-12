@@ -18,7 +18,14 @@ jest.mock('react-native-reanimated', () => ({
     onDone?.(true);
     return to;
   },
-  withTiming: (to: number) => to,
+  withTiming: (
+    to: number,
+    _config: unknown,
+    onDone?: (finished: boolean) => void
+  ) => {
+    onDone?.(true);
+    return to;
+  },
   withDelay: (_delay: number, value: number) => value,
   withSequence: (...values: number[]) => values[values.length - 1],
 }));
@@ -37,6 +44,7 @@ const openPanel = (
     Promise.resolve('awaiting-download')
 ) => {
   const view = renderHook(() => useAttachmentPanel({ onSelectFiles }));
+  act(() => view.result.current.onOverlayLayout());
   act(() => view.result.current.onPlusPress());
   act(() => {
     jest.advanceTimersByTime(DURATION.plusLead);
@@ -45,6 +53,48 @@ const openPanel = (
   jest.mocked(KeyboardController.setFocusTo).mockClear();
   return view;
 };
+
+describe('opening the attachment panel', () => {
+  it('shows the menu on the press and counts each opening for the overlay', () => {
+    const { result } = renderHook(() => useAttachmentPanel());
+    const before = result.current.openCount;
+    act(() => result.current.onPlusPress());
+    expect(result.current.mode).toBe('menu');
+    expect(result.current.openCount).toBe(before + 1);
+  });
+
+  it('opens from the plus target over the overlay once the panel has closed', () => {
+    const { result } = renderHook(() => useAttachmentPanel());
+    act(() => result.current.onOverlayLayout());
+    act(() => result.current.onPlusPress());
+    act(() => result.current.dismiss());
+    let opened = false;
+    act(() => {
+      opened = result.current.openFromPlusTarget();
+    });
+    expect(opened).toBe(true);
+    expect(result.current.mode).toBe('menu');
+  });
+
+  it('leaves the plus target to close an open menu on release', () => {
+    const { result } = renderHook(() => useAttachmentPanel());
+    act(() => result.current.onOverlayLayout());
+    act(() => result.current.onPlusPress());
+    let opened = true;
+    act(() => {
+      opened = result.current.openFromPlusTarget();
+    });
+    expect(opened).toBe(false);
+  });
+
+  it('closes on a second press', () => {
+    const { result } = renderHook(() => useAttachmentPanel());
+    act(() => result.current.onOverlayLayout());
+    act(() => result.current.onPlusPress());
+    act(() => result.current.onPlusPress());
+    expect(result.current.mode).toBe('closed');
+  });
+});
 
 describe('closing the attachment panel', () => {
   beforeEach(() => {
