@@ -38,7 +38,10 @@ import { conversationWindowFor } from './conversationWindow';
 import { calendarFacts, mentionsTime, namesAnotherDay } from './calendarFacts';
 import type { WebIntentKind } from './web/intentKind';
 import {
+  asksForAnotherLanguage,
   detectThreadLanguage,
+  isRequestedLanguage,
+  REQUESTED_LANGUAGE,
   type QuestionLanguage,
 } from './questionLanguage';
 import { unnamedSubjects } from './web/subjectNaming';
@@ -236,7 +239,14 @@ const MIRROR_UNKNOWN_LANGUAGE =
 const MIRROR_UNKNOWN_LANGUAGE_OVER_SOURCES =
   'Write the whole answer in the language of the latest user message, and do not switch language or script partway through. Take that language from the message itself, not from the sources and not from these instructions: if the message is not written in English, the answer is not in English either.';
 
+const REQUESTED_LANGUAGE_INSTRUCTION =
+  'The latest user message asks for a translation or names another language: write the translated words or the text it asks for in that language, and every other word of the answer in the language the message itself is written in.';
+
+const REQUESTED_LANGUAGE_ANCHOR =
+  ' (Write what the user asked for in the language they named; every other word in the language the user wrote in.)';
+
 const namedLanguageInstruction = (language: QuestionLanguage): string => {
+  if (isRequestedLanguage(language)) return REQUESTED_LANGUAGE_INSTRUCTION;
   const inScript = language.script ? `, written in ${language.script}` : '';
   const noLatin = language.script
     ? ' Never transliterate the answer into the Latin alphabet.'
@@ -275,10 +285,12 @@ export const focusedRetrySystemPrompt = (
 
 export const answerLanguageAnchor = (
   language: QuestionLanguage | null
-): string =>
-  language
+): string => {
+  if (isRequestedLanguage(language)) return REQUESTED_LANGUAGE_ANCHOR;
+  return language
     ? ` (Answer in ${language.name}.)`
     : ' (Answer in the same language as this message.)';
+};
 
 const getDateInstruction = (
   sources?: SourceDocument[],
@@ -692,6 +704,7 @@ export const answerLanguageOf = (
   chatMessages: Message[]
 ): QuestionLanguage | null => {
   const typed = userContents(chatMessages);
+  if (asksForAnotherLanguage(typed.at(-1) ?? '')) return REQUESTED_LANGUAGE;
   return (
     detectThreadLanguage(typed) ??
     (tooShortToJudgeLanguage(typed.at(-1) ?? '') ? deviceLanguage() : null) ??
