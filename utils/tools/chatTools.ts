@@ -43,7 +43,7 @@ export interface ChatToolSet {
   tools: ChatTool[];
   guidance: string;
   maxRounds?: number;
-  readSources?: () => SourceDocument[];
+  readSources?: (answer?: string) => SourceDocument[];
 }
 
 export interface DeviceStatus {

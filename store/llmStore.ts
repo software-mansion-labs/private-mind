@@ -91,6 +91,7 @@ import {
 } from '../utils/loopDetection';
 import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
 import { answerAfterNarration } from '../utils/web/agent/answerAfterNarration';
+import { citePricesBySource } from '../utils/web/agent/agentSources';
 import {
   pricesMissingFromEvidence,
   withoutUnbackedPrices,
@@ -1825,7 +1826,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       } = built;
       let memoryStats: ConversationMemoryStats | undefined;
       let toolUses: ToolUse[] = [];
-      let browsedSources: SourceDocument[] = [];
+      let readBrowsedSources: (answer: string) => SourceDocument[] = () => [];
       let toolEvidence = '';
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
@@ -2049,7 +2050,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
               : JSON.stringify(message.content ?? '')
           )
           .join('\n');
-        browsedSources = activeToolSet.readSources?.() ?? [];
+        readBrowsedSources = (answer) =>
+          activeToolSet.readSources?.(answer) ?? [];
         if (toolTurnVisibleAt > 0) streamFirstTokenTime = toolTurnVisibleAt;
         return loop.result;
       };
@@ -2473,13 +2475,18 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       });
 
       if (finalResponse && carriesAnswer(finalResponse)) {
-        const humanizedResponse = humanizeSourceReferences(
+        const humanizedText = humanizeSourceReferences(
           stripSourceLabels(
             openingWelcome
               ? finalResponse
               : stripEchoedQuestionPrefix(finalResponse, currentQuestion)
           ),
           sourceDocuments ?? []
+        );
+        const browsedSources = readBrowsedSources(humanizedText);
+        const humanizedResponse = citePricesBySource(
+          humanizedText,
+          browsedSources
         );
         const effectiveLast = effectivePrepared.at(-1);
         const effectiveContent =

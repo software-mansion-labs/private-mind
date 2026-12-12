@@ -120,7 +120,7 @@ export const chatToolsForTurn = (
         tools,
         guidance: `${all.guidance}\n\n${WEB_BROWSING_GUIDANCE}`,
         maxRounds: MAX_WEB_AGENT_ROUNDS,
-        readSources: () => sourcesFromPages(pagesRead),
+        readSources: (answer) => sourcesFromPages(pagesRead, answer),
       }
     : { ...all, tools };
 };
