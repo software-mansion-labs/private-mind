@@ -11,6 +11,7 @@ import {
 import restartedAnswers from './fixtures/lfm3AnswersRestartedAfterStrayClose.json';
 import shortSecondAnswers from './fixtures/lfm3ShortSecondAnswersAfterStrayClose.json';
 import reasoningBeforeStrayClose from './fixtures/lfm3ReasoningBeforeStrayClose.json';
+import toolCallsAfterStrayClose from './fixtures/lfm3ToolCallAfterStrayClose.json';
 
 describe('mapOutsideThink', () => {
   const upper = (segment: string) => segment.toUpperCase();
@@ -413,6 +414,36 @@ describe('reasoning before a stray close tag, with thinking off', () => {
     expect(shown + filter.finish()).toBe(`${reasoning}${answer}`);
     expect(filter.answerEnded()).toBe(false);
   });
+});
+
+describe('a tool call after a stray close tag, with thinking off', () => {
+  it.each(toolCallsAfterStrayClose.map(({ question, raw }) => [question, raw]))(
+    'keeps the whole call for the %s turn when the text before the tag announces it',
+    (_question, raw) => {
+      const { restart: call } = splitAtStrayClose(raw);
+      const cut = cutThinkingOffAnswer(raw);
+
+      expect(cut.text.endsWith(call)).toBe(true);
+      expect(cut.answerEnded).toBe(false);
+    }
+  );
+
+  it.each(toolCallsAfterStrayClose.map(({ question, raw }) => [question, raw]))(
+    'lets the call finish generating for the %s turn',
+    (_question, raw) => {
+      const { answer: head, restart: call } = splitAtStrayClose(raw);
+      const filter = createThinkingOffFilter();
+
+      const shown = pushAll(filter, [
+        ...wordChunks(head),
+        THINK_CLOSE_TAG,
+        ...wordChunks(call),
+      ]).join('');
+
+      expect((shown + filter.finish()).endsWith(call)).toBe(true);
+      expect(filter.answerEnded()).toBe(false);
+    }
+  );
 });
 
 describe('a stray close tag between two sentences of one answer, with thinking off', () => {

@@ -28,6 +28,8 @@ import Animated, {
 import ThinkingBlock from './ThinkingBlock';
 import AnimatedChatLoading from './AnimatedChatLoading';
 import WebSearchBlock from './WebSearchBlock';
+import ToolUseRows from './ToolUseRows';
+import ToolConfirmationCard from './ToolConfirmationCard';
 import GroundingCaveatBadges from './GroundingCaveatBadges';
 import AttributedAnswer from './AttributedAnswer';
 import { attributeSourcesByBlock } from '../../utils/attributeSources';
@@ -38,6 +40,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useToolConfirmationStore } from '../../store/toolConfirmationStore';
 import { useMessageReadAloudPlan } from '../../hooks/read-aloud/useMessageReadAloudPlan';
 import { Theme } from '../../styles/colors';
 import ImageLightbox from './ImageLightbox';
@@ -249,6 +252,12 @@ const MessageItem = memo(
       Linking.openURL(url).catch(() => {});
     }, []);
 
+    const awaitsConfirmation = useToolConfirmationStore(
+      (state) =>
+        message.localId !== undefined &&
+        state.pending?.messageLocalId === message.localId
+    );
+
     const normalContent = contentParts.normalContent;
     const normalAfterThink = contentParts.normalAfterThink ?? '';
 
@@ -438,7 +447,9 @@ const MessageItem = memo(
                   results={webResults}
                 />
               )}
-              {isAwaitingFirstToken ? (
+              <ToolUseRows uses={message.retrievalStats?.tools} />
+              <ToolConfirmationCard messageLocalId={message.localId} />
+              {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
                   label={isModelStarting ? MODEL_STARTING_LABEL : 'Generating…'}
                 />
