@@ -1,10 +1,25 @@
 import type { SourceDocument } from '../../database/chatRepository';
 
+export interface StructuredProductItem {
+  name?: string;
+  price?: string;
+  currency?: string;
+  availability?: string;
+  url?: string;
+}
+
 export interface StructuredProduct {
   name?: string;
   price?: string;
   currency?: string;
   availability?: string;
+  items?: StructuredProductItem[];
+  variants?: string[];
+}
+
+export interface PageLink {
+  url: string;
+  text: string;
 }
 
 export interface WebSearchResult {
@@ -15,6 +30,8 @@ export interface WebSearchResult {
   publishedAt?: string;
   sourceQuery?: string;
   product?: StructuredProduct;
+  links?: PageLink[];
+  followedFrom?: string;
 }
 
 export interface ExtractedArticle {
@@ -25,6 +42,7 @@ export interface ExtractedArticle {
   byline?: string;
   siteName?: string;
   product?: StructuredProduct;
+  links?: PageLink[];
 }
 
 export interface WebSourceDocument extends SourceDocument {

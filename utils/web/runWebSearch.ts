@@ -55,9 +55,25 @@ import { fairRankByListingRelevance, scopeYearsOf } from './listingRelevance';
 import { promoteTitleConsensus } from './titleConsensus';
 import { promoteVerifiedProducts } from './promoteVerified';
 import { pageCache, serpCache } from './cache/webCache';
-import { extractArticle } from './url/extractArticle';
+import { extractWebPage, isPdfUrl } from './url/pdfArticle';
+import {
+  linkIntentsOf,
+  linksWorthOpening,
+  pageIsAlreadyOnIntent,
+} from './followLinks';
 import type { FetchFailure, FetchFailureReason } from './fetchFailure';
 import { isForeignScript } from './resultScript';
+import {
+  expectedAnswerShape,
+  pagesHoldAnswerShape,
+  refinedKeywordQuery,
+  type AnswerShape,
+} from './answerShape';
+import { englishQueryFor } from './englishQuery';
+import {
+  askWhetherNotesAnswer,
+  type SufficiencyVerdict,
+} from './sufficiencyCheck';
 import { topKForBudget } from './retrievalBudget';
 import { demoteUnaskedVariants } from './variantMatch';
 import {
@@ -75,12 +91,22 @@ import {
   WEB_VERBATIM_MIN_RESULTS,
   WEB_QUERY_GATE,
   WEB_QUERY_REWRITE,
+  WEB_FOLLOW_LINKS,
+  WEB_FOLLOW_MAX_LINKS,
   WEB_RECOVERY_ENABLED,
   WEB_RECOVERY_MAX_RESULTS,
   WEB_RETRIEVAL_FETCH_TOP_N,
   WEB_SEARCH_MAX_RESULTS,
   WEB_PAGE_CACHE_MIN_COST,
   SEARCH_REGION_BY_LANGUAGE,
+  WEB_ANSWER_SHAPE_MAX_PAGES,
+  WEB_DEEP_EXTRA_PAGES,
+  WEB_DEEP_MAX_STEPS,
+  WEB_MODEL_SUFFICIENCY_CHECK,
+  WEB_SEARCH_DEEP_RESULTS,
+  WEB_SUFFICIENCY_MAX_CHECKS,
+  WEB_SUFFICIENCY_NOTES_CHARS,
+  WEB_REFINED_QUERY_MAX_TERMS,
 } from '../../constants/web';
 import { detectQuestionLanguage } from '../questionLanguage';
 import { sourceBlock } from '../contextUtils';
@@ -138,6 +164,14 @@ export interface RunWebSearchInput {
   ) => Promise<ResolvedQuote | undefined>;
 }
 
+export interface FollowedLinkTelemetry {
+  from: string;
+  url: string;
+  text: string;
+  ok: boolean;
+  kind: 'pdf' | 'page';
+}
+
 export interface WebRoundTelemetry {
   round: number;
   queries: string[];
@@ -170,6 +204,12 @@ export interface WebSearchTelemetry {
   recovery: RecoveryStrategy[];
   timings?: WebTimings;
   droppedByCap?: number;
+  englishQuery?: string;
+  answerShape?: AnswerShape;
+  answerMissingAfterRound1?: boolean;
+  sufficiency?: SufficiencyVerdict[];
+  deeperPages?: number;
+  followed?: FollowedLinkTelemetry[];
 }
 
 export interface RunWebSearchResult {
@@ -226,7 +266,7 @@ const searchWithCleanup = async (
   const enrichedByUrl = new Map<string, WebSearchResult>();
 
   const useCache = input.useCache ?? false;
-  const baseFetchArticle = input.fetchArticle ?? extractArticle;
+  const baseFetchArticle = input.fetchArticle ?? extractWebPage;
   const timings: WebTimings = { searches: [], pages: [], embedRankMs: 0 };
   const fetchTimed = async (
     url: string,
@@ -399,6 +439,21 @@ const searchWithCleanup = async (
     return empty('provider-not-ready');
   }
 
+  const englishQuery = plannerRewrites
+    ? await englishQueryFor(query, generate)
+    : null;
+  if (englishQuery) {
+    baseQueries = dedupeQueries([...baseQueries, englishQuery]);
+    telemetry.plannedQueries = baseQueries;
+    telemetry.englishQuery = englishQuery;
+  }
+  const answerShape = expectedAnswerShape(query);
+  if (answerShape) telemetry.answerShape = answerShape;
+  const shapeQuestions = englishQuery ? [query, englishQuery] : [query];
+  const lacksExpectedAnswer = (results: WebSearchResult[]): boolean =>
+    answerShape !== null &&
+    !pagesHoldAnswerShape(results, answerShape, shapeQuestions);
+
   const run = new AbortController();
   const signal = run.signal;
   const abortRun = (reason: NonNullable<WebSearchTelemetry['aborted']>) => {
@@ -442,7 +497,7 @@ const searchWithCleanup = async (
           const region =
             SEARCH_REGION_BY_LANGUAGE[detectQuestionLanguage(q)?.code ?? ''];
           found = await provider.search(q, {
-            maxResults: candidatePages,
+            maxResults: Math.max(candidatePages, WEB_SEARCH_DEEP_RESULTS),
             ...(signal ? { signal } : {}),
             ...(region ? { region } : {}),
             onEngine: (engine) => {
@@ -485,7 +540,10 @@ const searchWithCleanup = async (
 
   const maxEnrich = useEmbeddings
     ? (input.profile?.webRetrievalFetchTopN ?? WEB_RETRIEVAL_FETCH_TOP_N)
-    : (input.profile?.webFetchTopNContent ?? WEB_FETCH_TOP_N_CONTENT);
+    : Math.max(
+        input.profile?.webFetchTopNContent ?? WEB_FETCH_TOP_N_CONTENT,
+        answerShape ? WEB_ANSWER_SHAPE_MAX_PAGES : 0
+      );
   const embeddingCache = createWebEmbeddingCache();
 
   const onPage = (page: EnrichPageEvent): void => {
@@ -567,6 +625,7 @@ const searchWithCleanup = async (
       singleWave = false,
       embed = useEmbeddings,
       firstWave = WEB_ENRICH_WAVE_FIRST,
+      maxPages = maxEnrich,
     } = {}
   ): Promise<{
     grounded: WebSearchResult[];
@@ -584,8 +643,8 @@ const searchWithCleanup = async (
     });
     let enriched = capped;
     let target = WEB_ADAPTIVE_ENRICH
-      ? Math.min(Math.max(1, firstWave), maxEnrich)
-      : maxEnrich;
+      ? Math.min(Math.max(1, firstWave), maxPages)
+      : maxPages;
     let waves = 0;
     let spent = 0;
 
@@ -623,13 +682,13 @@ const searchWithCleanup = async (
     const shouldWiden = (): boolean =>
       WEB_ADAPTIVE_ENRICH &&
       !singleWave &&
-      outcome.evaluation.shouldCorrect &&
-      target < maxEnrich &&
+      (outcome.evaluation.shouldCorrect || lacksExpectedAnswer(enriched)) &&
+      target < maxPages &&
       !signal?.aborted &&
       hasUntriedPageInReach();
 
     while (shouldWiden()) {
-      target = Math.min(target + WEB_ENRICH_WAVE_STEP, maxEnrich);
+      target = Math.min(target + WEB_ENRICH_WAVE_STEP, maxPages);
       outcome = await runWave();
     }
     return { ...outcome, enrichedPages: target, waves };
@@ -648,8 +707,14 @@ const searchWithCleanup = async (
       ? sameScript
       : [...sameScript, ...foreign];
   };
+  const keepEnglishResults =
+    (queries: string[]) =>
+    (group: WebSearchResult[], index: number): WebSearchResult[] =>
+      englishQuery && queries[index] === englishQuery
+        ? group
+        : dropForeignScript(group);
   let foundGroups = (await runQueries(baseQueries, 1, seen)).map(
-    dropForeignScript
+    keepEnglishResults(baseQueries)
   );
   const verbatim = verbatimQueryFor(query, baseQueries);
   if (
@@ -686,8 +751,11 @@ const searchWithCleanup = async (
     baseQueries = [...baseQueries, ...zeroResultRescues];
     telemetry.plannedQueries = baseQueries;
   }
-  const found = foundGroups.flat();
-  const outcome = await groundAndEvaluate(foundGroups, candidatePages, {
+  const primaryGroups = foundGroups.map((group) =>
+    group.slice(0, candidatePages)
+  );
+  const found = primaryGroups.flat();
+  const outcome = await groundAndEvaluate(primaryGroups, candidatePages, {
     firstWave: Math.max(WEB_ENRICH_WAVE_FIRST, partQueries.length),
   });
 
@@ -707,13 +775,154 @@ const searchWithCleanup = async (
     corroboratedClaims: outcome.agreement.corroborated.length,
   });
 
+  const answerMissing = lacksExpectedAnswer([
+    ...found,
+    ...enrichedByUrl.values(),
+  ]);
+  if (answerShape) telemetry.answerMissingAfterRound1 = answerMissing;
+
+  const withReadContent = (results: WebSearchResult[]): WebSearchResult[] =>
+    results.map((result) => enrichedByUrl.get(result.url) ?? result);
+  const modelFindsAnswer = async (
+    results: WebSearchResult[]
+  ): Promise<boolean> => {
+    const checks = telemetry.sufficiency ?? [];
+    if (
+      !WEB_MODEL_SUFFICIENCY_CHECK ||
+      !plannerRewrites ||
+      checks.length >= WEB_SUFFICIENCY_MAX_CHECKS ||
+      signal?.aborted
+    ) {
+      return true;
+    }
+    const notes = webResultsToContext(
+      results,
+      query,
+      0,
+      WEB_SUFFICIENCY_NOTES_CHARS,
+      { displayQuery: query, expects: plan.expects, intent: plan.kind }
+    ).context.join('\n\n');
+    const verdict = await askWhetherNotesAnswer(query, notes, generate);
+    telemetry.sufficiency = [...checks, verdict];
+    return verdict !== 'no';
+  };
+  const stillMissing = async (): Promise<boolean> =>
+    answerShape
+      ? lacksExpectedAnswer([...foundGroups.flat(), ...enrichedByUrl.values()])
+      : !(await modelFindsAnswer(finalResults));
+
+  let missingAnswer = answerShape ? answerMissing : await stillMissing();
+  const hasUnreadReserve = (): boolean =>
+    foundGroups
+      .flat()
+      .some((result) => !attempted.has(result.url) && !result.content);
+  for (
+    let step = 0;
+    missingAnswer &&
+    step < WEB_DEEP_MAX_STEPS &&
+    hasUnreadReserve() &&
+    !signal?.aborted;
+    step++
+  ) {
+    const pagesBefore = enrichedByUrl.size;
+    const deeper = await groundAndEvaluate(
+      foundGroups,
+      WEB_SEARCH_DEEP_RESULTS,
+      {
+        singleWave: true,
+        embed: false,
+        firstWave: WEB_DEEP_EXTRA_PAGES,
+        maxPages: WEB_DEEP_EXTRA_PAGES,
+      }
+    );
+    telemetry.deeperPages =
+      (telemetry.deeperPages ?? 0) + enrichedByUrl.size - pagesBefore;
+    const merged = dedupeByBody(
+      withReadContent([...finalResults, ...deeper.grounded])
+    );
+    const rescored = await score(merged, merged.length);
+    finalResults = rescored.grounded;
+    evaluation = rescored.evaluation;
+    agreement = rescored.agreement;
+    missingAnswer = await stillMissing();
+  }
+
+  const followLinksWave = async (): Promise<void> => {
+    const readPages = withReadContent(finalResults).filter((result) =>
+      result.content?.trim()
+    );
+    const intents = linkIntentsOf(query);
+    const intentReached = readPages.some((page) =>
+      pageIsAlreadyOnIntent(page, intents)
+    );
+    if (!missingAnswer && (intents.length === 0 || intentReached)) return;
+    const chosen = linksWorthOpening({
+      question: query,
+      queries: baseQueries,
+      pages: readPages,
+      intents,
+      skip: attempted,
+      max: WEB_FOLLOW_MAX_LINKS,
+    });
+    if (chosen.length === 0) return;
+    const outcomes = new Map<string, boolean>();
+    const opened = await enrichWebResults(
+      chosen.map((link) => ({
+        title: link.text,
+        url: link.url,
+        snippet: '',
+        followedFrom: link.from,
+      })),
+      chosen.length,
+      (page) => {
+        outcomes.set(page.url, page.ok);
+        onPage(page);
+      },
+      attempted,
+      fetchArticle,
+      signal,
+      input.lowMemory
+    );
+    telemetry.followed = chosen.map((link) => ({
+      from: link.from,
+      url: link.url,
+      text: link.text,
+      ok: outcomes.get(link.url) ?? false,
+      kind: isPdfUrl(link.url) ? 'pdf' : 'page',
+    }));
+    const followed = opened.filter((result) => result.content?.trim());
+    if (followed.length === 0) return;
+    followed.forEach((result) => enrichedByUrl.set(result.url, result));
+    const withFollowed = withReadContent(finalResults).flatMap((result) => [
+      result,
+      ...followed.filter((page) => page.followedFrom === result.url),
+    ]);
+    const orphans = followed.filter((page) => !withFollowed.includes(page));
+    const merged = dedupeByBody([...withFollowed, ...orphans]);
+    const rescored = await score(merged, merged.length);
+    finalResults = rescored.grounded;
+    evaluation = rescored.evaluation;
+    agreement = rescored.agreement;
+    missingAnswer = await stillMissing();
+  };
+  if (WEB_FOLLOW_LINKS && !signal?.aborted) await followLinksWave();
+
   if (WEB_RECOVERY_ENABLED && !signal?.aborted) {
     const recovery = planFetchRecovery({
       query,
       ...(plan.intent ? { intent: plan.intent } : {}),
       failures: telemetry.fetchFailures,
       triedQueries: baseQueries,
-      needsMore: outcome.contentCount === 0 || evaluation.shouldCorrect,
+      needsMore:
+        outcome.contentCount === 0 || evaluation.shouldCorrect || missingAnswer,
+      ...(missingAnswer
+        ? {
+            refinedQuery: refinedKeywordQuery(
+              englishQuery ?? query,
+              WEB_REFINED_QUERY_MAX_TERMS
+            ),
+          }
+        : {}),
     });
     telemetry.recovery = recovery.strategies;
     if (recovery.strategies.length > 0) {
@@ -722,10 +931,17 @@ const searchWithCleanup = async (
       );
       emit({ type: 'recovering', round: 2 });
       const deadHosts = new Set(recovery.deadHosts);
+      const keepRecovered = keepEnglishResults(
+        recovery.strategies.map((strategy) =>
+          strategy.kind === 'refine' && englishQuery
+            ? englishQuery
+            : strategy.query
+        )
+      );
       const recoveryGroups = (await runQueries(recoveryQueries, 2, seen)).map(
-        (group) =>
+        (group, index) =>
           promotePrimarySources(
-            dropForeignScript(group).filter(
+            keepRecovered(group.slice(0, candidatePages), index).filter(
               (item) => !deadHosts.has(hostname(item.url))
             ),
             recovery.subject

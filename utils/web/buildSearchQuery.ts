@@ -21,8 +21,13 @@ export interface QueryRewriteMessage {
   content: string;
 }
 
+export interface QueryRewriteOptions {
+  isComplete?: (text: string) => boolean;
+}
+
 export type QueryRewriteFn = (
-  messages: QueryRewriteMessage[]
+  messages: QueryRewriteMessage[],
+  options?: QueryRewriteOptions
 ) => Promise<string>;
 
 export interface WebSearchPlan {

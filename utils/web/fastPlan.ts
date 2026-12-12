@@ -14,6 +14,7 @@ import {
   type WebSearchPlan,
 } from './buildSearchQuery';
 import type { WebIntentKind } from './intentKind';
+import { expectedAnswerShape } from './answerShape';
 import {
   hasNoSearchLexicon,
   lacksSearchSignal,
@@ -42,7 +43,8 @@ const KIND_PATTERNS: [WebIntentKind, RegExp][] = [
 ];
 
 export const inferIntentKind = (question: string): WebIntentKind | undefined =>
-  KIND_PATTERNS.find(([, pattern]) => pattern.test(question))?.[0];
+  KIND_PATTERNS.find(([, pattern]) => pattern.test(question))?.[0] ??
+  (expectedAnswerShape(question) ? 'date' : undefined);
 
 export const mayNeedConversation = (
   query: string,

@@ -233,12 +233,17 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+const plannerCallsOf = (generate: jest.Mock) =>
+  generate.mock.calls.filter(
+    ([messages]) => !messages[0]?.content.startsWith('You check whether')
+  );
+
 describe('the fast web plan in runWebSearch', () => {
   it('searches a standalone question without asking the model for a plan', async () => {
     const run = search(QUESTION);
     const { telemetry, context } = await run.done;
 
-    expect(run.generate).not.toHaveBeenCalled();
+    expect(plannerCallsOf(run.generate)).toHaveLength(0);
     expect(run.provider.calls).toEqual([QUESTION]);
     expect(telemetry.timings?.planner).toBe('fast');
     expect(telemetry.needsSearch).toBe(true);
@@ -254,7 +259,7 @@ describe('the fast web plan in runWebSearch', () => {
     });
     const { telemetry } = await run.done;
 
-    expect(run.generate).toHaveBeenCalledTimes(1);
+    expect(plannerCallsOf(run.generate)).toHaveLength(1);
     expect(telemetry.timings?.planner).toBe('llm');
   });
 
