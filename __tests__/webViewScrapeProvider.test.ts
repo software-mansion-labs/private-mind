@@ -3,6 +3,7 @@ import {
   searchUrlFor,
 } from '../utils/web/scrape/webViewScrapeProvider';
 import {
+  SCRAPE_CHALLENGE_COOLDOWN_MS,
   SCRAPE_CHALLENGE_TIMEOUT_MS,
   SCRAPE_ENGINES,
   SCRAPE_PAGE_LOAD_TIMEOUT_MS,
@@ -53,6 +54,8 @@ const settle = async <T>(promise: Promise<T>): Promise<T> => {
 };
 
 const engineIds = SCRAPE_ENGINES.map((engine) => engine.id);
+const engineOf = (url: string): string | undefined =>
+  SCRAPE_ENGINES.find((engine) => url.startsWith(engine.url))?.id;
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -170,6 +173,70 @@ describe('WebViewScrapeProvider engine chain', () => {
     expect(navigated).toHaveLength(SCRAPE_ENGINES.length);
   });
 
+  it('skips a search engine family that showed a challenge in the last minutes', async () => {
+    const provider = new WebViewScrapeProvider();
+    const navigated: string[] = [];
+    provider.attachHost({
+      navigate: (url: string, nonce: number) => {
+        navigated.push(url);
+        if (engineOf(url) === 'ddg-html') {
+          provider.handleMessage(
+            JSON.stringify({ type: 'serp-challenge', nonce })
+          );
+          provider.skipEngine();
+          return;
+        }
+        provider.handleMessage(
+          JSON.stringify({
+            type: 'serp-results',
+            results: [hit('https://b.example/')],
+            nonce,
+          })
+        );
+      },
+    });
+
+    await settle(provider.search('first question'));
+    navigated.length = 0;
+    const results = await settle(provider.search('second question'));
+
+    expect(results).toEqual([hit('https://b.example/')]);
+    expect(navigated.map(engineOf)).toEqual(['brave']);
+  });
+
+  it('tries DuckDuckGo again once the challenge cooldown has passed', async () => {
+    const provider = new WebViewScrapeProvider();
+    const navigated: string[] = [];
+    let challenge = true;
+    provider.attachHost({
+      navigate: (url: string, nonce: number) => {
+        navigated.push(url);
+        if (challenge && engineOf(url) === 'ddg-html') {
+          provider.handleMessage(
+            JSON.stringify({ type: 'serp-challenge', nonce })
+          );
+          provider.skipEngine();
+          return;
+        }
+        provider.handleMessage(
+          JSON.stringify({
+            type: 'serp-results',
+            results: [hit('https://a.example/')],
+            nonce,
+          })
+        );
+      },
+    });
+
+    await settle(provider.search('first question'));
+    challenge = false;
+    await jest.advanceTimersByTimeAsync(SCRAPE_CHALLENGE_COOLDOWN_MS);
+    navigated.length = 0;
+    await settle(provider.search('later question'));
+
+    expect(navigated.map(engineOf)).toEqual(['ddg-html']);
+  });
+
   it('rethrows when every engine errored, rather than faking an empty SERP', async () => {
     const provider = new WebViewScrapeProvider();
     attach(
@@ -217,7 +284,7 @@ describe('WebViewScrapeProvider engine chain', () => {
     const results = await settle(provider.search('warsaw weather'));
 
     expect(results).toEqual([]);
-    expect(navigated).toHaveLength(SCRAPE_ENGINES.length);
+    expect(navigated.map(engineOf)).toEqual(['ddg-html', 'brave', 'mojeek']);
   });
 
   it('honours an already-aborted signal without navigating', async () => {

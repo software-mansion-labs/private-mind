@@ -7,6 +7,7 @@ import { parseSerpMessage } from '../security/untrustedContent';
 import { fetchHtml } from '../url/extractArticle';
 import { uncloakResults } from './braveCloak';
 import {
+  SCRAPE_CHALLENGE_COOLDOWN_MS,
   SCRAPE_CHALLENGE_TIMEOUT_MS,
   SCRAPE_ENGINES,
   SCRAPE_MIN_DELAY_MS,
@@ -40,6 +41,8 @@ export type CloakNoticeFetcher = (
 const fetchCloakNotice: CloakNoticeFetcher = (url, signal) =>
   fetchHtml(url, WEB_CONTENT_FETCH_TIMEOUT_MS, signal);
 
+const engineFamily = (engine: ScrapeEngine): string => engine.id.split('-')[0]!;
+
 type Pending = {
   resolve: (results: WebSearchResult[]) => void;
   reject: (error: Error) => void;
@@ -57,6 +60,8 @@ export class WebViewScrapeProvider implements WebSearchProvider {
   private navigations = 0;
   private challengeActive = false;
   private cancelled = false;
+  private currentFamily: string | null = null;
+  private readonly challengedAt = new Map<string, number>();
 
   constructor(
     private readonly fetchNotice: CloakNoticeFetcher = fetchCloakNotice
@@ -106,6 +111,9 @@ export class WebViewScrapeProvider implements WebSearchProvider {
     }
 
     if (message.type === 'serp-challenge') {
+      if (this.currentFamily) {
+        this.challengedAt.set(this.currentFamily, nowMs());
+      }
       if (!this.challengeActive) {
         clearTimeout(this.pending.timer);
         this.pending.timer = setTimeout(() => {
@@ -143,9 +151,22 @@ export class WebViewScrapeProvider implements WebSearchProvider {
     const max = options.maxResults ?? WEB_SEARCH_MAX_RESULTS;
     let lastError: Error | null = null;
 
-    for (let index = 0; index < SCRAPE_ENGINES.length; index++) {
-      const engine = SCRAPE_ENGINES[index]!;
+    const runStartedAt = nowMs();
+    const challengedThisRun = (engine: ScrapeEngine): boolean =>
+      (this.challengedAt.get(engineFamily(engine)) ?? -Infinity) >=
+      runStartedAt;
+    const coolingDown = (engine: ScrapeEngine): boolean =>
+      nowMs() - (this.challengedAt.get(engineFamily(engine)) ?? -Infinity) <
+      SCRAPE_CHALLENGE_COOLDOWN_MS;
+    const engines = SCRAPE_ENGINES.some((engine) => !coolingDown(engine))
+      ? SCRAPE_ENGINES.filter((engine) => !coolingDown(engine))
+      : SCRAPE_ENGINES;
+
+    for (let index = 0; index < engines.length; index++) {
+      const engine = engines[index]!;
       if (options.signal?.aborted || this.cancelled) break;
+      if (challengedThisRun(engine)) continue;
+      this.currentFamily = engineFamily(engine);
 
       let results: WebSearchResult[] = [];
       try {
@@ -163,7 +184,7 @@ export class WebViewScrapeProvider implements WebSearchProvider {
 
       options.onEngine?.({
         id: engine.id,
-        index,
+        index: SCRAPE_ENGINES.indexOf(engine),
         resultCount: results.length,
       });
 

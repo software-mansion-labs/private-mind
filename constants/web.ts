@@ -154,6 +154,7 @@ export const SEARCH_REGION_BY_LANGUAGE: Record<string, string> = {
 export const SCRAPE_MIN_DELAY_MS = 1500;
 export const SCRAPE_PAGE_LOAD_TIMEOUT_MS = 20000;
 export const SCRAPE_CHALLENGE_TIMEOUT_MS = 120000;
+export const SCRAPE_CHALLENGE_COOLDOWN_MS = 10 * 60 * 1000;
 export const SCRAPE_REINJECT_DELAY_MIN_MS = 1000;
 export const SCRAPE_REINJECT_DELAY_MAX_MS = 2200;
 
