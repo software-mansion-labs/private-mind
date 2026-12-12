@@ -92,6 +92,10 @@ import {
 import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
 import { answerAfterNarration } from '../utils/web/agent/answerAfterNarration';
 import {
+  pricesMissingFromEvidence,
+  withoutUnbackedPrices,
+} from '../utils/web/agent/answerFigures';
+import {
   digestReplyIsComplete,
   updateConversationDigest,
 } from '../utils/conversationDigest';
@@ -958,6 +962,14 @@ const aspectCoverageRetryPrompt = (aspects: string[]): string =>
   '. The sources do cover it. Write the complete answer again: keep what you ' +
   'already said and add what the sources say about that part as well.';
 
+const unbackedPriceRetryPrompt = (prices: string[]): string =>
+  'These prices in your answer do not appear on any page or search result ' +
+  'you read: ' +
+  prices.map((price) => `"${price}"`).join(', ') +
+  '. A number next to a product can be a rating, a count or a size. Write ' +
+  'the answer again using only prices that the results show with their ' +
+  'currency, or say the price was not found.';
+
 const WRONG_LANGUAGE_RETRY_PROMPT =
   'That reply was written in the wrong language. Write the same answer again, ' +
   'with the same facts, in the language of the question, and do not switch ' +
@@ -1814,6 +1826,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       let memoryStats: ConversationMemoryStats | undefined;
       let toolUses: ToolUse[] = [];
       let browsedSources: SourceDocument[] = [];
+      let toolEvidence = '';
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
       };
@@ -2028,6 +2041,14 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         effectivePrepared = [...guided, ...loop.exchange];
         toolUses = loop.uses;
+        toolEvidence = loop.exchange
+          .filter((message) => message.role !== 'assistant')
+          .map((message) =>
+            typeof message.content === 'string'
+              ? message.content
+              : JSON.stringify(message.content ?? '')
+          )
+          .join('\n');
         browsedSources = activeToolSet.readSources?.() ?? [];
         if (toolTurnVisibleAt > 0) streamFirstTokenTime = toolTurnVisibleAt;
         return loop.result;
@@ -2242,6 +2263,31 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           continuedRetry(WRONG_LANGUAGE_RETRY_PROMPT),
           (retried) => isAnswerInOtherLanguage(retried, answerLanguage)
         );
+      }
+
+      const unbackedPrices = (text: string): string[] =>
+        toolEvidence ? pricesMissingFromEvidence(text, toolEvidence) : [];
+      if (
+        !nudged &&
+        get().isGenerating &&
+        finalResponse &&
+        unbackedPrices(finalResponse).length > 0
+      ) {
+        await nudgeOnce(
+          'Answer states a price no tool result shows, retrying once',
+          continuedRetry(
+            unbackedPriceRetryPrompt(unbackedPrices(finalResponse))
+          ),
+          (retried) =>
+            unbackedPrices(retried).length > 0 ||
+            isAnswerInOtherLanguage(retried, answerLanguage)
+        );
+        if (finalResponse) {
+          finalResponse = withoutUnbackedPrices(
+            finalResponse,
+            unbackedPrices(finalResponse)
+          );
+        }
       }
 
       if (
