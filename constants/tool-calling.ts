@@ -17,6 +17,13 @@ export const MAX_WEB_AGENT_ROUNDS = 8;
 export const WEB_AGENT_CHECK_IN_MS = 75_000;
 export const WEB_AGENT_CHECK_IN_REPLY_MS = 30_000;
 export const WEB_AGENT_SIGN_IN_REPLY_MS = 60_000;
+export const NEARBY_PLACE_GUIDANCE =
+  'The user asks about something near them, and you cannot see where they ' +
+  'are. If neither the question nor the conversation names a city, ' +
+  'district or address, do not call any tool: reply with one short ' +
+  'question asking where to look, in the language of the question. If a ' +
+  'place is named, search around that place.';
+
 export const WEB_BROWSING_GUIDANCE =
   'To answer from the web, work step by step: call web_search with the ' +
   "user's own words, then open_page with a result number to read a page. " +

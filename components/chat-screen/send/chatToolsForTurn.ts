@@ -20,6 +20,7 @@ import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
 import {
   MAX_WEB_AGENT_ROUNDS,
+  NEARBY_PLACE_GUIDANCE,
   WEB_BROWSING_GUIDANCE,
 } from '../../../constants/tool-calling';
 import type { AgentPage } from '../../../utils/web/agent/agentPage';
@@ -28,6 +29,7 @@ import type { RenderPage } from '../../../utils/web/agent/pageLoader';
 import type { WebSearchResult } from '../../../utils/web/types';
 import { webViewPageRenderer } from '../../../utils/web/agent/pageRenderer';
 import { sourcesFromPages } from '../../../utils/web/agent/agentSources';
+import { asksAboutSomethingNearby } from '../../../utils/web/agent/nearbyQuestion';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
 
 export interface ToolTurnParams {
@@ -118,7 +120,13 @@ export const chatToolsForTurn = (
   return browses
     ? {
         tools,
-        guidance: `${all.guidance}\n\n${WEB_BROWSING_GUIDANCE}`,
+        guidance: [
+          all.guidance,
+          WEB_BROWSING_GUIDANCE,
+          ...(asksAboutSomethingNearby(params.question)
+            ? [NEARBY_PLACE_GUIDANCE]
+            : []),
+        ].join('\n\n'),
         maxRounds: MAX_WEB_AGENT_ROUNDS,
         readSources: (answer) => sourcesFromPages(pagesRead, answer),
       }
