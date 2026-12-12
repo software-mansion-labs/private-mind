@@ -12,6 +12,7 @@ export const TOOL_USE_GUIDANCE =
   'the user confirms it first. After a tool result, answer the question in ' +
   'its own language using that result.';
 export const MAX_TOOLS_PER_TURN = 5;
+export const WEB_AGENT_SEARCH_READ_PAGES = 3;
 export const MAX_WEB_AGENT_ROUNDS = 8;
 export const WEB_AGENT_CHECK_IN_MS = 75_000;
 export const WEB_AGENT_CHECK_IN_REPLY_MS = 30_000;

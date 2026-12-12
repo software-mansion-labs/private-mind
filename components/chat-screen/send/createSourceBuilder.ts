@@ -17,6 +17,7 @@ import { planSourceRoom } from './planSourceRoom';
 import { withWebAgentWindow } from '../../../utils/planTurnWindow';
 import { chatToolsForTurn } from './chatToolsForTurn';
 import { resultsFromWebContext } from '../../../utils/web/agent/agentSources';
+import { WEB_AGENT_SEARCH_READ_PAGES } from '../../../constants/tool-calling';
 import { searchChatDocuments } from './searchChatDocuments';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
@@ -142,7 +143,16 @@ export const createSourceBuilder = ({
         history: [],
         readDigest: () => undefined,
         embeddings,
-        modelProfile: { ...room.modelProfile, webPlanner: 'verbatim' },
+        modelProfile: {
+          ...room.modelProfile,
+          webPlanner: 'verbatim',
+          webSplitQuestionParts: false,
+          webRetrievalFetchTopN: WEB_AGENT_SEARCH_READ_PAGES,
+          webFetchTopNContent: Math.min(
+            room.modelProfile.webFetchTopNContent,
+            WEB_AGENT_SEARCH_READ_PAGES
+          ),
+        },
         context: [],
         systemPrompt,
         signal: toolSignal ?? signal,
