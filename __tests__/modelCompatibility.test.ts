@@ -158,15 +158,27 @@ describe('what each device is allowed to run', () => {
     expect(allowed(3.8, 'ios')).toEqual([
       'LFM 2.5 VL - 450M',
       'Qwen 2.5 - 0.5B',
-      'Qwen 3 - 0.6B',
       'LLaMA 3.2 - 1B - SpinQuant',
       'LFM 2.5 - 1.2B',
     ]);
     expect(withSearch(3.8, 'ios')).toEqual([
       'LFM 2.5 VL - 450M',
       'Qwen 2.5 - 0.5B',
-      'Qwen 3 - 0.6B',
     ]);
+  });
+
+  it('iPhone 12 mini and 13 mini, 4 GB — jetsam killed Qwen 3 0.6B loading at 2.46 GB', () => {
+    expect(allowed(3.8, 'ios')).not.toContain('Qwen 3 - 0.6B');
+  });
+
+  it('Galaxy A16, 4 GB — the low memory killer reclaimed Qwen 3 0.6B at 2.2 GB rss on the first reply', () => {
+    expect(allowed(3.7, 'android')).not.toContain('Qwen 3 - 0.6B');
+    expect(allowed(3.7, 'android')).toContain('LFM 2.5 VL - 450M');
+  });
+
+  it('6 GB phones keep Qwen 3 0.6B', () => {
+    expect(allowed(5.6, 'ios')).toContain('Qwen 3 - 0.6B');
+    expect(allowed(5.49, 'android')).toContain('Qwen 3 - 0.6B');
   });
 
   it('iPhone SE itself — Qwen 3 hung in load for over 15 minutes there', () => {
@@ -211,7 +223,6 @@ describe('what each device is allowed to run', () => {
     expect(withSearch(5.49, 'android')).toEqual([
       'LFM 2.5 VL - 450M',
       'Qwen 2.5 - 0.5B',
-      'Qwen 3 - 0.6B',
       'LLaMA 3.2 - 1B - SpinQuant',
       'LFM 2.5 - 1.2B',
       'Qwen 2.5 - 1.5B',
@@ -287,7 +298,7 @@ describe('isMemoryConstrained', () => {
 
 describe('hasMemoryForWebSearch', () => {
   const gemma = { modelName: 'Gemma 4 - 2B', family: 'Gemma 4' };
-  const qwen = { modelName: 'Qwen 3 - 0.6B', family: 'Qwen 3' };
+  const lfm = { modelName: 'LFM 2.5 VL - 450M', family: 'LFM' };
 
   it('refuses a measured-heavy model on a phone below its floor', () => {
     mockGetTotalMemorySync.mockReturnValue(gb(5.5));
@@ -301,7 +312,7 @@ describe('hasMemoryForWebSearch', () => {
 
   it('leaves models without a measured floor alone, even on a small phone', () => {
     mockGetTotalMemorySync.mockReturnValue(gb(3.7));
-    expect(hasMemoryForWebSearch(qwen)).toBe(true);
+    expect(hasMemoryForWebSearch(lfm)).toBe(true);
   });
 
   it('does not disable the feature when the memory figure is unreadable', () => {
