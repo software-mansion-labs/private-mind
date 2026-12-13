@@ -132,12 +132,18 @@ const unreadablePage = (url: string, error: unknown): string => {
   return `Error: ${hostname(url)} cannot be read (${why}). Do not open it again; open a different result or link instead.`;
 };
 
-const pagePreview = (args: Record<string, unknown>): string | undefined => {
+const readableAddress = (url: string): string =>
+  `${hostname(url)}${url.replace(/^https?:\/\/[^/]+/i, '')}`;
+
+const pagePreview = (
+  args: Record<string, unknown>,
+  session: BrowsingSession
+): string | undefined => {
   const target = stringArgument(args, 'target');
   if (!target) return undefined;
-  return /^https?:\/\//i.test(target)
-    ? `${hostname(target)}${target.replace(/^https?:\/\/[^/]+/i, '')}`
-    : target;
+  if (/^https?:\/\//i.test(target)) return readableAddress(target);
+  const chosen = targetUrl(target, session);
+  return typeof chosen === 'string' ? readableAddress(chosen) : target;
 };
 
 export const createBrowsingTools = ({
@@ -268,7 +274,7 @@ export const createBrowsingTools = ({
     kind: 'info',
     repeatable: true,
     maxResultChars: PAGE_RESULT_MAX_CHARS,
-    preview: pagePreview,
+    preview: (args) => pagePreview(args, session),
     schema: {
       name: 'open_page',
       description:

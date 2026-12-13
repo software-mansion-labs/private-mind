@@ -923,3 +923,33 @@ describe('the press script', () => {
     expect(script).toContain('nonce: 7');
   });
 });
+
+describe('open_page preview', () => {
+  it('names the page a numbered target points to', async () => {
+    const tools = createBrowsingTools({
+      goal: 'Ticket price at the National Museum in Krakow',
+      search: async () => [
+        { url: 'https://mnk.pl/', title: 'Muzeum Narodowe', snippet: '' },
+        {
+          url: 'https://mnk.pl/cenniki-i-bilety',
+          title: 'Cenniki i bilety',
+          snippet: '',
+        },
+      ],
+      loader: { load: jest.fn() },
+    });
+    await tool(tools, 'web_search').execute({ query: 'mnk bilety' });
+    expect(tool(tools, 'open_page').preview?.({ target: '2' })).toBe(
+      'mnk.pl/cenniki-i-bilety'
+    );
+  });
+
+  it('keeps the number when the list has no such result', () => {
+    const tools = createBrowsingTools({
+      goal: 'x',
+      search: async () => [],
+      loader: { load: jest.fn() },
+    });
+    expect(tool(tools, 'open_page').preview?.({ target: '4' })).toBe('4');
+  });
+});
