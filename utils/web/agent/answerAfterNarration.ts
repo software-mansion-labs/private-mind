@@ -3,6 +3,8 @@ const ANSWER_MARKER =
 const PLAN_LEAK =
   /(?:^|\s)(?:(?:so|thus|therefore|now),?\s+)?I (?:will|should|need to|must) (?:answer|reply|respond|write)\b[^.\n]*(?:in \p{L}+)?\s*:/iu;
 const MIN_ANSWER_CHARS = 20;
+const RESULT_NUMBER_REFERENCE =
+  /[ \t]*\((?:(?:search\s+)?result\s+)?(?:ID|#)\s*\d+\)/giu;
 
 const afterLastMarker = (text: string): string | null => {
   let last: RegExpExecArray | null = null;
@@ -21,5 +23,8 @@ const beforePlanLeak = (text: string): string => {
   return kept.length >= MIN_ANSWER_CHARS ? kept : text;
 };
 
+const withoutResultNumbers = (text: string): string =>
+  text.replace(RESULT_NUMBER_REFERENCE, '');
+
 export const answerAfterNarration = (text: string): string =>
-  afterLastMarker(text) ?? beforePlanLeak(text);
+  withoutResultNumbers(afterLastMarker(text) ?? beforePlanLeak(text));

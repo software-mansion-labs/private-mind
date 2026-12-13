@@ -41,4 +41,22 @@ describe('answerAfterNarration', () => {
       'The page lists the price as 233 PLN for size 44.\n\nAnswer: yes';
     expect(answerAfterNarration(text)).toBe(text);
   });
+  it('drops the number of a search result the model quotes as an ID', () => {
+    expect(
+      answerAfterNarration(
+        'The most relevant result (ID 3) is the GSMArena page. It lists 3582 mAh.'
+      )
+    ).toBe('The most relevant result is the GSMArena page. It lists 3582 mAh.');
+  });
+
+  it('drops a result number written with a hash', () => {
+    expect(
+      answerAfterNarration('Netflix costs ₹149 a month (result #1).')
+    ).toBe('Netflix costs ₹149 a month.');
+  });
+
+  it('keeps a number in brackets that is not a result reference', () => {
+    const text = 'The tower is 330 m (1083 ft) tall [2].';
+    expect(answerAfterNarration(text)).toBe(text);
+  });
 });
