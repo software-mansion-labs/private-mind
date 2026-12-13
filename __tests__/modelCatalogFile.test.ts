@@ -104,20 +104,20 @@ describe('catalog/model-catalog-v4.json (apps on RNE 1.0)', () => {
     expect(unloadable).toEqual([]);
   });
 
-  it('points every model at the export RNE 1.0 itself ships', () => {
+  it('points every model at the export RNE 1.0 itself ships, and Gemma 4 VL on Vulkan at the re-export that stops it writing garbage on Xclipse', () => {
     const repoRne1KeepsOnV0111 = (path: string) =>
       /\/(LFM3-ExecuTorch|gemma-4-E2B-it-ExecuTorch)\/resolve\//.test(path);
+    const isGemmaVlVulkan = (path: string) =>
+      /\/gemma-4-E2B-it-ExecuTorch\/resolve\/[^/]+\/e2b\/vulkan\//.test(path);
+    const expectedTag = (path: string) => {
+      if (isGemmaVlVulkan(path)) return '/resolve/v1.1.0-dev/';
+      if (repoRne1KeepsOnV0111(path)) return '/resolve/v0.11.1/';
+      return '/resolve/v1.0.0/';
+    };
     const offTheRne1Tag = rne1Catalog.models
       .flatMap(pathsOf)
       .filter((path) => path.endsWith('.pte'))
-      .filter(
-        (path) =>
-          !path.includes(
-            repoRne1KeepsOnV0111(path)
-              ? '/resolve/v0.11.1/'
-              : '/resolve/v1.0.0/'
-          )
-      );
+      .filter((path) => !path.includes(expectedTag(path)));
     expect(offTheRne1Tag).toEqual([]);
   });
 
