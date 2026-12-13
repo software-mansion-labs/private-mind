@@ -9,9 +9,9 @@ import GlassScreenHeader, {
 } from '../../../components/GlassScreenHeader';
 import { SettingsGroup } from '../../../components/settings/SettingsGroup';
 import { SettingsRow } from '../../../components/settings/SettingsRow';
+import SectionHeader from '../../../components/model-hub/SectionHeader';
 import GithubIcon from '../../../assets/icons/github.svg';
 import WebIcon from '../../../assets/icons/web.svg';
-import LockIcon from '../../../assets/icons/lock.svg';
 import TrashIcon from '../../../assets/icons/trash.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
@@ -129,16 +129,7 @@ export default function WebsitesScreen() {
           />
         </SettingsGroup>
         <View style={styles.note}>
-          <View style={styles.noteTitleRow}>
-            <LockIcon
-              width={ROW_ICON_SIZE}
-              height={ROW_ICON_SIZE}
-              style={styles.rowIcon}
-            />
-            <Text style={styles.noteTitle} accessibilityRole="header">
-              {WEBSITES_PERMISSIONS_TITLE}
-            </Text>
-          </View>
+          <SectionHeader title={WEBSITES_PERMISSIONS_TITLE} />
           <Text style={styles.noteBody}>
             {WEBSITES_PERMISSIONS_DESCRIPTION}
           </Text>
@@ -172,20 +163,11 @@ const createStyles = (theme: Theme) =>
       color: theme.text.error,
     },
     note: {
-      gap: space.two,
-      paddingHorizontal: space.one,
-    },
-    noteTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.two,
-    },
-    noteTitle: {
-      ...textStyles.bodyPrimaryMedium,
-      color: theme.text.primary,
+      gap: space.half,
     },
     noteBody: {
       ...textStyles.bodySecondaryRegular,
+      paddingHorizontal: space.one,
       color: theme.text.defaultTertiary,
     },
   });

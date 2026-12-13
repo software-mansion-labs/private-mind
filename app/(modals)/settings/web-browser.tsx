@@ -135,6 +135,6 @@ const createStyles = (theme: Theme) =>
     },
     webview: {
       flex: 1,
-      backgroundColor: theme.bg.main,
+      backgroundColor: theme.bg.softPrimary,
     },
   });
