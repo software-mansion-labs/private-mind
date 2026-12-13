@@ -27,15 +27,24 @@ const STATUS_SUFFIX: Record<ToolUseStatus, string> = {
 
 type ToolUseRowsProps = {
   uses?: ToolUseStat[];
+  searchShownAbove?: boolean;
 };
+
+const WEB_SEARCH_TOOL = 'web_search';
 
 const describeUse = (use: ToolUseStat): string => {
   const argument = use.argument ? `: ${use.argument}` : '';
   return `${use.label}${argument}${STATUS_SUFFIX[use.status]}`;
 };
 
-export default function ToolUseRows({ uses }: ToolUseRowsProps) {
+export default function ToolUseRows({
+  uses: allUses,
+  searchShownAbove = false,
+}: ToolUseRowsProps) {
   const { styles } = useThemedStyles(createStyles);
+  const uses = searchShownAbove
+    ? allUses?.filter((use) => use.name !== WEB_SEARCH_TOOL)
+    : allUses;
   if (!uses?.length) return null;
 
   return (

@@ -440,7 +440,10 @@ const MessageItem = memo(
                   results={webResults}
                 />
               )}
-              <ToolUseRows uses={message.retrievalStats?.tools} />
+              <ToolUseRows
+                uses={message.retrievalStats?.tools}
+                searchShownAbove={webActive}
+              />
               <ToolConfirmationCard messageLocalId={message.localId} />
               {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
