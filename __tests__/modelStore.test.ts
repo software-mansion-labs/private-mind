@@ -5,12 +5,6 @@ import {
 } from '../store/modelStore';
 import { flushMicrotasks } from './support/resourceFetcherFake';
 import * as modelRepository from '../database/modelRepository';
-import {
-  ResourceFetcher,
-  RnExecutorchError,
-  RnExecutorchErrorCode,
-} from 'react-native-executorch/legacy';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import Toast from 'react-native-toast-message';
 import { Paths } from 'expo-file-system';
 import NetInfo from '@react-native-community/netinfo';
@@ -19,6 +13,11 @@ import { downloadedCopyUri } from '../utils/downloadedCopy';
 import { waitUntilOnlineAndActive } from '../utils/downloadReconnect';
 import { getModelUpdateConsent } from '../utils/modelUpdateConsent';
 import { onModelFilesReplaced } from '../utils/modelFilesReplaced';
+import {
+  ModelFileFetcher,
+  ModelFileFetchError,
+  ModelFileFetchErrorCode,
+} from '../utils/modelFileFetcher';
 
 jest.mock('../database/modelRepository');
 jest.mock('@react-native-community/netinfo', () => ({
@@ -36,8 +35,8 @@ jest.mock('../utils/downloadReconnect', () => ({
 const mockWaitUntilOnline = waitUntilOnlineAndActive as jest.Mock;
 
 const mockDb = {} as any;
-const mockFetch = ResourceFetcher.fetch as jest.Mock;
-const mockDeleteResources = ExpoResourceFetcher.deleteResources as jest.Mock;
+const mockFetch = ModelFileFetcher.fetch as jest.Mock;
+const mockDeleteResources = ModelFileFetcher.deleteResources as jest.Mock;
 const mockGetAllModels = modelRepository.getAllModels as jest.Mock;
 const mockUpdateModelDownloaded =
   modelRepository.updateModelDownloaded as jest.Mock;
@@ -120,7 +119,7 @@ describe('downloadModel', () => {
 
   describe('when the device is short of storage', () => {
     const GB = 1_000_000_000;
-    const mockSize = ExpoResourceFetcher.getFilesTotalSize as jest.Mock;
+    const mockSize = ModelFileFetcher.getFilesTotalSize as jest.Mock;
     const setFreeBytes = (bytes: number | undefined) => {
       (Paths as { availableDiskSpace?: number }).availableDiskSpace = bytes;
     };
@@ -265,9 +264,7 @@ describe('downloadModel', () => {
 
     const download = useModelStore.getState().downloadModel(baseModel);
     await useModelStore.getState().cancelDownload(baseModel);
-    rejectFetch(
-      new RnExecutorchError(RnExecutorchErrorCode.DownloadInterrupted)
-    );
+    rejectFetch(new ModelFileFetchError(ModelFileFetchErrorCode.Interrupted));
     await download;
 
     const state = useModelStore.getState().downloadStates[baseModel.id];
@@ -279,7 +276,7 @@ describe('downloadModel', () => {
 
   it('speaks up when the download was interrupted without the user asking', async () => {
     mockFetch.mockRejectedValue(
-      new RnExecutorchError(RnExecutorchErrorCode.DownloadInterrupted)
+      new ModelFileFetchError(ModelFileFetchErrorCode.Interrupted)
     );
 
     await useModelStore.getState().downloadModel(baseModel);
@@ -397,9 +394,7 @@ describe('cancelDownload', () => {
     await useModelStore.getState().cancelDownload(baseModel);
     useModelStore.getState().downloadModel(baseModel);
 
-    rejectFirst(
-      new RnExecutorchError(RnExecutorchErrorCode.DownloadInterrupted)
-    );
+    rejectFirst(new ModelFileFetchError(ModelFileFetchErrorCode.Interrupted));
     await flushMicrotasks();
 
     const state = useModelStore.getState().downloadStates[baseModel.id];
@@ -545,9 +540,7 @@ describe('a second download for the same model must not start while one is in fl
     useModelStore.getState().downloadModel(baseModel);
     await flushMicrotasks();
     await useModelStore.getState().cancelDownload(baseModel);
-    rejectFirst(
-      new RnExecutorchError(RnExecutorchErrorCode.DownloadInterrupted)
-    );
+    rejectFirst(new ModelFileFetchError(ModelFileFetchErrorCode.Interrupted));
 
     useModelStore.getState().downloadModel(baseModel);
     await flushMicrotasks();

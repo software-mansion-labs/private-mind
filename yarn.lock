@@ -2657,15 +2657,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@kesha-antonov/react-native-background-downloader@npm:^4.6.3":
-  version: 4.6.3
-  resolution: "@kesha-antonov/react-native-background-downloader@npm:4.6.3"
-  peerDependencies:
-    react-native: ">=0.57.0"
-  checksum: afe73d9e66c0db450b7d85b787b37a1a5e60ff46260f23defab2ff409cf92695af8ce553e67e2eb7612b08a6d73299854e5d2aca700463ab9c421765947924c0
-  languageName: node
-  linkType: hard
-
 "@langchain/core@npm:^0.3.57":
   version: 0.3.80
   resolution: "@langchain/core@npm:0.3.80"
@@ -9068,22 +9059,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jsonrepair@npm:^3.12.0":
-  version: 3.14.1
-  resolution: "jsonrepair@npm:3.14.1"
-  bin:
-    jsonrepair: bin/cli.js
-  checksum: a1526116217740a48320a032fe2a565a70fa16e2933ea0f28a72a64834803b477f83033198aa0d641855320e822e1d3bdc6a9ad153f456f59c72c505b9967759
-  languageName: node
-  linkType: hard
-
-"jsonschema@npm:^1.5.0":
-  version: 1.5.0
-  resolution: "jsonschema@npm:1.5.0"
-  checksum: 170b9c375967bc135f4d029fedc31f5686f2c3bb07e7472cebddbb907b5369bf75a1a50287d6af9c31f61c76fe0b7786e78044c188aaddd329b77d856475e6db
-  languageName: node
-  linkType: hard
-
 "jsx-ast-utils@npm:^2.4.1 || ^3.0.0":
   version: 3.3.5
   resolution: "jsx-ast-utils@npm:3.3.5"
@@ -10962,7 +10937,6 @@ __metadata:
     "@eslint/js": ^10.0.1
     "@expo-google-fonts/dm-sans": ^0.4.0
     "@gorhom/bottom-sheet": ^5.2.9
-    "@kesha-antonov/react-native-background-downloader": ^4.6.3
     "@lobehub/icons-static-svg": 1.95.1
     "@op-engineering/op-sqlite": ^15.2.7
     "@react-native-async-storage/async-storage": 2.2.0
@@ -11025,8 +10999,7 @@ __metadata:
     react-native-blob-util: ^0.24.0
     react-native-device-info: ^15.0.1
     react-native-enriched-markdown: ^1.1.1
-    react-native-executorch: 0.11.1
-    react-native-executorch-expo-resource-fetcher: ^0.10.0
+    react-native-executorch: 1.0.0
     react-native-gesture-handler: ~3.3.0
     react-native-keyboard-controller: 1.22.7
     react-native-loading-spinner-overlay: ^3.0.1
@@ -11198,7 +11171,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-device-info@npm:^15.0.1, react-native-device-info@npm:^15.0.2":
+"react-native-device-info@npm:^15.0.1":
   version: 15.0.2
   resolution: "react-native-device-info@npm:15.0.2"
   peerDependencies:
@@ -11235,29 +11208,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-executorch-expo-resource-fetcher@npm:^0.10.0":
-  version: 0.10.0
-  resolution: "react-native-executorch-expo-resource-fetcher@npm:0.10.0"
-  peerDependencies:
-    expo: ">=54.0.0"
-    expo-asset: ">=12.0.0"
-    expo-file-system: ">=19.0.0"
-    react-native: "*"
-    react-native-executorch: "*"
-  checksum: e068372fdee6663d7a874e0960e43ca91a095e1260df437d3a065daf0f5a7b43923977cfd95151d15391a74796d0a5ee8bdec268e1bea8c630fea82c452ce06c
-  languageName: node
-  linkType: hard
-
-"react-native-executorch@npm:0.11.1":
-  version: 0.11.1
-  resolution: "react-native-executorch@npm:0.11.1"
+"react-native-executorch@npm:1.0.0":
+  version: 1.0.0
+  resolution: "react-native-executorch@npm:1.0.0"
   dependencies:
     "@huggingface/jinja": ^0.5.9
-    jsonrepair: ^3.12.0
-    jsonschema: ^1.5.0
-    react-native-device-info: ^15.0.2
     verbalis: ^0.1.1
-    zod: ^4.3.6
   peerDependencies:
     "@kesha-antonov/react-native-background-downloader": ">=4.4.0"
     react: "*"
@@ -11267,7 +11223,7 @@ __metadata:
   peerDependenciesMeta:
     "@kesha-antonov/react-native-background-downloader":
       optional: true
-  checksum: 824e50cfae88c2708ecfe4004e163ed955485879ce0a8e1f85456565b3aa3182426985265a791cd8983de557bf2c2482cfc233adc8b1052563aa50892afe1c71
+  checksum: 02d6672aecaee5013dc0aa38590ffbc1ef0fb8a710aa595a5e4c9d217bcf252c71ed3827b1e3c5e86ffc9a566cf91ed46a65cd2ed750254b97e663baab82ac2a
   languageName: node
   linkType: hard
 
@@ -13763,7 +13719,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zod@npm:^3.25.0 || ^4.0.0, zod@npm:^4.3.6":
+"zod@npm:^3.25.0 || ^4.0.0":
   version: 4.4.3
   resolution: "zod@npm:4.4.3"
   checksum: bf236fdee7a5a5ec645eef5bfea3aad34e7df912931c2a23bc17e5b59882482751da42392916529da52ff9bc70f584797a5d496f1fb81f2d1a4c90fdd3922d2a

@@ -11,8 +11,6 @@ import {
 } from '../database/modelRepository';
 import { type RetiredModel } from '../database/db';
 import Toast from 'react-native-toast-message';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { Feedback } from '../utils/Feedback';
 import {
   describeDownloadError,
@@ -57,6 +55,7 @@ import {
 } from '../utils/cancelFetching';
 import { announceModelFilesReplaced } from '../utils/modelFilesReplaced';
 import { getLastUsedModelId } from '../utils/lastUsedModel';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 import {
   checkDownloadedModelFile,
   forgetVerifiedModelFile,
@@ -177,7 +176,7 @@ const pauseActiveDownloads = async (
     if (alreadyHeld?.has(attempt)) continue;
     const { model } = attempt;
     try {
-      await ExpoResourceFetcher.pauseFetching(source);
+      await ModelFileFetcher.pauseFetching(source);
       held.set(attempt, source);
       recordDownloadEvent(model.id, model.modelName, pausedEvent);
     } catch (err) {
@@ -203,7 +202,7 @@ const resumePausedDownloads = (
     const { model } = attempt;
     attempt.resumedSinceLastProgress = true;
     recordDownloadEvent(model.id, model.modelName, resumedEvent);
-    ExpoResourceFetcher.resumeFetching(source).catch((err) =>
+    ModelFileFetcher.resumeFetching(source).catch((err) =>
       recordDownloadEvent(
         model.id,
         model.modelName,
@@ -337,7 +336,7 @@ const stopFetching = async (model: Model, attempt: DownloadAttempt) => {
     const source = attempt.ownedSource;
     if (source) {
       try {
-        await ExpoResourceFetcher.cancelFetching(source);
+        await ModelFileFetcher.cancelFetching(source);
         recordDownloadEvent(model.id, model.modelName, 'cancel-landed');
         return;
       } catch (err) {
@@ -383,7 +382,7 @@ const verifyQuietly = async (
 
 const sizeOf = async (source: string) => {
   try {
-    return (await ExpoResourceFetcher.getFilesTotalSize(source)) || 0;
+    return (await ModelFileFetcher.getFilesTotalSize(source)) || 0;
   } catch {
     return 0;
   }
@@ -424,7 +423,7 @@ const fetchSharedSource = async (
   }
 
   // Registering must stay synchronous after the check above, or two models can both start fetching the source.
-  const fetching = ResourceFetcher.fetch(onProgress, source);
+  const fetching = ModelFileFetcher.fetch(onProgress, source);
   sourceFetches.set(source, fetching);
   attempt.ownedSource = source;
   try {
@@ -466,15 +465,15 @@ const fetchSurvivingDisconnects = async (
   }
 };
 
-// Wrapper around ExpoResourceFetcher.deleteResources that swallows errors.
+// Wrapper around ModelFileFetcher.deleteResources that swallows errors.
 // We pass model.* source paths (URLs); the fetcher derives the on-disk
 // filename and deletes only files it manages — never user-supplied local paths.
 async function deleteRemoteResources(...sources: string[]) {
   if (sources.length === 0) return;
   try {
-    await ExpoResourceFetcher.deleteResources(...sources);
+    await ModelFileFetcher.deleteResources(...sources);
   } catch (err) {
-    console.warn('ExpoResourceFetcher.deleteResources failed:', err);
+    console.warn('ModelFileFetcher.deleteResources failed:', err);
   }
 }
 
@@ -1082,7 +1081,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
         }
 
         if (newSources.length > 0) {
-          await ResourceFetcher.fetch(() => {}, ...newSources);
+          await ModelFileFetcher.fetch(() => {}, ...newSources);
         }
       }
 

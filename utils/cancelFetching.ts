@@ -1,5 +1,4 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
-import { RnExecutorchErrorCode } from 'react-native-executorch/legacy';
+import { ModelFileFetcher, ModelFileFetchErrorCode } from './modelFileFetcher';
 
 export const CANCEL_POLL_MS = 50;
 export const CANCEL_DEADLINE_MS = 30_000;
@@ -13,7 +12,7 @@ const errorCode = (error: unknown): unknown =>
     : undefined;
 
 export const isNotFetchingYet = (error: unknown) =>
-  errorCode(error) === RnExecutorchErrorCode.ResourceFetcherNotActive;
+  errorCode(error) === ModelFileFetchErrorCode.NotActive;
 
 export type CancelOutcome = 'landed' | 'settled' | 'timed-out' | 'failed';
 
@@ -26,7 +25,7 @@ export const cancelFetchingSources = async (
 
   while (isStillFetching()) {
     try {
-      await ExpoResourceFetcher.cancelFetching(...sources);
+      await ModelFileFetcher.cancelFetching(...sources);
       return 'landed';
     } catch (error) {
       if (!isNotFetchingYet(error)) {

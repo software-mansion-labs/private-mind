@@ -31,3 +31,7 @@ jest.mock(
   'react-native-gesture-handler/lib/module/handlers/gestures/reanimatedWrapper',
   () => ({ Reanimated: undefined, Worklets: undefined })
 );
+
+jest.mock('./utils/modelFileFetcher', () =>
+  jest.requireActual('./__mocks__/modelFileFetcher')
+);

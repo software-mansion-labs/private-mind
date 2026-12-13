@@ -158,15 +158,31 @@ describe('what each device is allowed to run', () => {
     expect(allowed(3.8, 'ios')).toEqual([
       'LFM 2.5 VL - 450M',
       'Qwen 2.5 - 0.5B',
-      'Qwen 3 - 0.6B',
       'LLaMA 3.2 - 1B - SpinQuant',
-      'LFM 2.5 - 1.2B',
     ]);
     expect(withSearch(3.8, 'ios')).toEqual([
       'LFM 2.5 VL - 450M',
       'Qwen 2.5 - 0.5B',
-      'Qwen 3 - 0.6B',
     ]);
+  });
+
+  it('iPhone 12 mini and 13 mini, 4 GB — jetsam killed Qwen 3 0.6B loading at 2.46 GB', () => {
+    expect(allowed(3.8, 'ios')).not.toContain('Qwen 3 - 0.6B');
+  });
+
+  it('Galaxy A16, 4 GB — the low memory killer reclaimed Qwen 3 0.6B at 2.2 GB rss on the first reply', () => {
+    expect(allowed(3.7, 'android')).not.toContain('Qwen 3 - 0.6B');
+    expect(allowed(3.7, 'android')).toContain('LFM 2.5 VL - 450M');
+  });
+
+  it('iPhone 13 mini, 4 GB — jetsam killed LFM 2.5 1.2B on RNE 1.0 at 2.1 GB, 3 of 3 loads', () => {
+    expect(allowed(3.8, 'ios')).not.toContain('LFM 2.5 - 1.2B');
+    expect(allowed(5.6, 'ios')).toContain('LFM 2.5 - 1.2B');
+  });
+
+  it('6 GB phones keep Qwen 3 0.6B', () => {
+    expect(allowed(5.6, 'ios')).toContain('Qwen 3 - 0.6B');
+    expect(allowed(5.49, 'android')).toContain('Qwen 3 - 0.6B');
   });
 
   it('iPhone SE itself — Qwen 3 hung in load for over 15 minutes there', () => {
@@ -179,7 +195,6 @@ describe('what each device is allowed to run', () => {
       'LFM 2.5 VL - 450M',
       'Qwen 2.5 - 0.5B',
       'LLaMA 3.2 - 1B - SpinQuant',
-      'LFM 2.5 - 1.2B',
     ]);
     expect(
       incompatibilityLabel(
@@ -211,7 +226,6 @@ describe('what each device is allowed to run', () => {
     expect(withSearch(5.49, 'android')).toEqual([
       'LFM 2.5 VL - 450M',
       'Qwen 2.5 - 0.5B',
-      'Qwen 3 - 0.6B',
       'LLaMA 3.2 - 1B - SpinQuant',
       'LFM 2.5 - 1.2B',
       'Qwen 2.5 - 1.5B',
@@ -287,7 +301,7 @@ describe('isMemoryConstrained', () => {
 
 describe('hasMemoryForWebSearch', () => {
   const gemma = { modelName: 'Gemma 4 - 2B', family: 'Gemma 4' };
-  const qwen = { modelName: 'Qwen 3 - 0.6B', family: 'Qwen 3' };
+  const lfm = { modelName: 'LFM 2.5 VL - 450M', family: 'LFM' };
 
   it('refuses a measured-heavy model on a phone below its floor', () => {
     mockGetTotalMemorySync.mockReturnValue(gb(5.5));
@@ -301,7 +315,7 @@ describe('hasMemoryForWebSearch', () => {
 
   it('leaves models without a measured floor alone, even on a small phone', () => {
     mockGetTotalMemorySync.mockReturnValue(gb(3.7));
-    expect(hasMemoryForWebSearch(qwen)).toBe(true);
+    expect(hasMemoryForWebSearch(lfm)).toBe(true);
   });
 
   it('does not disable the feature when the memory figure is unreadable', () => {
@@ -422,6 +436,48 @@ describe('the starting models offered on a first run', () => {
     mockGetTotalMemorySync.mockReturnValue(gb(12));
 
     expect(getStartingModels(12)).toHaveLength(3);
+  });
+});
+
+describe('Gemma 4 on a Snapdragon phone', () => {
+  const mockGetHardwareSync = DeviceInfo.getHardwareSync as jest.Mock;
+  const mockGetModel = DeviceInfo.getModel as jest.Mock;
+  const gemma = { ...baseModel, modelName: 'Gemma 4 - 2B', modelSize: 2.5 };
+  const gemmaVl = { ...baseModel, modelName: 'Gemma 4 VL - 2B', modelSize: 4 };
+
+  beforeEach(() => {
+    setPlatform('android');
+    mockGetTotalMemorySync.mockReturnValue(gb(11.1));
+  });
+
+  afterEach(() => {
+    mockGetHardwareSync.mockReturnValue('unknown');
+    mockGetModel.mockReturnValue('iPhone 16 Pro');
+  });
+
+  it('moto g57 power (Adreno) — both lose the request from the second turn on RNE 1.0', () => {
+    mockGetHardwareSync.mockReturnValue('qcom');
+    mockGetModel.mockReturnValue('moto g57 power');
+
+    expect(isModelCompatible(gemma)).toBe(false);
+    expect(isModelCompatible(gemmaVl)).toBe(false);
+    expect(incompatibilityLabel([gemma, gemmaVl])).toBe(
+      "Doesn't run on moto g57 power"
+    );
+  });
+
+  it('Galaxy S26 and A57 (Exynos) keep both', () => {
+    mockGetHardwareSync.mockReturnValue('s5e9965');
+
+    expect(isModelCompatible(gemma)).toBe(true);
+    expect(isModelCompatible(gemmaVl)).toBe(true);
+  });
+
+  it('an iPhone keeps both, whatever the hardware string', () => {
+    setPlatform('ios');
+    mockGetHardwareSync.mockReturnValue('qcom');
+
+    expect(isModelCompatible(gemma)).toBe(true);
   });
 });
 

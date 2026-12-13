@@ -1,14 +1,13 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { Platform } from 'react-native';
 import { models, type WhisperSttModel } from 'react-native-executorch';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
 import { fetchRefetchingDamaged } from './damagedDownload';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
+import { ModelFileFetcher, sourceUrl } from './modelFileFetcher';
 
 const WHISPER_TINY_EN_COREML_BYTES = 76_477_024;
-const WHISPER_TINY_EN_XNNPACK_BYTES = 232_606_208;
+const WHISPER_TINY_EN_XNNPACK_BYTES = 183_194_496;
 const WHISPER_TINY_EN_TOKENIZER_BYTES = 2_405_679;
 export const FSMN_VAD_BYTES = 1_827_808;
 
@@ -24,21 +23,18 @@ const tinyEnglishWhisper = () => models.speechToText.WHISPER.EN.TINY;
 export const whisperModel = (): WhisperSttModel<'en'> =>
   Platform.OS === 'ios'
     ? tinyEnglishWhisper().COREML_FP16
-    : tinyEnglishWhisper().XNNPACK_FP32;
+    : tinyEnglishWhisper().XNNPACK_INT8;
 
 export const whisperSources = (): string[] => {
   const model = whisperModel();
-  return [model.modelPath, model.tokenizerPath, model.vadModel.modelPath];
+  return [model.modelPath, model.tokenizerPath, model.vadModel.modelPath].map(
+    sourceUrl
+  );
 };
 
-const filenameOf = (source: string): string =>
-  source.split('?')[0].split('/').pop() ?? source;
-
 export const isWhisperDownloaded = async (): Promise<boolean> => {
-  const filenames = whisperSources().map(filenameOf);
   try {
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
-    return filenames.every((name) => files.some((file) => file.endsWith(name)));
+    return await ModelFileFetcher.isDownloaded(...whisperSources());
   } catch {
     return false;
   }
@@ -48,9 +44,12 @@ const fetchIntactWhisperFiles = async (
   onProgress: (progress: number) => void
 ) => {
   const fetchFiles = () =>
-    ResourceFetcher.fetch(onProgress, ...whisperSources());
+    ModelFileFetcher.fetch(onProgress, ...whisperSources());
   if (await isWhisperDownloaded()) return fetchFiles();
-  return fetchRefetchingDamaged(fetchFiles, whisperModel().modelPath);
+  return fetchRefetchingDamaged(
+    fetchFiles,
+    sourceUrl(whisperModel().modelPath)
+  );
 };
 
 export const fetchWhisperFiles = async (

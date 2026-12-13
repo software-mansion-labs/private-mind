@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File } from 'expo-file-system';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { removeBundledModelLeftovers } from '../utils/bundledModelCleanup';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 const RNE_DIR = 'file:///data/Documents/react-native-executorch/';
 
@@ -12,7 +12,7 @@ const EMBEDDING_MODEL = `${RNE_DIR}huggingface.co_software-mansion_react-native-
 const LLM_MODEL = `${RNE_DIR}huggingface.co_software-mansion_react-native-executorch-qwen-3_resolve_v0.9.0_1_7b_xnnpack_qwen_3_1_7b_xnnpack_8da4w.pte`;
 const LLM_TOKENIZER = `${RNE_DIR}huggingface.co_software-mansion_react-native-executorch-qwen-3_resolve_v0.9.0_tokenizer.json`;
 
-const mockList = ExpoResourceFetcher.listDownloadedFiles as jest.Mock;
+const mockList = ModelFileFetcher.listDownloadedFiles as jest.Mock;
 const mockFile = File as unknown as jest.Mock;
 
 const deletedFiles = () =>

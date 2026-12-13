@@ -1,10 +1,10 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { createWhisperSpeechToText } from 'react-native-executorch';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { useSTTStore } from '../store/sttStore';
 import { useSpeechInput } from '../hooks/useSpeechInput';
 import * as audioApi from 'react-native-audio-api';
 import { AudioManager } from 'react-native-audio-api';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 const makeModule = () => {
   let requestStop = () => {};
@@ -35,7 +35,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   sttModule = makeModule();
   (createWhisperSpeechToText as jest.Mock).mockResolvedValue(sttModule);
-  (ResourceFetcher.fetch as jest.Mock).mockResolvedValue([
+  (ModelFileFetcher.fetch as jest.Mock).mockResolvedValue([
     'file:///whisper.pte',
     'file:///tokenizer.json',
     'file:///vad.pte',

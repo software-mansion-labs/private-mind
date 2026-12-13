@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Toast from 'react-native-toast-message';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   existingFiles,
@@ -18,6 +17,7 @@ import {
   publishedListingOf,
   verificationNeedOf,
 } from '../utils/modelFileIntegrity';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
 jest.mock('../utils/Feedback', () => ({
@@ -298,9 +298,7 @@ describe('discarding a damaged model', () => {
 
     await useModelStore.getState().discardDamagedModel(model);
 
-    expect(ExpoResourceFetcher.deleteResources).toHaveBeenCalledWith(
-      WEIGHTS_URL
-    );
+    expect(ModelFileFetcher.deleteResources).toHaveBeenCalledWith(WEIGHTS_URL);
     expect(removeModelFiles).toHaveBeenCalledWith(model.id);
     expect(await AsyncStorage.getItem('unfinished_model_load')).toBeNull();
     expect(Toast.show).toHaveBeenCalledWith(

@@ -1,12 +1,12 @@
 import { Platform } from 'react-native';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import {
   localVoiceTranscriberModel,
   voiceTranscriberFiles,
   voiceTranscriberModel,
 } from '../utils/read-aloud/custom-voice/voiceTranscriberFiles';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
-const mockFetch = ResourceFetcher.fetch as jest.Mock;
+const mockFetch = ModelFileFetcher.fetch as jest.Mock;
 const originalOS = Platform.OS;
 
 afterEach(() => {
