@@ -2,19 +2,14 @@ import React, { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
-import {
-  radius,
-  space,
-  stroke,
-  textStyles,
-} from '../../constants/design-system';
+import { space, textStyles } from '../../constants/design-system';
+import { COMPOSER_CARD_RADIUS } from './attachments/constants';
 import PrimaryButton from '../PrimaryButton';
 import SecondaryButton from '../SecondaryButton';
 import { useToolConfirmationStore } from '../../store/toolConfirmationStore';
 import ToolIcon from './ToolIcon';
 
 const DETAIL_MAX_LINES = 6;
-const BUTTON_HEIGHT = 44;
 
 type ToolConfirmationCardProps = {
   messageLocalId?: number;
@@ -55,16 +50,8 @@ export default function ToolConfirmationCard({
         </View>
       </View>
       <View style={styles.actions}>
-        <SecondaryButton
-          text="Cancel"
-          onPress={handleCancel}
-          style={styles.button}
-        />
-        <PrimaryButton
-          text={pending.confirmLabel}
-          onPress={handleConfirm}
-          style={styles.button}
-        />
+        <PrimaryButton text={pending.confirmLabel} onPress={handleConfirm} />
+        <SecondaryButton text="Cancel" onPress={handleCancel} />
       </View>
     </View>
   );
@@ -73,17 +60,16 @@ export default function ToolConfirmationCard({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     card: {
+      width: '100%',
       gap: space.four,
       padding: space.four,
       marginBottom: space.three,
-      borderRadius: radius.eighteen,
-      borderWidth: stroke.soft,
-      borderColor: theme.border.group,
-      backgroundColor: theme.bg.group,
+      borderRadius: COMPOSER_CARD_RADIUS,
+      backgroundColor: theme.bg.softTertiary,
     },
     header: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       gap: space.three,
     },
     texts: {
@@ -99,11 +85,6 @@ const createStyles = (theme: Theme) =>
       color: theme.text.defaultSecondary,
     },
     actions: {
-      flexDirection: 'row',
       gap: space.two,
-    },
-    button: {
-      flex: 1,
-      height: BUTTON_HEIGHT,
     },
   });
