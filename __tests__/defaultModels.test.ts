@@ -88,10 +88,7 @@ describe('the memory stall watch', () => {
 
 describe('getStartingModels', () => {
   it('offers only the low-end models that fit below 4 GB RAM', () => {
-    expect(getStartingModels(3.99)).toEqual([
-      'LFM 2.5 VL - 450M',
-      'LFM 2.5 - 1.2B',
-    ]);
+    expect(getStartingModels(3.99)).toEqual(['LFM 2.5 VL - 450M']);
     expect(getStartingModels(2.75)).toEqual(['LFM 2.5 VL - 450M']);
   });
 
