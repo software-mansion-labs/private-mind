@@ -89,15 +89,15 @@ describe('the memory stall watch', () => {
 describe('getStartingModels', () => {
   it('offers only the low-end models that fit below 4 GB RAM', () => {
     expect(getStartingModels(3.99)).toEqual([
-      'Qwen 3 - 0.6B',
       'LFM 2.5 VL - 450M',
       'LFM 2.5 - 1.2B',
     ]);
-    expect(getStartingModels(2.75)).toEqual([
-      'Qwen 3 - 0.6B',
-      'LFM 2.5 VL - 450M',
-    ]);
-    expect(getStartingModels(2.5)).toEqual(['Qwen 3 - 0.6B']);
+    expect(getStartingModels(2.75)).toEqual(['LFM 2.5 VL - 450M']);
+  });
+
+  it('no longer starts a phone below 4 GB on Qwen 3 0.6B, whose 2.46 GB footprint the system kills', () => {
+    expect(getStartingModels(3.99)).not.toContain('Qwen 3 - 0.6B');
+    expect(getStartingModels(2.5)).toEqual([]);
   });
 
   it('offers nothing when no starting model fits the device', () => {
@@ -108,7 +108,7 @@ describe('getStartingModels', () => {
     expect(getStartingModels(4)).toEqual([
       'LFM 3 - 1.7B',
       'Qwen 3 - 1.7B',
-      'Qwen 3 - 0.6B',
+      'LFM 2.5 VL - 450M',
     ]);
     expect(getStartingModels(6)).toEqual([
       'LFM 3 - 1.7B',
