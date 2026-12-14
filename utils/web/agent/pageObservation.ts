@@ -4,6 +4,7 @@ import type { PageLink } from '../types';
 import type { AgentPage, NumberedChoice, PageControl } from './agentPage';
 import { goalTermsOf, rankLinks } from './linkRanking';
 import { foldForMatching } from '../../queryTerms';
+import { labelPricesWithSection } from './sectionLabels';
 
 export interface ObservationBudget {
   contentChars: number;
@@ -70,7 +71,11 @@ export const describePage = (
   goal: string,
   budget: ObservationBudget
 ): Observation => {
-  const content = selectRelevantContent(page.text, goal, budget.contentChars);
+  const content = selectRelevantContent(
+    labelPricesWithSection(page.text),
+    goal,
+    budget.contentChars
+  );
   const choices = rankLinks(page.links, goal, page.url, budget.links);
   const sections = [
     `Page: ${page.title}`,
