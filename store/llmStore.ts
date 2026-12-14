@@ -1056,6 +1056,7 @@ const describeGenerationFailure = (): string =>
   'The model returned an empty response';
 
 const NUDGE_TIME_BUDGET_MS = 40_000;
+const WRONG_LANGUAGE_TIME_BUDGET_MS = 180_000;
 export const FIRST_TOKEN_TIMEOUT_MS = 5 * 60_000;
 
 const digestForChat = (get: () => LLMStore, chatId: number): string | null =>
@@ -2207,10 +2208,11 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         reason: string,
         messages: ExecutorchMessage[],
         stillBroken: (retried: string) => boolean,
-        preserveDetail = false
+        preserveDetail = false,
+        timeBudgetMs = NUDGE_TIME_BUDGET_MS
       ): Promise<void> => {
         nudged = true;
-        if (performance.now() - generationStartedAt > NUDGE_TIME_BUDGET_MS) {
+        if (performance.now() - generationStartedAt > timeBudgetMs) {
           console.warn(`${reason}; skipped, the turn is over its time budget`);
           return;
         }
@@ -2271,7 +2273,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         await nudgeOnce(
           'Answer in the wrong language, retrying once with a nudge',
           continuedRetry(WRONG_LANGUAGE_RETRY_PROMPT),
-          (retried) => isAnswerInOtherLanguage(retried, answerLanguage)
+          (retried) => isAnswerInOtherLanguage(retried, answerLanguage),
+          false,
+          WRONG_LANGUAGE_TIME_BUDGET_MS
         );
       }
 
