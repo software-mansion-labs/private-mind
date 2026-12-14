@@ -278,11 +278,16 @@ export const createBrowsingTools = ({
       const site = siteSearch
         ? await siteSearch(query, signal).catch(() => [])
         : [];
-      const searchWeb = site.length === 0 && readSearch ? readSearch : search;
+      const searchWeb = async (): Promise<WebSearchResult[]> => {
+        const read = readSearch
+          ? await readSearch(query, signal).catch(() => [])
+          : [];
+        return read.length > 0 ? read : search(query, signal);
+      };
       const [web, facts] = await Promise.all([
         site.length > 0
           ? []
-          : searchWeb(query, signal).catch((error: unknown) =>
+          : searchWeb().catch((error: unknown) =>
               factSearch ? [] : Promise.reject(error)
             ),
         site.length === 0 && factSearch

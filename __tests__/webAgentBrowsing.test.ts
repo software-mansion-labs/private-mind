@@ -804,6 +804,27 @@ describe('checkBeforeAnswering', () => {
   });
 });
 
+describe('searching when pages could not be read ahead', () => {
+  it('falls back to the plain result list when reading ahead finds nothing', async () => {
+    const tools = createBrowsingTools({
+      goal: 'Big Mac price',
+      readSearch: async () => [],
+      search: async () => [
+        {
+          title: 'Big Mac Index',
+          url: 'https://bigmac.example/',
+          snippet: 'CHF 7.30',
+        },
+      ],
+      loader: { load: jest.fn() },
+    });
+    const webSearch = tools.find((t) => t.schema.name === 'web_search')!;
+    expect(await webSearch.execute({ query: 'Big Mac price' })).toContain(
+      'Big Mac Index'
+    );
+  });
+});
+
 describe('compact browsing limits', () => {
   it('shows fewer and shorter results than the full limits', async () => {
     const results = Array.from({ length: 8 }, (_, index) => ({

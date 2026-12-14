@@ -34,7 +34,9 @@ const writtenInLatinScript = (text: string): boolean =>
   LATIN_LETTER.test(text) && !NON_LATIN_LETTER.test(text);
 
 const namesAPlace = (text: string): boolean =>
-  PLACE_AFTER_PREPOSITION.test(text.replace(new RegExp(NEARBY_CUE, 'giu'), ' '));
+  PLACE_AFTER_PREPOSITION.test(
+    text.replace(new RegExp(NEARBY_CUE, 'giu'), ' ')
+  );
 
 export const placeIsUnknown = (
   question: string,

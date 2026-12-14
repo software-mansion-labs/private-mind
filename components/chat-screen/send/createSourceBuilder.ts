@@ -22,6 +22,7 @@ import {
   WEB_AGENT_SEARCH_READ_PAGES,
 } from '../../../constants/tool-calling';
 import { searchChatDocuments } from './searchChatDocuments';
+import { hasMemoryForWebSearch } from '../../../utils/modelCompatibility';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
 
@@ -194,7 +195,7 @@ export const createSourceBuilder = ({
       imagePath,
       webSearchEnabled,
       searchWeb: searchWebForTool,
-      readWeb: readWebForTool,
+      readWeb: hasMemoryForWebSearch(model) ? readWebForTool : undefined,
       searchDocuments: searchDocumentsForTool,
       windowTokens: agentWindow?.stats.tokens,
       earlierUserMessages: history

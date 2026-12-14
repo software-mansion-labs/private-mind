@@ -46,7 +46,9 @@ describe('where to look for something nearby', () => {
 
   it('is known when an earlier message named the city', () => {
     expect(
-      placeIsUnknown('Where is the nearest pharmacy?', ["I'm staying in Lisbon"])
+      placeIsUnknown('Where is the nearest pharmacy?', [
+        "I'm staying in Lisbon",
+      ])
     ).toBe(false);
   });
 
