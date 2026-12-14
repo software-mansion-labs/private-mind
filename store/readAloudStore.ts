@@ -327,12 +327,17 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     totalSeconds: kept.seconds,
   });
 
+  let liveStoppedBeforeAnswerEnded = false;
+
   const cancel = (
     session: Session,
     { keep = false }: CancelOptions = {}
   ): Promise<void> => {
     if (session.cancelled) return windingDown;
     session.cancelled = true;
+    if (session.live && !session.live.answerComplete) {
+      liveStoppedBeforeAnswerEnded = true;
+    }
     if (isCurrent(session)) {
       current = null;
       recording = keep ? recordingOf(session) : null;
@@ -1148,6 +1153,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     },
 
     beginLive: async (stillWanted) => {
+      liveStoppedBeforeAnswerEnded = false;
       if (useSTTStore.getState().isDictating) return false;
       const voiceIsReady = readyVoice !== null;
       if (!voiceIsReady && !(await isReadAloudModelDownloaded())) return false;
@@ -1187,9 +1193,14 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     closeLive: (answer) => {
       const session = current;
       const live = session?.live;
-      if (!session || !live || live.answerComplete) return false;
+      if (!session || !live || live.answerComplete) {
+        const stoppedEarlier = liveStoppedBeforeAnswerEnded;
+        liveStoppedBeforeAnswerEnded = false;
+        return stoppedEarlier;
+      }
       if (!answer) {
         cancel(session);
+        liveStoppedBeforeAnswerEnded = false;
         return true;
       }
       live.content = answer.content;

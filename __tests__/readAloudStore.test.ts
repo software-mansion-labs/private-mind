@@ -2596,3 +2596,44 @@ describe('keeping the voice warm for live reading', () => {
     expect(mockCreate.mock.calls[0][1]).toEqual(expect.anything());
   });
 });
+
+describe('reading an answer while it is being written', () => {
+  const secondsOfAudio = (seconds: number) => new Float32Array(24000 * seconds);
+  const chunkOf = (chunkIndex: number, totalChunks: number) => ({
+    chunkIndex,
+    totalChunks,
+    duration: 1,
+  });
+
+  beforeEach(async () => {
+    store().releaseLive();
+    await flush();
+  });
+
+  const startLive = async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    expect(await store().beginLive(() => true)).toBe(true);
+    store().feedLive('The first sentence is here. And then a second one');
+    for (let i = 0; i < 6; i += 1) await flush();
+    return run;
+  };
+
+  it('does not read the finished answer again after the listener stopped it mid-answer', async () => {
+    const run = await startLive();
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 2));
+
+    const dismissing = store().dismiss();
+    await run.end();
+    await dismissing;
+
+    expect(
+      store().closeLive({ id: 3, content: 'The first sentence is here. More.' })
+    ).toBe(true);
+  });
+
+  it('leaves the finished answer to autoplay when no live reading was started for it', () => {
+    expect(store().closeLive({ id: 3, content: 'An answer.' })).toBe(false);
+  });
+});

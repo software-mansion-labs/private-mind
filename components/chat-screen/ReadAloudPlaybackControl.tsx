@@ -12,7 +12,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useReadAloudStore } from '../../store/readAloudStore';
-import { READ_ALOUD_PREVIEW_SLOT } from '../../constants/read-aloud';
+import { READ_ALOUD_LIVE_SLOT } from '../../constants/read-aloud';
 import {
   PILL_CLOSE_LABELS,
   PILL_MAIN_LABELS,
@@ -101,9 +101,8 @@ export default function ReadAloudPlaybackControl({
 
   const visible =
     phase !== 'idle' &&
-    messageId !== null &&
-    messageId !== READ_ALOUD_PREVIEW_SLOT &&
-    messageIds.includes(messageId);
+    (messageId === READ_ALOUD_LIVE_SLOT ||
+      (messageId !== null && messageIds.includes(messageId)));
 
   const { mounted, shownPhase, presenceStyle } = usePillPresence(
     visible,

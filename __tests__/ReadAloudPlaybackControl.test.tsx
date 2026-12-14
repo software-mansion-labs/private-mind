@@ -20,6 +20,7 @@ import PillSpeaker from '../components/chat-screen/read-aloud-pill/PillSpeaker';
 import { useReadAloudStore } from '../store/readAloudStore';
 import {
   READ_ALOUD_PLAYBACK_POLL_MS,
+  READ_ALOUD_LIVE_SLOT,
   READ_ALOUD_PREVIEW_SLOT,
 } from '../constants/read-aloud';
 import { lightTheme } from '../styles/colors';
@@ -228,6 +229,13 @@ describe('ReadAloudPlaybackControl', () => {
     setStore({ messageId: READ_ALOUD_PREVIEW_SLOT, phase: 'speaking' });
     renderControl();
     expect(screen.queryByLabelText('Pause')).toBeNull();
+  });
+
+  it('offers pause and stop while an answer is read as it is being written', () => {
+    setStore({ messageId: READ_ALOUD_LIVE_SLOT, phase: 'speaking' });
+    renderControl();
+    expect(screen.getByLabelText('Pause')).toBeTruthy();
+    expect(screen.getByLabelText('Stop')).toBeTruthy();
   });
 
   it('offers pause and stop while speaking', () => {
