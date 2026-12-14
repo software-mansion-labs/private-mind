@@ -603,6 +603,69 @@ describe('runToolLoop with actions', () => {
   });
 });
 
+describe('runToolLoop after an action that opens another app', () => {
+  const MESSAGE_CALL =
+    '<tool_call>\n<function=send_message>\n<parameter=to>\nAnia\n</parameter>\n<parameter=text>\nLate\n</parameter>\n</function>\n</tool_call>';
+  const handingOff = (extra: ChatToolSet['tools'] = []): ChatToolSet => {
+    const base = toolSet();
+    const sendMessage = {
+      ...base.tools.find((tool) => tool.schema.name === 'calculate')!,
+      schema: {
+        name: 'send_message',
+        description: 'Text someone.',
+        parameters: { type: 'object' as const, properties: {} },
+      },
+      kind: 'action' as const,
+      execute: async () => ({
+        content: 'Not sent yet: Messages opened a draft to Ania.',
+        handoff: 'message' as const,
+      }),
+    };
+    return { ...base, tools: [...base.tools, sendMessage, ...extra] };
+  };
+  const fixedLine = (handoffs: string[]) => ({
+    response: `Opened: ${handoffs.join(', ')}`,
+  });
+
+  it('answers with the fixed line instead of asking the model again', async () => {
+    const { generate, calls } = scripted([MESSAGE_CALL, 'I sent it.']);
+    const result = await loop(generate, {
+      toolSet: handingOff(),
+      answerHandedOff: fixedLine,
+    });
+    expect(result.outcome).toBe('handed-off');
+    expect(result.result.response).toBe('Opened: message');
+    expect(calls).toHaveLength(1);
+    expect(result.exchange.at(-1)).toMatchObject({
+      role: 'tool',
+      toolName: 'send_message',
+    });
+  });
+
+  it('lets the model answer when another tool ran in the same round', async () => {
+    const { generate } = scripted([
+      `${MESSAGE_CALL}\n${CALCULATE_CALL}`,
+      'Draft opened, and 17 × 23 = 391.',
+    ]);
+    const result = await loop(generate, {
+      toolSet: handingOff(),
+      answerHandedOff: fixedLine,
+    });
+    expect(result.outcome).toBe('answered');
+    expect(result.result.response).toBe('Draft opened, and 17 × 23 = 391.');
+  });
+
+  it('lets the model answer when there is no line in the chat language', async () => {
+    const { generate } = scripted([MESSAGE_CALL, 'Utkastet är öppet.']);
+    const result = await loop(generate, {
+      toolSet: handingOff(),
+      answerHandedOff: () => undefined,
+    });
+    expect(result.outcome).toBe('answered');
+    expect(result.result.response).toBe('Utkastet är öppet.');
+  });
+});
+
 describe('passagesFromToolResults', () => {
   const tools = createChatTools({
     now: () => new Date(2026, 11, 4, 9, 0),

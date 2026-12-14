@@ -6,7 +6,7 @@ import {
 import type { ToolUseStat } from '../../database/chatRepository';
 import type { LLMMessage, LLMToolCall } from '../../types/llmMessage';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
-import type { ChatTool, ChatToolSet } from './chatTools';
+import type { ChatTool, ChatToolSet, Handoff } from './chatTools';
 import { CANCELLED_PREFIX } from './actionTools';
 import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
 import {
@@ -80,6 +80,7 @@ export type ToolLoopOutcome =
   | 'round-cap'
   | 'stopped'
   | 'declined'
+  | 'handed-off'
   | 'repeated';
 
 export interface ToolRoundResult {
@@ -97,6 +98,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   onToolUses?: (uses: ToolUse[]) => void;
   confirmAction?: (request: ToolConfirmationRequest) => Promise<boolean>;
   answerDeclined?: () => R | undefined;
+  answerHandedOff?: (handoffs: Handoff[]) => R | undefined;
   signal?: AbortSignal;
   now?: () => number;
 }
@@ -150,6 +152,7 @@ type ToolRun = {
   content: string;
   status: ToolUse['status'];
   access?: ToolUse['access'];
+  handoff?: Handoff;
 };
 
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
@@ -185,14 +188,13 @@ const executeTool = async (
 ): Promise<ToolRun> => {
   try {
     const output = await tool.execute(call.arguments, signal);
-    const { content, access } =
-      typeof output === 'string'
-        ? { content: output, access: undefined }
-        : output;
+    const { content, access, handoff } =
+      typeof output === 'string' ? { content: output } : output;
     return {
       content: clipped(content, tool.maxResultChars ?? TOOL_RESULT_MAX_CHARS),
       status: statusOf(content),
       access,
+      handoff,
     };
   } catch (error) {
     return {
@@ -257,6 +259,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   onToolUses,
   confirmAction,
   answerDeclined,
+  answerHandedOff,
   signal,
   now = Date.now,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
@@ -336,6 +339,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       toolCalls: parsed.calls,
     });
     const roundReasoning = roundReasoningOf(written, parsed.text);
+    const roundHandoffs: (Handoff | undefined)[] = [];
     for (const [index, call] of parsed.calls.entries()) {
       const tool = findTool(toolSet, call.name) as ChatTool;
       const startedAt = now();
@@ -349,7 +353,10 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
       uses.push(use);
       publish();
-      const { content, status, access } = allowedThisTurn(toolSet, call.name)
+      const { content, status, access, handoff } = allowedThisTurn(
+        toolSet,
+        call.name
+      )
         ? await runTool(
             tool,
             call,
@@ -364,6 +371,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       if (access) use.access = access;
       publish();
       exchange.push({ role: 'tool', content, toolName: call.name });
+      roundHandoffs.push(status === 'ok' ? handoff : undefined);
     }
     if (isStopped()) {
       return {
@@ -387,6 +395,21 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         exchange,
         uses,
         outcome: 'declined',
+      };
+    }
+    const handoffs = roundHandoffs.filter(
+      (handoff): handoff is Handoff => handoff !== undefined
+    );
+    const handedOffOnly = handoffs.length === roundHandoffs.length;
+    const handedOffAnswer = handedOffOnly
+      ? answerHandedOff?.(handoffs)
+      : undefined;
+    if (handedOffAnswer) {
+      return {
+        result: handedOffAnswer,
+        exchange,
+        uses,
+        outcome: 'handed-off',
       };
     }
   }

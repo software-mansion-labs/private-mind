@@ -144,6 +144,7 @@ import {
   type ToolUse,
 } from '../utils/tools/runToolLoop';
 import { declinedReplyIn } from '../utils/tools/declinedReply';
+import { handoffReplyIn } from '../utils/tools/handoffReply';
 import { withAnswerLanguageAfterToolResults } from '../utils/tools/toolResultLanguage';
 import { deviceLanguage } from '../utils/deviceLanguage';
 import { MAX_TOOL_ROUNDS, toolPromptLayout } from '../constants/tool-calling';
@@ -2019,6 +2020,14 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           toolGeneration
         );
       };
+      const replyLanguageCode = () => {
+        const chatLanguage = answerLanguageOf(get().activeChatMessages);
+        return (
+          isRequestedLanguage(chatLanguage)
+            ? deviceLanguage()
+            : (chatLanguage ?? deviceLanguage())
+        )?.code;
+      };
       const generateWithTools = async (activeToolSet: ChatToolSet) => {
         const guided = withToolGuidance(
           messagesWithSystemPrompt,
@@ -2048,13 +2057,11 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 abortController.signal
               ),
           answerDeclined: () => {
-            const chatLanguage = answerLanguageOf(get().activeChatMessages);
-            const reply = declinedReplyIn(
-              (isRequestedLanguage(chatLanguage)
-                ? deviceLanguage()
-                : (chatLanguage ?? deviceLanguage())
-              )?.code
-            );
+            const reply = declinedReplyIn(replyLanguageCode());
+            return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
+          },
+          answerHandedOff: (handoffs) => {
+            const reply = handoffReplyIn(replyLanguageCode(), handoffs);
             return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
           },
           signal: abortController.signal,

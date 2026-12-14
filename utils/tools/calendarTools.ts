@@ -349,7 +349,10 @@ const eventFormReply = (
     case 'closed':
       return `Not saved: the user closed the calendar form without saving "${entry.title}".`;
     case 'unknown':
-      return `Not saved yet: the calendar app opened "${entry.title}" on ${describeNewEntry(entry)}. Only the user can save it there; do not say it was added.`;
+      return {
+        content: `Not saved yet: the calendar app opened "${entry.title}" on ${describeNewEntry(entry)}. Only the user can save it there; do not say it was added.`,
+        handoff: 'calendar',
+      };
     case 'failed':
       return 'Failed: no calendar app could open the event.';
     case ACCESS_DENIED:

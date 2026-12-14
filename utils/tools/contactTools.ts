@@ -221,7 +221,10 @@ const sendMessageTool = (deps: ContactToolDeps): ChatTool => ({
       clippedText(text, MESSAGE_MAX_CHARS)
     );
     return opened
-      ? `Not sent yet: Messages opened a draft to ${describeRecipient(recipient)}. Only the user can send it, by tapping Send there; do not say it was sent.`
+      ? {
+          content: `Not sent yet: Messages opened a draft to ${describeRecipient(recipient)}. Only the user can send it, by tapping Send there; do not say it was sent.`,
+          handoff: 'message',
+        }
       : 'Failed: no messaging app could open.';
   },
 });
@@ -279,7 +282,10 @@ const sendEmailTool = (deps: ContactToolDeps): ChatTool => ({
       clippedText(stringArgument(args, 'body') ?? '', MESSAGE_MAX_CHARS)
     );
     return opened
-      ? `Not sent yet: the mail app opened a draft to ${describeRecipient(recipient)}. Only the user can send it, by tapping Send there; do not say it was sent.`
+      ? {
+          content: `Not sent yet: the mail app opened a draft to ${describeRecipient(recipient)}. Only the user can send it, by tapping Send there; do not say it was sent.`,
+          handoff: 'email',
+        }
       : 'Failed: no mail app could open.';
   },
 });
@@ -322,7 +328,10 @@ const callTool = (deps: ContactToolDeps): ChatTool => ({
     );
     if ('error' in recipient) return asToolOutput(recipient);
     return (await deps.dial(recipient.address))
-      ? `Not called yet: the phone app opened with ${describeRecipient(recipient)}. Only the user can start the call there; do not say the call was made.`
+      ? {
+          content: `Not called yet: the phone app opened with ${describeRecipient(recipient)}. Only the user can start the call there; do not say the call was made.`,
+          handoff: 'call',
+        }
       : 'Failed: no phone app could open.';
   },
 });

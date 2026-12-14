@@ -28,7 +28,13 @@ export type ToolSchema = {
 
 export type ToolKind = 'info' | 'action';
 
-export type ToolOutput = { content: string; access?: ToolAccess };
+export type Handoff = 'message' | 'email' | 'call' | 'calendar';
+
+export type ToolOutput = {
+  content: string;
+  access?: ToolAccess;
+  handoff?: Handoff;
+};
 
 export const needsAccess = (
   access: ToolAccess,

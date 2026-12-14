@@ -48,7 +48,10 @@ describe('send_message', () => {
     });
     await expect(
       send.execute({ to: 'Ania', text: "I'll be 10 minutes late" })
-    ).resolves.toMatch(/^Not sent yet: .*do not say it was sent/);
+    ).resolves.toEqual({
+      content: expect.stringMatching(/^Not sent yet: .*do not say it was sent/),
+      handoff: 'message',
+    });
     expect(deps.composeMessage).toHaveBeenCalledWith(
       '+48 600 100 200',
       "I'll be 10 minutes late"
@@ -92,7 +95,12 @@ describe('send_email and call_phone', () => {
     const email = toolNamed(createContactTools(deps), 'send_email');
     await expect(
       email.execute({ to: 'Ania', subject: 'Friday', body: 'See you at 10.' })
-    ).resolves.toMatch(/^Not sent yet: the mail app opened a draft/);
+    ).resolves.toEqual({
+      content: expect.stringMatching(
+        /^Not sent yet: the mail app opened a draft/
+      ),
+      handoff: 'email',
+    });
     expect(deps.composeEmail).toHaveBeenCalledWith(
       'anna@example.com',
       'Friday',
@@ -114,7 +122,9 @@ describe('send_email and call_phone', () => {
       title: 'Call Anna Kowalska?',
       detail: '+48 600 100 200',
     });
-    await call.execute({ to: 'Ania' });
+    await expect(call.execute({ to: 'Ania' })).resolves.toMatchObject({
+      handoff: 'call',
+    });
     expect(deps.dial).toHaveBeenCalledWith('+48 600 100 200');
   });
 });

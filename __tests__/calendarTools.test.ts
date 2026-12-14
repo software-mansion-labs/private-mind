@@ -189,7 +189,12 @@ describe('add_calendar_event', () => {
     const add = toolNamed(createCalendarTools(deps), 'add_calendar_event');
     await expect(
       add.execute({ title: 'Call', start: 'tomorrow 9:00' })
-    ).resolves.toMatch(/^Not saved yet: the calendar app opened "Call"/);
+    ).resolves.toEqual({
+      content: expect.stringMatching(
+        /^Not saved yet: the calendar app opened "Call"/
+      ),
+      handoff: 'calendar',
+    });
     expect(deps.addEvent).toHaveBeenCalledWith({
       title: 'Call',
       start: new Date(2026, 11, 4, 9, 0),
