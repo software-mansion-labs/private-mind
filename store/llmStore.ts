@@ -1988,11 +1988,14 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           toolSet: activeToolSet,
           maxRounds: activeToolSet.maxRounds ?? MAX_TOOL_ROUNDS,
           remindStepsLeft: activeToolSet.maxRounds !== undefined,
+          answerLanguageNote:
+            activeToolSet.maxRounds !== undefined
+              ? answerLanguageAnchor(answerLanguageOf(get().activeChatMessages))
+              : '',
           fitsPrompt: (messages) =>
             !currentModel ||
             estimatePromptTokens(promptTextOf(messages)) +
-              (activeToolSet.promptReserveTokens ??
-                TOOL_TURN_RESERVE_TOKENS) <=
+              (activeToolSet.promptReserveTokens ?? TOOL_TURN_RESERVE_TOKENS) <=
               getConversationWindowTokens(
                 currentModel,
                 conversationWindowFor(currentModel, {

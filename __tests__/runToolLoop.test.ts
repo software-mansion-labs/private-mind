@@ -300,6 +300,19 @@ describe('runToolLoop', () => {
     expect(toolResults[1]!.content).toContain('(1 tool step left.');
   });
 
+  it('reminds the model of the answer language after every tool result', async () => {
+    const { generate } = scripted([CALCULATE_CALL, 'Done.']);
+    const result = await loop(generate, {
+      maxRounds: 3,
+      remindStepsLeft: true,
+      answerLanguageNote: ' (Answer in Urdu.)',
+    });
+    const [toolResult] = result.exchange.filter(
+      (message) => message.role === 'tool'
+    );
+    expect(toolResult!.content).toMatch(/\(Answer in Urdu\.\)$/);
+  });
+
   it('strips a call the model still writes in its last answer', async () => {
     const { generate } = scripted([
       CALCULATE_CALL,

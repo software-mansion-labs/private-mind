@@ -36,6 +36,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   signal?: AbortSignal;
   now?: () => number;
   remindStepsLeft?: boolean;
+  answerLanguageNote?: string;
   fitsPrompt?: (messages: LLMMessage[]) => boolean;
   checkIn?: CheckIn;
   beforeAnswer?: (uses: ToolUse[]) => string | null;
@@ -207,6 +208,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   signal,
   now = Date.now,
   remindStepsLeft = false,
+  answerLanguageNote = '',
   fitsPrompt = () => true,
   checkIn,
   beforeAnswer,
@@ -309,7 +311,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       exchange.push({
         role: 'tool',
         content: remindStepsLeft
-          ? `${content}${stepsLeftNote(maxRounds - round - 1)}`
+          ? `${content}${stepsLeftNote(maxRounds - round - 1)}${answerLanguageNote}`
           : content,
         toolName: call.name,
       });
@@ -337,7 +339,10 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     [
       ...messages,
       ...shrinkToFit(messages, exchange, fitsPrompt),
-      FINAL_ANSWER_NUDGE,
+      {
+        ...FINAL_ANSWER_NUDGE,
+        content: `${FINAL_ANSWER_NUDGE.content}${answerLanguageNote}`,
+      },
     ],
     false
   );
