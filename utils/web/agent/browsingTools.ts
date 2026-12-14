@@ -264,8 +264,12 @@ export const createBrowsingTools = ({
       },
     },
     execute: async (args, signal) => {
-      const query = stringArgument(args, 'query');
-      if (!query) return 'Error: web_search needs a "query" argument.';
+      const asked = stringArgument(args, 'query');
+      if (!asked) return 'Error: web_search needs a "query" argument.';
+      const query =
+        session.searches.size === 0
+          ? firstQueryInQuestionScript(goal, asked)
+          : asked;
       session.lastQuery = query;
       const key = searchKey(query);
       const earlier = session.searches.get(key);
@@ -470,6 +474,17 @@ export const SEARCH_BEFORE_ANSWERING =
   "Before answering, call web_search with the user's own words and check the answer on a page. Facts you remember can be outdated or wrong.";
 
 const INFORMATION_REQUEST = /[?？؟]|(?:\S+\s+){2,}\S/u;
+
+const NON_LATIN_LETTER =
+  /[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
+
+export const firstQueryInQuestionScript = (
+  question: string,
+  query: string
+): string =>
+  NON_LATIN_LETTER.test(question) && !NON_LATIN_LETTER.test(query)
+    ? question.trim()
+    : query;
 
 export const asksForInformation = (question: string): boolean =>
   INFORMATION_REQUEST.test(question.trim());

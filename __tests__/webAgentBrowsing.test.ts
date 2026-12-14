@@ -825,6 +825,50 @@ describe('searching when pages could not be read ahead', () => {
   });
 });
 
+describe('the first search keeps the words of the question', () => {
+  const searchedFor = async (goal: string, queries: string[]) => {
+    const search = jest.fn(async () => []);
+    const webSearch = createBrowsingTools({
+      goal,
+      search,
+      loader: { load: jest.fn() },
+    }).find((t) => t.schema.name === 'web_search')!;
+    for (const query of queries) await webSearch.execute({ query });
+    return search.mock.calls.map((call) => (call as unknown[])[0]);
+  };
+
+  it('searches with an Urdu question the model turned into garbled English', async () => {
+    expect(
+      await searchedFor('لاہور میوزیم کب کھلتا ہے؟', [
+        'Launchow Museum opening date',
+      ])
+    ).toEqual(['لاہور میوزیم کب کھلتا ہے؟']);
+  });
+
+  it('lets a later search use the model’s own English words', async () => {
+    expect(
+      await searchedFor('لاہور میوزیم کب کھلتا ہے؟', [
+        'Launchow Museum opening date',
+        'Lahore Museum timings',
+      ])
+    ).toEqual(['لاہور میوزیم کب کھلتا ہے؟', 'Lahore Museum timings']);
+  });
+
+  it('keeps a query the model wrote in the script of the question', async () => {
+    expect(
+      await searchedFor('लाल किला देखने का टिकट कितने का है?', [
+        'लाल किला टिकट कीमत',
+      ])
+    ).toEqual(['लाल किला टिकट कीमत']);
+  });
+
+  it('keeps the model’s query for a question in Latin script', async () => {
+    expect(
+      await searchedFor('Ile kosztuje bilet do Wawelu?', ['Wawel bilet cena'])
+    ).toEqual(['Wawel bilet cena']);
+  });
+});
+
 describe('a page behind a bot check', () => {
   const openWith = (loaded: AgentPage) =>
     createBrowsingTools({
