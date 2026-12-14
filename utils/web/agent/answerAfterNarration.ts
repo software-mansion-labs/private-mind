@@ -1,5 +1,5 @@
 const ANSWER_MARKER =
-  /(?:^|\n)[ \t]*(?:\*\*)?(?:(?:so|thus|therefore|zatem|więc|also),?\s+)?(?:the\s+)?(?:final\s+)?(?:answer|odpowiedź|antwort|उत्तर)(?:\*\*)?\s*:(?:\*\*)?[ \t]*/giu;
+  /(?:^|\n)[ \t]*(?:\*\*)?(?:(?:so|thus|therefore|zatem|więc|also),?\s+)?(?:the\s+)?(?:final\s+)?(?:answer|odpowiedź|antwort|उत्तर)(?:\s+in\s+\p{L}+)?(?:\*\*)?\s*:(?:\*\*)?[ \t]*/giu;
 const PLAN_LEAK =
   /(?:^|\s)(?:(?:so|thus|therefore|now),?\s+)?I (?:will|should|need to|must) (?:answer|reply|respond|write)\b[^.\n]*(?:in \p{L}+)?\s*:/iu;
 const MIN_ANSWER_CHARS = 20;

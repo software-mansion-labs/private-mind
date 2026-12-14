@@ -17,6 +17,14 @@ describe('answerAfterNarration', () => {
     );
   });
 
+  it('keeps what follows an answer label that names the language', () => {
+    const text =
+      'The question asks for the height of Minar-e-Pakistan.\n\nSo the height is approximately 60 meters.\n\nTherefore, the answer in Urdu:\nمینار پاکستان کی اونچائی تقریباً 60 میٹر ہے۔';
+    expect(answerAfterNarration(text)).toBe(
+      'مینار پاکستان کی اونچائی تقریباً 60 میٹر ہے۔'
+    );
+  });
+
   it('drops a leaked plan for writing the answer', () => {
     const text =
       'The first result is the Nike.com page with a red Windrunner jacket for $123.97.\n\nThus, I will answer in Polish: Provide that the red Nike jacket can be found at the link';
