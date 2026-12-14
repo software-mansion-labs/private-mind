@@ -13,6 +13,7 @@ import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { openAppSettings } from '../utils/openAppSettings';
 import { pressedOpacity } from '../styles/pressable';
 import { Glass } from './Glass';
+import { useWindowSideInsets } from './safe-area/SideSafeArea';
 
 const NAV_HEADER_HEIGHT = Platform.OS === 'ios' ? 44 : 56;
 const TOAST_HEADER_GAP = 2;
@@ -56,6 +57,7 @@ const ToastAction = ({ label, testID, onPress }: ToastActionProps) => {
 const AppToast: React.FC = () => {
   const { styles, theme } = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const sides = useWindowSideInsets();
 
   const toastConfig: ToastConfig = {
     defaultToast: ({ text1, props }) => (
@@ -107,7 +109,15 @@ const AppToast: React.FC = () => {
 
   const renderToast = () => {
     return (
-      <Toast config={toastConfig} topOffset={toastTopOffset(insets.top)} />
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { left: sides.left, right: sides.right },
+        ]}
+        pointerEvents="box-none"
+      >
+        <Toast config={toastConfig} topOffset={toastTopOffset(insets.top)} />
+      </View>
     );
   };
 

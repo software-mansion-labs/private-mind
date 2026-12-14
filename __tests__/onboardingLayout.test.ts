@@ -46,3 +46,25 @@ describe('onboardingLayout', () => {
     expect(layout.isSplit).toBe(false);
   });
 });
+
+describe('onboardingLayout beside an iPhone Duo rail', () => {
+  const RAIL = { left: 0, right: 84 };
+
+  it('splits the open display at the hinge, not at the middle of the space left of the rail', () => {
+    const { isSplit, panelWidth } = onboardingLayout(951, 669, RAIL);
+    expect(isSplit).toBe(true);
+    expect(panelWidth).toBe(951 / 2);
+  });
+
+  it('keeps the copy column out of the rail on the open display', () => {
+    const { columnRight } = onboardingLayout(951, 669, RAIL);
+    expect(columnRight).toBeGreaterThanOrEqual(RAIL.right + CARD_INSET);
+  });
+
+  it('insets the folded phone layout by the rail on its side only', () => {
+    const layout = onboardingLayout(466, 678, RAIL);
+    expect(layout.isWide).toBe(false);
+    expect(layout.columnLeft).toBe(CARD_INSET);
+    expect(layout.columnRight).toBe(RAIL.right + CARD_INSET);
+  });
+});

@@ -15,6 +15,8 @@ import {
 } from '@expo-google-fonts/dm-sans';
 import { fontFamily } from '../styles/fontStyles';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import { useThemedStyles } from '../hooks/useThemedStyles';
+import { Theme } from '../styles/colors';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import AppToast from '../components/AppToast';
@@ -22,7 +24,7 @@ import AppNotices from '../components/notices/AppNotices';
 import { useUnsupportedCpuNotice } from '../hooks/useUnsupportedCpuNotice';
 import { useAndroidSupportEndingNotice } from '../hooks/useAndroidSupportEndingNotice';
 import { useTurnResumesOnForeground } from '../hooks/useTurnResumesOnForeground';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
 import { VectorStoreProvider } from '../context/VectorStoreContext';
@@ -36,6 +38,8 @@ import { useDownloadsSurviveBackground } from '../hooks/useDownloadsSurviveBackg
 import { MODAL_ROUTES } from '../constants/modal-routes';
 import { installGlobalErrorHandler } from '../utils/globalErrorHandler';
 import ErrorReportContextTracker from '../components/ErrorReportContextTracker';
+import SafeAreaTopFloor from '../components/safe-area/SafeAreaTopFloor';
+import SideSafeArea from '../components/safe-area/SideSafeArea';
 
 installGlobalErrorHandler();
 
@@ -43,6 +47,29 @@ initExecutorch({ resourceFetcher: ExpoResourceFetcher });
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: false, duration: 0 });
+
+function ModalContentFrame({ children }: { children: React.ReactNode }) {
+  const { styles } = useThemedStyles(createStyles);
+  return <SideSafeArea style={styles.modalFrame}>{children}</SideSafeArea>;
+}
+
+const FRAMED_ROUTES: readonly string[] = [
+  ...MODAL_ROUTES,
+  '(modals)/select-starting-model',
+];
+
+const renderScreenLayout = ({
+  route,
+  children,
+}: {
+  route: { name: string };
+  children: React.ReactElement;
+}) =>
+  FRAMED_ROUTES.includes(route.name) ? (
+    <ModalContentFrame>{children}</ModalContentFrame>
+  ) : (
+    children
+  );
 
 function RootNavigator() {
   useTurnResumesOnForeground();
@@ -58,7 +85,10 @@ function RootNavigator() {
   }, []);
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{ headerShown: false }}
+      screenLayout={renderScreenLayout}
+    >
       <Stack.Screen name="(drawer)" />
       {MODAL_ROUTES.map((name) => (
         <Stack.Screen
@@ -107,25 +137,35 @@ export default function Layout() {
 
   return (
     <GestureHandlerRootView>
-      <SQLiteProvider databaseName="executorch.db" onInit={initDatabase}>
-        <ThemeProvider>
-          <AppNotices>
-            <VectorStoreProvider>
-              <KeyboardProvider>
-                <BottomSheetModalProvider>
-                  <ErrorReportContextTracker />
-                  <RootNavigator />
-                  <ModelUpdateSheet />
-                  <PrivacySheet />
-                  {Platform.OS === 'android' && <ThemedStatusBar />}
-                </BottomSheetModalProvider>
-                <AppToast />
-              </KeyboardProvider>
-            </VectorStoreProvider>
-          </AppNotices>
-          <SplashScreenAnimation />
-        </ThemeProvider>
-      </SQLiteProvider>
+      <SafeAreaTopFloor>
+        <SQLiteProvider databaseName="executorch.db" onInit={initDatabase}>
+          <ThemeProvider>
+            <AppNotices>
+              <VectorStoreProvider>
+                <KeyboardProvider>
+                  <BottomSheetModalProvider>
+                    <ErrorReportContextTracker />
+                    <RootNavigator />
+                    <ModelUpdateSheet />
+                    <PrivacySheet />
+                    {Platform.OS === 'android' && <ThemedStatusBar />}
+                  </BottomSheetModalProvider>
+                  <AppToast />
+                </KeyboardProvider>
+              </VectorStoreProvider>
+            </AppNotices>
+            <SplashScreenAnimation />
+          </ThemeProvider>
+        </SQLiteProvider>
+      </SafeAreaTopFloor>
     </GestureHandlerRootView>
   );
 }
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    modalFrame: {
+      flex: 1,
+      backgroundColor: theme.bg.softPrimary,
+    },
+  });

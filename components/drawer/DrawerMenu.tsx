@@ -11,7 +11,6 @@ import {
   StyleSheet,
   View,
   Platform,
-  useWindowDimensions,
   NativeScrollEvent,
   NativeSyntheticEvent,
   type TextInputInstance,
@@ -45,7 +44,6 @@ import { useChatMenu } from '../chat-menu/useChatMenu';
 import {
   DRAWER_HORIZONTAL_PADDING,
   getDrawerFooterHeight,
-  getDrawerWidth,
   getDrawerHeaderHeight,
   getDrawerTopPadding,
   SECTION_GAP,
@@ -54,6 +52,7 @@ import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { scrollIndicatorProps } from '../../constants/scroll-indicator';
 import { space } from '../../constants/design-system';
+import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
 
 interface Props {
   searching: boolean;
@@ -105,7 +104,7 @@ const DrawerMenu = ({
   const { styles, theme } = useThemedStyles(createStyles);
   const headerHeight = getDrawerHeaderHeight(theme.insets.top);
   const footerHeight = getDrawerFooterHeight(theme.insets.bottom);
-  const { width: screenWidth } = useWindowDimensions();
+  const { listWidth } = useDrawerGeometry();
   const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
   const collapsedExpansion = useSharedValue(0);
   const expansion = searchExpansion ?? collapsedExpansion;
@@ -286,7 +285,7 @@ const DrawerMenu = ({
       <DrawerFooterDock
         onNavigate={onNavigate}
         newChatCollapse={newChatCollapse}
-        width={getDrawerWidth(screenWidth)}
+        width={listWidth}
         opacity={footerOpacity}
         hidden={searching}
       />

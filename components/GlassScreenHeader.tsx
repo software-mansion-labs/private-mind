@@ -8,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getDefaultHeaderHeight } from 'expo-router/react-navigation';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { Theme } from '../styles/colors';
 import { pressedOpacity } from '../styles/pressable';
@@ -21,6 +20,7 @@ import { GLASS_BUTTON_SIZE, HEADER_EDGE_PX } from '../constants/header-actions';
 import { space } from '../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 import { Feedback } from '../utils/Feedback';
+import { screenHeaderHeight } from '../constants/screen-header';
 
 const LEADING_ICONS = {
   back: { Icon: ArrowLeftIcon, size: 20, label: 'Back' },
@@ -36,9 +36,9 @@ const useHeaderTopInset = (sheet: boolean) => {
 };
 
 export const useGlassScreenHeaderHeight = (sheet = false) => {
-  const layout = useWindowDimensions();
+  const window = useWindowDimensions();
   const topInset = useHeaderTopInset(sheet);
-  return getDefaultHeaderHeight(layout, sheet, topInset);
+  return screenHeaderHeight(window, sheet, topInset);
 };
 
 interface Props {

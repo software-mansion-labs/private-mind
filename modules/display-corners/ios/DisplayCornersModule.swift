@@ -7,9 +7,13 @@ public class DisplayCornersModule: Module {
   public func definition() -> ModuleDefinition {
     Name("DisplayCorners")
 
-    AsyncFunction("getCornerRadius") { () -> Double in
+    AsyncFunction("getCornerRadii") { () -> [String: Double] in
+      let straight = [
+        "topLeft": straightCornerRadius, "topRight": straightCornerRadius,
+        "bottomLeft": straightCornerRadius, "bottomRight": straightCornerRadius,
+      ]
       guard #available(iOS 26.0, *), let window = Self.activeWindow() else {
-        return straightCornerRadius
+        return straight
       }
       let probe = UIView(frame: window.bounds)
       probe.isUserInteractionEnabled = false
@@ -19,7 +23,12 @@ public class DisplayCornersModule: Module {
       defer { probe.removeFromSuperview() }
       // iOS 27 reports a concentric radius of 0 until the view has been laid out.
       probe.layoutIfNeeded()
-      return Double(probe.effectiveRadius(corner: .topLeft))
+      return [
+        "topLeft": Double(probe.effectiveRadius(corner: .topLeft)),
+        "topRight": Double(probe.effectiveRadius(corner: .topRight)),
+        "bottomLeft": Double(probe.effectiveRadius(corner: .bottomLeft)),
+        "bottomRight": Double(probe.effectiveRadius(corner: .bottomRight)),
+      ]
     }.runOnQueue(.main)
   }
 

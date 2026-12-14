@@ -26,6 +26,7 @@ import {
   WIDE_ILLUSTRATION_MAX_WIDTH,
 } from '../../constants/onboarding';
 import { useOnboardingLayout } from '../../hooks/useOnboardingLayout';
+import { useWindowSideInsets } from '../safe-area/SideSafeArea';
 
 const CROP_RAMP: [number, number][] = [
   [0, 1],
@@ -63,11 +64,17 @@ function OnboardingSlide({
   const { styles, theme } = useThemedStyles(createStyles);
   const reducedMotion = useReducedMotion();
   const { isWide, isSplit, columnLeft, columnRight } = useOnboardingLayout();
+  const windowSides = useWindowSideInsets();
 
   const anchoredTop = isWide || slide.illustration.anchor === 'top';
   const cropClearance = theme.insets.top + ILLUSTRATION_TOP_CLEARANCE;
   const splitBottomClearance = CARD_INSET + theme.insets.bottom;
-  const fitsPage = pageWidth - ILLUSTRATION_SIDE_INSET * 2;
+  const zoneSides = {
+    left: windowSides.left,
+    right: isSplit ? 0 : windowSides.right,
+  };
+  const fitsPage =
+    pageWidth - zoneSides.left - zoneSides.right - ILLUSTRATION_SIDE_INSET * 2;
   const artAreaHeight = isSplit
     ? pageHeight - cropClearance - splitBottomClearance
     : pageHeight - cropClearance - illustrationBottom;
@@ -191,7 +198,7 @@ function OnboardingSlide({
     <View style={[styles.page, { width: pageWidth, height: pageHeight }]}>
       <View
         pointerEvents="none"
-        style={[styles.illustrationZone, zonePlacement]}
+        style={[styles.illustrationZone, zoneSides, zonePlacement]}
       >
         {anchoredTop ? (
           illustration
@@ -246,8 +253,6 @@ const createStyles = (theme: Theme) =>
     illustrationZone: {
       position: 'absolute',
       top: theme.insets.top + ILLUSTRATION_TOP_CLEARANCE,
-      left: 0,
-      right: 0,
       alignItems: 'center',
       overflow: 'hidden',
     },

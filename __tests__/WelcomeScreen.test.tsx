@@ -3,6 +3,11 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
 
+jest.mock('../components/chat-screen/NativeHeaderHost', () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
 }));

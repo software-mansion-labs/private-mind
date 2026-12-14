@@ -45,13 +45,11 @@ export const PIN_FREEZE_FALLBACK_MS = 1000;
 
 export const HEADER_TITLE_GAP_PX = 8;
 
+export const HEADER_BUTTON_RESERVE =
+  HEADER_EDGE_PX + GLASS_BUTTON_SIZE + HEADER_TITLE_GAP_PX;
+
 export const headerTitleMaxWidth = (
   width: number,
-  insets: { left: number; right: number }
-) =>
-  width -
-  2 *
-    (HEADER_EDGE_PX +
-      GLASS_BUTTON_SIZE +
-      HEADER_TITLE_GAP_PX +
-      Math.max(insets.left, insets.right));
+  insets: { left: number; right: number },
+  sideReserve = HEADER_BUTTON_RESERVE
+) => width - insets.left - insets.right - 2 * sideReserve;

@@ -26,6 +26,7 @@ import { MAX_CHAT_TITLE_LENGTH } from '../../utils/chatLabel';
 import { SvgComponent } from '../../utils/SvgComponent';
 import Popover from '../menu/Popover';
 import { MENU_GAP, MenuPlacement, menuAnchor } from './placement';
+import { useWindowSideInsets } from '../safe-area/SideSafeArea';
 import PopoverRow from '../menu/PopoverRow';
 import EditIcon from '../../assets/icons/edit.svg';
 import ShareIcon from '../../assets/icons/upload.svg';
@@ -74,6 +75,7 @@ const ChatMenuPopover = ({
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const window = useWindowDimensions();
+  const windowSideInsets = useWindowSideInsets();
   const keyboardHeight = useKeyboardState((state) =>
     state.isVisible ? state.height : 0
   );
@@ -104,7 +106,8 @@ const ChatMenuPopover = ({
         window,
         keyboardHeight,
         menuHeight,
-        theme.insets.top + MENU_GAP
+        theme.insets.top + MENU_GAP,
+        windowSideInsets
       )}
       onLayout={(event) => setMenuHeight(event.nativeEvent.layout.height)}
       onClose={onClose}

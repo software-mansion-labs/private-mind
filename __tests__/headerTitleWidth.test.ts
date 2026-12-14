@@ -31,6 +31,14 @@ describe('headerTitleMaxWidth', () => {
   it('keeps the title clear of a landscape notch inset', () => {
     expect(
       headerTitleMaxWidth(IPHONE_17_PRO_WIDTH, { left: 59, right: 0 })
-    ).toBe(headerTitleMaxWidth(IPHONE_17_PRO_WIDTH, NO_INSET) - 2 * 59);
+    ).toBe(headerTitleMaxWidth(IPHONE_17_PRO_WIDTH, NO_INSET) - 59);
+  });
+
+  it('gives up only the rail width once, since the header centres the title between its insets', () => {
+    const IPHONE_DUO_COVER_WIDTH = 466;
+    const RAIL = 84;
+    expect(
+      headerTitleMaxWidth(IPHONE_DUO_COVER_WIDTH, { left: 0, right: RAIL })
+    ).toBe(headerTitleMaxWidth(IPHONE_DUO_COVER_WIDTH - RAIL, NO_INSET));
   });
 });

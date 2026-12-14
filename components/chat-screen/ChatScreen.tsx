@@ -16,6 +16,10 @@ import {
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useIsFocused } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import SideSafeArea, {
+  SideInsetsUsed,
+  useSideInsetPadding,
+} from '../safe-area/SideSafeArea';
 import { useKeyboardLift } from './useKeyboardLift';
 import { useModelSwitch } from './useModelSwitch';
 import { sendWasRefused } from './send/sendRefusal';
@@ -132,6 +136,7 @@ export default function ChatScreen({
 
   const { styles, theme } = useThemedStyles(createStyles);
   const headerHeight = useHeaderHeight();
+  const sideInsetPadding = useSideInsetPadding();
 
   const keyboardLift = useKeyboardLift();
   const chatBarStickyStyle = useAnimatedStyle(() => ({
@@ -450,7 +455,7 @@ export default function ChatScreen({
           badgeReveal={badgeReveal}
         />
       )}
-      <View style={styles.messagesLayer} pointerEvents="box-none">
+      <SideSafeArea style={styles.messagesLayer} pointerEvents="box-none">
         <Messages
           ref={messagesRef}
           chatHistory={messageHistory}
@@ -474,7 +479,7 @@ export default function ChatScreen({
           topInset={messagesTopInset}
           fadeBottom={fadeBottom}
         />
-      </View>
+      </SideSafeArea>
 
       {showHero && (
         <NewChatHero
@@ -494,39 +499,42 @@ export default function ChatScreen({
         onLayout={handleBarLayout}
         style={[
           styles.chatBarSticky,
+          sideInsetPadding,
           rootFrame.height > 0 && {
             maxHeight: rootFrame.height - chatBarTopClearance,
           },
           chatBarStickyStyle,
         ]}
       >
-        <ChatBar
-          chatId={chatId}
-          onSend={handleSendMessage}
-          onSelectModel={handlePresentModelSheet}
-          modelLocked={!isPhantomChat}
-          onSelectPrompt={handleSelectPrompt}
-          ref={inputRef}
-          model={model}
-          pendingModel={pendingModel}
-          isVisionModel={answeringModel?.vision === true}
-          extraContentPadding={extraContentPadding}
-          thinkingEnabled={thinkingEnabled}
-          onThinkingToggle={handleThinkingToggle}
-          webSearchEnabled={webSearchEnabled}
-          onWebSearchToggle={
-            WEB_SEARCH_ENABLED ? handleWebSearchToggle : undefined
-          }
-          hasMessages={hasMessages}
-          disabled={isModelLoading && !isSwitching}
-          modelSwitching={isSwitching}
-          onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
-          onHeightChange={handleChatBarHeightChange}
-          onBarGrow={handleBarGrow}
-          onSpeechInputChange={setSpeechInputOpen}
-          promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
-          promptsShown={emptyStateShown}
-        />
+        <SideInsetsUsed>
+          <ChatBar
+            chatId={chatId}
+            onSend={handleSendMessage}
+            onSelectModel={handlePresentModelSheet}
+            modelLocked={!isPhantomChat}
+            onSelectPrompt={handleSelectPrompt}
+            ref={inputRef}
+            model={model}
+            pendingModel={pendingModel}
+            isVisionModel={answeringModel?.vision === true}
+            extraContentPadding={extraContentPadding}
+            thinkingEnabled={thinkingEnabled}
+            onThinkingToggle={handleThinkingToggle}
+            webSearchEnabled={webSearchEnabled}
+            onWebSearchToggle={
+              WEB_SEARCH_ENABLED ? handleWebSearchToggle : undefined
+            }
+            hasMessages={hasMessages}
+            disabled={isModelLoading && !isSwitching}
+            modelSwitching={isSwitching}
+            onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
+            onHeightChange={handleChatBarHeightChange}
+            onBarGrow={handleBarGrow}
+            onSpeechInputChange={setSpeechInputOpen}
+            promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
+            promptsShown={emptyStateShown}
+          />
+        </SideInsetsUsed>
       </Animated.View>
 
       {showGradient && !showsEmptyState && (
@@ -552,13 +560,16 @@ export default function ChatScreen({
           exiting={FadeOutUp}
           style={[
             styles.updateBannerOverlay,
+            sideInsetPadding,
             { top: headerHeight + space.two },
           ]}
           pointerEvents="box-none"
           onLayout={handleUpdateBannerLayout}
           testID="update-banner-overlay"
         >
-          <ModelUpdateBanner model={model} floating />
+          <SideInsetsUsed>
+            <ModelUpdateBanner model={model} floating />
+          </SideInsetsUsed>
         </Animated.View>
       )}
 

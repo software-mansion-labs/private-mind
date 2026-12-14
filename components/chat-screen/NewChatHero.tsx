@@ -11,6 +11,7 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { space, textStyles } from '../../constants/design-system';
@@ -65,7 +66,13 @@ const NewChatHero = ({
   badgeReveal,
 }: Props) => {
   const restBottom = screenHeight * NEW_CHAT_REST_BOTTOM_FRACTION;
-  const { styles } = useThemedStyles(createStyles, screenHeight - restBottom);
+  const { left, right } = useSafeAreaInsets();
+  const { styles } = useThemedStyles(
+    createStyles,
+    screenHeight - restBottom,
+    left,
+    right
+  );
 
   const heroHeight = useSharedValue(0);
 
@@ -133,12 +140,17 @@ const NewChatHero = ({
 
 export default NewChatHero;
 
-const createStyles = (theme: Theme, distanceFromBottom: number) =>
+const createStyles = (
+  theme: Theme,
+  distanceFromBottom: number,
+  leadingInset: number,
+  trailingInset: number
+) =>
   StyleSheet.create({
     container: {
       position: 'absolute',
-      left: GUTTER,
-      right: GUTTER,
+      left: GUTTER + leadingInset,
+      right: GUTTER + trailingInset,
       bottom: distanceFromBottom,
       zIndex: 1,
       elevation: 1,
