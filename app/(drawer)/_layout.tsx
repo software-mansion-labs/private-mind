@@ -19,7 +19,7 @@ import DrawerEntrance from '../../components/drawer/DrawerEntrance';
 import DrawerProgressBridge from '../../components/drawer/DrawerProgressBridge';
 import DrawerScreenShadow from '../../components/drawer/DrawerScreenShadow';
 import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
-import { usesNativeChatHeader } from '../../constants/native-header';
+import { usesNativeHeader } from '../../constants/native-header';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import WebScrapeSheet from '../../components/bottomSheets/WebScrapeSheet';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
@@ -141,7 +141,7 @@ const DrawerLayout = () => {
         <Drawer.Screen
           name="index"
           options={{
-            headerShown: !usesNativeChatHeader(),
+            headerShown: !usesNativeHeader(),
             title: '',
             headerTransparent: true,
             headerStyle: { backgroundColor: 'transparent' },
@@ -150,7 +150,7 @@ const DrawerLayout = () => {
         <Drawer.Screen
           name="chat/[id]"
           options={{
-            headerShown: !usesNativeChatHeader(),
+            headerShown: !usesNativeHeader(),
             headerTransparent: true,
             headerStyle: { backgroundColor: 'transparent' },
           }}

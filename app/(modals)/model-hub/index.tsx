@@ -43,7 +43,9 @@ import GlassScreenHeader, {
 import { CustomKeyboardAvoidingView } from '../../../components/CustomKeyboardAvoidingView';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useCollapseOnScroll } from '../../../hooks/useCollapseOnScroll';
-import DownloadsHeaderButton from '../../../components/model-hub/DownloadsHeaderButton';
+import DownloadsHeaderButton, {
+  useNativeDownloadsHeaderButton,
+} from '../../../components/model-hub/DownloadsHeaderButton';
 
 const HEADER_INSET = space.four;
 
@@ -110,6 +112,11 @@ const ModelHubScreen = () => {
     },
     [router]
   );
+  const openDownloads = useCallback(
+    () => navigateOnce('/model-hub/downloads'),
+    [navigateOnce]
+  );
+  const nativeDownloadsButton = useNativeDownloadsHeaderButton(openDownloads);
   const openFamily = (family: ModelFamily) =>
     navigateOnce(`/model-hub/model-family/${encodeURIComponent(family.name)}`);
 
@@ -275,11 +282,8 @@ const ModelHubScreen = () => {
             icon="close"
             onBack={() => router.back()}
             sheet
-            trailing={
-              <DownloadsHeaderButton
-                onPress={() => navigateOnce('/model-hub/downloads')}
-              />
-            }
+            nativeTrailing={nativeDownloadsButton}
+            trailing={<DownloadsHeaderButton onPress={openDownloads} />}
           />
 
           <FloatingActionButton

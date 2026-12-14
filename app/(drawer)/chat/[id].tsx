@@ -11,7 +11,7 @@ import { UNSET_CHAT_MODEL, useChatStore } from '../../../store/chatStore';
 import useChatHeader, {
   type NativeChatHeader,
 } from '../../../hooks/useChatHeader';
-import { usesNativeChatHeader } from '../../../constants/native-header';
+import { usesNativeHeader } from '../../../constants/native-header';
 import type { HeaderBarButtonItem } from 'react-native-screens';
 import { useChatBackGuard } from '../../../hooks/useChatBackGuard';
 import NativeHeaderHost from '../../../components/chat-screen/NativeHeaderHost';
@@ -33,7 +33,7 @@ export default function ChatScreenWrapper() {
     null
   );
 
-  if (!usesNativeChatHeader()) return <ChatScreenInner key={key} />;
+  if (!usesNativeHeader()) return <ChatScreenInner key={key} />;
 
   return (
     <NativeHeaderHost

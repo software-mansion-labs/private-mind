@@ -21,7 +21,7 @@ import { useSourceStore } from '../../store/sourceStore';
 import useOnboardingRedirect from '../../hooks/useOnboardingRedirect';
 import NoModelWelcome from '../../components/NoModelWelcome';
 import NativeHeaderHost from '../../components/chat-screen/NativeHeaderHost';
-import { usesNativeChatHeader } from '../../constants/native-header';
+import { usesNativeHeader } from '../../constants/native-header';
 import { useHeaderBarItems } from '../../hooks/useHeaderBarItems';
 
 let coldStartRedirectPending = true;
@@ -99,7 +99,7 @@ export default function App() {
   const willRedirect = downloadedModels.length > 0 && !redirectFailed;
 
   useLayoutEffect(() => {
-    if (usesNativeChatHeader()) return;
+    if (usesNativeHeader()) return;
     navigation.setOptions({
       headerRight: () =>
         willRedirect ? <NewChatHeaderButton noOp glass /> : null,
@@ -124,7 +124,7 @@ export default function App() {
     </View>
   );
 
-  if (!usesNativeChatHeader()) return screen;
+  if (!usesNativeHeader()) return screen;
 
   return (
     <NativeHeaderHost

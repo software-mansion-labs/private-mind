@@ -1,3 +1,3 @@
 import { Platform } from 'react-native';
 
-export const usesNativeChatHeader = () => Platform.OS === 'ios';
+export const usesNativeHeader = () => Platform.OS === 'ios';

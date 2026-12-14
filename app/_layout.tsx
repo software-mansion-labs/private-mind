@@ -25,6 +25,11 @@ import { useUnsupportedCpuNotice } from '../hooks/useUnsupportedCpuNotice';
 import { useAndroidSupportEndingNotice } from '../hooks/useAndroidSupportEndingNotice';
 import { useTurnResumesOnForeground } from '../hooks/useTurnResumesOnForeground';
 import { Platform, StyleSheet } from 'react-native';
+import {
+  SafeAreaProvider,
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
 import { VectorStoreProvider } from '../context/VectorStoreContext';
@@ -35,12 +40,18 @@ import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetch
 import { removeBundledModelLeftovers } from '../utils/bundledModelCleanup';
 import { noteAppLaunch } from '../utils/reviewPrompt';
 import { useDownloadsSurviveBackground } from '../hooks/useDownloadsSurviveBackground';
-import { MODAL_ROUTES } from '../constants/modal-routes';
+import {
+  MODAL_ROUTES,
+  MODAL_ROUTES_WITH_OWN_STACK,
+} from '../constants/modal-routes';
+import { usesNativeHeader } from '../constants/native-header';
 import { installGlobalErrorHandler } from '../utils/globalErrorHandler';
 import ErrorReportContextTracker from '../components/ErrorReportContextTracker';
 import SafeAreaTopFloor from '../components/safe-area/SafeAreaTopFloor';
 import { ReservedRegionsProvider } from 'react-native-reserved-regions';
 import SideSafeArea from '../components/safe-area/SideSafeArea';
+import { NativeHeaderScope } from '../components/GlassScreenHeader';
+import { useNativeModalHeaderOptions } from '../hooks/useNativeModalHeaderOptions';
 
 installGlobalErrorHandler();
 
@@ -49,9 +60,36 @@ initExecutorch({ resourceFetcher: ExpoResourceFetcher });
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: false, duration: 0 });
 
-function ModalContentFrame({ children }: { children: React.ReactNode }) {
+const opensOwnStack = (routeName: string) =>
+  MODAL_ROUTES_WITH_OWN_STACK.includes(routeName);
+
+const insetsItsOwnScreens = (routeName: string) =>
+  usesNativeHeader() && opensOwnStack(routeName);
+
+function ModalContentFrame({
+  routeName,
+  children,
+}: {
+  routeName: string;
+  children: React.ReactNode;
+}) {
   const { styles } = useThemedStyles(createStyles);
-  return <SideSafeArea style={styles.modalFrame}>{children}</SideSafeArea>;
+  const insets = useSafeAreaInsets();
+  const frame = useSafeAreaFrame();
+  return (
+    <SafeAreaProvider
+      style={styles.modalFrame}
+      initialMetrics={{ insets, frame }}
+    >
+      <NativeHeaderScope>
+        {insetsItsOwnScreens(routeName) ? (
+          children
+        ) : (
+          <SideSafeArea style={styles.fill}>{children}</SideSafeArea>
+        )}
+      </NativeHeaderScope>
+    </SafeAreaProvider>
+  );
 }
 
 const FRAMED_ROUTES: readonly string[] = [
@@ -67,12 +105,13 @@ const renderScreenLayout = ({
   children: React.ReactElement;
 }) =>
   FRAMED_ROUTES.includes(route.name) ? (
-    <ModalContentFrame>{children}</ModalContentFrame>
+    <ModalContentFrame routeName={route.name}>{children}</ModalContentFrame>
   ) : (
     children
   );
 
 function RootNavigator() {
+  const nativeHeaderOptions = useNativeModalHeaderOptions();
   useTurnResumesOnForeground();
   useDownloadsSurviveBackground();
   useUnsupportedCpuNotice();
@@ -96,7 +135,9 @@ function RootNavigator() {
           key={name}
           name={name}
           options={{
-            headerShown: false,
+            ...nativeHeaderOptions,
+            headerShown:
+              nativeHeaderOptions.headerShown && !opensOwnStack(name),
             presentation: 'modal',
           }}
         />
@@ -170,6 +211,9 @@ const createStyles = (theme: Theme) =>
     modalFrame: {
       flex: 1,
       backgroundColor: theme.bg.softPrimary,
+    },
+    fill: {
+      flex: 1,
     },
   });
 

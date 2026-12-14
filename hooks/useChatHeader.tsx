@@ -1,6 +1,6 @@
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { usesNativeChatHeader } from '../constants/native-header';
+import { usesNativeHeader } from '../constants/native-header';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SharedValue } from 'react-native-reanimated';
 import type { HeaderBarButtonItem } from 'react-native-screens';
@@ -94,7 +94,7 @@ export default function useChatHeader({
   );
 
   useLayoutEffect(() => {
-    if (usesNativeChatHeader()) return;
+    if (usesNativeHeader()) return;
     navigation.setOptions({
       headerTitleContainerStyle: { maxWidth: titleMaxWidth },
       headerLeft: () => <DrawerToggleButton glass />,
@@ -108,7 +108,7 @@ export default function useChatHeader({
     newChatIsNoOp: isEmpty,
   });
   const nativeHeader = useMemo<NativeChatHeader | null>(
-    () => (usesNativeChatHeader() ? { title, ...barItems } : null),
+    () => (usesNativeHeader() ? { title, ...barItems } : null),
     [barItems, title]
   );
 

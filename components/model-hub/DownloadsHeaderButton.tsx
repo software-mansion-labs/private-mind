@@ -1,9 +1,15 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import DownloadArrowIcon from '../../assets/icons/download-arrow.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import { useActiveDownloadsSummary } from '../../hooks/useActiveDownloads';
+import { useTheme } from '../../context/ThemeContext';
+import {
+  useActiveDownloadsStep,
+  useActiveDownloadsSummary,
+} from '../../hooks/useActiveDownloads';
+import { DOWNLOAD_PROGRESS_RINGS } from '../../assets/icons/header/download-progress';
+import type { NativeHeaderButton } from '../GlassScreenHeader';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
@@ -24,6 +30,35 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const RING_INSET = (GLASS_BUTTON_SIZE - RING_SIZE) / 2;
 const BADGE_SIZE = 16;
 const BADGE_BORDER = 1.5;
+
+const NATIVE_DOWNLOADS_ICON = require('../../assets/icons/header/download.png');
+const NATIVE_RING_STEPS = DOWNLOAD_PROGRESS_RINGS.length - 1;
+
+const downloadsLabel = (count: number) =>
+  count > 0 ? `Downloads, ${count} in progress` : 'Downloads';
+
+export const useNativeDownloadsHeaderButton = (
+  onPress: () => void
+): NativeHeaderButton => {
+  const { count, step } = useActiveDownloadsStep(NATIVE_RING_STEPS);
+  const { theme } = useTheme();
+  return useMemo(
+    () => ({
+      label: 'Downloads',
+      accessibilityLabel: downloadsLabel(count),
+      icon: count > 0 ? DOWNLOAD_PROGRESS_RINGS[step] : NATIVE_DOWNLOADS_ICON,
+      onPress,
+      badge: count,
+      badgeStyle: {
+        color: theme.text.onBrand,
+        backgroundColor: theme.bg.main,
+        fontFamily: fontFamily.bold,
+      },
+      identifier: 'downloads-header-button',
+    }),
+    [count, step, onPress, theme]
+  );
+};
 
 interface Props {
   onPress: () => void;
@@ -50,9 +85,7 @@ const DownloadsHeaderButton = ({ onPress }: Props) => {
           ]}
           hitSlop={15}
           accessibilityRole="button"
-          accessibilityLabel={
-            count > 0 ? `Downloads, ${count} in progress` : 'Downloads'
-          }
+          accessibilityLabel={downloadsLabel(count)}
           testID="downloads-header-button"
         >
           {count > 0 && (
