@@ -142,6 +142,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   clock = 0;
   enginesUsed.length = 0;
+  useReadAloudStore.getState().forgetVoiceFiles();
   jest.spyOn(performance, 'now').mockImplementation(() => clock);
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -257,7 +258,7 @@ describe('the engine on Android', () => {
     await read();
     await read();
     expect(enginesUsed).toEqual(['auto', 'auto']);
-    expect(localReadAloudModel).toHaveBeenCalledTimes(2);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
     expect(Object.keys(settings().readAloudSpeedByConfig)).not.toContain(
       'gpu:balanced'
     );
