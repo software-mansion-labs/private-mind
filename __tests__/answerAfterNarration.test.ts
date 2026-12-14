@@ -59,4 +59,15 @@ describe('answerAfterNarration', () => {
     const text = 'The tower is 330 m (1083 ft) tall [2].';
     expect(answerAfterNarration(text)).toBe(text);
   });
+  it('drops an opening that only says which result the answer came from', () => {
+    expect(
+      answerAfterNarration(
+        'The most relevant result (ID 1) from SmartPrix mentions that the cheapest Netflix plan costs Rs 149.'
+      )
+    ).toBe('The cheapest Netflix plan costs Rs 149.');
+  });
+  it('keeps an opening that carries the answer itself', () => {
+    const text = 'The page lists the price as 233 PLN for size 44.';
+    expect(answerAfterNarration(text)).toBe(text);
+  });
 });
