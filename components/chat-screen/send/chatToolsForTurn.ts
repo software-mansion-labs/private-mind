@@ -19,17 +19,31 @@ import { deviceActions } from '../../../utils/tools/deviceActions';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
 import {
+  COMPACT_WEB_AGENT_PROMPT_RESERVE_TOKENS,
+  COMPACT_WEB_AGENT_ROUNDS,
+  COMPACT_WEB_AGENT_TOOLS,
+  COMPACT_WEB_BROWSING_GUIDANCE,
   MAX_WEB_AGENT_ROUNDS,
   NEARBY_PLACE_GUIDANCE,
+  WEB_AGENT_PROMPT_RESERVE_TOKENS,
   WEB_BROWSING_GUIDANCE,
 } from '../../../constants/tool-calling';
+import { LARGE_CONTEXT_WINDOW_TOKENS } from '../../../constants/context-window';
 import type { AgentPage } from '../../../utils/web/agent/agentPage';
 import { createAppBrowsingTools } from '../../../utils/web/agent/appBrowsing';
+import {
+  checkBeforeAnswering,
+  COMPACT_BROWSING_LIMITS,
+  FULL_BROWSING_LIMITS,
+} from '../../../utils/web/agent/browsingTools';
 import type { RenderPage } from '../../../utils/web/agent/pageLoader';
 import type { WebSearchResult } from '../../../utils/web/types';
 import { webViewPageRenderer } from '../../../utils/web/agent/pageRenderer';
 import { sourcesFromPages } from '../../../utils/web/agent/agentSources';
-import { asksAboutSomethingNearby } from '../../../utils/web/agent/nearbyQuestion';
+import {
+  asksAboutSomethingNearby,
+  placeIsUnknown,
+} from '../../../utils/web/agent/nearbyQuestion';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
 
 export interface ToolTurnParams {
@@ -44,7 +58,12 @@ export interface ToolTurnParams {
   renderPage?: RenderPage;
   readWeb?: (query: string, signal?: AbortSignal) => Promise<WebSearchResult[]>;
   onPageRead?: (page: AgentPage) => void;
+  windowTokens?: number;
+  earlierUserMessages?: string[];
 }
+
+export const browsesCompactly = (windowTokens?: number): boolean =>
+  windowTokens !== undefined && windowTokens < LARGE_CONTEXT_WINDOW_TOKENS;
 
 const toolsAllowedThisTurn = ({
   model,
@@ -84,6 +103,7 @@ export const chatToolsForTurn = (
   if (!toolsAllowedThisTurn(params)) return undefined;
   const online = params.webSearchEnabled && isWebSearchReady(params.model);
   const pagesRead: AgentPage[] = [];
+  const compact = browsesCompactly(params.windowTokens);
   const all = createChatTools({
     now: () => new Date(),
     readDeviceStatus,
@@ -103,6 +123,7 @@ export const chatToolsForTurn = (
             pagesRead.push(page);
             params.onPageRead?.(page);
           },
+          limits: compact ? COMPACT_BROWSING_LIMITS : FULL_BROWSING_LIMITS,
         })
       : undefined,
     searchDocuments: params.searchDocuments,
@@ -117,18 +138,32 @@ export const chatToolsForTurn = (
   );
   if (tools.length === 0) return undefined;
   const browses = tools.some((tool) => tool.schema.name === 'open_page');
-  return browses
-    ? {
-        tools,
-        guidance: [
-          all.guidance,
-          WEB_BROWSING_GUIDANCE,
-          ...(asksAboutSomethingNearby(params.question)
-            ? [NEARBY_PLACE_GUIDANCE]
-            : []),
-        ].join('\n\n'),
-        maxRounds: MAX_WEB_AGENT_ROUNDS,
-        readSources: (answer) => sourcesFromPages(pagesRead, answer),
-      }
-    : { ...all, tools };
+  if (!browses) return { ...all, tools };
+  if (placeIsUnknown(params.question, params.earlierUserMessages)) {
+    return {
+      tools: [],
+      guidance: NEARBY_PLACE_GUIDANCE,
+      maxRounds: 0,
+    };
+  }
+  return {
+    tools: compact
+      ? tools.filter((tool) =>
+          COMPACT_WEB_AGENT_TOOLS.includes(tool.schema.name)
+        )
+      : tools,
+    guidance: [
+      all.guidance,
+      compact ? COMPACT_WEB_BROWSING_GUIDANCE : WEB_BROWSING_GUIDANCE,
+      ...(asksAboutSomethingNearby(params.question)
+        ? [NEARBY_PLACE_GUIDANCE]
+        : []),
+    ].join('\n\n'),
+    maxRounds: compact ? COMPACT_WEB_AGENT_ROUNDS : MAX_WEB_AGENT_ROUNDS,
+    promptReserveTokens: compact
+      ? COMPACT_WEB_AGENT_PROMPT_RESERVE_TOKENS
+      : WEB_AGENT_PROMPT_RESERVE_TOKENS,
+    beforeAnswer: checkBeforeAnswering(params.question),
+    readSources: (answer) => sourcesFromPages(pagesRead, answer),
+  };
 };

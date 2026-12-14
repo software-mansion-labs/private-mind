@@ -15,9 +15,12 @@ import { gatherDocumentSources } from './gatherDocumentSources';
 import { gatherWebSources } from './gatherWebSources';
 import { planSourceRoom } from './planSourceRoom';
 import { withWebAgentWindow } from '../../../utils/planTurnWindow';
-import { chatToolsForTurn } from './chatToolsForTurn';
+import { browsesCompactly, chatToolsForTurn } from './chatToolsForTurn';
 import { resultsFromWebContext } from '../../../utils/web/agent/agentSources';
-import { WEB_AGENT_SEARCH_READ_PAGES } from '../../../constants/tool-calling';
+import {
+  COMPACT_WEB_AGENT_SEARCH_READ_PAGES,
+  WEB_AGENT_SEARCH_READ_PAGES,
+} from '../../../constants/tool-calling';
 import { searchChatDocuments } from './searchChatDocuments';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
@@ -114,6 +117,13 @@ export const createSourceBuilder = ({
       : {};
     const hasRagSources =
       enabledSources.length > 0 || attachmentSourceIds.length > 0;
+    const agentWindow =
+      room.turnWindow && model
+        ? withWebAgentWindow(room.turnWindow, model, thinkingEnabled)
+        : undefined;
+    const searchReadPages = browsesCompactly(agentWindow?.stats.tokens)
+      ? COMPACT_WEB_AGENT_SEARCH_READ_PAGES
+      : WEB_AGENT_SEARCH_READ_PAGES;
     const searchWebForTool = async (
       query: string,
       toolSignal?: AbortSignal
@@ -147,10 +157,10 @@ export const createSourceBuilder = ({
           ...room.modelProfile,
           webPlanner: 'verbatim',
           webSplitQuestionParts: false,
-          webRetrievalFetchTopN: WEB_AGENT_SEARCH_READ_PAGES,
+          webRetrievalFetchTopN: searchReadPages,
           webFetchTopNContent: Math.min(
             room.modelProfile.webFetchTopNContent,
-            WEB_AGENT_SEARCH_READ_PAGES
+            searchReadPages
           ),
         },
         context: [],
@@ -186,11 +196,14 @@ export const createSourceBuilder = ({
       searchWeb: searchWebForTool,
       readWeb: readWebForTool,
       searchDocuments: searchDocumentsForTool,
+      windowTokens: agentWindow?.stats.tokens,
+      earlierUserMessages: history
+        .filter((message) => message.role === 'user')
+        .map((message) => message.content),
     });
+    const browsesForTurn = toolSet?.maxRounds !== undefined;
     const turnWindow =
-      toolSet?.maxRounds !== undefined && room.turnWindow && model
-        ? withWebAgentWindow(room.turnWindow, model, thinkingEnabled)
-        : room.turnWindow;
+      browsesForTurn && agentWindow ? agentWindow : room.turnWindow;
     if (turnWindow) retrievalStats.window = turnWindow.stats;
     const offersTool = (name: string) =>
       !!toolSet?.tools.some((tool) => tool.schema.name === name);
@@ -218,7 +231,8 @@ export const createSourceBuilder = ({
 
     const answersFromDocument = sourceDocuments.length > 0;
     const web = await gatherWebSources({
-      webSearchEnabled: webSearchEnabled && !offersTool('web_search'),
+      webSearchEnabled:
+        webSearchEnabled && !offersTool('web_search') && !browsesForTurn,
       userInput,
       imagePath,
       documentAttachedHere: attachmentSourceIds.length > 0,

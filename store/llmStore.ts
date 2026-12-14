@@ -145,7 +145,6 @@ import {
   WEB_AGENT_CHECK_IN_REPLY_MS,
   WEB_AGENT_SIGN_IN_REPLY_MS,
 } from '../constants/tool-calling';
-import { answeredWithoutReading } from '../utils/web/agent/browsingTools';
 import {
   openSignInBrowser,
   setSignInPrompter,
@@ -1992,7 +1991,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           fitsPrompt: (messages) =>
             !currentModel ||
             estimatePromptTokens(promptTextOf(messages)) +
-              TOOL_TURN_RESERVE_TOKENS <=
+              (activeToolSet.promptReserveTokens ??
+                TOOL_TURN_RESERVE_TOKENS) <=
               getConversationWindowTokens(
                 currentModel,
                 conversationWindowFor(currentModel, {
@@ -2017,10 +2017,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                 abortController.signal
               ),
           signal: abortController.signal,
-          beforeAnswer:
-            activeToolSet.maxRounds !== undefined
-              ? answeredWithoutReading
-              : undefined,
+          beforeAnswer: activeToolSet.beforeAnswer,
           checkIn:
             activeToolSet.maxRounds !== undefined
               ? {

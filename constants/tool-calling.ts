@@ -14,6 +14,11 @@ export const TOOL_USE_GUIDANCE =
 export const MAX_TOOLS_PER_TURN = 5;
 export const WEB_AGENT_SEARCH_READ_PAGES = 3;
 export const MAX_WEB_AGENT_ROUNDS = 8;
+export const COMPACT_WEB_AGENT_ROUNDS = 4;
+export const COMPACT_WEB_AGENT_SEARCH_READ_PAGES = 1;
+export const WEB_AGENT_PROMPT_RESERVE_TOKENS = 1600;
+export const COMPACT_WEB_AGENT_PROMPT_RESERVE_TOKENS = 900;
+export const COMPACT_WEB_AGENT_TOOLS = ['web_search', 'open_page'];
 export const WEB_AGENT_CHECK_IN_MS = 75_000;
 export const WEB_AGENT_CHECK_IN_REPLY_MS = 30_000;
 export const WEB_AGENT_SIGN_IN_REPLY_MS = 60_000;
@@ -37,3 +42,10 @@ export const WEB_BROWSING_GUIDANCE =
   'question, then answer in the language of the question. Use only what ' +
   'the pages say: copy every number, price, date and time exactly as the ' +
   'page writes it, together with what it refers to.';
+
+export const COMPACT_WEB_BROWSING_GUIDANCE =
+  "To answer from the web: call web_search with the user's own words, then " +
+  'open_page with a result number to read that page. Prefer the official ' +
+  'site. Answer as soon as a page answers the question, in the language of ' +
+  'the question, copying numbers, prices, dates and times exactly as the ' +
+  'page writes them.';

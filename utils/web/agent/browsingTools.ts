@@ -5,6 +5,7 @@ import { hostname } from '../hostname';
 import type { WebSearchResult } from '../types';
 import type { AgentPage, NumberedChoice, PageLoader } from './agentPage';
 import { goalTermsOf } from './linkRanking';
+import { asksAboutSomethingNearby } from './nearbyQuestion';
 import {
   linkIntentsOf,
   linksWorthOpening,
@@ -32,8 +33,7 @@ export interface BrowsingDeps {
     signal?: AbortSignal
   ) => Promise<WebSearchResult[]>;
   loader: PageLoader;
-  budget?: ObservationBudget;
-  searchResults?: number;
+  limits?: BrowsingLimits;
   onPageRead?: (page: AgentPage) => void;
   askToSignIn?: (url: string, signal?: AbortSignal) => Promise<boolean>;
   press?: (
@@ -43,18 +43,43 @@ export interface BrowsingDeps {
   ) => Promise<AgentPage | null>;
 }
 
+export interface BrowsingLimits {
+  budget: ObservationBudget;
+  searchResults: number;
+  snippetChars: number;
+  excerptChars: number;
+  searchResultChars: number;
+  pageResultChars: number;
+  followedExcerptChars: number;
+}
+
 export const DEFAULT_OBSERVATION_BUDGET: ObservationBudget = {
   contentChars: 2200,
   links: 10,
 };
-const SEARCH_RESULTS_SHOWN = 6;
-const SNIPPET_MAX_CHARS = 200;
-const EXCERPT_MAX_CHARS = 900;
-const PAGE_RESULT_MAX_CHARS = 5600;
-const SEARCH_RESULT_MAX_CHARS = 4500;
+
+export const FULL_BROWSING_LIMITS: BrowsingLimits = {
+  budget: DEFAULT_OBSERVATION_BUDGET,
+  searchResults: 6,
+  snippetChars: 200,
+  excerptChars: 900,
+  searchResultChars: 4500,
+  pageResultChars: 5600,
+  followedExcerptChars: 1500,
+};
+
+export const COMPACT_BROWSING_LIMITS: BrowsingLimits = {
+  budget: { contentChars: 1100, links: 5 },
+  searchResults: 4,
+  snippetChars: 160,
+  excerptChars: 400,
+  searchResultChars: 1500,
+  pageResultChars: 1700,
+  followedExcerptChars: 500,
+};
+
 const FIND_PHRASE_MAX_CHARS = 80;
 const FIND_PHRASE_KEPT_WORDS = 4;
-const FOLLOWED_EXCERPT_CHARS = 1500;
 const BARE_DOMAIN = /^[\w-]+(?:\.[\w-]+)+(?:[/?#].*)?$/;
 const CHOICE_NUMBER = /^\W*(\d{1,3})\W*$/;
 
@@ -70,7 +95,11 @@ interface BrowsingSession {
 const clip = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-const describeResult = (result: WebSearchResult, index: number): string => {
+const describeResult = (
+  result: WebSearchResult,
+  index: number,
+  limits: BrowsingLimits
+): string => {
   const head = `[${index + 1}] ${result.title} — ${result.url}`;
   const excerpt = result.content
     ?.split('\n')
@@ -78,16 +107,22 @@ const describeResult = (result: WebSearchResult, index: number): string => {
     .filter(Boolean)
     .join('\n      ');
   return excerpt
-    ? `${head}\n    From the page: ${clip(excerpt, EXCERPT_MAX_CHARS)}`
-    : `${head}\n    ${clip(result.snippet.replace(/\s+/g, ' ').trim(), SNIPPET_MAX_CHARS)}`;
+    ? `${head}\n    From the page: ${clip(excerpt, limits.excerptChars)}`
+    : `${head}\n    ${clip(result.snippet.replace(/\s+/g, ' ').trim(), limits.snippetChars)}`;
 };
 
-const describeResults = (query: string, results: WebSearchResult[]): string =>
+const describeResults = (
+  query: string,
+  results: WebSearchResult[],
+  limits: BrowsingLimits
+): string =>
   results.length === 0
     ? `No results for "${query}". Try a shorter query: the name and one key word, without quotes.`
     : [
         `Results for "${query}" (call open_page with a number to read more of one):`,
-        ...results.map(describeResult),
+        ...results.map((result, index) =>
+          describeResult(result, index, limits)
+        ),
       ].join('\n');
 
 const targetUrl = (
@@ -153,12 +188,12 @@ export const createBrowsingTools = ({
   readSearch,
   factSearch,
   loader,
-  budget = DEFAULT_OBSERVATION_BUDGET,
-  searchResults = SEARCH_RESULTS_SHOWN,
+  limits = FULL_BROWSING_LIMITS,
   onPageRead,
   askToSignIn,
   press,
 }: BrowsingDeps): ChatTool[] => {
+  const { budget } = limits;
   const askedToSignIn = new Set<string>();
   const session: BrowsingSession = {
     choices: [],
@@ -207,7 +242,7 @@ export const createBrowsingTools = ({
     session.pages.set(link.url, linked);
     onPageRead?.(linked);
     const excerpt = describePage(linked, focus(), {
-      contentChars: FOLLOWED_EXCERPT_CHARS,
+      contentChars: limits.followedExcerptChars,
       links: 0,
     });
     return `This page links to "${link.text}", which was opened too:\n${excerpt.text}`;
@@ -216,7 +251,7 @@ export const createBrowsingTools = ({
   const webSearch: ChatTool = {
     label: 'Searched the web',
     kind: 'info',
-    maxResultChars: SEARCH_RESULT_MAX_CHARS,
+    maxResultChars: limits.searchResultChars,
     schema: {
       name: 'web_search',
       description:
@@ -238,7 +273,7 @@ export const createBrowsingTools = ({
           url: result.url,
           text: result.title,
         }));
-        return `${SAME_SEARCH_NOTE}\n${describeResults(query, earlier)}`;
+        return `${SAME_SEARCH_NOTE}\n${describeResults(query, earlier, limits)}`;
       }
       const site = siteSearch
         ? await siteSearch(query, signal).catch(() => [])
@@ -259,13 +294,13 @@ export const createBrowsingTools = ({
       const results = [
         ...leading,
         ...web.filter((result) => !seen.has(result.url)),
-      ].slice(0, searchResults + leading.length);
+      ].slice(0, limits.searchResults + leading.length);
       session.searches.set(key, results);
       session.choices = results.map((result) => ({
         url: result.url,
         text: result.title,
       }));
-      return describeResults(query, results);
+      return describeResults(query, results, limits);
     },
   };
 
@@ -273,7 +308,7 @@ export const createBrowsingTools = ({
     label: 'Opened a page',
     kind: 'info',
     repeatable: true,
-    maxResultChars: PAGE_RESULT_MAX_CHARS,
+    maxResultChars: limits.pageResultChars,
     preview: (args) => pagePreview(args, session),
     schema: {
       name: 'open_page',
@@ -333,7 +368,7 @@ export const createBrowsingTools = ({
     label: 'Searched the page',
     kind: 'info',
     repeatable: true,
-    maxResultChars: PAGE_RESULT_MAX_CHARS,
+    maxResultChars: limits.pageResultChars,
     schema: {
       name: 'find_in_page',
       description:
@@ -365,7 +400,7 @@ export const createBrowsingTools = ({
     label: 'Pressed a button',
     kind: 'info',
     repeatable: true,
-    maxResultChars: PAGE_RESULT_MAX_CHARS,
+    maxResultChars: limits.pageResultChars,
     preview: (args) => {
       const button = stringArgument(args, 'button');
       return button ? `button ${button}` : undefined;
@@ -420,6 +455,14 @@ export const createBrowsingTools = ({
 export const OPEN_A_PAGE_FIRST =
   'Before answering, open the most relevant result with open_page and check the answer on that page. Search results are short excerpts and can belong to another item or date.';
 
+export const SEARCH_BEFORE_ANSWERING =
+  "Before answering, call web_search with the user's own words and check the answer on a page. Facts you remember can be outdated or wrong.";
+
+const INFORMATION_REQUEST = /[?？؟]|(?:\S+\s+){2,}\S/u;
+
+export const asksForInformation = (question: string): boolean =>
+  INFORMATION_REQUEST.test(question.trim());
+
 export const answeredWithoutReading = (
   uses: { name: string; status: string }[]
 ): string | null =>
@@ -427,3 +470,12 @@ export const answeredWithoutReading = (
   !uses.some((use) => use.name === 'open_page' && use.status === 'ok')
     ? OPEN_A_PAGE_FIRST
     : null;
+
+export const checkBeforeAnswering =
+  (question: string) =>
+  (uses: { name: string; status: string }[]): string | null =>
+    uses.length === 0
+      ? asksForInformation(question) && !asksAboutSomethingNearby(question)
+        ? SEARCH_BEFORE_ANSWERING
+        : null
+      : answeredWithoutReading(uses);

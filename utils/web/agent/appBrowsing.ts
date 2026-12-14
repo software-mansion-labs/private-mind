@@ -9,7 +9,11 @@ import { webViewScrapeProvider } from '../scrape/webViewScrapeProvider';
 import type { ChatTool } from '../../tools/chatTools';
 import type { WebSearchResult } from '../types';
 import type { AgentPage } from './agentPage';
-import { createBrowsingTools, type BrowsingDeps } from './browsingTools';
+import {
+  createBrowsingTools,
+  type BrowsingDeps,
+  type BrowsingLimits,
+} from './browsingTools';
 import { askToSignIn } from './signInPrompt';
 import { placeAndSiteResults } from './placePages';
 import { githubSiteResults, type FetchText } from './githubPages';
@@ -33,6 +37,7 @@ export interface AppBrowsingOptions {
   render?: RenderPage;
   press?: BrowsingDeps['press'];
   onPageRead?: (page: AgentPage) => void;
+  limits?: BrowsingLimits;
 }
 
 export const createAppBrowsingTools = ({
@@ -41,6 +46,7 @@ export const createAppBrowsingTools = ({
   render,
   press,
   onPageRead,
+  limits,
 }: AppBrowsingOptions): ChatTool[] =>
   createBrowsingTools({
     goal,
@@ -54,4 +60,5 @@ export const createAppBrowsingTools = ({
     onPageRead,
     askToSignIn,
     press,
+    limits,
   });

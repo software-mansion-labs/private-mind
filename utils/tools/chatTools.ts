@@ -44,6 +44,8 @@ export interface ChatToolSet {
   guidance: string;
   maxRounds?: number;
   readSources?: (answer?: string) => SourceDocument[];
+  promptReserveTokens?: number;
+  beforeAnswer?: (uses: { name: string; status: string }[]) => string | null;
 }
 
 export interface DeviceStatus {

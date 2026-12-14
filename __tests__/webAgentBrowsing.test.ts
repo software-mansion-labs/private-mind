@@ -1,6 +1,9 @@
 import {
+  COMPACT_BROWSING_LIMITS,
   OPEN_A_PAGE_FIRST,
+  SEARCH_BEFORE_ANSWERING,
   answeredWithoutReading,
+  checkBeforeAnswering,
   createBrowsingTools,
 } from '../utils/web/agent/browsingTools';
 import {
@@ -777,6 +780,50 @@ describe('answeredWithoutReading', () => {
     expect(
       answeredWithoutReading([{ name: 'calculate', status: 'ok' }])
     ).toBeNull();
+  });
+});
+
+describe('checkBeforeAnswering', () => {
+  it('asks to search first when the model answers a question from memory', () => {
+    expect(checkBeforeAnswering('How tall is the Zugspitze?')([])).toBe(
+      SEARCH_BEFORE_ANSWERING
+    );
+  });
+  it('lets the model ask where the user is before searching nearby', () => {
+    expect(checkBeforeAnswering('میرے قریب کون سا ہسپتال ہے؟')([])).toBeNull();
+  });
+  it('lets a greeting be answered without searching', () => {
+    expect(checkBeforeAnswering('hi there')([])).toBeNull();
+  });
+  it('asks to open a page after a search that read nothing', () => {
+    expect(
+      checkBeforeAnswering('How tall is the Zugspitze?')([
+        { name: 'web_search', status: 'ok' },
+      ])
+    ).toBe(OPEN_A_PAGE_FIRST);
+  });
+});
+
+describe('compact browsing limits', () => {
+  it('shows fewer and shorter results than the full limits', async () => {
+    const results = Array.from({ length: 8 }, (_, index) => ({
+      title: `Result ${index + 1}`,
+      url: `https://site${index + 1}.example/`,
+      snippet: 'word '.repeat(80),
+    }));
+    const tools = createBrowsingTools({
+      goal: 'anything',
+      search: async () => results,
+      loader: { load: jest.fn() },
+      limits: COMPACT_BROWSING_LIMITS,
+    });
+    const webSearch = tools.find((t) => t.schema.name === 'web_search')!;
+    const shown = await webSearch.execute({ query: 'anything' });
+    expect(shown).toContain('[4] Result 4');
+    expect(shown).not.toContain('[5]');
+    expect(webSearch.maxResultChars).toBe(
+      COMPACT_BROWSING_LIMITS.searchResultChars
+    );
   });
 });
 
