@@ -313,6 +313,47 @@ describe('runToolLoop', () => {
     expect(toolResult!.content).toMatch(/\(Answer in Urdu\.\)$/);
   });
 
+  it('drops an older tool result to make room instead of stopping early', async () => {
+    const { generate, calls } = scripted([CALCULATE_CALL, DATE_CALL, 'Done.']);
+    const toolResults = (messages: LLMMessage[]) =>
+      messages.filter(
+        (message) =>
+          message.role === 'tool' &&
+          !String(message.content).startsWith('(older tool result dropped')
+      ).length;
+    const result = await loop(generate, {
+      maxRounds: 4,
+      fitsPrompt: (messages) => toolResults(messages) < 2,
+    });
+    expect(calls).toHaveLength(3);
+    expect(toolResults(calls[2]!.messages)).toBe(1);
+    expect(
+      result.exchange.filter((m) => m.role === 'tool')[0]!.content
+    ).toContain('391');
+  });
+
+  it('drops a result the model moved past with the same tool before an older result of another tool', async () => {
+    const SECOND_CALCULATE_CALL = CALCULATE_CALL.replace('17*23', '2*3');
+    const { generate, calls } = scripted([
+      DATE_CALL,
+      CALCULATE_CALL,
+      SECOND_CALCULATE_CALL,
+      'Done.',
+    ]);
+    const isDropped = (message: LLMMessage) =>
+      String(message.content).startsWith('(older tool result dropped');
+    const keptResults = (messages: LLMMessage[]) =>
+      messages.filter(
+        (message) => message.role === 'tool' && !isDropped(message)
+      );
+    await loop(generate, {
+      maxRounds: 5,
+      fitsPrompt: (messages) => keptResults(messages).length < 3,
+    });
+    const lastPrompt = calls[3]!.messages.filter((m) => m.role === 'tool');
+    expect(lastPrompt.map(isDropped)).toEqual([false, true, false]);
+  });
+
   it('strips a call the model still writes in its last answer', async () => {
     const { generate } = scripted([
       CALCULATE_CALL,

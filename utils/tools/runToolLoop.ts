@@ -125,6 +125,19 @@ const firstAnswerOf = <R extends ToolRoundResult>(result: R): R => {
 const DROPPED_RESULT = '(older tool result dropped to make room)';
 const KEPT_RECENT_RESULTS = 1;
 
+const supersededBySameTool = (
+  exchange: LLMMessage[],
+  resultIndex: number
+): boolean => {
+  const toolName = exchange[resultIndex]?.toolName;
+  const nextCall = exchange
+    .slice(resultIndex + 1)
+    .find((message) => message.role === 'assistant' && message.toolCalls);
+  return (
+    !!toolName && !!nextCall?.toolCalls?.some((call) => call.name === toolName)
+  );
+};
+
 const shrinkToFit = (
   messages: LLMMessage[],
   exchange: LLMMessage[],
@@ -135,7 +148,14 @@ const shrinkToFit = (
     .map((message, index) => (message.role === 'tool' ? index : -1))
     .filter((index) => index >= 0)
     .slice(0, -KEPT_RECENT_RESULTS);
-  for (const index of toolIndexes) {
+  const superseded = toolIndexes.filter((index) =>
+    supersededBySameTool(exchange, index)
+  );
+  const dropOrder = [
+    ...superseded,
+    ...toolIndexes.filter((index) => !superseded.includes(index)),
+  ];
+  for (const index of dropOrder) {
     if (fitsPrompt([...messages, ...shrunk, FINAL_ANSWER_NUDGE])) break;
     shrunk[index] = { ...shrunk[index]!, content: DROPPED_RESULT };
   }
@@ -218,12 +238,23 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   let nextCheckAt = checkIn ? loopStartedAt + checkIn.everyMs : Infinity;
   let outcome: ToolLoopOutcome = 'round-cap';
   const exchange: LLMMessage[] = [];
+  const dropped = new Set<number>();
+  const prompted = (): LLMMessage[] =>
+    exchange.map((message, index) =>
+      dropped.has(index) ? { ...message, content: DROPPED_RESULT } : message
+    );
   const madeCalls = new Set<string>();
   const uses: ToolUse[] = [];
   const publish = () => onToolUses?.(uses.map((use) => ({ ...use })));
 
   for (let round = 0; round < maxRounds; round += 1) {
-    if (round > 0 && !fitsPrompt([...messages, ...exchange])) break;
+    if (round > 0 && !fitsPrompt([...messages, ...prompted()])) {
+      const shrunk = shrinkToFit(messages, prompted(), fitsPrompt);
+      if (!fitsPrompt([...messages, ...shrunk])) break;
+      shrunk.forEach((message, index) => {
+        if (message.content === DROPPED_RESULT) dropped.add(index);
+      });
+    }
     if (checkIn && round > 0 && now() >= nextCheckAt) {
       const keepGoing = await checkIn.keepGoing({
         elapsedMs: now() - loopStartedAt,
@@ -243,7 +274,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       }
       nextCheckAt = now() + checkIn.everyMs;
     }
-    const result = await generate([...messages, ...exchange], true);
+    const result = await generate([...messages, ...prompted()], true);
     if (isStopped()) {
       return {
         result: withoutLeftoverCall(result),
@@ -272,7 +303,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       parsed.kind === 'malformed' ||
       !callsOnlyKnownTools(toolSet, parsed.calls)
     ) {
-      const fallback = await generate([...messages, ...exchange], false);
+      const fallback = await generate([...messages, ...prompted()], false);
       return {
         result: withoutLeftoverCall(fallback),
         exchange,
@@ -325,7 +356,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       };
     }
     if (uses.some((use) => use.status === 'cancelled')) {
-      const answer = await generate([...messages, ...exchange], false);
+      const answer = await generate([...messages, ...prompted()], false);
       return {
         result: firstAnswerOf(answer),
         exchange,
@@ -338,7 +369,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   const final = await generate(
     [
       ...messages,
-      ...shrinkToFit(messages, exchange, fitsPrompt),
+      ...shrinkToFit(messages, prompted(), fitsPrompt),
       {
         ...FINAL_ANSWER_NUDGE,
         content: `${FINAL_ANSWER_NUDGE.content}${answerLanguageNote}`,
