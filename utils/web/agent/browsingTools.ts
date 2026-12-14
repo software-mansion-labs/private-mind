@@ -6,6 +6,7 @@ import type { WebSearchResult } from '../types';
 import type { AgentPage, NumberedChoice, PageLoader } from './agentPage';
 import { goalTermsOf } from './linkRanking';
 import { asksAboutSomethingNearby } from './nearbyQuestion';
+import { isBotWall } from './botWall';
 import {
   linkIntentsOf,
   linksWorthOpening,
@@ -356,6 +357,11 @@ export const createBrowsingTools = ({
       }
       if (page.needsSignIn) {
         const refusal = signInNeeded(url);
+        session.failed.set(url, refusal);
+        return refusal;
+      }
+      if (isBotWall(page)) {
+        const refusal = unreadablePage(url, new Error('challenge'));
         session.failed.set(url, refusal);
         return refusal;
       }

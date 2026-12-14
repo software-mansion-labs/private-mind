@@ -825,6 +825,57 @@ describe('searching when pages could not be read ahead', () => {
   });
 });
 
+describe('a page behind a bot check', () => {
+  const openWith = (loaded: AgentPage) =>
+    createBrowsingTools({
+      goal: "Katz's pastrami sandwich price",
+      search: async () => [],
+      loader: { load: async () => loaded },
+    }).find((t) => t.schema.name === 'open_page')!;
+
+  it('is refused instead of read when it shows a security check', async () => {
+    const result = await openWith(
+      page({
+        url: 'https://www.chefsresource.com/faq/katz/',
+        title: 'Cierpliwości...',
+        text: 'Przeprowadzanie weryfikacji zabezpieczeń. Ta witryna jest chroniona przed złośliwymi botami.',
+        via: 'render',
+      })
+    ).execute({ target: 'https://www.chefsresource.com/faq/katz/' });
+    expect(result).toContain('cannot be read');
+  });
+
+  it('is refused when it links to the challenge service', async () => {
+    const result = await openWith(
+      page({
+        url: 'https://shop.example/item',
+        title: 'shop.example',
+        text: 'One more step',
+        via: 'render',
+        links: [
+          {
+            text: 'Cloudflare',
+            url: 'https://www.cloudflare.com/?utm_source=challenge',
+          },
+        ],
+      })
+    ).execute({ target: 'https://shop.example/item' });
+    expect(result).toContain('cannot be read');
+  });
+
+  it('still reads a long article that mentions bots', async () => {
+    const result = await openWith(
+      page({
+        url: 'https://news.example/bots',
+        title: 'How sites protect against malicious bots',
+        text: 'Pastrami costs $30.95. '.repeat(100),
+        via: 'fetch',
+      })
+    ).execute({ target: 'https://news.example/bots' });
+    expect(result).toContain('$30.95');
+  });
+});
+
 describe('compact browsing limits', () => {
   it('shows fewer and shorter results than the full limits', async () => {
     const results = Array.from({ length: 8 }, (_, index) => ({
