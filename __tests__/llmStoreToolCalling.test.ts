@@ -161,6 +161,50 @@ describe('sendChatMessage with tools', () => {
     });
   });
 
+  it('retries an agent answer with everything the tools returned, not lines picked from the last page', async () => {
+    const pageTool: ChatToolSet = {
+      guidance: '',
+      tools: [
+        {
+          schema: {
+            name: 'open_page',
+            description: 'Open a page.',
+            parameters: { type: 'object', properties: {}, required: [] },
+          },
+          label: 'Opened a page',
+          kind: 'info',
+          execute: async () =>
+            'Page: Muzeum Narodowe\nBilet normalny 45 zł\nBilet ulgowy 35 zł',
+        },
+      ],
+    };
+    instance.generate
+      .mockImplementationOnce(
+        streamed('<tool_call>\n<function=open_page>\n</function>\n</tool_call>')
+      )
+      .mockImplementationOnce(
+        streamed('Źródła nie podają ceny biletu normalnego.')
+      )
+      .mockImplementation(streamed('Bilet normalny kosztuje 45 zł.'));
+
+    await useLLMStore.getState().sendChatMessage(
+      'Ile kosztuje bilet normalny do Muzeum Narodowego?',
+      1,
+      async () => ({
+        ...(await sourcesWith(pageTool)()),
+        webIntentKind: 'price' as const,
+      }),
+      settings
+    );
+
+    const retry = instance.generate.mock.calls[2]![0] as {
+      role: string;
+      content: string;
+    }[];
+    expect(retry.some((message) => message.role === 'tool')).toBe(true);
+    expect(persistedAnswer()?.content).toBe('Bilet normalny kosztuje 45 zł.');
+  });
+
   it('never shows the streamed tool call in the chat', async () => {
     const seen: string[] = [];
     instance.generate

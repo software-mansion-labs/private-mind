@@ -2201,7 +2201,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       ];
       const evidenceRetry = (prompt: string): ExecutorchMessage[] => {
         const lines = evidenceLinesFor(currentQuestion, promptContext);
-        return lines.length > 0 ? focusedRetry(lines) : continuedRetry(prompt);
+        return lines.length > 0 && !toolEvidence
+          ? focusedRetry(lines)
+          : continuedRetry(prompt);
       };
 
       const nudgeOnce = async (
