@@ -25,6 +25,7 @@ import {
   effectiveReadAloudQuality,
   isUsableFactor,
   remainingChunkSeconds,
+  liveSpeedConfigKey,
   readAloudConfigKey,
   representativeFactor,
   synthesisFraction,
@@ -166,6 +167,7 @@ export interface ReadAloudStore {
   beginLive: (stillWanted: () => boolean) => Promise<boolean>;
   feedLive: (content: string) => void;
   closeLive: (answer: { id: number; content: string } | null) => boolean;
+  readWrittenAnswer: (answer: { id: number; content: string }) => Promise<void>;
   listen: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   closeDownloadPrompt: () => void;
   replay: () => Promise<void>;
@@ -549,6 +551,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     module: Promise<ReverbTextToSpeech<ReverbDefaultVoiceName>>;
   } | null = null;
   let lastLiveFactor: number | null = null;
+  const knownLiveFactor = (): number | null =>
+    useSettingsStore.getState().readAloudSpeedByConfig[
+      liveSpeedConfigKey(Platform.OS)
+    ] ?? lastLiveFactor;
   const warmReverbFor = async (
     files: NonNullable<Awaited<ReturnType<typeof fetchModelFiles>>>
   ) => {
@@ -784,7 +790,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         session.qualityChoice,
         useSettingsStore.getState().readAloudSpeedByConfig
       ),
-      lastLiveFactor
+      knownLiveFactor()
     );
     session.configKey = readAloudConfigKey(Platform.OS, session.quality);
     const { language } = session.plan;
@@ -805,7 +811,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         session.sampleRate = chunk.sampleRate;
         session.seconds += chunk.duration;
         if (!(await startPlayback(session))) return;
-        if (chunk.duration > 0) {
+        if (chunk.duration > 0 && !live.answerComplete) {
           liveFactors.push(computeSeconds / chunk.duration);
         }
         if (isCurrent(session) && get().phase === 'preparing') {
@@ -815,7 +821,18 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       }
       segment = await nextSegmentOf(session, live);
     }
-    lastLiveFactor = representativeFactor(liveFactors) ?? lastLiveFactor;
+    const liveFactor = representativeFactor(liveFactors);
+    lastLiveFactor = liveFactor ?? lastLiveFactor;
+    const measuredEnough = liveFactors.length >= MIN_CHUNKS_TO_RECORD_SPEED;
+    if (
+      liveFactor !== null &&
+      measuredEnough &&
+      !session.overlappedUtilityGeneration
+    ) {
+      useSettingsStore
+        .getState()
+        .recordReadAloudSpeed(liveSpeedConfigKey(Platform.OS), liveFactor);
+    }
     session.synthesisDone = true;
     releaseSpeechSynthesisGate();
     if (session.cancelled) return;
@@ -1166,7 +1183,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         spokenText: '',
         wake: null,
         opener: openerForSpeed(
-          lastLiveFactor ??
+          knownLiveFactor() ??
             useSettingsStore.getState().readAloudSpeedByConfig[
               readAloudConfigKey(Platform.OS, 'balanced')
             ] ??
@@ -1209,6 +1226,11 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       set({ messageId: answer.id });
       live.wake?.();
       return true;
+    },
+
+    readWrittenAnswer: async (answer) => {
+      if (!(await get().beginLive(() => true))) return;
+      get().closeLive(answer);
     },
 
     toggle: async (messageId, plan) => {

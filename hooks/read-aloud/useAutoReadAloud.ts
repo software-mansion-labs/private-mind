@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import {
   readAloudBlockedByModel,
   useReadAloudStore,
@@ -13,6 +14,18 @@ import {
 } from '../../utils/read-aloud/autoReadAloud';
 import { readAloudPlanFor } from '../../utils/read-aloud/readAloudPlan';
 import { isReadAloudSupported } from '../../utils/read-aloud/readAloudSupport';
+import { liveSpeechKeepsUp } from '../../utils/read-aloud/liveSpeech';
+import { liveSpeedConfigKey } from '../../utils/read-aloud/readAloudDelivery';
+
+const liveVoiceKeepsUp = () =>
+  liveSpeechKeepsUp(
+    useSettingsStore.getState().readAloudSpeedByConfig[
+      liveSpeedConfigKey(Platform.OS)
+    ]
+  );
+
+const readsWhileWriting = () =>
+  LIVE_SPEECH && isReadAloudSupported() && liveVoiceKeepsUp();
 
 export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
   const enabled = useSettingsStore((state) => state.readAloudAuto);
@@ -31,10 +44,10 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
     let latestStreamed = '';
     return useLLMStore.subscribe((next, previous) => {
       const readAloud = useReadAloudStore.getState();
-      const streaming =
-        LIVE_SPEECH && isReadAloudSupported()
-          ? streamingAnswerOf(next, chatId)
-          : null;
+      const readsThisTurnLive = liveTurn === turn || readsWhileWriting();
+      const streaming = readsThisTurnLive
+        ? streamingAnswerOf(next, chatId)
+        : null;
       if (streaming !== null) {
         latestStreamed = streaming;
         if (liveTurn !== turn) {
@@ -64,7 +77,12 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
         answer,
         useSettingsStore.getState().readAloudVoices
       );
-      if (plan) readAloud.toggle(answer.id, plan);
+      if (!plan) return;
+      if (LIVE_SPEECH && !liveVoiceKeepsUp()) {
+        readAloud.readWrittenAnswer(answer);
+        return;
+      }
+      readAloud.toggle(answer.id, plan);
     });
   }, [chatId, enabled, suspended]);
 

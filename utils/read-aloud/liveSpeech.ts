@@ -24,6 +24,11 @@ export const QUICK_OPENER_MAX_FACTOR = 0.4;
 
 export const LIVE_FAST_ABOVE_FACTOR = 0.5;
 
+export const LIVE_KEEPS_UP_MAX_FACTOR = 0.8;
+
+export const liveSpeechKeepsUp = (liveFactor: number | undefined): boolean =>
+  liveFactor === undefined || liveFactor <= LIVE_KEEPS_UP_MAX_FACTOR;
+
 export const liveQualityFor = (
   choice: ReadAloudQualityChoice,
   quality: ReadAloudQuality,

@@ -16,6 +16,9 @@ export const readAloudConfigKey = (
   quality: ReadAloudQuality
 ): string => `${os === 'android' ? 'cpu' : 'ios'}:${quality}`;
 
+export const liveSpeedConfigKey = (os: string): string =>
+  `${os === 'android' ? 'cpu' : 'ios'}:live`;
+
 export type SpeedVerdict =
   'unknown' | 'good' | 'slow' | 'too-slow' | 'unusable';
 

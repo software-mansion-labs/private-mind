@@ -10,6 +10,7 @@ const mockReleaseLive = jest.fn();
 const mockBeginLive = jest.fn(() => Promise.resolve(true));
 const mockFeedLive = jest.fn();
 const mockCloseLive = jest.fn((_answer: unknown) => false);
+const mockReadWrittenAnswer = jest.fn();
 
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -35,6 +36,7 @@ jest.mock('../store/readAloudStore', () => ({
       beginLive: mockBeginLive,
       feedLive: mockFeedLive,
       closeLive: mockCloseLive,
+      readWrittenAnswer: mockReadWrittenAnswer,
     }),
   },
   readAloudBlockedByModel: (state: {
@@ -245,6 +247,35 @@ describe('useAutoReadAloud', () => {
       await act(async () => {});
 
       expect(mockBeginLive).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads the whole answer once it is written on a phone whose live voice fell behind', async () => {
+      useSettingsStore.setState({
+        readAloudSpeedByConfig: { 'ios:live': 0.98 },
+      });
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today is sunny.');
+      await act(async () => {});
+      endTurn(answer());
+
+      expect(mockBeginLive).not.toHaveBeenCalled();
+      expect(mockReadWrittenAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 21, content: SENTENCE })
+      );
+      expect(mockToggle).not.toHaveBeenCalled();
+    });
+
+    it('keeps reading live on a phone whose live voice keeps up', async () => {
+      useSettingsStore.setState({
+        readAloudSpeedByConfig: { 'ios:live': 0.65 },
+      });
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today is sunny.');
+      await act(async () => {});
+
+      expect(mockBeginLive).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the voice loaded while autoplay is on and lets it go when autoplay is turned off', async () => {
