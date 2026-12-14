@@ -1,6 +1,7 @@
 import {
   pricesMissingFromEvidence,
   withoutUnbackedPrices,
+  reducedPricesGivenAsFull,
 } from '../utils/web/agent/answerFigures';
 
 const ALLEGRO =
@@ -86,5 +87,42 @@ describe('dropping what still has no backing', () => {
     expect(withoutUnbackedPrices('**4,65 zł**', ['4,65 zł'])).toBe(
       '**4,65 zł**'
     );
+  });
+});
+
+describe('reducedPricesGivenAsFull', () => {
+  const page =
+    'Gmach Główny Normalny: 45 zł / os. | Ulgowy: 35 zł / os. | Rodzinny: 90 zł';
+  const question =
+    'Ile kosztuje bilet normalny do Muzeum Narodowego w Krakowie?';
+
+  it('flags a reduced ticket price given as the answer', () => {
+    expect(
+      reducedPricesGivenAsFull('Bilet kosztuje 35 zł.', page, question)
+    ).toEqual(['35 zł']);
+  });
+  it('accepts the normal price', () => {
+    expect(
+      reducedPricesGivenAsFull('Bilet kosztuje 45 zł.', page, question)
+    ).toEqual([]);
+  });
+  it('accepts a reduced price the answer calls reduced', () => {
+    expect(
+      reducedPricesGivenAsFull('Normalny 45 zł, ulgowy 35 zł.', page, question)
+    ).toEqual([]);
+  });
+  it('accepts a reduced price when the user asked for one', () => {
+    expect(
+      reducedPricesGivenAsFull('35 zł.', page, 'Ile kosztuje bilet ulgowy?')
+    ).toEqual([]);
+  });
+  it('ignores pages that do not label a normal price', () => {
+    expect(
+      reducedPricesGivenAsFull(
+        'It costs €10.',
+        'Students: €10',
+        'How much is a ticket?'
+      )
+    ).toEqual([]);
   });
 });

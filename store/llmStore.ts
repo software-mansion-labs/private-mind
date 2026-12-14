@@ -94,6 +94,7 @@ import { answerAfterNarration } from '../utils/web/agent/answerAfterNarration';
 import { citePricesBySource } from '../utils/web/agent/agentSources';
 import {
   pricesMissingFromEvidence,
+  reducedPricesGivenAsFull,
   withoutUnbackedPrices,
 } from '../utils/web/agent/answerFigures';
 import {
@@ -969,6 +970,13 @@ const unbackedPriceRetryPrompt = (prices: string[]): string =>
   '. A number next to a product can be a rating, a count or a size. Write ' +
   'the answer again using only prices that the results show with their ' +
   'currency, or say the price was not found.';
+
+const reducedPriceRetryPrompt = (prices: string[]): string =>
+  'The page shows ' +
+  prices.map((price) => `"${price}"`).join(', ') +
+  ' as a reduced price (for students, children, seniors or other concessions), ' +
+  'not the normal one. Write the answer again starting with the normal full ' +
+  'price the page shows; mention the reduced price only as reduced.';
 
 const WRONG_LANGUAGE_RETRY_PROMPT =
   'That reply was written in the wrong language. Write the same answer again, ' +
@@ -2290,6 +2298,25 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
             unbackedPrices(finalResponse)
           );
         }
+      }
+
+      const reducedAsFull = (text: string): string[] =>
+        toolEvidence && currentQuestion
+          ? reducedPricesGivenAsFull(text, toolEvidence, currentQuestion)
+          : [];
+      if (
+        !nudged &&
+        get().isGenerating &&
+        finalResponse &&
+        reducedAsFull(finalResponse).length > 0
+      ) {
+        await nudgeOnce(
+          'Answer gives a reduced price as the normal one, retrying once',
+          continuedRetry(reducedPriceRetryPrompt(reducedAsFull(finalResponse))),
+          (retried) =>
+            unbackedPrices(retried).length > 0 ||
+            isAnswerInOtherLanguage(retried, answerLanguage)
+        );
       }
 
       if (

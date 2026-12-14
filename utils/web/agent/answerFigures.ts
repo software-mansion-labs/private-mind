@@ -81,3 +81,55 @@ export const withoutUnbackedPrices = (
     .trim();
   return kept.length >= MIN_KEPT_CHARS ? kept : answer;
 };
+
+const REDUCED_LABEL =
+  /\b(?:ulgow\p{L}*|reduced|concessions?|student\p{L}*|seniors?|child(?:ren)?|kids?|youth|ermäßigt\p{L}*|ermässigt\p{L}*|réduit\p{L}*|reducid\p{L}*)\b|रियायती/giu;
+const FULL_LABEL =
+  /\b(?:normaln\p{L}*|normal|regular|full|adults?|standard|general|erwachsene\p{L}*|regulär\p{L}*|plein\p{L}*)\b|सामान्य/giu;
+const LABELLED_AMOUNT_WINDOW = 40;
+
+const ANY_PRICE_LABEL = new RegExp(
+  `${REDUCED_LABEL.source}|${FULL_LABEL.source}`,
+  'iu'
+);
+
+const untilNextLabel = (window: string): string => {
+  const next = ANY_PRICE_LABEL.exec(window);
+  return next ? window.slice(0, next.index) : window;
+};
+
+const amountsAfter = (text: string, label: RegExp): number[] =>
+  [...text.matchAll(label)].flatMap((match) =>
+    extractCurrencyFigures(
+      untilNextLabel(
+        text.slice(
+          match.index! + match[0].length,
+          match.index! + match[0].length + LABELLED_AMOUNT_WINDOW
+        )
+      )
+    )
+  );
+
+const mentions = (text: string, label: RegExp): boolean =>
+  new RegExp(label.source, 'iu').test(text);
+
+export const reducedPricesGivenAsFull = (
+  answer: string,
+  evidence: string,
+  question: string
+): string[] => {
+  if (mentions(question, REDUCED_LABEL) || mentions(answer, REDUCED_LABEL)) {
+    return [];
+  }
+  const flat = collapseSpaces(evidence);
+  const reduced = amountsAfter(flat, REDUCED_LABEL);
+  const full = amountsAfter(flat, FULL_LABEL);
+  if (reduced.length === 0 || full.length === 0) return [];
+  return extractCurrencyTokens(collapseSpaces(answer)).filter((token) =>
+    amountsOf(token).some(
+      (value) =>
+        reduced.some((figure) => matches(value, figure)) &&
+        !full.some((figure) => matches(value, figure))
+    )
+  );
+};
