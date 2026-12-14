@@ -1,3 +1,4 @@
+import { ongoingSpeechSynthesis } from '../utils/read-aloud/speechSynthesisGate';
 import {
   type ConversationMemory,
   estimatePromptTokens,
@@ -925,13 +926,15 @@ const tidyVisibleAnswer = (response: string): string =>
     truncateAtRepeatedClause(normalizeModelText(segment))
   );
 
-const runUtilityGeneration = (
+const runUtilityGeneration = async (
   set: StoreSet,
   instance: LLMEngine,
   messages: ExecutorchMessage[],
   model: Model | null,
   run: UtilityRun
 ): Promise<string> => {
+  const speech = ongoingSpeechSynthesis();
+  if (speech) await speech;
   set({ isUtilityGenerating: true });
   return withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled() || run.abandoned) {

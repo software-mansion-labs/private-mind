@@ -5,6 +5,12 @@ import { useSettingsStore } from '../store/settingsStore';
 import type { Message } from '../database/chatRepository';
 
 const mockToggle = jest.fn();
+const mockPrewarmLive = jest.fn(() => Promise.resolve());
+const mockReleaseLive = jest.fn();
+const mockBeginLive = jest.fn(() => Promise.resolve(true));
+const mockFeedLive = jest.fn();
+const mockCloseLive = jest.fn((_answer: unknown) => false);
+const mockReadWrittenAnswer = jest.fn();
 
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
@@ -22,7 +28,17 @@ jest.mock('../store/llmStore', () => {
 });
 
 jest.mock('../store/readAloudStore', () => ({
-  useReadAloudStore: { getState: () => ({ toggle: mockToggle }) },
+  useReadAloudStore: {
+    getState: () => ({
+      toggle: mockToggle,
+      prewarmLive: mockPrewarmLive,
+      releaseLive: mockReleaseLive,
+      beginLive: mockBeginLive,
+      feedLive: mockFeedLive,
+      closeLive: mockCloseLive,
+      readWrittenAnswer: mockReadWrittenAnswer,
+    }),
+  },
   readAloudBlockedByModel: (state: {
     isGenerating: boolean;
     isProcessingPrompt: boolean;
@@ -66,8 +82,19 @@ const endTurn = (last: Message) =>
     });
   });
 
+const streamAnswer = (content: string) =>
+  act(() => {
+    useLLMStore.setState({
+      activeChatMessages: [
+        answer({ id: 20, role: 'user' }),
+        answer({ id: 0, content }),
+      ],
+    });
+  });
+
 beforeEach(() => {
-  mockToggle.mockClear();
+  jest.clearAllMocks();
+  mockCloseLive.mockImplementation(() => false);
   useSettingsStore.setState({
     readAloudAuto: true,
     readAloudVoices: {},
@@ -178,5 +205,99 @@ describe('useAutoReadAloud', () => {
       21,
       expect.objectContaining({ voice: 'en_male_angry' })
     );
+  });
+
+  describe('live speech', () => {
+    it('starts speaking while the answer is still being written and feeds it what has arrived', async () => {
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today');
+      await act(async () => {});
+      streamAnswer('The weather today is sunny.');
+
+      expect(mockBeginLive).toHaveBeenCalledTimes(1);
+      expect(mockFeedLive).toHaveBeenLastCalledWith(
+        'The weather today is sunny.'
+      );
+    });
+
+    it('lets the live reading finish the answer instead of reading it again', async () => {
+      mockCloseLive.mockImplementation(() => true);
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today');
+      await act(async () => {});
+      endTurn(answer());
+
+      expect(mockCloseLive).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 21 })
+      );
+      expect(mockToggle).not.toHaveBeenCalled();
+    });
+
+    it('starts one live reading per turn', async () => {
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather');
+      streamAnswer('The weather today');
+      await act(async () => {});
+      endTurn(answer());
+      startTurn();
+      streamAnswer('Tomorrow');
+      await act(async () => {});
+
+      expect(mockBeginLive).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads the whole answer once it is written on a phone whose live voice fell behind', async () => {
+      useSettingsStore.setState({
+        readAloudSpeedByConfig: { 'ios:live': 0.98 },
+      });
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today is sunny.');
+      await act(async () => {});
+      endTurn(answer());
+
+      expect(mockBeginLive).not.toHaveBeenCalled();
+      expect(mockReadWrittenAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 21, content: SENTENCE })
+      );
+      expect(mockToggle).not.toHaveBeenCalled();
+    });
+
+    it('keeps reading live on a phone whose live voice keeps up', async () => {
+      useSettingsStore.setState({
+        readAloudSpeedByConfig: { 'ios:live': 0.65 },
+      });
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today is sunny.');
+      await act(async () => {});
+
+      expect(mockBeginLive).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the voice loaded while autoplay is on and lets it go when autoplay is turned off', async () => {
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      await act(async () => {});
+      expect(mockPrewarmLive).toHaveBeenCalled();
+      expect(mockReleaseLive).not.toHaveBeenCalled();
+
+      await act(async () => {
+        useSettingsStore.setState({ readAloudAuto: false });
+      });
+
+      expect(mockReleaseLive).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the voice loaded when the chat screen closes, so the next chat speaks without reloading it', async () => {
+      const { unmount } = renderHook(() => useAutoReadAloud(CHAT, false));
+      await act(async () => {});
+
+      unmount();
+
+      expect(mockReleaseLive).not.toHaveBeenCalled();
+    });
   });
 });

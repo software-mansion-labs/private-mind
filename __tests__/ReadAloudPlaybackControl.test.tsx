@@ -20,6 +20,7 @@ import PillSpeaker from '../components/chat-screen/read-aloud-pill/PillSpeaker';
 import { useReadAloudStore } from '../store/readAloudStore';
 import {
   READ_ALOUD_PLAYBACK_POLL_MS,
+  READ_ALOUD_LIVE_SLOT,
   READ_ALOUD_PREVIEW_SLOT,
 } from '../constants/read-aloud';
 import { lightTheme } from '../styles/colors';
@@ -56,6 +57,7 @@ jest.mock('../store/readAloudStore', () => {
       synthesisProgress: 0,
       totalSeconds: null,
       getPlaybackFraction: jest.fn(() => 0),
+      getElapsedSeconds: jest.fn(() => 0),
       pause: jest.fn(),
       resume: jest.fn(),
       replay: jest.fn(),
@@ -229,6 +231,13 @@ describe('ReadAloudPlaybackControl', () => {
     expect(screen.queryByLabelText('Pause')).toBeNull();
   });
 
+  it('offers pause and stop while an answer is read as it is being written', () => {
+    setStore({ messageId: READ_ALOUD_LIVE_SLOT, phase: 'speaking' });
+    renderControl();
+    expect(screen.getByLabelText('Pause')).toBeTruthy();
+    expect(screen.getByLabelText('Stop')).toBeTruthy();
+  });
+
   it('offers pause and stop while speaking', () => {
     setStore({ messageId: 5, phase: 'speaking' });
     renderControl();
@@ -258,7 +267,7 @@ describe('ReadAloudPlaybackControl', () => {
     renderControl();
     expect(status().props.children).toBe('Downloading…');
     expect(screen.queryByTestId('read-aloud-control-status-detail')).toBeNull();
-    expect(screen.queryByTestId('read-aloud-control-fill')).toBeNull();
+    expect(fill().width).toBe('0%');
     expect(toggleValue()).toEqual({ text: 'Downloading voice' });
   });
 
@@ -282,7 +291,7 @@ describe('ReadAloudPlaybackControl', () => {
       expect(status().props.children).toBe('Preparing…');
       expect(screen.queryByText(/%/)).toBeNull();
       expect(screen.queryByTestId('read-aloud-control-sweep')).toBeNull();
-      expect(screen.queryByTestId('read-aloud-control-fill')).toBeNull();
+      expect(fill().width).toBe('0%');
       expect(toggleValue()).toEqual({ text: 'Preparing' });
     }
   );
@@ -367,6 +376,63 @@ describe('ReadAloudPlaybackControl', () => {
       act(() => jest.advanceTimersByTime(READ_ALOUD_PLAYBACK_POLL_MS));
       expect(status().props.children).toBe('0:24');
       expect(fill()).toMatchObject({ width: '50%' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('slides the fill in once a live answer finishes and its length is known', () => {
+    jest.useFakeTimers();
+    try {
+      playAt(0);
+      setStore({ messageId: 5, phase: 'speaking', totalSeconds: null });
+      renderControl();
+      expect(fill().width).toBe('0%');
+      playAt(0.4);
+      act(() => setStore({ totalSeconds: 48 }));
+      act(() => jest.advanceTimersByTime(READ_ALOUD_PLAYBACK_POLL_MS));
+      expect(fill()).toMatchObject({
+        width: '40%',
+        transitionProperty: 'width',
+        transitionTimingFunction: 'ease-out',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('glides the fill between position readings instead of stepping', () => {
+    jest.useFakeTimers();
+    try {
+      playAt(0.5);
+      setStore({ messageId: 5, phase: 'speaking', totalSeconds: 48 });
+      renderControl();
+      playAt(0.52);
+      act(() => jest.advanceTimersByTime(READ_ALOUD_PLAYBACK_POLL_MS));
+      expect(fill()).toMatchObject({
+        width: '52%',
+        transitionDuration: READ_ALOUD_PLAYBACK_POLL_MS,
+        transitionTimingFunction: 'linear',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('moves the fill without animation when motion is reduced', () => {
+    (useReducedMotion as jest.Mock).mockReturnValue(true);
+    jest.useFakeTimers();
+    try {
+      playAt(0);
+      setStore({ messageId: 5, phase: 'speaking', totalSeconds: null });
+      renderControl();
+      playAt(0.4);
+      act(() => setStore({ totalSeconds: 48 }));
+      act(() => jest.advanceTimersByTime(READ_ALOUD_PLAYBACK_POLL_MS));
+      expect(fill()).toMatchObject({
+        width: '40%',
+        transitionProperty: 'none',
+      });
     } finally {
       jest.useRealTimers();
     }

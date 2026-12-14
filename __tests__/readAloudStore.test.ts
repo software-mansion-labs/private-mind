@@ -7,6 +7,7 @@ import { useReadAloudStore } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
 import {
   READ_ALOUD_PREVIEW_SLOT,
+  READ_ALOUD_QUALITY_STEPS,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
   REVERB_MAX_CHUNK_SECONDS,
 } from '../constants/read-aloud';
@@ -2556,5 +2557,132 @@ describe('downloading the voice before the first reading', () => {
 
     await expect(store().downloadVoice(PLAN.voice)).resolves.toBe(false);
     expect(localReadAloudModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('keeping the voice warm for live reading', () => {
+  const readToEnd = async (messageId: number, run: FakeRun) => {
+    const player = fakePlayer();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(messageId, PLAN);
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  };
+
+  it('keeps one voice model loaded across answers while autoplay is on', async () => {
+    useSettingsStore.setState({ readAloudAuto: true });
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+
+    await readToEnd(7, run);
+    await readToEnd(8, run);
+    await flush();
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(run.module.dispose).not.toHaveBeenCalled();
+
+    store().releaseLive();
+    await flush();
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the voice model on its own thread, apart from the chat model', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+
+    await readToEnd(7, run);
+
+    expect(mockCreate.mock.calls[0][1]).toEqual(expect.anything());
+  });
+});
+
+describe('reading an answer while it is being written', () => {
+  const secondsOfAudio = (seconds: number) => new Float32Array(24000 * seconds);
+  const chunkOf = (chunkIndex: number, totalChunks: number) => ({
+    chunkIndex,
+    totalChunks,
+    duration: 1,
+  });
+
+  beforeEach(async () => {
+    store().releaseLive();
+    await flush();
+  });
+
+  const startLive = async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    expect(await store().beginLive(() => true)).toBe(true);
+    store().feedLive('The first sentence is here. And then a second one');
+    for (let i = 0; i < 6; i += 1) await flush();
+    return run;
+  };
+
+  it('does not read the finished answer again after the listener stopped it mid-answer', async () => {
+    const run = await startLive();
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 2));
+
+    const dismissing = store().dismiss();
+    await run.end();
+    await dismissing;
+
+    expect(
+      store().closeLive({ id: 3, content: 'The first sentence is here. More.' })
+    ).toBe(true);
+  });
+
+  it('remembers how fast the live voice was made, so a phone that falls behind can read whole answers instead', async () => {
+    const run = await startLive();
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 2));
+    await run.deliver(secondsOfAudio(1), chunkOf(1, 2));
+    await run.end();
+    store().closeLive({
+      id: 3,
+      content: 'The first sentence is here. And then a second one.',
+    });
+    await run.end();
+    for (let i = 0; i < 6; i += 1) await flush();
+
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig['ios:live']
+    ).toEqual(expect.any(Number));
+  });
+
+  it('reads an answer that was already written through the live voice without taking it for the live speed', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    useSettingsStore.setState({
+      readAloudQuality: 'auto',
+      readAloudSpeedByConfig: { 'ios:live': 1.1 },
+    });
+
+    await store().readWrittenAnswer({
+      id: 4,
+      content: 'The whole answer is here. It was written before reading.',
+    });
+    for (let i = 0; i < 6; i += 1) await flush();
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 2));
+    await run.deliver(secondsOfAudio(1), chunkOf(1, 2));
+    await run.end();
+    for (let i = 0; i < 6; i += 1) await flush();
+
+    expect(store().messageId).toBe(4);
+    expect(run.module.synthesize.mock.calls[0][0]).toBe(
+      'The whole answer is here. It was written before reading.'
+    );
+    expect(run.module.synthesize.mock.calls[0][1].sampling.steps).toBe(
+      READ_ALOUD_QUALITY_STEPS.fast
+    );
+    expect(useSettingsStore.getState().readAloudSpeedByConfig['ios:live']).toBe(
+      1.1
+    );
+  });
+
+  it('leaves the finished answer to autoplay when no live reading was started for it', () => {
+    expect(store().closeLive({ id: 3, content: 'An answer.' })).toBe(false);
   });
 });

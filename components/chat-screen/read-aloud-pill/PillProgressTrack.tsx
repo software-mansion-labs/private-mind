@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, {
@@ -13,6 +13,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { Theme, withAlpha } from '../../../styles/colors';
+import { READ_ALOUD_PLAYBACK_POLL_MS } from '../../../constants/read-aloud';
 import { PILL_HEIGHT, toPercentWidth, type FillTone } from './pillPhases';
 
 const SWEEP_BAND_WIDTH = 120;
@@ -20,6 +21,25 @@ const SWEEP_DURATION_MS = 1400;
 const SWEEP_PEAK_ALPHA = 0.28;
 const STILL_TINT_ALPHA = 0.1;
 const FINISHED_FILL_OPACITY = 0.5;
+const FILL_REVEAL_MS = 600;
+const FILL_STEP_MAX_FRACTION = 0.05;
+
+const FILL_REVEAL = {
+  transitionProperty: 'width',
+  transitionDuration: FILL_REVEAL_MS,
+  transitionTimingFunction: 'ease-out',
+} as const;
+const FILL_STEP = {
+  transitionProperty: 'width',
+  transitionDuration: READ_ALOUD_PLAYBACK_POLL_MS,
+  transitionTimingFunction: 'linear',
+} as const;
+const FILL_JUMP = { transitionProperty: 'none' } as const;
+
+const fillTransitionOf = (from: number, to: number, reducedMotion: boolean) => {
+  if (reducedMotion || to < from) return FILL_JUMP;
+  return to - from > FILL_STEP_MAX_FRACTION ? FILL_REVEAL : FILL_STEP;
+};
 
 interface Props {
   fillFraction: number;
@@ -37,6 +57,16 @@ export default function PillProgressTrack({
   const animatesSweep = sweeping && !reducedMotion;
   const trackWidth = useSharedValue(0);
   const sweep = useSharedValue(0);
+  const shownFill = useRef(fillFraction);
+  const fillTransition = fillTransitionOf(
+    shownFill.current,
+    fillFraction,
+    reducedMotion
+  );
+
+  useEffect(() => {
+    shownFill.current = fillFraction;
+  }, [fillFraction]);
 
   useEffect(() => {
     cancelAnimation(sweep);
@@ -84,16 +114,15 @@ export default function PillProgressTrack({
       onLayout={handleTrackLayout}
       testID="read-aloud-control-track"
     >
-      {fillFraction > 0 && (
-        <View
-          style={[
-            styles.fill,
-            fillToneStyles[fillTone],
-            { width: toPercentWidth(fillFraction) },
-          ]}
-          testID="read-aloud-control-fill"
-        />
-      )}
+      <Reanimated.View
+        style={[
+          styles.fill,
+          fillToneStyles[fillTone],
+          { width: toPercentWidth(fillFraction) },
+          fillTransition,
+        ]}
+        testID="read-aloud-control-fill"
+      />
       {animatesSweep && (
         <Reanimated.View
           style={[styles.sweep, sweepStyle]}
