@@ -44,6 +44,7 @@ interface Props {
   inputRef?: RefObject<TextInputInstance | null>;
   progress?: SharedValue<number>;
   expansion?: SharedValue<number>;
+  trailingEdge?: number | null;
 }
 
 export const DrawerTopBar = ({
@@ -56,6 +57,7 @@ export const DrawerTopBar = ({
   inputRef,
   progress,
   expansion,
+  trailingEdge = null,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -63,9 +65,19 @@ export const DrawerTopBar = ({
   const value = progress ?? fallbackProgress;
   const expansionValue = expansion ?? fallbackProgress;
 
-  const { listWidth, contentWidth } = useDrawerGeometry();
-  const collapsedPillWidth = listWidth - DRAWER_HORIZONTAL_PADDING * 2;
-  const expandedPillWidth = contentWidth - DRAWER_HORIZONTAL_PADDING * 2;
+  const { listWidth, contentWidth, leadingInset } = useDrawerGeometry();
+  const widthBeforeStatus =
+    trailingEdge === null
+      ? Infinity
+      : trailingEdge - leadingInset - DRAWER_HORIZONTAL_PADDING * 2;
+  const collapsedPillWidth = Math.min(
+    listWidth - DRAWER_HORIZONTAL_PADDING * 2,
+    widthBeforeStatus
+  );
+  const expandedPillWidth = Math.min(
+    contentWidth - DRAWER_HORIZONTAL_PADDING * 2,
+    widthBeforeStatus
+  );
 
   const pillStyle = useAnimatedStyle(() => ({
     width: interpolate(

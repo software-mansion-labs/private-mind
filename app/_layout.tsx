@@ -39,6 +39,7 @@ import { MODAL_ROUTES } from '../constants/modal-routes';
 import { installGlobalErrorHandler } from '../utils/globalErrorHandler';
 import ErrorReportContextTracker from '../components/ErrorReportContextTracker';
 import SafeAreaTopFloor from '../components/safe-area/SafeAreaTopFloor';
+import { ReservedRegionsProvider } from 'react-native-reserved-regions';
 import SideSafeArea from '../components/safe-area/SideSafeArea';
 
 installGlobalErrorHandler();
@@ -137,27 +138,29 @@ export default function Layout() {
 
   return (
     <GestureHandlerRootView>
-      <SafeAreaTopFloor>
-        <SQLiteProvider databaseName="executorch.db" onInit={initDatabase}>
-          <ThemeProvider>
-            <AppNotices>
-              <VectorStoreProvider>
-                <KeyboardProvider>
-                  <BottomSheetModalProvider>
-                    <ErrorReportContextTracker />
-                    <RootNavigator />
-                    <ModelUpdateSheet />
-                    <PrivacySheet />
-                    {Platform.OS === 'android' && <ThemedStatusBar />}
-                  </BottomSheetModalProvider>
-                  <AppToast />
-                </KeyboardProvider>
-              </VectorStoreProvider>
-            </AppNotices>
-            <SplashScreenAnimation />
-          </ThemeProvider>
-        </SQLiteProvider>
-      </SafeAreaTopFloor>
+      <ReservedRegionsProvider style={rootStyles.fill}>
+        <SafeAreaTopFloor>
+          <SQLiteProvider databaseName="executorch.db" onInit={initDatabase}>
+            <ThemeProvider>
+              <AppNotices>
+                <VectorStoreProvider>
+                  <KeyboardProvider>
+                    <BottomSheetModalProvider>
+                      <ErrorReportContextTracker />
+                      <RootNavigator />
+                      <ModelUpdateSheet />
+                      <PrivacySheet />
+                      {Platform.OS === 'android' && <ThemedStatusBar />}
+                    </BottomSheetModalProvider>
+                    <AppToast />
+                  </KeyboardProvider>
+                </VectorStoreProvider>
+              </AppNotices>
+              <SplashScreenAnimation />
+            </ThemeProvider>
+          </SQLiteProvider>
+        </SafeAreaTopFloor>
+      </ReservedRegionsProvider>
     </GestureHandlerRootView>
   );
 }
@@ -169,3 +172,9 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.bg.softPrimary,
     },
   });
+
+const rootStyles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+});

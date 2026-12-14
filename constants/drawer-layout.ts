@@ -58,3 +58,45 @@ export const getDrawerFooterHeight = (bottomInset: number) =>
 
 export const getDrawerHeaderHeight = (topInset: number) =>
   getDrawerTopPadding(topInset) + DRAWER_SEARCH_BAR_HEIGHT;
+
+interface Frame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface DrawerTopRow {
+  topPadding: number;
+  headerHeight: number;
+  trailingEdge: number | null;
+}
+
+const EDGE_TOLERANCE = 1;
+
+export const statusCornerOf = (
+  occlusions: readonly Frame[],
+  windowWidth: number,
+  safeTop: number
+) =>
+  occlusions.find(
+    (frame) =>
+      frame.y <= EDGE_TOLERANCE &&
+      frame.x + frame.width >= windowWidth - EDGE_TOLERANCE &&
+      frame.width < windowWidth / 2 &&
+      Math.abs(frame.y + frame.height - safeTop) <= EDGE_TOLERANCE
+  ) ?? null;
+
+export const drawerTopRow = (
+  safeTop: number,
+  statusCorner: Frame | null
+): DrawerTopRow => {
+  const topPadding = statusCorner
+    ? statusCorner.y + (statusCorner.height - DRAWER_SEARCH_BAR_HEIGHT) / 2
+    : getDrawerTopPadding(safeTop);
+  return {
+    topPadding,
+    headerHeight: topPadding + DRAWER_SEARCH_BAR_HEIGHT,
+    trailingEdge: statusCorner ? statusCorner.x : null,
+  };
+};
