@@ -46,3 +46,13 @@ export const sideOnlyTheScreenInsets = (
 
 export const contentCentreX = (windowWidth: number, sides: SideInsets) =>
   sides.left + (windowWidth - sides.left - sides.right) / 2;
+
+export const MAX_HEADING_FOLLOW = 48;
+
+export const headingOffsetToTitle = (
+  titleCentreX: number,
+  contentCentre: number
+) => {
+  const offset = titleCentreX - contentCentre;
+  return Math.abs(offset) <= MAX_HEADING_FOLLOW ? offset : 0;
+};

@@ -100,6 +100,7 @@ interface Props {
   headerTitleBottom?: number;
   opensModelSheet?: boolean;
   heroReveal?: SharedValue<number>;
+  headingOffset?: number;
 }
 
 export default function ChatScreen({
@@ -113,6 +114,7 @@ export default function ChatScreen({
   headerTitleBottom,
   opensModelSheet = false,
   heroReveal,
+  headingOffset = 0,
 }: Props) {
   const inputRef = useRef<{
     setInput: (text: string) => void;
@@ -414,7 +416,7 @@ export default function ChatScreen({
     showHero && isFocused,
     phantomChatOpens
   );
-  const heading = useHeadingAnchor(rootRef, rootFrame.height);
+  const heading = useHeadingAnchor(rootRef, rootFrame.height, headingOffset);
   const heroOpacityBeforeSwarm = useReducedMotion() ? 1 : 0;
   const headingReveal = useSharedValue(heroOpacityBeforeSwarm);
   const ownBadgeReveal = useSharedValue(heroOpacityBeforeSwarm);
@@ -491,6 +493,7 @@ export default function ChatScreen({
         <NewChatHero
           screenHeight={rootFrame.height}
           headerBottom={headerHeight}
+          headingOffset={headingOffset}
           barHeight={barHeight}
           keyboardLift={keyboardLift}
           onWhatsNewOpenChange={setWhatsNewOpen}

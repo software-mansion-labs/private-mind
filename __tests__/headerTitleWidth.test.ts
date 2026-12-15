@@ -1,4 +1,5 @@
 import {
+  cornerReserve,
   HEADER_TITLE_GAP_PX,
   headerTitleMaxWidth,
 } from '../constants/chat-screen';
@@ -57,5 +58,11 @@ describe('headerTitleMaxWidth', () => {
         STATUS_CORNER_WIDTH
       );
     expect(titleRight).toBeLessThanOrEqual(newChatLeft - HEADER_TITLE_GAP_PX);
+  });
+
+  it('reserves the status corner on whichever side it sits', () => {
+    expect(cornerReserve({ x: 525, width: 144 }, 669)).toBe(144);
+    expect(cornerReserve({ x: 0, width: 144 }, 669)).toBe(144);
+    expect(cornerReserve(null, 669)).toBe(0);
   });
 });

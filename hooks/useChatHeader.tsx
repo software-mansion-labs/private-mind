@@ -8,14 +8,17 @@ import { useChatStore } from '../store/chatStore';
 import NewChatHeaderButton from '../components/NewChatHeaderButton';
 import ChatTitle from '../components/chat-screen/ChatTitle';
 import OnDevicePill from '../components/chat-screen/OnDevicePill';
-import HeaderTitleSlot from '../components/chat-screen/HeaderTitleSlot';
-import ContentCentredTitle from '../components/chat-screen/ContentCentredTitle';
-import { contentCentreX } from '../components/safe-area/insets';
+import MeasuredHeaderTitle from '../components/chat-screen/MeasuredHeaderTitle';
+import {
+  contentCentreX,
+  headingOffsetToTitle,
+} from '../components/safe-area/insets';
 import DrawerToggleButton from '../components/drawer/DrawerToggleButton';
 import { useNavigation } from 'expo-router';
 import { useChatMenu } from '../components/chat-menu/useChatMenu';
 import { chatLabel } from '../utils/chatLabel';
 import {
+  cornerReserve,
   HEADER_BUTTON_RESERVE,
   headerTitleMaxWidth,
 } from '../constants/chat-screen';
@@ -57,7 +60,7 @@ export default function useChatHeader({
     width,
     insets,
     actionsInRail ? HEADER_EDGE_PX : HEADER_BUTTON_RESERVE,
-    statusCorner ? width - statusCorner.x : 0
+    cornerReserve(statusCorner, width)
   );
 
   const { openMenu, openChatId, MenuElements } = useChatMenu({
@@ -113,25 +116,23 @@ export default function useChatHeader({
     showNewChat: true,
     newChatIsNoOp: isEmpty,
   });
-  const betweenAsymmetricButtons = statusCorner !== null;
   const contentCentre = contentCentreX(width, insets);
-  const nativeTitle = useMemo(() => {
-    if (hideTitle)
-      return (
-        <ContentCentredTitle centreX={contentCentre}>
+  const [pillCentre, setPillCentre] = useState<number | null>(null);
+  const nativeTitle = useMemo(
+    () =>
+      hideTitle ? (
+        <MeasuredHeaderTitle onCentreMeasured={setPillCentre}>
           {title}
-        </ContentCentredTitle>
-      );
-    if (betweenAsymmetricButtons)
-      return <HeaderTitleSlot width={titleMaxWidth}>{title}</HeaderTitleSlot>;
-    return title;
-  }, [
-    betweenAsymmetricButtons,
-    contentCentre,
-    hideTitle,
-    title,
-    titleMaxWidth,
-  ]);
+        </MeasuredHeaderTitle>
+      ) : (
+        title
+      ),
+    [hideTitle, title]
+  );
+  const headingOffset =
+    usesNativeHeader() && hideTitle && pillCentre !== null
+      ? headingOffsetToTitle(pillCentre, contentCentre)
+      : 0;
   const nativeHeader = useMemo<NativeChatHeader | null>(
     () => (usesNativeHeader() ? { title: nativeTitle, ...barItems } : null),
     [barItems, nativeTitle]
@@ -141,5 +142,6 @@ export default function useChatHeader({
     MenuElements,
     titleBottom: hideTitle ? undefined : titleBottom,
     nativeHeader,
+    headingOffset,
   };
 }

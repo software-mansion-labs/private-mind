@@ -1,6 +1,8 @@
 import {
   addSideInsets,
   contentCentreX,
+  headingOffsetToTitle,
+  MAX_HEADING_FOLLOW,
   sideOnlyTheScreenInsets,
   TOP_INSET_FLOOR,
   widthBetweenSideInsets,
@@ -115,5 +117,15 @@ describe('contentCentreX', () => {
 
   it('is the middle of the window when nothing is inset', () => {
     expect(contentCentreX(402, { left: 0, right: 0 })).toBe(201);
+  });
+});
+
+describe('headingOffsetToTitle', () => {
+  it('moves the heading to sit under the pill iOS centred in its own bar', () => {
+    expect(headingOffsetToTitle(430, 420)).toBe(10);
+  });
+
+  it('leaves the heading centred when the title sits far off, like a long title beside a button', () => {
+    expect(headingOffsetToTitle(420 + MAX_HEADING_FOLLOW + 1, 420)).toBe(0);
   });
 });

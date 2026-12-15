@@ -45,6 +45,7 @@ export const heroOpacityBelowHeader = (
 interface Props {
   screenHeight: number;
   headerBottom?: number;
+  headingOffset?: number;
   barHeight: SharedValue<number>;
   keyboardLift: SharedValue<number>;
   onWhatsNewOpenChange?: (open: boolean) => void;
@@ -57,6 +58,7 @@ interface Props {
 const NewChatHero = ({
   screenHeight,
   headerBottom = 0,
+  headingOffset = 0,
   barHeight,
   keyboardLift,
   onWhatsNewOpenChange,
@@ -70,8 +72,8 @@ const NewChatHero = ({
   const { styles } = useThemedStyles(
     createStyles,
     screenHeight - restBottom,
-    left,
-    right
+    left + headingOffset,
+    right - headingOffset
   );
 
   const heroHeight = useSharedValue(0);

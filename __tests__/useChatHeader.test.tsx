@@ -41,7 +41,7 @@ jest.mock('../store/chatStore', () => ({
 }));
 
 import useChatHeader from '../hooks/useChatHeader';
-import ContentCentredTitle from '../components/chat-screen/ContentCentredTitle';
+import MeasuredHeaderTitle from '../components/chat-screen/MeasuredHeaderTitle';
 import OnDevicePill from '../components/chat-screen/OnDevicePill';
 import { headerTitleMaxWidth } from '../constants/chat-screen';
 
@@ -79,6 +79,17 @@ describe('the native header on iOS', () => {
     ]);
   });
 
+  it('titles the header buttons so iOS can show them in the overflow menu and the vertical bar', () => {
+    const { result } = renderChatHeader();
+
+    expect(result.current.nativeHeader?.leftItems[0]).toMatchObject({
+      title: 'Chats',
+    });
+    expect(result.current.nativeHeader?.rightItems[0]).toMatchObject({
+      title: 'New chat',
+    });
+  });
+
   it('leaves the JS drawer header alone', () => {
     renderChatHeader();
 
@@ -93,7 +104,7 @@ describe('the native header on iOS', () => {
     const slot = result.current.nativeHeader?.title as React.ReactElement<{
       children: React.ReactElement;
     }>;
-    expect(slot.type).toBe(ContentCentredTitle);
+    expect(slot.type).toBe(MeasuredHeaderTitle);
     expect(slot.props.children.type).toBe(OnDevicePill);
   });
 });

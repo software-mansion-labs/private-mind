@@ -30,6 +30,7 @@ export function useHeaderBarItems({
     const leftItems: HeaderBarButtonItem[] = [
       {
         type: 'button',
+        title: 'Chats',
         icon: { type: 'templateSource', templateSource: MENU_ICON },
         onPress: openDrawer,
         tintColor: itemTint,
@@ -41,6 +42,7 @@ export function useHeaderBarItems({
       ? [
           {
             type: 'button',
+            title: 'New chat',
             icon: { type: 'templateSource', templateSource: NEW_CHAT_ICON },
             onPress: startNewChat,
             tintColor: itemTint,

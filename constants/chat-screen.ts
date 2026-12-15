@@ -54,3 +54,12 @@ export const headerTitleMaxWidth = (
   sideReserve = HEADER_BUTTON_RESERVE,
   trailingCorner = 0
 ) => width - insets.left - insets.right - 2 * sideReserve - trailingCorner;
+
+export const cornerReserve = (
+  corner: { x: number; width: number } | null,
+  windowWidth: number
+) => {
+  if (!corner) return 0;
+  const onTrailingSide = corner.x + corner.width / 2 > windowWidth / 2;
+  return onTrailingSide ? windowWidth - corner.x : corner.x + corner.width;
+};

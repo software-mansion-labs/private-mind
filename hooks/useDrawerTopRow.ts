@@ -1,10 +1,15 @@
 import { useMemo } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { drawerTopRow } from '../constants/drawer-layout';
-import { useStatusCorner } from './useStatusCorner';
+import { useOcclusions } from './useStatusCorner';
 
 export function useDrawerTopRow() {
   const { top } = useSafeAreaInsets();
-  const statusCorner = useStatusCorner();
-  return useMemo(() => drawerTopRow(top, statusCorner), [top, statusCorner]);
+  const { width } = useWindowDimensions();
+  const occlusions = useOcclusions();
+  return useMemo(
+    () => drawerTopRow(top, occlusions, width),
+    [occlusions, top, width]
+  );
 }

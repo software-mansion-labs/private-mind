@@ -106,12 +106,13 @@ function ChatScreenInner({ onNativeHeaderChange }: ChatScreenInnerProps) {
   const shouldExitOnBack = isPhantom && isEmpty;
 
   const heroReveal = useSharedValue(useReducedMotion() ? 1 : 0);
-  const { MenuElements, titleBottom, nativeHeader } = useChatHeader({
-    chatId: chatId,
-    isEmpty,
-    hideTitle: isPhantom || isEmpty,
-    pillReveal: heroReveal,
-  });
+  const { MenuElements, titleBottom, nativeHeader, headingOffset } =
+    useChatHeader({
+      chatId: chatId,
+      isEmpty,
+      hideTitle: isPhantom || isEmpty,
+      pillReveal: heroReveal,
+    });
 
   useFocusEffect(
     useCallback(() => {
@@ -158,6 +159,7 @@ function ChatScreenInner({ onNativeHeaderChange }: ChatScreenInnerProps) {
         headerTitleBottom={titleBottom}
         opensModelSheet={entryAction === CHAT_ENTRY_ACTION.PickModel}
         heroReveal={heroReveal}
+        headingOffset={headingOffset}
       />
       {MenuElements}
     </>

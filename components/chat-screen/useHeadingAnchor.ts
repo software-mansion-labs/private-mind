@@ -28,7 +28,8 @@ const sameAnchor = (a: MeasuredAnchor, b: MeasuredAnchor) =>
 
 export const useHeadingAnchor = (
   container: RefObject<ViewInstance | null>,
-  containerHeight: number
+  containerHeight: number,
+  horizontalShift = 0
 ) => {
   const textRef = useRef<HostInstance>(null);
   const singleLine = useRef<TextLayoutLine | null | undefined>(undefined);
@@ -73,6 +74,7 @@ export const useHeadingAnchor = (
   const { left: leadingInset, right: trailingInset } = useSafeAreaInsets();
   useLayoutEffect(measure, [
     containerHeight,
+    horizontalShift,
     leadingInset,
     trailingInset,
     measure,
