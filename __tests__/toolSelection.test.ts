@@ -37,6 +37,7 @@ const allTools = (): ChatTool[] =>
       findContactByAddress: async () => null,
       composeMessage: async () => true,
       composeEmail: async () => true,
+      addContact: async () => 'saved' as const,
       dial: async () => true,
     },
     messages: {
@@ -80,8 +81,8 @@ const ACTIONS = [
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all twenty-three tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(23);
+  it('knows all twenty-four tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(24);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -487,6 +488,21 @@ describe('requests that name no tool word', () => {
       ).toContain('call_phone');
     }
   );
+
+  it.each([
+    'Dodaj kontakt Jan Mechanik 601 300 400',
+    'Zapisz numer 601 300 400 jako Jan',
+    'Add a contact: Jan, 601 300 400',
+    'Save the number 601 300 400 to my contacts as Jan',
+  ])('offers a new contact for %j', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).toContain('add_contact');
+  });
 
   it('keeps the tools of an action the user asked for that has not happened yet', () => {
     expect(

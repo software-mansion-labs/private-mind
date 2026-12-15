@@ -4,6 +4,7 @@ import {
   createContactTools,
   type ContactCard,
   type ContactToolDeps,
+  type NewContactOutcome,
 } from '../utils/tools/contactTools';
 
 const ANIA: ContactCard = {
@@ -29,6 +30,7 @@ const makeDeps = (
   composeMessage: jest.fn(async () => true),
   composeEmail: jest.fn(async () => true),
   dial: jest.fn(async () => true),
+  addContact: jest.fn(async (): Promise<NewContactOutcome> => 'saved'),
   ...overrides,
 });
 
@@ -229,5 +231,53 @@ describe('an address the model wrote out', () => {
       detail: '+48 500 600 700\nHi',
       confirmLabel: 'Open Messages',
     });
+  });
+});
+
+describe('add_contact', () => {
+  it('opens the new contact form with the name and number, after the card', async () => {
+    const deps = makeDeps();
+    const add = toolNamed(createContactTools(deps), 'add_contact');
+    expect(
+      await add.confirmation!({ name: 'Jan Mechanik', phone: '601 300 400' })
+    ).toEqual({
+      title: 'Add Jan Mechanik to contacts?',
+      detail: '601 300 400',
+      confirmLabel: 'Open Contacts',
+    });
+    expect(
+      await add.execute({ name: 'Jan Mechanik', phone: '601 300 400' })
+    ).toBe('Saved: Jan Mechanik is now in the contacts.');
+    expect(deps.addContact).toHaveBeenCalledWith({
+      name: 'Jan Mechanik',
+      phone: '601 300 400',
+      email: undefined,
+    });
+  });
+
+  it('says the contact was not saved when the user closes the form', async () => {
+    const deps = makeDeps([ANIA], {
+      addContact: jest.fn(async () => 'closed' as const),
+    });
+    const add = toolNamed(createContactTools(deps), 'add_contact');
+    expect(await add.execute({ name: 'Jan', email: 'jan@example.com' })).toBe(
+      'Not saved: the user closed the new contact form, so Jan is not in the contacts.'
+    );
+  });
+
+  it.each([
+    [{ name: 'Jan' }, 'needs a phone number or an email address for Jan'],
+    [{ name: 'Jan', phone: 'tomorrow' }, '"tomorrow" is not a phone number'],
+    [
+      { name: 'Jan', email: 'jan@example.com?bcc=x@y.com' },
+      'is not an email address',
+    ],
+    [{ phone: '601 300 400' }, 'needs a name'],
+  ])('refuses %j before showing a card', async (args, error) => {
+    const deps = makeDeps();
+    const add = toolNamed(createContactTools(deps), 'add_contact');
+    const confirmation = await add.confirmation!(args);
+    expect('error' in confirmation && confirmation.error).toContain(error);
+    expect(deps.addContact).not.toHaveBeenCalled();
   });
 });

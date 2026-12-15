@@ -16,7 +16,13 @@ import {
   type EventFormOutcome,
   type NewCalendarEntry,
 } from './calendarTools';
-import type { Channel, ContactCard, ContactToolDeps } from './contactTools';
+import type {
+  Channel,
+  ContactCard,
+  ContactToolDeps,
+  NewContact,
+  NewContactOutcome,
+} from './contactTools';
 import { familyWordsFor, nameMatchesQuery } from './personName';
 
 const CONTACT_FIELDS = [
@@ -219,6 +225,27 @@ const smsUrl = (number: string, text: string) =>
 const mailUrl = (address: string, subject: string, body: string) =>
   `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
+const NAME_PARTS = /^(\S+)\s*(.*)$/;
+
+const addContact = async ({
+  name,
+  phone,
+  email,
+}: NewContact): Promise<NewContactOutcome> => {
+  const [, givenName = name, familyName = ''] = NAME_PARTS.exec(name) ?? [];
+  try {
+    const saved = await Contact.presentCreateForm({
+      givenName,
+      familyName: familyName || undefined,
+      phones: phone ? [{ label: 'mobile', number: phone }] : undefined,
+      emails: email ? [{ label: 'home', address: email }] : undefined,
+    });
+    return saved ? 'saved' : 'closed';
+  } catch {
+    return 'failed';
+  }
+};
+
 export const deviceCalendar = (): Omit<CalendarToolDeps, 'now'> => ({
   readEvents,
   addEvent,
@@ -232,4 +259,5 @@ export const deviceContacts = (): ContactToolDeps => ({
   composeEmail: (address, subject, body) =>
     openWithSystem(mailUrl(address, subject, body)),
   dial: (number) => openWithSystem(`tel:${number.replace(/[^\d+]/g, '')}`),
+  addContact,
 });

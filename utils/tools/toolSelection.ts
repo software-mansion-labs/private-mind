@@ -28,6 +28,7 @@ const ACTION_TOOLS: ReadonlySet<string> = new Set<ToolName>([
   'send_message',
   'send_email',
   'call_phone',
+  'add_contact',
 ]);
 
 const askedForAnActionThatDidNotHappen = (state: ToolTurnState) =>
@@ -72,12 +73,14 @@ type ToolName =
   | 'read_messages'
   | 'send_message'
   | 'send_email'
-  | 'call_phone';
+  | 'call_phone'
+  | 'add_contact';
 
 const TOOL_ORDER: ToolName[] = [
   'send_message',
   'send_email',
   'call_phone',
+  'add_contact',
   'add_calendar_event',
   'edit_calendar_event',
   'set_timer',
@@ -540,6 +543,28 @@ const CUES: Record<ToolName, string[]> = {
     'कॉल',
     'फ़ोन',
     'फोन',
+  ],
+  add_contact: [
+    'add contact',
+    'add a contact',
+    'new contact',
+    'save contact',
+    'save the number',
+    'save his number',
+    'save her number',
+    'to my contacts',
+    'to contacts',
+    'dodaj kontakt',
+    'dodaj do kontaktow',
+    'nowy kontakt',
+    'zapisz kontakt',
+    'zapisz numer',
+    'zapisz jego numer',
+    'zapisz jej numer',
+    'kontakt hinzufugen',
+    'agregar contacto',
+    'guardar contacto',
+    'संपर्क जोड़',
   ],
   set_timer: [
     'timer',

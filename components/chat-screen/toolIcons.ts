@@ -6,6 +6,7 @@ import FlashIcon from '../../assets/icons/flash.svg';
 import InfoCircleIcon from '../../assets/icons/info-circle.svg';
 import LinkIcon from '../../assets/icons/link-alt.svg';
 import PhoneIcon from '../../assets/icons/phone.svg';
+import PlusIcon from '../../assets/icons/plus.svg';
 import PlayIcon from '../../assets/icons/player_play.svg';
 import ProcessorIcon from '../../assets/icons/processor.svg';
 import SearchIcon from '../../assets/icons/search.svg';
@@ -19,6 +20,7 @@ const TOOL_ICONS: Record<string, SvgComponent> = {
   send_email: SendIcon,
   read_messages: ChatIcon,
   call_phone: PhoneIcon,
+  add_contact: PlusIcon,
   find_contact: SearchIcon,
   play_music: PlayIcon,
   edit_calendar_event: EditIcon,

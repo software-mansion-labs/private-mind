@@ -30,7 +30,16 @@ export interface ContactToolDeps {
     body: string
   ) => Promise<boolean>;
   dial: (number: string) => Promise<boolean>;
+  addContact: (contact: NewContact) => Promise<NewContactOutcome>;
 }
+
+export interface NewContact {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
+export type NewContactOutcome = 'saved' | 'closed' | 'failed';
 
 interface Recipient {
   name: string;
@@ -337,9 +346,73 @@ const callTool = (deps: ContactToolDeps): ChatTool => ({
   },
 });
 
+const newContactOf = (
+  args: Record<string, unknown>
+): NewContact | { error: string } => {
+  const name = stringArgument(args, 'name')?.trim();
+  const phone = stringArgument(args, 'phone')?.trim() || undefined;
+  const email = stringArgument(args, 'email')?.trim() || undefined;
+  if (!name) return { error: 'Error: add_contact needs a name.' };
+  if (!phone && !email) {
+    return {
+      error: `Error: add_contact needs a phone number or an email address for ${name}. Ask the user for it.`,
+    };
+  }
+  if (phone && !isPhoneNumber(phone)) {
+    return { error: `Error: "${phone}" is not a phone number.` };
+  }
+  if (email && !EMAIL_ADDRESS.test(email)) {
+    return { error: `Error: "${email}" is not an email address.` };
+  }
+  return { name, phone, email };
+};
+
+const NEW_CONTACT_RESULTS: Record<NewContactOutcome, (name: string) => string> =
+  {
+    saved: (name) => `Saved: ${name} is now in the contacts.`,
+    closed: (name) =>
+      `Not saved: the user closed the new contact form, so ${name} is not in the contacts.`,
+    failed: () => 'Failed: the contacts app could not open.',
+  };
+
+const addContactTool = (deps: ContactToolDeps): ChatTool => ({
+  label: 'Add contact',
+  kind: 'action',
+  preview: (args) => stringArgument(args, 'name') ?? undefined,
+  schema: {
+    name: 'add_contact',
+    description: 'Save a new contact; the user confirms in Contacts.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        phone: { type: 'string' },
+        email: { type: 'string' },
+      },
+      required: ['name'],
+    },
+  },
+  confirmation: async (args): Promise<ToolConfirmation> => {
+    const contact = newContactOf(args);
+    if ('error' in contact) return contact;
+    return {
+      title: `Add ${contact.name} to contacts?`,
+      detail: [contact.phone, contact.email].filter(Boolean).join('\n'),
+      confirmLabel: 'Open Contacts',
+    };
+  },
+  execute: async (args) => {
+    const contact = newContactOf(args);
+    if ('error' in contact) return contact.error;
+    const outcome = await deps.addContact(contact);
+    return NEW_CONTACT_RESULTS[outcome](contact.name);
+  },
+});
+
 export const createContactTools = (deps: ContactToolDeps): ChatTool[] => [
   findContactTool(deps),
   sendMessageTool(deps),
   sendEmailTool(deps),
   callTool(deps),
+  addContactTool(deps),
 ];

@@ -58,6 +58,7 @@ describe('chat tools', () => {
           findContactByAddress: async () => null,
           composeMessage: async () => true,
           composeEmail: async () => true,
+          addContact: async () => 'saved' as const,
           dial: async () => true,
         },
         messages: {
