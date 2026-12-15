@@ -1,5 +1,11 @@
-import React, { type Ref } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useState, type Ref } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import type { ToolUseStat, ToolUseStatus } from '../../database/chatRepository';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -7,6 +13,7 @@ import { Theme } from '../../styles/colors';
 import { radius, space, textStyles } from '../../constants/design-system';
 import { MAX_SHEET_HEIGHT_RATIO } from '../../constants/sources-sheet';
 import BackDismissibleSheetModal from '../bottomSheets/BackDismissibleSheetModal';
+import RowChevron from './RowChevron';
 import ToolIcon from './ToolIcon';
 
 const STATUS_LABELS: Record<ToolUseStatus, string> = {
@@ -30,13 +37,33 @@ interface SectionProps {
 }
 
 const SheetSection = ({ label, text, muted }: SectionProps) => {
-  const { styles } = useThemedStyles(createStyles);
+  const { styles, theme } = useThemedStyles(createStyles);
+  const [expanded, setExpanded] = useState(false);
+
+  const handleToggle = () => setExpanded((open) => !open);
+
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionLabel}>{label}</Text>
-      <Text style={muted ? styles.reasoning : styles.detail} selectable>
-        {text}
-      </Text>
+      <Pressable
+        onPress={handleToggle}
+        style={({ pressed }) => [
+          styles.sectionHeader,
+          pressed && styles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={label}
+        hitSlop={space.two}
+        testID="tool-use-section-toggle"
+      >
+        <Text style={styles.sectionLabel}>{label}</Text>
+        <RowChevron expanded={expanded} color={theme.text.defaultTertiary} />
+      </Pressable>
+      {expanded ? (
+        <Text style={muted ? styles.reasoning : styles.detail} selectable>
+          {text}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -163,6 +190,14 @@ const createStyles = (theme: Theme) =>
       paddingTop: space.three,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border.groupDivider,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    pressed: {
+      opacity: 0.6,
     },
     sectionLabel: {
       ...textStyles.bodyTertiaryMedium,
