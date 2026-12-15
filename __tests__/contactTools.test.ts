@@ -247,7 +247,10 @@ describe('add_contact', () => {
     });
     expect(
       await add.execute({ name: 'Jan Mechanik', phone: '601 300 400' })
-    ).toBe('Saved: Jan Mechanik is now in the contacts.');
+    ).toEqual({
+      content: 'Saved: Jan Mechanik is now in the contacts.',
+      handoff: 'contact-saved',
+    });
     expect(deps.addContact).toHaveBeenCalledWith({
       name: 'Jan Mechanik',
       phone: '601 300 400',
@@ -260,9 +263,13 @@ describe('add_contact', () => {
       addContact: jest.fn(async () => 'closed' as const),
     });
     const add = toolNamed(createContactTools(deps), 'add_contact');
-    expect(await add.execute({ name: 'Jan', email: 'jan@example.com' })).toBe(
-      'Not saved: the user closed the new contact form, so Jan is not in the contacts.'
-    );
+    expect(
+      await add.execute({ name: 'Jan', email: 'jan@example.com' })
+    ).toEqual({
+      content:
+        'Not saved: the user closed the new contact form, so Jan is not in the contacts.',
+      handoff: 'contact-not-saved',
+    });
   });
 
   it.each([

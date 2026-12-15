@@ -405,7 +405,12 @@ const addContactTool = (deps: ContactToolDeps): ChatTool => ({
     const contact = newContactOf(args);
     if ('error' in contact) return contact.error;
     const outcome = await deps.addContact(contact);
-    return NEW_CONTACT_RESULTS[outcome](contact.name);
+    const content = NEW_CONTACT_RESULTS[outcome](contact.name);
+    if (outcome === 'failed') return content;
+    return {
+      content,
+      handoff: outcome === 'saved' ? 'contact-saved' : 'contact-not-saved',
+    };
   },
 });
 

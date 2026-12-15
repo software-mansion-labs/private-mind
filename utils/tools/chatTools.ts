@@ -28,7 +28,13 @@ export type ToolSchema = {
 
 export type ToolKind = 'info' | 'action';
 
-export type Handoff = 'message' | 'email' | 'call' | 'calendar';
+export type Handoff =
+  | 'message'
+  | 'email'
+  | 'call'
+  | 'calendar'
+  | 'contact-saved'
+  | 'contact-not-saved';
 
 export type ToolOutput = {
   content: string;
