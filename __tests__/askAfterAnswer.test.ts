@@ -143,7 +143,7 @@ describe('rating the app from a button', () => {
   it('opens the store listing and counts as the review ask', async () => {
     const { Linking, Platform } =
       require('react-native') as typeof import('react-native');
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await makeReviewDue();
     const { rateApp, storeReviewUrl } =
       require('../utils/rateApp') as typeof import('../utils/rateApp');
