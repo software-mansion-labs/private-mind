@@ -1,5 +1,5 @@
 import { ACCESS_DENIED } from './calendarTools';
-import { contactQueryOf } from './personName';
+import { closestByName, contactQueryOf } from './personName';
 import type { ToolAccess } from '../../database/chatRepository';
 import {
   needsAccess,
@@ -113,7 +113,11 @@ const resolveRecipient = async (
   if (found === ACCESS_DENIED) {
     return { error: NO_CONTACTS_ACCESS, access: 'contacts' };
   }
-  const reachable = found.filter((card) => addressOn(card, channel));
+  const reachable = closestByName(
+    contactQueryOf(to),
+    found.filter((card) => addressOn(card, channel)),
+    (card) => card.name
+  );
   if (reachable.length === 0) {
     return {
       error: `Error: no contact named "${to}" has ${CHANNEL_NOUN[channel]}. Ask the user for it.`,

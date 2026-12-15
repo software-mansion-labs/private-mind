@@ -288,3 +288,49 @@ describe('add_contact', () => {
     expect(deps.addContact).not.toHaveBeenCalled();
   });
 });
+
+describe('a name that starts several contacts', () => {
+  const JA: ContactCard = {
+    name: 'Ja',
+    phones: [{ number: '+48 500 000 001' }],
+    emails: [],
+  };
+  const JAN: ContactCard = {
+    name: 'Jan',
+    phones: [{ number: '+48 500 000 002' }],
+    emails: [],
+  };
+  const JAROS: ContactCard = {
+    name: 'Karol Jaros',
+    phones: [{ number: '+48 500 000 003' }],
+    emails: [],
+  };
+
+  it.each([
+    ['ja', 'Ja', '+48 500 000 001'],
+    ['do Ja', 'Ja', '+48 500 000 001'],
+    ['Jan', 'Jan', '+48 500 000 002'],
+    ['Jaros', 'Karol Jaros', '+48 500 000 003'],
+  ])('calls the contact named exactly %j', async (to, name, number) => {
+    const call = toolNamed(
+      createContactTools(makeDeps([JA, JAN, JAROS])),
+      'call_phone'
+    );
+    expect(await call.confirmation!({ to })).toEqual({
+      title: `Call ${name}?`,
+      detail: number,
+      confirmLabel: 'Open Phone',
+    });
+  });
+
+  it('still asks which one when the name is only the start of each', async () => {
+    const call = toolNamed(
+      createContactTools(makeDeps([JAN, JAROS])),
+      'call_phone'
+    );
+    const confirmation = await call.confirmation!({ to: 'Ja' });
+    expect('error' in confirmation && confirmation.error).toContain(
+      'several contacts match'
+    );
+  });
+});
