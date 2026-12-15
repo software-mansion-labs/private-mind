@@ -118,7 +118,17 @@ const prefillTurnWorklet = (runner: LLMRunner, prompt: Prompt) => {
   return runner.prefill(prompt);
 };
 
-const prefillTurn = wrapAsync(prefillTurnWorklet);
+type PrefillOnWorkletRuntime = (
+  runner: LLMRunner,
+  prompt: Prompt
+) => Promise<ReturnType<typeof prefillTurnWorklet>>;
+
+let prefillOnWorkletRuntime: PrefillOnWorkletRuntime | null = null;
+
+const prefillTurn: PrefillOnWorkletRuntime = (runner, prompt) => {
+  prefillOnWorkletRuntime ??= wrapAsync(prefillTurnWorklet);
+  return prefillOnWorkletRuntime(runner, prompt);
+};
 
 interface TemplateParts {
   chatTemplate: string;
