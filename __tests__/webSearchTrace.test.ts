@@ -2,6 +2,8 @@ import {
   buildRows,
   deriveTitle,
   isStalledOnPlanning,
+  SLOW_PLANNING_ON_DEVICE,
+  SLOW_PLANNING_OVER_CONVERSATION,
 } from '../components/chat-screen/webSearchTrace';
 import { type WebSearchTraceEntry } from '../store/webSearchStore';
 import { type SourceDocument } from '../database/chatRepository';
@@ -656,7 +658,7 @@ describe('regressions the trace panel keeps reintroducing', () => {
 });
 
 describe('the slow-device note', () => {
-  const SLOW_LABEL = 'A large model takes longer on this phone';
+  const SLOW_LABEL = SLOW_PLANNING_ON_DEVICE;
   const notesOf = (rows: Rows) =>
     rows.flatMap((row) => (row.type === 'note' ? [row.label] : []));
   const planning = ev({ id: 1, type: 'objectives' });
@@ -666,6 +668,20 @@ describe('the slow-device note', () => {
     expect(notesOf(buildRows(true, [planning, slow], [], false))).toContain(
       SLOW_LABEL
     );
+  });
+
+  it('blames the conversation, not the phone, when planning reads earlier turns', () => {
+    const overConversation = ev({
+      id: 2,
+      type: 'slow',
+      readsConversation: true,
+    });
+    const notes = notesOf(
+      buildRows(true, [planning, overConversation], [], false)
+    );
+
+    expect(notes).toContain(SLOW_PLANNING_OVER_CONVERSATION);
+    expect(notes).not.toContain(SLOW_PLANNING_ON_DEVICE);
   });
 
   it('shows on a run that has already fanned out into several searches', () => {

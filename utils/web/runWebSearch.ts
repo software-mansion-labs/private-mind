@@ -135,6 +135,7 @@ export interface WebSearchProgressEvent {
   title?: string;
   round?: number;
   reason?: FetchFailureReason;
+  readsConversation?: boolean;
 }
 
 export interface RunWebSearchInput {

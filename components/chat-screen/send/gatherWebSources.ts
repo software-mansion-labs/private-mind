@@ -77,12 +77,15 @@ const webSkipReason = (
 const showToast = (text1: string) =>
   Toast.show({ type: 'defaultToast', text1 });
 
-const noteSlowDeviceLater = () =>
+const hasEarlierAnswers = (history: Message[]): boolean =>
+  history.some((message) => message.role === 'assistant');
+
+const noteSlowPlanningLater = (readsConversation: boolean) =>
   setTimeout(() => {
     const { isSearchingWeb, webSearchTrace, pushWebSearchEvent } =
       useWebSearchStore.getState();
     if (!isStalledOnPlanning(isSearchingWeb, webSearchTrace)) return;
-    pushWebSearchEvent({ type: 'slow' });
+    pushWebSearchEvent({ type: 'slow', readsConversation });
   }, WEB_SLOW_DEVICE_NOTE_MS);
 
 const searchWeb = async ({
@@ -100,7 +103,7 @@ const searchWeb = async ({
   const trimmedInput = userInput.trim();
   const lowMemory = isMemoryConstrained(useLLMStore.getState().model);
   useWebSearchStore.getState().setSearchingWeb(true);
-  const slowDeviceNoteTimer = noteSlowDeviceLater();
+  const slowDeviceNoteTimer = noteSlowPlanningLater(hasEarlierAnswers(history));
   const found: WebSources = { context: [], sourceDocuments: [] };
   try {
     const embeddingModelReady =

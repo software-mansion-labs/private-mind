@@ -35,6 +35,11 @@ export type Row = StepRow | PageRow | ChallengeRow | NoteRow;
 const isUnopenedAndUnused = (source: SourceDocument): boolean =>
   source.read === false && source.used !== true;
 
+export const SLOW_PLANNING_ON_DEVICE =
+  'A large model takes longer on this phone';
+export const SLOW_PLANNING_OVER_CONVERSATION =
+  'Reading the conversation to plan the search';
+
 export const isStalledOnPlanning = (
   isSearching: boolean,
   trace: WebSearchTraceEntry[]
@@ -116,13 +121,16 @@ export const buildRows = (
   }
   const timedOut = has('timeout');
 
+  const slowEntry = trace.find((entry) => entry.type === 'slow');
   const slowNote: NoteRow | null =
-    isSearching && !timedOut && has('slow')
+    isSearching && !timedOut && slowEntry
       ? {
           type: 'note',
           key: 'slow',
           tone: 'muted',
-          label: 'A large model takes longer on this phone',
+          label: slowEntry.readsConversation
+            ? SLOW_PLANNING_OVER_CONVERSATION
+            : SLOW_PLANNING_ON_DEVICE,
         }
       : null;
 
