@@ -8,6 +8,9 @@ import { useChatStore } from '../store/chatStore';
 import NewChatHeaderButton from '../components/NewChatHeaderButton';
 import ChatTitle from '../components/chat-screen/ChatTitle';
 import OnDevicePill from '../components/chat-screen/OnDevicePill';
+import HeaderTitleSlot from '../components/chat-screen/HeaderTitleSlot';
+import ContentCentredTitle from '../components/chat-screen/ContentCentredTitle';
+import { contentCentreX } from '../components/safe-area/insets';
 import DrawerToggleButton from '../components/drawer/DrawerToggleButton';
 import { useNavigation } from 'expo-router';
 import { useChatMenu } from '../components/chat-menu/useChatMenu';
@@ -18,6 +21,7 @@ import {
 } from '../constants/chat-screen';
 import { HEADER_EDGE_PX } from '../constants/header-actions';
 import { useVerticalBarSide } from './useVerticalBarSide';
+import { useStatusCorner } from './useStatusCorner';
 import { useHeaderBarItems } from './useHeaderBarItems';
 
 interface Props {
@@ -48,10 +52,12 @@ export default function useChatHeader({
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const actionsInRail = useVerticalBarSide() !== null;
+  const statusCorner = useStatusCorner();
   const titleMaxWidth = headerTitleMaxWidth(
     width,
     insets,
-    actionsInRail ? HEADER_EDGE_PX : HEADER_BUTTON_RESERVE
+    actionsInRail ? HEADER_EDGE_PX : HEADER_BUTTON_RESERVE,
+    statusCorner ? width - statusCorner.x : 0
   );
 
   const { openMenu, openChatId, MenuElements } = useChatMenu({
@@ -107,9 +113,28 @@ export default function useChatHeader({
     showNewChat: true,
     newChatIsNoOp: isEmpty,
   });
+  const betweenAsymmetricButtons = statusCorner !== null;
+  const contentCentre = contentCentreX(width, insets);
+  const nativeTitle = useMemo(() => {
+    if (hideTitle)
+      return (
+        <ContentCentredTitle centreX={contentCentre}>
+          {title}
+        </ContentCentredTitle>
+      );
+    if (betweenAsymmetricButtons)
+      return <HeaderTitleSlot width={titleMaxWidth}>{title}</HeaderTitleSlot>;
+    return title;
+  }, [
+    betweenAsymmetricButtons,
+    contentCentre,
+    hideTitle,
+    title,
+    titleMaxWidth,
+  ]);
   const nativeHeader = useMemo<NativeChatHeader | null>(
-    () => (usesNativeHeader() ? { title, ...barItems } : null),
-    [barItems, title]
+    () => (usesNativeHeader() ? { title: nativeTitle, ...barItems } : null),
+    [barItems, nativeTitle]
   );
 
   return {

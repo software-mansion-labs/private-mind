@@ -51,5 +51,6 @@ export const HEADER_BUTTON_RESERVE =
 export const headerTitleMaxWidth = (
   width: number,
   insets: { left: number; right: number },
-  sideReserve = HEADER_BUTTON_RESERVE
-) => width - insets.left - insets.right - 2 * sideReserve;
+  sideReserve = HEADER_BUTTON_RESERVE,
+  trailingCorner = 0
+) => width - insets.left - insets.right - 2 * sideReserve - trailingCorner;

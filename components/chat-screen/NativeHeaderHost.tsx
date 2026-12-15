@@ -79,6 +79,7 @@ const NativeHeaderHost = ({
           translucent: true,
           backgroundColor: 'transparent',
           hideShadow: true,
+          minimizationBehavior: 'never',
           hideBackButton: true,
           title: '',
           color: tintColor,

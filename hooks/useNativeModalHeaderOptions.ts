@@ -9,6 +9,10 @@ const NO_SYSTEM_SCROLL_EDGES = {
   right: 'hidden',
 } as const;
 
+const HEADER_NEVER_MINIMIZES = {
+  headerConfig: { minimizationBehavior: 'never' },
+} as const;
+
 export const useNativeModalHeaderOptions = () => {
   const { theme } = useTheme();
   return useMemo(
@@ -18,6 +22,7 @@ export const useNativeModalHeaderOptions = () => {
       headerShadowVisible: false,
       headerTintColor: theme.text.primary,
       scrollEdgeEffects: NO_SYSTEM_SCROLL_EDGES,
+      unstable_nativeProps: HEADER_NEVER_MINIMIZES,
     }),
     [theme.text.primary]
   );

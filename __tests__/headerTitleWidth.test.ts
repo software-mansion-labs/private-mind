@@ -41,4 +41,21 @@ describe('headerTitleMaxWidth', () => {
       headerTitleMaxWidth(IPHONE_DUO_COVER_WIDTH, { left: 0, right: RAIL })
     ).toBe(headerTitleMaxWidth(IPHONE_DUO_COVER_WIDTH - RAIL, NO_INSET));
   });
+
+  it('ends the title before the trailing button the open iPhone Duo pushes left of its status corner', () => {
+    const OPEN_PORTRAIT_WIDTH = 669;
+    const STATUS_CORNER_WIDTH = 144;
+    const titleLeft = HEADER_EDGE_PX + GLASS_BUTTON_SIZE + HEADER_TITLE_GAP_PX;
+    const newChatLeft =
+      OPEN_PORTRAIT_WIDTH - STATUS_CORNER_WIDTH - GLASS_BUTTON_SIZE;
+    const titleRight =
+      titleLeft +
+      headerTitleMaxWidth(
+        OPEN_PORTRAIT_WIDTH,
+        NO_INSET,
+        undefined,
+        STATUS_CORNER_WIDTH
+      );
+    expect(titleRight).toBeLessThanOrEqual(newChatLeft - HEADER_TITLE_GAP_PX);
+  });
 });

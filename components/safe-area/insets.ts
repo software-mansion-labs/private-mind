@@ -43,3 +43,6 @@ export const sideOnlyTheScreenInsets = (
   if (screen.right > window.right) return 'right';
   return null;
 };
+
+export const contentCentreX = (windowWidth: number, sides: SideInsets) =>
+  sides.left + (windowWidth - sides.left - sides.right) / 2;

@@ -20,6 +20,7 @@ import { useNavigation } from 'expo-router';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { usesNativeHeader } from '../constants/native-header';
 import { useThemedStyles } from '../hooks/useThemedStyles';
+import { useTheme } from '../context/ThemeContext';
 import { Theme } from '../styles/colors';
 import { pressedOpacity } from '../styles/pressable';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
@@ -161,6 +162,8 @@ const NativeScreenHeader = ({
   nativeTrailing,
 }: Props) => {
   const navigation = useNavigation();
+  const { theme } = useTheme();
+  const itemTint = theme.text.primary;
   const headerHeight = useContext(HeaderHeightContext);
   const [slots] = useState(() => {
     const iconSlot = createHeaderSlot();
@@ -199,6 +202,7 @@ const NativeScreenHeader = ({
           },
           accessibilityLabel: label,
           identifier: 'glass-header-back',
+          tintColor: itemTint,
         },
       ],
       unstable_headerRightItems:
@@ -214,6 +218,7 @@ const NativeScreenHeader = ({
                 },
                 accessibilityLabel: trailingAccessibilityLabel,
                 identifier: trailingIdentifier,
+                tintColor: itemTint,
                 badge:
                   trailingBadge > 0
                     ? { value: trailingBadge, style: trailingBadgeStyle }
@@ -227,6 +232,7 @@ const NativeScreenHeader = ({
     title,
     icon,
     slots,
+    itemTint,
     trailingLabel,
     trailingAccessibilityLabel,
     trailingIcon,

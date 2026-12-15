@@ -1,5 +1,6 @@
 import {
   addSideInsets,
+  contentCentreX,
   sideOnlyTheScreenInsets,
   TOP_INSET_FLOOR,
   widthBetweenSideInsets,
@@ -104,5 +105,15 @@ describe('sideOnlyTheScreenInsets', () => {
     expect(
       sideOnlyTheScreenInsets(DUO_RAIL_INSETS, { left: 0, right: 84 })
     ).toBeNull();
+  });
+});
+
+describe('contentCentreX', () => {
+  it('centres between the rail and the far edge in the left Split View window', () => {
+    expect(contentCentreX(469, LEFT_SPLIT_SCREEN)).toBe(84 + (469 - 84) / 2);
+  });
+
+  it('is the middle of the window when nothing is inset', () => {
+    expect(contentCentreX(402, { left: 0, right: 0 })).toBe(201);
   });
 });
