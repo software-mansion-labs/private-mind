@@ -1,3 +1,4 @@
+import { milestoneHeadlineCopy } from '../constants/copy/milestone';
 import { Platform, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
@@ -106,3 +107,8 @@ export const shareCardContent = (
       ? tokensPerSecond(summary.bestTokensPerSecond)
       : NO_VALUE,
 });
+
+export const milestoneHeadline = (
+  pages: number,
+  deviceName: string | null = thisPhoneName()
+): string => milestoneHeadlineCopy(deviceName, formatCount(pages));
