@@ -134,7 +134,7 @@ const LETTERS: Record<string, string> = {
 
 export const WORDS: Record<string, string> = {
   en: 'who what which is are the how where when why today tomorrow now will latest current news weather price cost of and in for to my me it can do does much many time year best near open per about write story tell explain describe summarize this that these those you your we they have has would could should with from summarise translate give show help please thanks picture under dollars',
-  pl: 'kto kim komu kogo co czego czemu jest są czy jak jaka jaki jakie gdzie kiedy ile dlaczego jutro dzisiaj dziś teraz aktualny obecny aktualna najnowsze wiadomości pogoda cena kurs koszt się masz hej cześć siema oraz dla mnie moje jak długo ile kosztuje na od do po za nie to który która które był była było byli były dokonał dokonała znajdź szukaj pokaż sprawdź podaj napisz wyjaśnij kup kupić zrobić działa najlepszy najlepsza najlepsze najtańszy najtańsza najdroższy najdroższa najdroższe największy największa najszybszy najnowszy sklep sklepie polsce polski wynosi opisz streść przetłumacz opowiedz pomóż proszę dzięki dziękuję zdjęcie hasło',
+  pl: 'kto kim komu kogo co czego czemu jest są czy jak jaka jaki jakie gdzie kiedy ile dlaczego jutro dzisiaj dziś teraz aktualny obecny aktualna najnowsze wiadomości pogoda cena kurs koszt się masz hej cześć siema oraz dla mnie moje jak długo ile kosztuje na od do po za nie to który która które był była było byli były dokonał dokonała znajdź szukaj pokaż sprawdź podaj napisz wyjaśnij kup kupić zrobić działa najlepszy najlepsza najlepsze najtańszy najtańsza najdroższy najdroższa najdroższe największy największa najszybszy najnowszy sklep sklepie polsce polski wynosi opisz streść przetłumacz opowiedz pomóż proszę dzięki dziękuję zdjęcie hasło ustaw nastaw wyślij zadzwoń dodaj otwórz skopiuj przeczytaj odpisz przypomnij zapisz wpisz policz przelicz włącz wyłącz',
   cs: 'kdo co je jsou jak kde kdy proč dnes zítra teď zprávy počasí cena kolik stojí jaký jaká jaké nejnovější aktuální mi moje na od do po za to vysvětli napiš popiš shrň přelož řekni ukaž prosím děkuji tento tato toto obrázek heslo',
   de: 'wer was ist sind wie wo wann warum heute morgen jetzt aktuelle aktueller aktuelles nachrichten wetter preis kosten kostet der die das und für ich mein wieviel viel beantrage bekomme gibt pro erkläre erklär schreib schreibe beschreibe fasse übersetze erzähl erzähle gib zeig zeige hilf bitte danke dieses diese dieser bild ein eine einen mir zusammen',
   nl: 'wie wat welke is zijn hoe waar wanneer waarom vandaag morgen nu actuele nieuws weer prijs kosten kost het de een en voor ik mijn hoeveel krijg aanvragen per uit schrijf beschrijf samen vertaal vertel geef toon alsjeblieft bedankt dank deze dit afbeelding eenvoudig',
@@ -312,6 +312,31 @@ const spelledAsListed = (code: string, token: string): boolean => {
   return false;
 };
 
+const LETTERS_IN_OWN_WORDS: Record<string, Set<string>> = Object.fromEntries(
+  Object.entries(WORDS).map(([code, value]) => [
+    code,
+    new Set(value.toLowerCase().normalize('NFC')),
+  ])
+);
+
+const usesLetter = (code: string, letter: string): boolean =>
+  !!LETTER_INDEX.get(letter)?.has(code) ||
+  !!LETTERS_IN_OWN_WORDS[code]?.has(letter);
+
+const withoutLanguagesLackingItsLetters = (
+  langs: Set<string> | undefined,
+  word: string
+): Set<string> | undefined => {
+  if (!langs) return langs;
+  const distinctive = [...word].filter((char) => LETTER_INDEX.has(char));
+  if (distinctive.length === 0) return langs;
+  return new Set(
+    [...langs].filter((code) =>
+      distinctive.every((letter) => usesLetter(code, letter))
+    )
+  );
+};
+
 const wordLanguages = (token: string): Set<string> | undefined =>
   WORD_INDEX.get(token) ??
   (token.length > STEM_LENGTH ? inflectedLanguages(token) : undefined);
@@ -388,7 +413,7 @@ const pickCandidate = (
     for (const token of fold(raw).split(/[^\p{L}]+/u)) {
       if (token.length >= 2) {
         credit(
-          wordLanguages(token),
+          withoutLanguagesLackingItsLetters(wordLanguages(token), raw),
           decisive(token),
           token.length,
           token,
