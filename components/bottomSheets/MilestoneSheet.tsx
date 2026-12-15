@@ -1,5 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
@@ -20,13 +27,16 @@ import {
   NOT_NOW_HEIGHT,
 } from '../../constants/milestone-sheet';
 import {
-  MILESTONE_DETAIL,
   MILESTONE_NOT_NOW_LABEL,
   MILESTONE_RATE_LABEL,
   MILESTONE_SHARE_LABEL,
 } from '../../constants/copy/milestone';
 import { rateApp } from '../../utils/rateApp';
 import { milestoneHeadline } from '../../utils/shareUsageCard';
+import {
+  milestoneDetail,
+  milestoneOffersRating,
+} from '../../utils/milestoneActions';
 
 const MilestoneSheet = () => {
   const { styles, theme } = useThemedStyles(createStyles);
@@ -69,22 +79,24 @@ const MilestoneSheet = () => {
           <Text style={styles.title} accessibilityRole="header">
             {milestoneHeadline(milestonePages ?? 0)}
           </Text>
-          <Text style={styles.detail}>{MILESTONE_DETAIL}</Text>
+          <Text style={styles.detail}>{milestoneDetail(Platform.OS)}</Text>
         </View>
         <View style={styles.actions}>
           <PrimaryButton text={MILESTONE_SHARE_LABEL} onPress={handleShare} />
-          <SecondaryButton
-            text={MILESTONE_RATE_LABEL}
-            icon={
-              <StarIcon
-                width={STAR_SIZE}
-                height={STAR_SIZE}
-                color={theme.text.primary}
-              />
-            }
-            onPress={handleRate}
-            style={styles.rateButton}
-          />
+          {milestoneOffersRating(Platform.OS) && (
+            <SecondaryButton
+              text={MILESTONE_RATE_LABEL}
+              icon={
+                <StarIcon
+                  width={STAR_SIZE}
+                  height={STAR_SIZE}
+                  color={theme.text.primary}
+                />
+              }
+              onPress={handleRate}
+              style={styles.rateButton}
+            />
+          )}
           <Pressable
             onPress={handleNotNow}
             accessibilityRole="button"
