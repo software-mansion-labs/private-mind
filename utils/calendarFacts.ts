@@ -2,6 +2,8 @@ import { localISO } from './todayISO';
 
 const REFERENCE_LOCALE = 'en-GB';
 const WEEKDAY_SPAN_DAYS = 7;
+const SATURDAY = 6;
+const SUNDAY = 0;
 const FULL_DATE: Intl.DateTimeFormatOptions = {
   weekday: 'long',
   day: 'numeric',
@@ -131,16 +133,34 @@ export const namesAnotherDay = (question: string): boolean => {
     .some(isOtherDayToken);
 };
 
-const dateLine = (label: string, date: Date): string => {
+const fullDate = (date: Date): string => {
   const long = format(date, REFERENCE_LOCALE, FULL_DATE);
-  return `${label}: ${long ? `${long} (${localISO(date)})` : localISO(date)}`;
+  return long ? `${long} (${localISO(date)})` : localISO(date);
+};
+
+const dateLine = (label: string, date: Date): string =>
+  `${label}: ${fullDate(date)}`;
+
+const thisWeekendSaturday = (now: Date): Date =>
+  now.getDay() === SUNDAY
+    ? addDays(now, -1)
+    : addDays(now, SATURDAY - now.getDay());
+
+const weekendLine = (now: Date): string => {
+  const saturday = thisWeekendSaturday(now);
+  const sunday = addDays(saturday, 1);
+  return `This weekend: ${fullDate(saturday)} to ${fullDate(sunday)}`;
 };
 
 export const calendarFacts = (
   sourceLanguage?: string,
   now: Date = new Date()
 ): string => {
-  const lines = [dateLine('Today', now), dateLine('Tomorrow', addDays(now, 1))];
+  const lines = [
+    dateLine('Today', now),
+    dateLine('Tomorrow', addDays(now, 1)),
+    weekendLine(now),
+  ];
 
   if (!sourceLanguage) return lines.join('\n');
 

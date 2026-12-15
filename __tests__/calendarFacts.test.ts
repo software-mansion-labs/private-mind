@@ -6,7 +6,25 @@ describe('calendarFacts', () => {
   it('names the weekday the model cannot derive from an ISO date', () => {
     expect(calendarFacts(undefined, TUESDAY)).toBe(
       'Today: Tuesday, 4 August 2026 (2026-08-04)\n' +
-        'Tomorrow: Wednesday, 5 August 2026 (2026-08-05)'
+        'Tomorrow: Wednesday, 5 August 2026 (2026-08-05)\n' +
+        'This weekend: Saturday, 8 August 2026 (2026-08-08) to Sunday, 9 August 2026 (2026-08-09)'
+    );
+  });
+
+  it('gives the weekend dates a model otherwise guesses as today', () => {
+    const weekendOf = (date: Date) =>
+      calendarFacts(undefined, date)
+        .split('\n')
+        .find((line) => line.startsWith('This weekend: '));
+
+    expect(weekendOf(new Date(2026, 11, 15, 12, 0, 0))).toContain(
+      '(2026-12-19) to Sunday, 20 December 2026 (2026-12-20)'
+    );
+    expect(weekendOf(new Date(2026, 11, 19, 12, 0, 0))).toContain(
+      '(2026-12-19) to'
+    );
+    expect(weekendOf(new Date(2026, 11, 20, 12, 0, 0))).toContain(
+      '(2026-12-19) to Sunday, 20 December 2026'
     );
   });
 

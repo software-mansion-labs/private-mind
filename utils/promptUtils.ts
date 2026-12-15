@@ -38,6 +38,7 @@ import { conversationWindowFor } from './conversationWindow';
 import { calendarFacts, mentionsTime, namesAnotherDay } from './calendarFacts';
 import type { WebIntentKind } from './web/intentKind';
 import {
+  detectQuestionLanguage,
   detectThreadLanguage,
   type QuestionLanguage,
 } from './questionLanguage';
@@ -291,7 +292,10 @@ const getDateInstruction = (
     return '';
   }
   const asksAboutTime = !!question && mentionsTime(question);
-  const language = asksAboutTime ? detectTopicLanguage(webSources) : null;
+  const language = asksAboutTime
+    ? (detectTopicLanguage(webSources) ??
+      (question ? detectQuestionLanguage(question) : null))
+    : null;
   const resolveLine = asksAboutTime
     ? '\nResolve "today", "tomorrow" and weekday names against those lines, quote them exactly, and never ask the user what day it is.'
     : '';
