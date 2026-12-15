@@ -31,6 +31,7 @@ import Animated, {
   FadeInUp,
   FadeOutUp,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   type SharedValue,
@@ -206,6 +207,11 @@ export default function ChatScreen({
       barHeight.set(event.nativeEvent.layout.height);
     },
     [barHeight]
+  );
+  const roomBelowHeader = useDerivedValue(
+    () =>
+      rootFrame.height - barHeight.get() + keyboardLift.value - headerHeight,
+    [rootFrame.height, headerHeight]
   );
 
   const handleBarGrow = useCallback(() => {
@@ -533,6 +539,7 @@ export default function ChatScreen({
             onSpeechInputChange={setSpeechInputOpen}
             promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
             promptsShown={emptyStateShown}
+            promptsRoom={roomBelowHeader}
           />
         </SideInsetsUsed>
       </Animated.View>

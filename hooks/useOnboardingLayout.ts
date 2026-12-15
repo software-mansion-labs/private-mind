@@ -27,7 +27,7 @@ export function onboardingLayout(
 ): OnboardingLayout {
   const contentWidth = screenWidth - sides.left - sides.right;
   const isWide = Math.min(contentWidth, screenHeight) >= WIDE_LAYOUT_MIN_WIDTH;
-  const isSplit = isWide && contentWidth > screenHeight;
+  const isSplit = contentWidth > screenHeight;
   const panelWidth = isSplit ? screenWidth / 2 : screenWidth;
   const panelLeadingInset = isSplit ? 0 : sides.left;
   const usablePanelWidth = panelWidth - panelLeadingInset - sides.right;

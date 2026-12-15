@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, type ViewInstance } from 'react-native';
 
+const ROTATION_SETTLE_MS = 450;
+
 interface Props {
   centreX: number;
   children: React.ReactNode;
@@ -18,7 +20,11 @@ const ContentCentredTitle = ({ centreX, children }: Props) => {
 
   useEffect(() => {
     const frame = requestAnimationFrame(align);
-    return () => cancelAnimationFrame(frame);
+    const settled = setTimeout(align, ROTATION_SETTLE_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(settled);
+    };
   }, [align]);
 
   return (

@@ -19,13 +19,13 @@ const sideOfStatusRail = (
   frame: Frame,
   windowWidth: number
 ): VerticalBarSide | null => {
-  const fromTop = frame.y <= EDGE_TOLERANCE;
-  const upright = frame.height > frame.width;
-  if (!fromTop || !upright) return null;
   if (frame.x <= EDGE_TOLERANCE) return 'left';
   if (frame.x + frame.width >= windowWidth - EDGE_TOLERANCE) return 'right';
   return null;
 };
+
+const spansTheInset = (frame: Frame, inset: number) =>
+  inset > 0 && Math.abs(frame.width - inset) <= EDGE_TOLERANCE;
 
 export const verticalBarSide = (
   occlusions: readonly Frame[],
@@ -34,7 +34,7 @@ export const verticalBarSide = (
 ): VerticalBarSide | null => {
   for (const frame of occlusions) {
     const side = sideOfStatusRail(frame, windowWidth);
-    if (side && sides[side] > 0) return side;
+    if (side && spansTheInset(frame, sides[side])) return side;
   }
   return null;
 };

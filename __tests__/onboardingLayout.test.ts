@@ -40,10 +40,11 @@ describe('onboardingLayout', () => {
     expect(1280 - columnLeft - columnRight).toBe(WIDE_COLUMN_MAX_WIDTH);
   });
 
-  it('keeps a landscape phone on the phone layout', () => {
+  it('splits any landscape screen, so a short one still gives the art its full height', () => {
     const layout = onboardingLayout(844, 390);
     expect(layout.isWide).toBe(false);
-    expect(layout.isSplit).toBe(false);
+    expect(layout.isSplit).toBe(true);
+    expect(layout.panelWidth).toBe(422);
   });
 });
 
@@ -66,5 +67,12 @@ describe('onboardingLayout beside an iPhone Duo rail', () => {
     expect(layout.isWide).toBe(false);
     expect(layout.columnLeft).toBe(CARD_INSET);
     expect(layout.columnRight).toBe(RAIL.right + CARD_INSET);
+  });
+
+  it('splits the folded cover turned to landscape, with the copy clear of the camera side', () => {
+    const CAMERA_RIGHT = { left: 0, right: 84 };
+    const layout = onboardingLayout(678, 466, CAMERA_RIGHT);
+    expect(layout.isSplit).toBe(true);
+    expect(layout.columnRight).toBeGreaterThanOrEqual(84 + CARD_INSET);
   });
 });

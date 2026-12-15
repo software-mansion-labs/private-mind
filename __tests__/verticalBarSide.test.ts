@@ -45,4 +45,30 @@ describe('verticalBarSide', () => {
       })
     ).toBeNull();
   });
+
+  it('finds the rail beside the camera on the cover turned to landscape, where the status block is square', () => {
+    expect(
+      verticalBarSide(
+        [
+          { x: 29.3, y: 29.3, width: 37, height: 37 },
+          { x: 0, y: 0, width: 84, height: 82 },
+        ],
+        678,
+        { left: 84, right: 0 }
+      )
+    ).toBe('left');
+  });
+
+  it('finds the rail when the cover is turned the other way and the camera block sits at the bottom', () => {
+    expect(
+      verticalBarSide(
+        [
+          { x: 611.7, y: 399.7, width: 37, height: 37 },
+          { x: 594, y: 384, width: 84, height: 82 },
+        ],
+        678,
+        { left: 0, right: 84 }
+      )
+    ).toBe('right');
+  });
 });

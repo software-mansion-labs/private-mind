@@ -66,7 +66,8 @@ function OnboardingSlide({
   const { isWide, isSplit, columnLeft, columnRight } = useOnboardingLayout();
   const windowSides = useWindowSideInsets();
 
-  const anchoredTop = isWide || slide.illustration.anchor === 'top';
+  const fitsWholeArt = isWide || isSplit;
+  const anchoredTop = fitsWholeArt || slide.illustration.anchor === 'top';
   const cropClearance = theme.insets.top + ILLUSTRATION_TOP_CLEARANCE;
   const splitBottomClearance = CARD_INSET + theme.insets.bottom;
   const zoneSides = {
@@ -79,7 +80,7 @@ function OnboardingSlide({
     ? pageHeight - cropClearance - splitBottomClearance
     : pageHeight - cropClearance - illustrationBottom;
   const fitsHeight = artAreaHeight * slide.illustration.aspectRatio;
-  const illustrationWidth = isWide
+  const illustrationWidth = fitsWholeArt
     ? Math.min(fitsPage, fitsHeight, WIDE_ILLUSTRATION_MAX_WIDTH)
     : Math.min(fitsPage, ILLUSTRATION_MAX_WIDTH);
   const anchoredPlacement = anchoredTop
