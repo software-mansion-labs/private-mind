@@ -223,7 +223,10 @@ describe('action tools', () => {
     expect(deps.openUrl).toHaveBeenCalledWith('https://wikipedia.org');
     await expect(
       toolNamed(tools, 'open_map').execute({ place: 'Wawel, Kraków' })
-    ).resolves.toBe('Done: showing "Wawel, Kraków" in the maps app.');
+    ).resolves.toEqual({
+      content: 'Done: showing "Wawel, Kraków" in the maps app.',
+      handoff: 'map',
+    });
     expect(deps.openMap).toHaveBeenCalledWith('Wawel, Kraków');
   });
 
@@ -234,8 +237,10 @@ describe('action tools', () => {
     const result = await toolNamed(tools, 'open_map').execute({
       place: 'Wawel',
     });
-    expect(result).toMatch(/^Not shown yet: /);
-    expect(result).toContain('which app');
+    expect(result).toEqual({
+      content: expect.stringMatching(/^Not shown yet: .*which app/),
+      handoff: 'map-choice',
+    });
   });
 
   it('reports a place no maps app could open as failed', async () => {

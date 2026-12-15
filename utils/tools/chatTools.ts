@@ -34,7 +34,9 @@ export type Handoff =
   | 'call'
   | 'calendar'
   | 'contact-saved'
-  | 'contact-not-saved';
+  | 'contact-not-saved'
+  | 'map'
+  | 'map-choice';
 
 export type ToolOutput = {
   content: string;

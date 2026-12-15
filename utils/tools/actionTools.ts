@@ -1,7 +1,7 @@
 import type { LaunchOutcome } from '../../modules/phone-controls';
 import { parseCalendarStart } from './calendarTools';
 import { NO_TIME_GIVEN, userSaidATime } from './userSaidATime';
-import type { ChatTool, ToolConfirmation } from './chatTools';
+import type { ChatTool, ToolConfirmation, ToolOutput } from './chatTools';
 import { clockTextOf, describeDay } from './dateText';
 import { clippedText, missingArgument, stringArgument } from './toolArguments';
 
@@ -302,10 +302,22 @@ const openLinkTool = (deps: ActionToolDeps): ChatTool => ({
   },
 });
 
-const describeMapOutcome = (result: LaunchOutcome, place: string): string => {
-  if (result === 'launched') return `Done: showing "${place}" in the maps app.`;
-  if (result === 'choosing-app')
-    return `Not shown yet: Android asked the user which app should show "${place}". Tell them to pick one.`;
+const describeMapOutcome = (
+  result: LaunchOutcome,
+  place: string
+): string | ToolOutput => {
+  if (result === 'launched') {
+    return {
+      content: `Done: showing "${place}" in the maps app.`,
+      handoff: 'map',
+    };
+  }
+  if (result === 'choosing-app') {
+    return {
+      content: `Not shown yet: Android asked the user which app should show "${place}". Tell them to pick one.`,
+      handoff: 'map-choice',
+    };
+  }
   return 'Failed: no maps app could open it.';
 };
 
