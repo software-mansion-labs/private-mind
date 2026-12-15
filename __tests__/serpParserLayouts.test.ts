@@ -158,6 +158,46 @@ describe('SERP parser — layout ladder', () => {
     ]);
   });
 
+  it('keeps a Brave result whose link is cloaked, in either form the page carries', () => {
+    const token = 'AY07_QV9_I8yaxG4cAEs4jcl3G986wxt3kLw8aspgKhfFF';
+    const card = (href: string, title: string) =>
+      wire({
+        sel: ['div.snippet[data-type="web"]', 'div.snippet'],
+        children: [
+          { sel: ['a[href^="http"]', 'a'], href, innerText: `Nike ${title}` },
+          { sel: ['.search-snippet-title', '.title'], innerText: title },
+          {
+            sel: ['.generic-snippet .content'],
+            innerText: 'NikeCourt Slam Kurtka męska',
+          },
+        ],
+      });
+
+    const results = resultsOf(
+      runParser([
+        card(
+          `https://search.brave.com/go/v1/${token}a`,
+          'Czerwony Kurtki i bezrękawniki. Nike PL'
+        ),
+        card(
+          `https://search.brave.com/go/v1#${token}b`,
+          'Nike Sportswear - Kurtka przejściowa/czerwony'
+        ),
+      ])
+    );
+
+    expect(results.map((result) => [result.title, result.url])).toEqual([
+      [
+        'Czerwony Kurtki i bezrękawniki. Nike PL',
+        `https://search.brave.com/go/v1/${token}a`,
+      ],
+      [
+        'Nike Sportswear - Kurtka przejściowa/czerwony',
+        `https://search.brave.com/go/v1/${token}b`,
+      ],
+    ]);
+  });
+
   it('drops the engine own links, Brave included', () => {
     const item = wire({
       sel: ['div.snippet'],

@@ -5,12 +5,18 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { Canvas, installWebGPU, type CanvasRef } from 'react-native-webgpu';
 import { getGpuRoot } from './gpuRoot';
 import { prepareVoiceDome, VOICE_DOME_FRAME_FLOATS } from './voiceDomeShader';
 import {
+  ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB,
   SILENT_VOICE,
   voiceLevels,
   withSpeechSway,
@@ -38,6 +44,8 @@ const MS_PER_SECOND = 1000;
 const MIN_FRAME_INTERVAL_MS = 10;
 const LONGEST_FRAME_SECONDS = 0.05;
 const SLICES_PER_CHUNK = 3;
+const MIC_BOOST_DB =
+  Platform.OS === 'android' ? ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB : 0;
 const ATTACK_SECONDS = 0.05;
 const RELEASE_SECONDS = 0.2;
 const LEAVE_SECONDS = 0.5;
@@ -81,7 +89,12 @@ const VoiceDome = ({
       pushChunk: (samples) => {
         chunk.set({
           id: chunk.get().id + 1,
-          slices: voiceLevels(samples, sampleRate, SLICES_PER_CHUNK),
+          slices: voiceLevels(
+            samples,
+            sampleRate,
+            SLICES_PER_CHUNK,
+            MIC_BOOST_DB
+          ),
         });
       },
     }),

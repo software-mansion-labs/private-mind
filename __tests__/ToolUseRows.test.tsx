@@ -59,4 +59,32 @@ describe('ToolUseRows', () => {
     render(<ToolUseRows uses={undefined} />);
     expect(screen.queryByTestId('tool-use-rows')).toBeNull();
   });
+  it('leaves out the search row when the search block above already shows it', () => {
+    render(
+      <ToolUseRows
+        searchShownAbove
+        uses={[
+          {
+            name: 'web_search',
+            label: 'Searched the web',
+            argument: 'mnk bilety',
+            status: 'ok',
+            ms: 1,
+          },
+          {
+            name: 'open_page',
+            label: 'Opened a page',
+            argument: 'mnk.pl/cenniki-i-bilety',
+            status: 'ok',
+            ms: 1,
+          },
+        ]}
+      />
+    );
+
+    expect(screen.queryByText('Searched the web: mnk bilety')).toBeNull();
+    expect(
+      screen.getByText('Opened a page: mnk.pl/cenniki-i-bilety')
+    ).toBeTruthy();
+  });
 });

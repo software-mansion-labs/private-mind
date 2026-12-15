@@ -1,3 +1,5 @@
+import { BRAVE_CLOAKED_LINK_PREFIX } from './braveCloak';
+
 export const buildSerpParserJs = (
   reportEmpty: boolean,
   nonce?: number
@@ -11,9 +13,14 @@ export const buildSerpParserJs = (
     var MAX = 10;
     var MIN_TITLE_GENERIC = 15;
 
+    var BRAVE_CLOAKED = /^https:\\/\\/search\\.brave\\.com\\/go\\/v1[\\/#]([\\w-]{40,})$/;
+    var BRAVE_CLOAKED_PREFIX = '${BRAVE_CLOAKED_LINK_PREFIX}';
+
     var deref = function (href) {
       var m = /[?&]uddg=([^&]+)/.exec(href || '');
       if (m) { try { return decodeURIComponent(m[1]); } catch (e) {} }
+      var cloaked = BRAVE_CLOAKED.exec(href || '');
+      if (cloaked) return BRAVE_CLOAKED_PREFIX + cloaked[1];
       return href;
     };
 
@@ -37,7 +44,8 @@ export const buildSerpParserJs = (
     var add = function (title, url, snippet, minTitle) {
       url = deref(url);
       if (!url || !/^(https?:)?\\/\\//.test(url)) return;
-      if (ENGINE_HOST.test(hostOf(url)) || seen[url]) return;
+      var isCloaked = url.indexOf(BRAVE_CLOAKED_PREFIX) === 0;
+      if ((ENGINE_HOST.test(hostOf(url)) && !isCloaked) || seen[url]) return;
       title = (title || '').trim();
       if (title.length < minTitle) return;
       seen[url] = 1;

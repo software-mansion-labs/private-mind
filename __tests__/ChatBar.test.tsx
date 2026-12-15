@@ -91,6 +91,11 @@ jest.mock('../components/bottomSheets/EmbeddingDownloadSheet', () => ({
 
 jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
   const { View, Pressable, Text } = require('react-native');
+  const { useEffect } = require('react');
+  const ShownOverlay = ({ onShown }: { onShown: () => void }) => {
+    useEffect(onShown, [onShown]);
+    return null;
+  };
   return ({
     panel,
     imagesEnabled,
@@ -102,6 +107,7 @@ jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
     panel: {
       mode: string;
       onMenuAction: (action: 'camera' | 'photos' | 'files') => void;
+      onOverlayLayout: () => void;
     };
     imagesEnabled: boolean;
     maxSelection: number;
@@ -117,6 +123,7 @@ jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
     };
   }) => (
     <View testID="attachment-overlay">
+      <ShownOverlay onShown={panel.onOverlayLayout} />
       <Text>{`menu-context-size:${tools?.contextSize?.value}`}</Text>
       <Text>{`mode:${panel.mode}`}</Text>
       <Text>{`menu-think:${tools?.thinkingEnabled ? 'on' : 'off'}`}</Text>

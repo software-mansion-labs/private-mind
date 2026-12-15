@@ -3948,13 +3948,13 @@ describe('one turn at a time (S20 FE: sends lost or doubled while a turn was sti
     expect(setDigest).toHaveBeenCalled();
   });
 
-  it('skips the refining pass when the first answer already used up the time budget', async () => {
+  it('skips the language retry when the first answer took several minutes', async () => {
     let now = 0;
     jest.spyOn(performance, 'now').mockImplementation(() => now);
     const wrongLanguage =
       "Kazimierz Wielki (1310–1370) Polska'nın en son piastıydı. İşte maddeler:";
     mockInstance.generate.mockImplementationOnce(async () => {
-      now = 50_000;
+      now = 200_000;
       return wrongLanguage;
     });
 
@@ -3980,6 +3980,41 @@ describe('one turn at a time (S20 FE: sends lost or doubled while a turn was sti
     );
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining('over its time budget')
+    );
+  });
+
+  it('still retries a wrong-language answer that took a slow phone almost a minute', async () => {
+    let now = 0;
+    jest.spyOn(performance, 'now').mockImplementation(() => now);
+    const wrongLanguage =
+      "Kazimierz Wielki (1310–1370) Polska'nın en son piastıydı. İşte maddeler:";
+    mockInstance.generate.mockImplementationOnce(async () => {
+      now = 50_000;
+      mockInstance.generate.mockResolvedValueOnce(
+        'Kazimierz Wielki był ostatnim królem Polski z dynastii Piastów.'
+      );
+      return wrongLanguage;
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Kim był Kazimierz Wielki i czego dokonał?',
+        1,
+        noSources,
+        settings
+      );
+
+    const nudges = mockInstance.generate.mock.calls.filter((call) =>
+      (call[0] as { content: string }[]).some(
+        (message) =>
+          typeof message.content === 'string' &&
+          message.content.includes('written in the wrong language')
+      )
+    );
+    expect(nudges).toHaveLength(1);
+    expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
+      'Kazimierz Wielki był ostatnim królem Polski z dynastii Piastów.'
     );
   });
 });

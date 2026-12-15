@@ -14,8 +14,15 @@ import type { AttachedDocument } from '../../../utils/planTurnWindow';
 import { gatherDocumentSources } from './gatherDocumentSources';
 import { gatherWebSources } from './gatherWebSources';
 import { planSourceRoom } from './planSourceRoom';
-import { chatToolsForTurn } from './chatToolsForTurn';
+import { withWebAgentWindow } from '../../../utils/planTurnWindow';
+import { browsesCompactly, chatToolsForTurn } from './chatToolsForTurn';
+import { resultsFromWebContext } from '../../../utils/web/agent/agentSources';
+import {
+  COMPACT_WEB_AGENT_SEARCH_READ_PAGES,
+  WEB_AGENT_SEARCH_READ_PAGES,
+} from '../../../constants/tool-calling';
 import { searchChatDocuments } from './searchChatDocuments';
+import { hasMemoryForWebSearch } from '../../../utils/modelCompatibility';
 
 export type BuildSources = Parameters<LLMStore['sendChatMessage']>[2];
 
@@ -111,6 +118,13 @@ export const createSourceBuilder = ({
       : {};
     const hasRagSources =
       enabledSources.length > 0 || attachmentSourceIds.length > 0;
+    const agentWindow =
+      room.turnWindow && model
+        ? withWebAgentWindow(room.turnWindow, model, thinkingEnabled)
+        : undefined;
+    const searchReadPages = browsesCompactly(agentWindow?.stats.tokens)
+      ? COMPACT_WEB_AGENT_SEARCH_READ_PAGES
+      : WEB_AGENT_SEARCH_READ_PAGES;
     const searchWebForTool = async (
       query: string,
       toolSignal?: AbortSignal
@@ -130,6 +144,34 @@ export const createSourceBuilder = ({
         runWithModelOffloaded,
       });
       return found?.context.join('\n\n') ?? '';
+    };
+    const readWebForTool = async (query: string, toolSignal?: AbortSignal) => {
+      const found = await gatherWebSources({
+        webSearchEnabled: true,
+        userInput: query,
+        documentAttachedHere: false,
+        answersFromDocument: false,
+        history: [],
+        readDigest: () => undefined,
+        embeddings,
+        modelProfile: {
+          ...room.modelProfile,
+          webPlanner: 'verbatim',
+          webSplitQuestionParts: false,
+          webRetrievalFetchTopN: searchReadPages,
+          webFetchTopNContent: Math.min(
+            room.modelProfile.webFetchTopNContent,
+            searchReadPages
+          ),
+        },
+        context: [],
+        systemPrompt,
+        signal: toolSignal ?? signal,
+        runWithModelOffloaded,
+      });
+      return found
+        ? resultsFromWebContext(found.context, found.sourceDocuments)
+        : [];
     };
     const searchDocumentsForTool =
       vectorStore && hasRagSources
@@ -153,8 +195,17 @@ export const createSourceBuilder = ({
       imagePath,
       webSearchEnabled,
       searchWeb: searchWebForTool,
+      readWeb: hasMemoryForWebSearch(model) ? readWebForTool : undefined,
       searchDocuments: searchDocumentsForTool,
+      windowTokens: agentWindow?.stats.tokens,
+      earlierUserMessages: history
+        .filter((message) => message.role === 'user')
+        .map((message) => message.content),
     });
+    const browsesForTurn = toolSet?.maxRounds !== undefined;
+    const turnWindow =
+      browsesForTurn && agentWindow ? agentWindow : room.turnWindow;
+    if (turnWindow) retrievalStats.window = turnWindow.stats;
     const offersTool = (name: string) =>
       !!toolSet?.tools.some((tool) => tool.schema.name === name);
 
@@ -181,7 +232,8 @@ export const createSourceBuilder = ({
 
     const answersFromDocument = sourceDocuments.length > 0;
     const web = await gatherWebSources({
-      webSearchEnabled: webSearchEnabled && !offersTool('web_search'),
+      webSearchEnabled:
+        webSearchEnabled && !offersTool('web_search') && !browsesForTurn,
       userInput,
       imagePath,
       documentAttachedHere: attachmentSourceIds.length > 0,
@@ -219,7 +271,7 @@ export const createSourceBuilder = ({
       retrievalStats,
       recallSimilarities,
       answersFromDocument,
-      ceilingTokens: room.turnWindow?.ceilingTokens,
+      ceilingTokens: turnWindow?.ceilingTokens,
       conversationMemory: memory,
       toolSet,
     };

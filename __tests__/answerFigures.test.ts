@@ -1,0 +1,128 @@
+import {
+  pricesMissingFromEvidence,
+  withoutUnbackedPrices,
+  reducedPricesGivenAsFull,
+} from '../utils/web/agent/answerFigures';
+
+const ALLEGRO =
+  'Buty męskie Nike Air Max 90 Czarne Rozmiar 44 HM0628-001 4,65(116) | 114 osób kupiło ostatnio 469,00 zł';
+
+describe('prices the answer states against what the tools read', () => {
+  it('flags a rating given as a price', () => {
+    expect(
+      pricesMissingFromEvidence('**4,65 zł** za rozmiar 44.', ALLEGRO)
+    ).toEqual(['4,65 zł']);
+  });
+
+  it('accepts a price the page shows in another number format', () => {
+    expect(pricesMissingFromEvidence('They cost 469.00 PLN.', ALLEGRO)).toEqual(
+      []
+    );
+  });
+
+  it('accepts a price whose currency sits on the next line', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'Prosecco kostet 18,50 €.',
+        'PROSECCO\n      18,50\n      €\n'
+      )
+    ).toEqual([]);
+  });
+
+  it('accepts a price followed by a size on the next line', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'Ab 1.699,00 €.',
+        'ab | 1.699,00 €\n2000GB Tiefblau'
+      )
+    ).toEqual([]);
+  });
+
+  it('accepts a whole-number rounding of a listed price', () => {
+    expect(
+      pricesMissingFromEvidence('It costs about €1,200.', 'ab 1.199,90 €')
+    ).toEqual([]);
+  });
+
+  it('accepts a price glued to the size before it', () => {
+    expect(
+      pricesMissingFromEvidence(
+        '"Gr. - 42 69,95 €"',
+        'Gr. - 42 69,95 € | 74,85 €'
+      )
+    ).toEqual([]);
+  });
+
+  it('flags a count shown as a price', () => {
+    expect(
+      pricesMissingFromEvidence(
+        '- Gulaschsuppe: 126 €',
+        'Gulaschsuppe bei 126 weiteren Restaurants in München'
+      )
+    ).toEqual(['126 €']);
+  });
+
+  it('says nothing about an answer with no prices', () => {
+    expect(pricesMissingFromEvidence('Open 10 to 18.', ALLEGRO)).toEqual([]);
+  });
+});
+
+describe('dropping what still has no backing', () => {
+  it('drops the list item and keeps the rest', () => {
+    const answer = 'Auf der Karte:\n- Gulaschsuppe: 126 €\n- Prosecco: 18,50 €';
+    expect(withoutUnbackedPrices(answer, ['126 €'])).toBe(
+      'Auf der Karte:\n- Prosecco: 18,50 €'
+    );
+  });
+
+  it('drops only the sentence that holds the price', () => {
+    const answer =
+      'Na Ceneo kosztuje 5664,00 zł. Raty do 199 zł są bez odsetek.';
+    expect(withoutUnbackedPrices(answer, ['199 zł'])).toBe(
+      'Na Ceneo kosztuje 5664,00 zł.'
+    );
+  });
+
+  it('keeps the answer when nothing would be left', () => {
+    expect(withoutUnbackedPrices('**4,65 zł**', ['4,65 zł'])).toBe(
+      '**4,65 zł**'
+    );
+  });
+});
+
+describe('reducedPricesGivenAsFull', () => {
+  const page =
+    'Gmach Główny Normalny: 45 zł / os. | Ulgowy: 35 zł / os. | Rodzinny: 90 zł';
+  const question =
+    'Ile kosztuje bilet normalny do Muzeum Narodowego w Krakowie?';
+
+  it('flags a reduced ticket price given as the answer', () => {
+    expect(
+      reducedPricesGivenAsFull('Bilet kosztuje 35 zł.', page, question)
+    ).toEqual(['35 zł']);
+  });
+  it('accepts the normal price', () => {
+    expect(
+      reducedPricesGivenAsFull('Bilet kosztuje 45 zł.', page, question)
+    ).toEqual([]);
+  });
+  it('accepts a reduced price the answer calls reduced', () => {
+    expect(
+      reducedPricesGivenAsFull('Normalny 45 zł, ulgowy 35 zł.', page, question)
+    ).toEqual([]);
+  });
+  it('accepts a reduced price when the user asked for one', () => {
+    expect(
+      reducedPricesGivenAsFull('35 zł.', page, 'Ile kosztuje bilet ulgowy?')
+    ).toEqual([]);
+  });
+  it('ignores pages that do not label a normal price', () => {
+    expect(
+      reducedPricesGivenAsFull(
+        'It costs €10.',
+        'Students: €10',
+        'How much is a ticket?'
+      )
+    ).toEqual([]);
+  });
+});

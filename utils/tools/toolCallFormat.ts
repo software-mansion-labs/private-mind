@@ -62,7 +62,17 @@ const parseCallBody = (body: string): LLMToolCall | null => {
   return call && TOOL_NAME.test(call.name) ? call : null;
 };
 
-export const parseToolCalls = (response: string): ParsedToolCalls => {
+const THINK_CLOSE = '</think>';
+
+const afterLastThought = (response: string): string => {
+  const end = response.lastIndexOf(THINK_CLOSE);
+  if (end === -1) return response;
+  const rest = response.slice(end + THINK_CLOSE.length);
+  return rest.includes(TOOL_CALL_OPEN) ? rest : response;
+};
+
+export const parseToolCalls = (written: string): ParsedToolCalls => {
+  const response = afterLastThought(written);
   const start = response.indexOf(TOOL_CALL_OPEN);
   if (start === -1) return { kind: 'none' };
   const calls: LLMToolCall[] = [];

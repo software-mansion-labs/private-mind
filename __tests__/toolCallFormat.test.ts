@@ -169,3 +169,16 @@ describe('createToolCallGate', () => {
     });
   });
 });
+
+describe('a call written after the model thinks out loud inside an argument', () => {
+  it('takes the call that follows the last closing think tag', () => {
+    const written =
+      '<tool_call>\n<function=find_in_page>\n<parameter=text>\nPage: open pull requests ... We need to open the repository page.</think><tool_call>\n<function=open_page>\n<parameter=target>\nhttps://github.com/o/r\n</parameter>\n</function>\n</tool_call>';
+    expect(parseToolCalls(written)).toMatchObject({
+      kind: 'calls',
+      calls: [
+        { name: 'open_page', arguments: { target: 'https://github.com/o/r' } },
+      ],
+    });
+  });
+});

@@ -101,7 +101,8 @@ export type ConversationMemoryStats = {
 
 export type WindowStats = { tokens: number; reason: string };
 
-export type ToolUseStatus = 'running' | 'ok' | 'error' | 'cancelled';
+export type ToolUseStatus =
+  'running' | 'ok' | 'error' | 'cancelled' | 'sign-in';
 
 export type ToolUseStat = {
   name: string;
@@ -109,6 +110,7 @@ export type ToolUseStat = {
   argument?: string;
   status: ToolUseStatus;
   ms: number;
+  signInUrl?: string;
 };
 
 export type RetrievalStats = {
@@ -239,11 +241,12 @@ const TOOL_USE_STATUSES: readonly ToolUseStatus[] = [
   'ok',
   'error',
   'cancelled',
+  'sign-in',
 ];
 
 const readToolUse = (value: unknown): ToolUseStat | undefined => {
   if (!value || typeof value !== 'object') return undefined;
-  const { name, label, argument, status, ms } = value as Record<
+  const { name, label, argument, status, ms, signInUrl } = value as Record<
     string,
     unknown
   >;
@@ -256,6 +259,9 @@ const readToolUse = (value: unknown): ToolUseStat | undefined => {
     ...(typeof argument === 'string' ? { argument } : {}),
     status: status as ToolUseStatus,
     ms,
+    ...(typeof signInUrl === 'string' && /^https?:\/\//i.test(signInUrl)
+      ? { signInUrl }
+      : {}),
   };
 };
 

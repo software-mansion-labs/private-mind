@@ -499,6 +499,44 @@ describe('useAttachment', () => {
     expect(result.current.attachments).toEqual([]);
   });
 
+  describe('a photo still being captured', () => {
+    it('shows a loading tile at once and fills it with the saved photo', async () => {
+      const { result } = renderHook(() => useAttachment());
+      const capture = createDeferred<string | null>();
+      act(() => result.current.addCapturingImage(capture.promise));
+      expect(result.current.attachments).toEqual([
+        expect.objectContaining({ type: 'image', status: 'loading' }),
+      ]);
+
+      await act(async () => capture.resolve('file://capture.jpg'));
+      expect(result.current.attachments).toEqual([
+        expect.objectContaining({
+          uri: 'file://capture.jpg',
+          status: 'ready',
+        }),
+      ]);
+    });
+
+    it('drops the tile when the capture fails', async () => {
+      const { result } = renderHook(() => useAttachment());
+      const capture = createDeferred<string | null>();
+      act(() => result.current.addCapturingImage(capture.promise));
+      await act(async () => capture.resolve(null));
+      expect(result.current.attachments).toEqual([]);
+    });
+
+    it('does not bring the capture back over a photo picked meanwhile', async () => {
+      const { result } = renderHook(() => useAttachment());
+      const capture = createDeferred<string | null>();
+      act(() => result.current.addCapturingImage(capture.promise));
+      await attachPhoto(result, 'file://picked.jpg');
+      await act(async () => capture.resolve('file://capture.jpg'));
+      expect(result.current.attachments).toEqual([
+        expect.objectContaining({ uri: 'file://picked.jpg' }),
+      ]);
+    });
+  });
+
   describe('single-attachment replacement', () => {
     it('a second photo replaces the first', async () => {
       const { result } = renderHook(() => useAttachment());

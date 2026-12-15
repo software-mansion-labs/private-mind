@@ -7,6 +7,7 @@ import {
   type BottomSheetModalProps,
 } from '@gorhom/bottom-sheet';
 import { useBackToDismiss } from '../../hooks/useBackToDismiss';
+import { useHoldModal } from '../../hooks/useHoldModal';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { radius, stroke } from '../../constants/design-system';
@@ -37,6 +38,7 @@ const BackDismissibleSheetModal = <T,>({
   const [open, setOpen] = useState(false);
 
   useBackToDismiss(open, () => sheetRef.current?.dismiss());
+  useHoldModal(open);
 
   const attachRef = useCallback(
     (sheet: BottomSheetModal<T> | null) => {

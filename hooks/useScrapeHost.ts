@@ -5,6 +5,7 @@ import { parseSerpMessage } from '../utils/web/security/untrustedContent';
 import { webViewScrapeProvider } from '../utils/web/scrape/webViewScrapeProvider';
 import { isAllowedScrapeNavigation } from '../utils/web/security/scrapeNavigation';
 import { useWebSearchStore } from '../store/webSearchStore';
+import { handleSitePermissionMessage } from '../utils/web/sitePermissions';
 import {
   SCRAPE_REINJECT_DELAY_MAX_MS,
   SCRAPE_REINJECT_DELAY_MIN_MS,
@@ -66,8 +67,9 @@ export const useScrapeHost = () => {
   }, []);
 
   const handleMessage = useCallback(
-    (event: { nativeEvent: { data: string } }) => {
+    (event: { nativeEvent: { data: string; url?: string } }) => {
       const raw = event.nativeEvent.data;
+      if (handleSitePermissionMessage(raw, event.nativeEvent.url)) return;
       const message = parseSerpMessage(raw);
       if (message && message.type !== 'serp-challenge') {
         setRevealed(false);

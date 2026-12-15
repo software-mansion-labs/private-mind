@@ -11,6 +11,7 @@ import {
 } from '../../constants/web';
 import { useScrapeHost } from '../../hooks/useScrapeHost';
 import { isAllowedScrapeNavigation } from '../../utils/web/security/scrapeNavigation';
+import { SITE_PERMISSION_GUARD_JS } from '../../utils/web/sitePermissions';
 
 const WebScrapeSheet = () => {
   const { styles, theme } = useThemedStyles(createStyles);
@@ -59,10 +60,13 @@ const WebScrapeSheet = () => {
             onShouldStartLoadWithRequest={(request) =>
               isAllowedScrapeNavigation(request.url)
             }
-            incognito
             javaScriptEnabled
             domStorageEnabled
             thirdPartyCookiesEnabled
+            injectedJavaScriptBeforeContentLoaded={SITE_PERMISSION_GUARD_JS}
+            injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
+            mediaCapturePermissionGrantType="deny"
+            geolocationEnabled={false}
             injectedJavaScript={onLoadScript}
             onMessage={handleMessage}
             onLoadEnd={handleLoadEnd}

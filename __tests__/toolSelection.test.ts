@@ -50,6 +50,32 @@ const ACTIONS = [
 ];
 
 describe('selectToolsForTurn', () => {
+  it('reads a page instead of opening it in the browser when web is on and the user wants something from it', () => {
+    expect(
+      offeredFor({
+        text: 'Open https://github.com/settings/profile and tell me my GitHub display name.',
+        web: true,
+      })
+    ).not.toContain('open_link');
+    expect(
+      offeredFor({
+        text: 'Otwórz stronę onet.pl i sprawdź, co piszą',
+        web: true,
+      })
+    ).not.toContain('open_link');
+  });
+
+  it('still opens a link in the browser when that is all the user asks for', () => {
+    expect(
+      offeredFor({ text: 'Open github.com/software-mansion', web: true })
+    ).toContain('open_link');
+    expect(
+      offeredFor({
+        text: 'Open https://github.com/settings/profile and tell me my name',
+      })
+    ).toContain('open_link');
+  });
+
   it('knows all twelve tools when every dependency is there', () => {
     expect(allTools()).toHaveLength(12);
   });

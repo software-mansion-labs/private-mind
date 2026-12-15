@@ -942,6 +942,14 @@ describe('retrievalStats survive a reload', () => {
         status: 'error',
         ms: 900,
       },
+      {
+        name: 'open_page',
+        label: 'Opened a page',
+        argument: 'github.com/settings/profile',
+        status: 'sign-in',
+        ms: 4100,
+        signInUrl: 'https://github.com/settings/profile',
+      },
     ];
     const getAllAsync = jest.fn().mockResolvedValue([
       {

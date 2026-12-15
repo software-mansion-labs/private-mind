@@ -9,7 +9,11 @@ import {
   CONVERSATION_MEMORY_LEVELS,
   type ConversationMemory,
 } from '../constants/context-window';
-import { planTurnWindow, type AttachedDocument } from '../utils/planTurnWindow';
+import {
+  planTurnWindow,
+  withWebAgentWindow,
+  type AttachedDocument,
+} from '../utils/planTurnWindow';
 import * as contextUtils from '../utils/contextUtils';
 import { retrievalStatsLines } from '../utils/retrievalStatsLine';
 import type { Model } from '../database/modelRepository';
@@ -420,6 +424,52 @@ describe('the window planned for each turn of a chat', () => {
       'SELECT id, document FROM vectors WHERE id >= ? AND id < ?',
       ['5:', '5;']
     );
+  });
+});
+
+describe('the window of a turn that browses the web', () => {
+  const browse = async (memory: ConversationMemory, thinkingEnabled = false) =>
+    withWebAgentWindow(
+      await planTurnWindow({
+        model,
+        memory,
+        thinkingEnabled,
+        attachedDocuments: [],
+        vectorStore: null,
+      }),
+      model,
+      thinkingEnabled
+    );
+
+  it('gets 8192 on Auto, so pages read in earlier steps stay in the prompt', async () => {
+    expect(await browse('auto')).toEqual({
+      memory: 'auto',
+      stats: { tokens: 8192, reason: 'web-agent' },
+      ceilingTokens: 8192,
+      passesWholeDocument: false,
+    });
+  });
+
+  it('keeps the base window on Low', async () => {
+    const planned = await browse('low');
+    expect(planned.ceilingTokens).toBe(EXTENDED_CONTEXT_WINDOW_TOKENS);
+    expect(planned.stats.reason).not.toBe('web-agent');
+  });
+
+  it('keeps the base window when thinking is on', async () => {
+    const thinkingModel = { ...model, thinking: true };
+    const planned = withWebAgentWindow(
+      await planTurnWindow({
+        model: thinkingModel,
+        memory: 'auto',
+        thinkingEnabled: true,
+        attachedDocuments: [],
+        vectorStore: null,
+      }),
+      thinkingModel,
+      true
+    );
+    expect(planned.ceilingTokens).toBe(EXTENDED_CONTEXT_WINDOW_TOKENS);
   });
 });
 
