@@ -216,6 +216,7 @@ beforeEach(() => {
     return { remove: jest.fn() };
   }) as never);
   useReadAloudStore.setState({ creatingVoice: false });
+  useReadAloudStore.getState().forgetVoiceFiles();
   useLLMStore.setState({
     isGenerating: false,
     isProcessingPrompt: false,
@@ -460,6 +461,38 @@ describe('cutting the speech into chunks', () => {
     const stopping = store().stop();
     await run.deliver();
     await Promise.all([stopping, reading]);
+  });
+});
+
+describe('reading the next answer with the same voice', () => {
+  const readToEnd = async (messageId: number) => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValueOnce(run.module);
+    mockPlayer.mockReturnValueOnce(player);
+    const reading = store().toggle(messageId, PLAN);
+    await flush();
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  };
+
+  it('skips the file check it already did for the previous answer', async () => {
+    await readToEnd(7);
+    await readToEnd(8);
+
+    expect(isReadAloudDownloaded).toHaveBeenCalledTimes(1);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('finished');
+  });
+
+  it('checks the files again once the voice model was removed', async () => {
+    await readToEnd(7);
+    store().forgetVoiceFiles();
+    await readToEnd(8);
+
+    expect(isReadAloudDownloaded).toHaveBeenCalledTimes(2);
   });
 });
 

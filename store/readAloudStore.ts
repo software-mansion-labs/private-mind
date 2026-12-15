@@ -145,6 +145,7 @@ export interface ReadAloudStore {
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   listen: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   closeDownloadPrompt: () => void;
+  forgetVoiceFiles: () => void;
   replay: () => Promise<void>;
   getPlaybackFraction: () => number;
   pause: () => Promise<void>;
@@ -641,13 +642,33 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session.playedToEnd = !session.cancelled && session.chunks.length > 0;
   };
 
+  let readyVoice: {
+    voice: string;
+    files: NonNullable<Awaited<ReturnType<typeof fetchModelFiles>>>;
+    speaker: Awaited<ReturnType<typeof speakerFor>>;
+  } | null = null;
+
+  const readyVoiceFor = async (session: Session) => {
+    const { voice } = session.plan;
+    if (readyVoice?.voice === voice) return readyVoice;
+    const files = await fetchModelFiles(session);
+    if (!files || session.cancelled) return null;
+    const speaker = await speakerFor(voice);
+    if (session.cancelled) return null;
+    readyVoice = { voice, files, speaker };
+    return readyVoice;
+  };
+
   const speak = async (session: Session) => {
     await refuseOnUnsupportedCpu();
-    const files = await fetchModelFiles(session);
-    if (!files || session.cancelled) return;
-    const speaker = await speakerFor(session.plan.voice);
-    if (session.cancelled) return;
-    await synthesizeSpeech(session, files, speaker);
+    const ready = await readyVoiceFor(session);
+    if (!ready || session.cancelled) return;
+    try {
+      await synthesizeSpeech(session, ready.files, ready.speaker);
+    } catch (error) {
+      readyVoice = null;
+      throw error;
+    }
   };
 
   const noteUtilityRun = (
@@ -937,6 +958,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     },
 
     closeDownloadPrompt: () => set({ downloadPrompt: null }),
+
+    forgetVoiceFiles: () => {
+      readyVoice = null;
+    },
 
     toggle: async (messageId, plan) => {
       const speaking = current;
