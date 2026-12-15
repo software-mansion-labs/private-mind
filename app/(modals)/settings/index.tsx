@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { router, useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
@@ -14,7 +14,7 @@ import GlassScreenHeader, {
 import EditIcon from '../../../assets/icons/edit.svg';
 import InfoCircleIcon from '../../../assets/icons/info-circle.svg';
 import BenchmarkIcon from '../../../assets/icons/benchmark.svg';
-import PuzzleIcon from '../../../assets/icons/puzzle.svg';
+import WrenchIcon from '../../../assets/icons/wrench.svg';
 import DownloadIcon from '../../../assets/icons/download.svg';
 import TrashIcon from '../../../assets/icons/trash.svg';
 import BookIcon from '../../../assets/icons/book-open.svg';
@@ -23,9 +23,12 @@ import ShareIcon from '../../../assets/icons/upload.svg';
 import ChatIcon from '../../../assets/icons/chat.svg';
 import PhoneIcon from '../../../assets/icons/phone.svg';
 import VolumeIcon from '../../../assets/icons/volume.svg';
+import CopyIcon from '../../../assets/icons/copy.svg';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useImportChat } from '../../../hooks/useImportChat';
+import { useHasUsage } from '../../../hooks/useHasUsage';
+import { useStoredErrorReports } from '../../../hooks/useStoredErrorReports';
 import { useVectorStore } from '../../../context/VectorStoreContext';
 import { useChatStore } from '../../../store/chatStore';
 import { useLLMStore } from '../../../store/llmStore';
@@ -36,6 +39,11 @@ import { SHARE_APP_ROW_LABEL } from '../../../constants/copy/share-app';
 import { shareApp } from '../../../utils/shareApp';
 import { FEEDBACK_ROW_LABEL } from '../../../constants/copy/feedback';
 import { openFeedback } from '../../../utils/feedbackLink';
+import { copyErrorReports } from '../../../utils/copyErrorReports';
+import {
+  COPY_ERROR_REPORT_ROW_HINT,
+  COPY_ERROR_REPORT_ROW_LABEL,
+} from '../../../constants/copy/error-report';
 import { currentAppVersion } from '../../../utils/appVersion';
 import { hasReadAloudRam } from '../../../utils/read-aloud/readAloudSupport';
 import { readAloudLanguageLabel } from '../../../utils/read-aloud/readAloudVoices';
@@ -48,6 +56,12 @@ import {
   SETTINGS_VOICE_ROW_LABEL,
   settingsVoiceRowAccessibilityLabel,
 } from '../../../constants/copy/read-aloud-settings';
+
+const TOOLS_DESCRIPTION = Platform.select({
+  ios: 'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, and the web when Web is on. Music, adding or moving calendar events, texts, emails, calls, copying, links and maps always ask you first.',
+  default:
+    'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, messages you receive (after you allow notification access), and the web when Web is on. Timers, reminders, music, the flashlight, adding or moving calendar events, texts, emails, calls, copying and opening apps, links or maps always ask you first.',
+});
 
 const SettingsScreen = () => {
   const navigation = useRouter();
@@ -85,6 +99,7 @@ const SettingsScreen = () => {
     (state) => state.language
   );
   const voiceLanguageLabel = readAloudLanguageLabel(voiceLanguage);
+  const errorReports = useStoredErrorReports();
 
   const handleHapticsChange = useCallback(
     (enabled: boolean) => {
@@ -99,8 +114,10 @@ const SettingsScreen = () => {
   const handleOpenReadAloud = () =>
     navigation.push('/settings/read-aloud-settings');
   const handleOpenAppInfo = () => navigation.push('/settings/app-info');
+  const hasUsage = useHasUsage();
   const handleOpenMyPrivateMind = () =>
     navigation.push('/settings/my-private-mind');
+  const handleCopyErrorReport = () => copyErrorReports(errorReports);
 
   const handleDeleteAllChats = useCallback(async () => {
     const confirmed = await confirm({
@@ -165,8 +182,8 @@ const SettingsScreen = () => {
           />
           <SettingsToggleRow
             label="Tools (experimental)"
-            description="Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, and the web when Web is on. Timers, reminders, copying and opening links or maps always ask you first."
-            icon={<PuzzleIcon width={20} height={20} style={styles.rowIcon} />}
+            description={TOOLS_DESCRIPTION}
+            icon={<WrenchIcon width={20} height={20} style={styles.rowIcon} />}
             value={toolCallingEnabled}
             onValueChange={setToolCallingEnabled}
             testID="settings-tools-switch"
@@ -215,6 +232,7 @@ const SettingsScreen = () => {
             label={SETTINGS_ROW_LABEL}
             icon={<BookIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={handleOpenMyPrivateMind}
+            disabled={!hasUsage}
             showChevron
           />
           <SettingsRow
@@ -232,6 +250,15 @@ const SettingsScreen = () => {
             icon={<ChatIcon width={20} height={20} style={styles.rowIcon} />}
             onPress={openFeedback}
           />
+          {errorReports.length > 0 && (
+            <SettingsRow
+              label={COPY_ERROR_REPORT_ROW_LABEL}
+              icon={<CopyIcon width={20} height={20} style={styles.rowIcon} />}
+              accessibilityHint={COPY_ERROR_REPORT_ROW_HINT}
+              onPress={handleCopyErrorReport}
+              testID="settings-copy-error-report"
+            />
+          )}
         </SettingsGroup>
         <SettingsGroup title="About">
           <SettingsRow
@@ -257,6 +284,7 @@ const SettingsScreen = () => {
 };
 
 export default SettingsScreen;
+export { default as ErrorBoundary } from '../../../components/ScreenErrorFallback';
 
 const createStyles = (theme: Theme, headerHeight: number) =>
   StyleSheet.create({

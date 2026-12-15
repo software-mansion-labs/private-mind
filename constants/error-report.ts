@@ -1,0 +1,9 @@
+export const ERROR_REPORTS_FILE_NAME = 'error-reports.json';
+export const MAX_STORED_ERROR_REPORTS = 5;
+export const MAX_REPORTS_RECORDED_PER_SESSION = 10;
+export const MAX_ERROR_MESSAGE_LENGTH = 1000;
+export const MAX_ERROR_STACK_LINES = 20;
+export const MAX_ERROR_STACK_LENGTH = 4000;
+export const MAX_THROWN_VALUE_DESCRIPTION_LENGTH = 200;
+export const EMPTY_ERROR_MESSAGE = '(no message)';
+export const NON_ERROR_THROWN_PREFIX = 'Non-Error value thrown: ';

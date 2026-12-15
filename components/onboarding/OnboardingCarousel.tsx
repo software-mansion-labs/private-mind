@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   LayoutChangeEvent,
-  ScrollView,
   StyleSheet,
   Text,
   Pressable,
   View,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native';
 import Animated, {
   FadeIn,
@@ -24,6 +24,7 @@ import SecondaryButton from '../SecondaryButton';
 import OnboardingPagination from './OnboardingPagination';
 import OnboardingSlide from './OnboardingSlide';
 import OnboardingSplitCaption from './OnboardingSplitCaption';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { useOnboardingLayout } from '../../hooks/useOnboardingLayout';
 import {
   CARD_INSET,
@@ -51,7 +52,7 @@ function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
   const { isSplit, panelWidth, columnLeft, columnRight } =
     useOnboardingLayout();
   const pageWidth = isSplit ? screenWidth - panelWidth : screenWidth;
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollX = useSharedValue(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [textAreaHeight, setTextAreaHeight] = useState(0);
@@ -250,7 +251,10 @@ function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
         accessibilityRole="button"
         accessibilityLabel="Skip onboarding"
       >
-        <Text style={[styles.skipText, isSplit && styles.skipTextOnPanel]}>
+        <Text
+          style={[styles.skipText, isSplit && styles.skipTextOnPanel]}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           Skip
         </Text>
       </Pressable>

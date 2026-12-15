@@ -4,6 +4,7 @@ import { useThemedStyles } from '../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { TEXT_SELECTION, Theme } from '../styles/colors';
 import TextInputBorder from './TextInputBorder';
+import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 
 type TextFieldInputProps = TextInputProps & {
   value: string;
@@ -40,6 +41,7 @@ const TextFieldInput: React.FC<TextFieldInputProps> = ({
         placeholder={placeholder}
         placeholderTextColor={theme.text.defaultTertiary}
         style={styles.input}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         onFocus={() => {
           setActive(true);
           onFocus?.();

@@ -131,29 +131,35 @@ describe('LLMEngine with tools', () => {
     expect(basePreprocessor.process).not.toHaveBeenCalled();
   });
 
-  it('prefills the conversation, then generates from the assistant header', async () => {
+  const prefilled = () => runner.prefill.mock.calls.map(([prompt]) => prompt);
+
+  it('prefills the conversation one message at a time, then generates from the assistant header', async () => {
     const engine = await loadEngine();
     await engine.generate(QUESTION, { tools: [CALCULATE] });
     expect(runner.reset).toHaveBeenCalledWith(0);
-    expect(runner.prefill).toHaveBeenCalledWith('tools:2-2');
+    expect(prefilled()).toEqual(['tools:1-1', 'tools:2-1']);
     expect(runner.generate).toHaveBeenCalledWith(
       'tools:gen',
       expect.any(Object),
       expect.any(Function)
     );
-    expect(engine.getPromptTokensCount()).toBe('tools:2-2'.length + 7);
+    expect(engine.getPromptTokensCount()).toBe(
+      'tools:1-1'.length + 'tools:2-1'.length + 7
+    );
+    expect(engine.getReusedPromptTokensCount()).toBe(0);
   });
 
   it('prefills only the tool call and its result when the next round extends the same conversation', async () => {
     const engine = await loadEngine();
     await engine.generate(QUESTION, { tools: [CALCULATE] });
-    const endOfQuestion = 'tools:2-2'.length;
+    const endOfQuestion = 'tools:1-1'.length + 'tools:2-1'.length;
     runner.prefill.mockClear();
 
     await engine.generate([...QUESTION, ...EXCHANGE], { tools: [CALCULATE] });
 
     expect(runner.reset).toHaveBeenLastCalledWith(endOfQuestion);
-    expect(runner.prefill).toHaveBeenCalledWith('tools:4-2');
+    expect(engine.getReusedPromptTokensCount()).toBe(endOfQuestion);
+    expect(prefilled()).toEqual(['tools:3-1', 'tools:4-1']);
     const [history] = toolPreprocessor.process.mock.calls.at(-1)!;
     expect(history.slice(2)).toEqual([
       {
@@ -170,6 +176,28 @@ describe('LLMEngine with tools', () => {
     ]);
   });
 
+  it('keeps the messages a new turn shares with the last one and prefills from the first that differs', async () => {
+    const engine = await loadEngine();
+    await engine.generate([...QUESTION, ...EXCHANGE], { tools: [CALCULATE] });
+    const endOfSystem = 'tools:1-1'.length;
+    runner.prefill.mockClear();
+
+    await engine.generate(
+      [
+        QUESTION[0],
+        { role: 'user', content: 'What is 17*23?' },
+        { role: 'assistant', content: '391.' },
+        { role: 'user', content: 'And 18*23?' },
+      ],
+      { tools: [CALCULATE] }
+    );
+
+    expect(runner.reset).toHaveBeenLastCalledWith(
+      endOfSystem + 'tools:2-1'.length
+    );
+    expect(prefilled()).toEqual(['tools:3-1', 'tools:4-1']);
+  });
+
   it('starts over when a plain generation ran in between', async () => {
     const engine = await loadEngine();
     await engine.generate(QUESTION, { tools: [CALCULATE] });
@@ -179,10 +207,15 @@ describe('LLMEngine with tools', () => {
     await engine.generate([...QUESTION, ...EXCHANGE], { tools: [CALCULATE] });
 
     expect(runner.reset).toHaveBeenLastCalledWith(0);
-    expect(runner.prefill).toHaveBeenCalledWith('tools:4-4');
+    expect(prefilled()).toEqual([
+      'tools:1-1',
+      'tools:2-1',
+      'tools:3-1',
+      'tools:4-1',
+    ]);
   });
 
-  it('starts over when the earlier messages changed', async () => {
+  it('starts over when the first message changed', async () => {
     const engine = await loadEngine();
     await engine.generate(QUESTION, { tools: [CALCULATE] });
     runner.prefill.mockClear();
@@ -193,7 +226,60 @@ describe('LLMEngine with tools', () => {
     );
 
     expect(runner.reset).toHaveBeenLastCalledWith(0);
-    expect(runner.prefill).toHaveBeenCalledWith('tools:4-4');
+    expect(prefilled()).toHaveLength(4);
+  });
+
+  it('primes the system turn with the tools so the next tool turn prefills only its own messages', async () => {
+    const engine = await loadEngine();
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+    await engine.generate([{ role: 'user', content: 'Plan a search.' }]);
+    runner.prefill.mockClear();
+
+    expect(await engine.primeToolPrefix(engine.toolPrefix()!)).toBe(
+      'tools:1-1'.length
+    );
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+
+    expect(runner.reset).toHaveBeenLastCalledWith('tools:1-1'.length);
+    expect(prefilled()).toEqual(['tools:1-1', 'tools:2-1']);
+  });
+
+  it('does not prime again while the tool turn is still cached', async () => {
+    const engine = await loadEngine();
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+    runner.prefill.mockClear();
+    expect(await engine.primeToolPrefix(engine.toolPrefix()!)).toBe(0);
+    expect(runner.prefill).not.toHaveBeenCalled();
+  });
+
+  it('keeps no prime that stopped before the end of the prefix (S26: warm-up timeout cut it at 1024 tokens)', async () => {
+    const engine = await loadEngine();
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+    await engine.generate([{ role: 'user', content: 'Plan a search.' }]);
+    runner.prefill.mockImplementationOnce((prompt: string) => ({
+      numTokens: prompt.length,
+      durationMs: 1,
+      tokensPerSecond: 1,
+    }));
+    runner.prefill.mockClear();
+
+    expect(await engine.primeToolPrefix(engine.toolPrefix()!)).toBe(0);
+    await engine.generate(QUESTION, { tools: [CALCULATE] });
+
+    expect(runner.reset).toHaveBeenLastCalledWith(0);
+  });
+
+  it('refuses to answer from a message prefill that stopped early', async () => {
+    const engine = await loadEngine();
+    runner.prefill.mockImplementationOnce((prompt: string) => ({
+      numTokens: prompt.length,
+      durationMs: 1,
+      tokensPerSecond: 1,
+    }));
+    await expect(
+      engine.generate(QUESTION, { tools: [CALCULATE] })
+    ).rejects.toThrow('Prefill stopped before the end of a message');
+    expect(runner.generate).not.toHaveBeenCalled();
   });
 
   it('keeps the plain path for a turn without tools', async () => {
@@ -215,6 +301,24 @@ describe('LLMEngine with tools', () => {
     expect(createChatPreprocessor).toHaveBeenCalledTimes(2);
     engine.delete();
     expect(toolPreprocessor.dispose).toHaveBeenCalled();
+  });
+
+  it('ends a round at the end-of-message token Llama closes its calls with', async () => {
+    const engine = await loadEngine();
+    (runner.generate as jest.Mock).mockImplementationOnce(
+      (_prompt: string, _config: unknown, onToken: (token: string) => void) => {
+        ['{"name": "calculate"}', '<|eom_id|>', 'assistant'].forEach(onToken);
+        return {
+          numTokens: 3,
+          durationMs: 1,
+          tokensPerSecond: 1,
+          prefill: { numTokens: 7, durationMs: 1, tokensPerSecond: 1 },
+        };
+      }
+    );
+    const response = await engine.generate(QUESTION, { tools: [CALCULATE] });
+    expect(response).toBe('{"name": "calculate"}');
+    expect(runner.stop).toHaveBeenCalled();
   });
 
   it('does not continue from a round that failed', async () => {

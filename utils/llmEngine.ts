@@ -2,7 +2,6 @@ import { File } from 'expo-file-system';
 import { wrapAsync } from 'react-native-executorch';
 import {
   createChatPreprocessor,
-  createLLMRunner,
   parseTokenizerConfig,
   type ChatMediaInput,
   type ChatMessage,
@@ -20,6 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { decodeImageRgba } from '../modules/image-pixels';
 import { toLocalPath } from './localPath';
 import { refuseOnUnsupportedCpu } from './cpuSupport';
+import { createLLMRunner } from './gatedExecutorch';
 
 export interface LLMEngineSources {
   modelSource: string;
@@ -59,6 +59,8 @@ const WIDE_TOP_K = 1000;
 const DEFAULT_STALL_PASS_COUNT = 2;
 const NO_STALL_WATCH: StallWatch = { passMs: 0, passCount: 1 };
 
+const END_OF_MESSAGE_TOKENS = ['<|eom_id|>'];
+
 const LFM_IMAGE_SHAPE = [1, 3, 512, 512] as const;
 const GEMMA_IMAGE_SHAPE = [1, 3, 448, 640] as const;
 
@@ -71,10 +73,12 @@ const generateTurnWorklet = (
   const { config, stopTokens, stall, onToken } = options;
   let response = '';
   let stalled = false;
+  let ended = false;
   let slowPasses = 0;
   let lastPassAt = 0;
 
   const stats = runner.generate(prompt, config, (token) => {
+    if (ended) return;
     const now = Date.now();
     if (stall.passMs > 0 && lastPassAt > 0) {
       slowPasses = now - lastPassAt >= stall.passMs ? slowPasses + 1 : 0;
@@ -85,6 +89,7 @@ const generateTurnWorklet = (
     }
     lastPassAt = now;
     if (stopTokens.includes(token)) {
+      ended = true;
       runner.stop();
       return;
     }
@@ -95,19 +100,33 @@ const generateTurnWorklet = (
   return { response, stats, stalled };
 };
 
-const generateTurn = wrapAsync(generateTurnWorklet);
+type TurnOnWorkletRuntime = (
+  runner: LLMRunner,
+  prompt: Prompt,
+  options: TurnOptions
+) => Promise<TurnResult>;
+
+let turnOnWorkletRuntime: TurnOnWorkletRuntime | null = null;
+
+const generateTurn: TurnOnWorkletRuntime = (runner, prompt, options) => {
+  turnOnWorkletRuntime ??= wrapAsync(generateTurnWorklet);
+  return turnOnWorkletRuntime(runner, prompt, options);
+};
 
 const prefillTurnWorklet = (runner: LLMRunner, prompt: Prompt) => {
   'worklet';
   return runner.prefill(prompt);
 };
 
-const wrapPrefill = () => wrapAsync(prefillTurnWorklet);
+type PrefillOnWorkletRuntime = (
+  runner: LLMRunner,
+  prompt: Prompt
+) => Promise<ReturnType<typeof prefillTurnWorklet>>;
 
-let prefillOnWorkletRuntime: ReturnType<typeof wrapPrefill> | null = null;
+let prefillOnWorkletRuntime: PrefillOnWorkletRuntime | null = null;
 
-const prefillTurn = (runner: LLMRunner, prompt: Prompt) => {
-  prefillOnWorkletRuntime ??= wrapPrefill();
+const prefillTurn: PrefillOnWorkletRuntime = (runner, prompt) => {
+  prefillOnWorkletRuntime ??= wrapAsync(prefillTurnWorklet);
   return prefillOnWorkletRuntime(runner, prompt);
 };
 
@@ -117,10 +136,16 @@ interface TemplateParts {
   eosToken?: string;
 }
 
+export interface ToolPrefix {
+  system: ExecutorchMessage;
+  tools: ToolSchema[];
+  enableThinking?: boolean;
+}
+
 interface ToolSession {
   key: string;
   history: ChatMessage[];
-  pos: number;
+  messageEnds: number[];
 }
 
 const toolDefinitionsOf = (tools: ToolSchema[]) =>
@@ -130,15 +155,20 @@ const toolDefinitionsOf = (tools: ToolSchema[]) =>
     execute: () => '',
   }));
 
-const extendsHistory = (
+export const sharedMessagePrefix = (
   committed: readonly ChatMessage[],
   history: readonly ChatMessage[]
-): boolean =>
-  committed.length <= history.length &&
-  committed.every(
-    (message, index) =>
-      JSON.stringify(message) === JSON.stringify(history[index])
-  );
+): number => {
+  let shared = 0;
+  while (
+    shared < committed.length &&
+    shared < history.length &&
+    JSON.stringify(committed[shared]) === JSON.stringify(history[shared])
+  ) {
+    shared += 1;
+  }
+  return shared;
+};
 
 const toToolChatMessage = (message: ExecutorchMessage): ChatMessage => {
   if (message.role === 'tool') {
@@ -267,6 +297,7 @@ export class LLMEngine {
   private templateFlags: Record<string, unknown> = {};
   private generatedTokens = 0;
   private promptTokens = 0;
+  private reusedPromptTokens = 0;
   private stalled = false;
   private disposed = false;
   private toolPreprocessor: {
@@ -274,6 +305,7 @@ export class LLMEngine {
     preprocessor: ChatPreprocessor;
   } | null = null;
   private toolSession: ToolSession | null = null;
+  private lastToolPrefix: ToolPrefix | null = null;
 
   private constructor(
     private readonly runner: LLMRunner,
@@ -314,7 +346,7 @@ export class LLMEngine {
       runner,
       preprocessor,
       { chatTemplate, bosToken, eosToken },
-      stopTokens,
+      [...new Set([...stopTokens, ...END_OF_MESSAGE_TOKENS])],
       preprocessorConfig ? imageSideFor(preprocessorConfig) : null,
       onToken
     );
@@ -343,6 +375,7 @@ export class LLMEngine {
   ): Promise<string> {
     this.generatedTokens = 0;
     this.promptTokens = 0;
+    this.reusedPromptTokens = 0;
     this.stalled = false;
     if (tools?.length && !messages.some((message) => message.mediaPath)) {
       return this.generateWithTools(messages, tools, maxNewTokens);
@@ -408,30 +441,36 @@ export class LLMEngine {
     const { key, preprocessor } = this.toolPreprocessorFor(tools);
     const history = messages.map(toToolChatMessage);
     const enableThinking = enableThinkingFrom(this.templateFlags);
-    const session = this.toolSession;
-    const committed =
-      session?.key === key && extendsHistory(session.history, history)
-        ? session
-        : { key, history: [], pos: 0 };
+    if (messages[0]?.role === 'system') {
+      this.lastToolPrefix = { system: messages[0], tools, enableThinking };
+    }
+    const session = this.toolSession?.key === key ? this.toolSession : null;
+    const kept = session ? sharedMessagePrefix(session.history, history) : 0;
+    const messageEnds = session ? session.messageEnds.slice(0, kept) : [];
     this.toolSession = null;
     const countToken = (token: string) => {
       this.generatedTokens += 1;
       this.onToken(token);
     };
     try {
-      this.runner.reset(committed.pos);
-      const added = history.length - committed.history.length;
+      this.runner.reset(messageEnds.at(-1) ?? 0);
+      this.reusedPromptTokens = messageEnds.at(-1) ?? 0;
       let prefilledTokens = 0;
-      if (added > 0) {
-        const delta = preprocessor.process(history, added, {
+      for (let index = kept; index < history.length; index += 1) {
+        const message = preprocessor.process(history.slice(0, index + 1), 1, {
           addGenPrompt: false,
           enableThinking,
         });
-        prefilledTokens =
-          (await prefillTurn(this.runner, delta))?.numTokens ?? 0;
+        const messageTokens =
+          (await prefillTurn(this.runner, message))?.numTokens ?? 0;
         preprocessor.clear();
+        const end = (messageEnds.at(-1) ?? 0) + messageTokens;
+        if (this.runner.getKVCacheState().pos !== end) {
+          throw new Error('Prefill stopped before the end of a message');
+        }
+        prefilledTokens += messageTokens;
+        messageEnds.push(end);
       }
-      const pos = this.runner.getKVCacheState().pos;
       const answerPrompt = preprocessor.process(history, 0, {
         addGenPrompt: true,
         enableThinking,
@@ -448,11 +487,36 @@ export class LLMEngine {
           onToken: countToken,
         }
       );
-      this.toolSession = { key, history, pos };
+      this.toolSession = { key, history, messageEnds };
       this.generatedTokens = stats.numTokens;
       this.promptTokens = prefilledTokens + stats.prefill.numTokens;
       this.stalled = stalled;
       return response;
+    } finally {
+      preprocessor.clear();
+    }
+  }
+
+  toolPrefix(): ToolPrefix | null {
+    return this.lastToolPrefix;
+  }
+
+  async primeToolPrefix(prefix: ToolPrefix): Promise<number> {
+    const { key, preprocessor } = this.toolPreprocessorFor(prefix.tools);
+    if (this.toolSession?.key === key) return 0;
+    const history = [toToolChatMessage(prefix.system)];
+    this.lastToolPrefix = prefix;
+    this.runner.reset(0);
+    try {
+      const prompt = preprocessor.process(history, 1, {
+        addGenPrompt: false,
+        enableThinking: prefix.enableThinking,
+      });
+      const primed = (await prefillTurn(this.runner, prompt))?.numTokens ?? 0;
+      const pos = this.runner.getKVCacheState().pos;
+      if (primed === 0 || pos !== primed) return 0;
+      this.toolSession = { key, history, messageEnds: [pos] };
+      return primed;
     } finally {
       preprocessor.clear();
     }
@@ -469,6 +533,10 @@ export class LLMEngine {
 
   getPromptTokensCount(): number {
     return this.promptTokens;
+  }
+
+  getReusedPromptTokensCount(): number {
+    return this.reusedPromptTokens;
   }
 
   getMaxContextLength(): number {

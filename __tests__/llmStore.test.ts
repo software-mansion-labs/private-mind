@@ -2105,6 +2105,36 @@ describe('sendChatMessage', () => {
     );
   });
 
+  it('keeps a translation in the language the user asked for', async () => {
+    mockInstance.generate.mockResolvedValueOnce(
+      'Good morning, how are you? I hope you are doing well today.'
+    );
+    useLLMStore.setState({
+      model: baseModel,
+      activeChatId: 1,
+      activeChatMessages: [],
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Przetłumacz na angielski: dzień dobry, jak się masz? Mam nadzieję, że dobrze.',
+        1,
+        noSources,
+        settings
+      );
+
+    const prompts = mockInstance.generate.mock.calls.map(
+      ([messages]) => (messages as { content: string }[]).at(-1)?.content ?? ''
+    );
+    expect(
+      prompts.some((prompt) => prompt.includes('written in the wrong language'))
+    ).toBe(false);
+    expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
+      'Good morning, how are you? I hope you are doing well today.'
+    );
+  });
+
   it('nudges a photo sent without text toward the language of the conversation', async () => {
     mockInstance.generate
       .mockResolvedValueOnce(
@@ -3606,9 +3636,19 @@ describe('runBenchmark', () => {
     mockInstance.interrupt.mockClear();
     mockInstance.getGeneratedTokenCount.mockReturnValue(9999);
     useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
-    for (let i = 0; i < 148; i++) capturedTokenCallback!('tok');
+    for (let i = 0; i < 148; i++) capturedTokenCallback!(`word${i} `);
 
     expect(mockInstance.interrupt).not.toHaveBeenCalled();
+  });
+
+  it('stops a chat turn that falls into a repetition loop', async () => {
+    await loadModel();
+    useLLMStore.setState({ model: baseModel });
+    mockInstance.interrupt.mockClear();
+    useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
+    for (let i = 0; i < 120; i++) capturedTokenCallback!('C, ');
+
+    expect(mockInstance.interrupt).toHaveBeenCalled();
   });
 
   it('tracks a fresh first token on every run without stale carry-over', async () => {

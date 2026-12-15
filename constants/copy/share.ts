@@ -27,11 +27,13 @@ export const CARD_PRIVACY_DETAIL = 'Every answer was written on my phone.';
 export const ownerPhrase = (deviceName: string | null): string =>
   deviceName ? `My ${deviceName}` : 'My phone';
 
+export const cardOwnerVerb = (approximate: boolean): string =>
+  approximate ? 'has written about' : 'has written';
+
 export const cardOwnerLine = (
   deviceName: string | null,
   approximate: boolean
-): string =>
-  `${ownerPhrase(deviceName)} has written${approximate ? ' about' : ''}`;
+): string => `${ownerPhrase(deviceName)} ${cardOwnerVerb(approximate)}`;
 
 export const pagesUnit = (pages: number): string =>
   pages === 1 ? 'A4 page' : 'A4 pages';
@@ -64,7 +66,9 @@ export const usageShareMessage = (
   googlePlayUrl: string
 ): string =>
   [
-    `${ownerPhrase(deviceName)} has written ${pages} with Private Mind, and 0 bytes went to an AI cloud. The AI runs entirely on the phone.`,
+    `${ownerPhrase(
+      deviceName
+    )} has written ${pages} with Private Mind, and 0 bytes went to an AI cloud. The AI runs entirely on the phone.`,
     '',
     `App Store: ${appStoreUrl}`,
     `Google Play: ${googlePlayUrl}`,
@@ -96,7 +100,11 @@ export const linkedInPost = (post: {
   siteUrl: string;
 }): string =>
   [
-    `${ownerPhrase(post.deviceName)} has written ${post.pages} of AI answers with Private Mind: ${post.words} words across ${post.chats} chats, and not a single byte of it went to an AI cloud.`,
+    `${ownerPhrase(post.deviceName)} has written ${
+      post.pages
+    } of AI answers with Private Mind: ${post.words} words across ${
+      post.chats
+    } chats, and not a single byte of it went to an AI cloud.`,
     '',
     `Private Mind runs language models entirely on the phone. No account, no server, and it keeps working offline, so what you ask stays with you. It is free and open source, built by ${post.makerPage}.`,
     '',

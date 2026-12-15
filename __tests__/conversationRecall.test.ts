@@ -170,6 +170,22 @@ describe.each(windowTokens)(
       expect(estimatePromptTokens(allText(prompt))).toBeLessThanOrEqual(budget);
     });
 
+    it('leaves room for a reserved prompt prefix such as the stable tool catalog', () => {
+      const whole = getConversationTokenBudget(
+        model,
+        conversationWindowFor(model, { memory: 'auto' })
+      );
+      const withCatalog = getConversationTokenBudget(
+        model,
+        conversationWindowFor(model, {
+          memory: 'auto',
+          reservedPromptTokens: 1700,
+        })
+      );
+
+      expect(withCatalog).toBe(Math.max(0, whole - 1700));
+    });
+
     it('caps the recalled block at the window share', () => {
       const { stats } = prepare(longChat(ASKED));
       const budget = getConversationTokenBudget(

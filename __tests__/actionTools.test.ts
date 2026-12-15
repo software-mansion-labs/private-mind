@@ -5,17 +5,21 @@ import {
   parseTimerMinutes,
   type ActionToolDeps,
 } from '../utils/tools/actionTools';
+import type { LaunchOutcome } from '../modules/phone-controls';
 import type { ChatTool } from '../utils/tools/chatTools';
+
+const MONDAY_AFTERNOON = new Date(2026, 11, 7, 16, 35);
 
 const makeDeps = (overrides: Partial<ActionToolDeps> = {}) => {
   const deps = {
     copyText: jest.fn(async () => {}),
     openUrl: jest.fn(async () => true),
-    openMap: jest.fn(async () => true),
+    openMap: jest.fn(async (): Promise<LaunchOutcome> => 'launched'),
     clock: {
       setTimer: jest.fn(async () => true),
       setAlarm: jest.fn(async () => true),
     },
+    now: () => MONDAY_AFTERNOON,
     ...overrides,
   };
   return deps;
@@ -78,21 +82,16 @@ describe('normalizeLink', () => {
 });
 
 describe('action tools', () => {
-  it('offers timer and reminder only where a Clock app can take them', () => {
-    const names = (deps: ActionToolDeps) =>
-      createActionTools(deps).map((tool) => tool.schema.name);
-    expect(names(makeDeps())).toEqual([
-      'set_timer',
-      'set_reminder',
-      'copy_to_clipboard',
-      'open_link',
-      'open_map',
-    ]);
-    expect(names(makeDeps({ clock: undefined }))).toEqual([
-      'copy_to_clipboard',
-      'open_link',
-      'open_map',
-    ]);
+  it('tells the model there is no Clock app instead of asking the user', async () => {
+    const tools = createActionTools(makeDeps({ clock: undefined }));
+    const timer = toolNamed(tools, 'set_timer');
+    const reminder = toolNamed(tools, 'set_reminder');
+    expect(await timer.confirmation!({ minutes: '5' })).toEqual({
+      error: expect.stringMatching(/no Clock app/),
+    });
+    expect(
+      await reminder.confirmation!({ time: '18:30', text: 'call mom' })
+    ).toEqual({ error: expect.stringMatching(/no Clock app/) });
   });
 
   it('needs a confirmation for every action', () => {
@@ -132,16 +131,59 @@ describe('action tools', () => {
     ).resolves.toBe('Failed: the Clock app did not accept the alarm.');
   });
 
-  it('sets the alarm at the hour and minute asked', async () => {
+  it('sets the alarm at the hour and minute asked and names the day it rings', async () => {
     const deps = makeDeps();
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
     expect(
       reminder.confirmation!({ time: '7 pm', text: 'Leki' })
     ).toMatchObject({
-      detail: '19:00 · Leki',
+      detail: '19:00, Monday, 7 December 2026 · Leki',
     });
-    await reminder.execute({ time: '7 pm', text: 'Leki' });
+    await expect(
+      reminder.execute({ time: '7 pm', text: 'Leki' })
+    ).resolves.toBe(
+      'Done: an alarm "Leki" will ring at 19:00 on Monday, 7 December 2026 in the Clock app.'
+    );
     expect(deps.clock.setAlarm).toHaveBeenCalledWith(19, 0, 'Leki');
+  });
+
+  it('shows a time already past today as tomorrow, where the alarm really rings', () => {
+    const reminder = toolNamed(createActionTools(makeDeps()), 'set_reminder');
+    expect(
+      reminder.confirmation!({ time: '09:00', text: 'Czynsz' })
+    ).toMatchObject({ detail: '09:00, Tuesday, 8 December 2026 · Czynsz' });
+  });
+
+  it('accepts a dated time within 24 hours', async () => {
+    const deps = makeDeps();
+    const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+    await reminder.execute({ time: '2026-12-08 08:00', text: 'Bank' });
+    expect(deps.clock.setAlarm).toHaveBeenCalledWith(8, 0, 'Bank');
+  });
+
+  it('refuses a later day instead of ringing tomorrow, and points at the calendar', async () => {
+    const deps = makeDeps();
+    const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+    const refusal = {
+      error: expect.stringContaining('Use add_calendar_event'),
+    };
+    expect(
+      reminder.confirmation!({ time: 'friday 09:00', text: 'Czynsz' })
+    ).toEqual(refusal);
+    expect(
+      reminder.confirmation!({ time: '2026-12-14 08:00', text: 'Bank' })
+    ).toEqual(refusal);
+    await expect(
+      reminder.execute({ time: 'friday 09:00', text: 'Czynsz' })
+    ).resolves.toMatch(/^Error: .*Friday, 11 December 2026/);
+    expect(deps.clock.setAlarm).not.toHaveBeenCalled();
+  });
+
+  it('refuses a dated time that has already passed', () => {
+    const reminder = toolNamed(createActionTools(makeDeps()), 'set_reminder');
+    expect(
+      reminder.confirmation!({ time: '2026-12-07 08:00', text: 'x' })
+    ).toEqual({ error: expect.stringContaining('has already passed') });
   });
 
   it('turns a bad argument into an error before asking the user', () => {
@@ -157,7 +199,9 @@ describe('action tools', () => {
       error: 'Error: "javascript:x" is not a web address.',
     });
     expect(toolNamed(tools, 'copy_to_clipboard').confirmation!({})).toEqual({
-      error: 'Error: copy_to_clipboard needs a "text" argument.',
+      error: expect.stringMatching(
+        /^Error: copy_to_clipboard needs "text"\. Ask the user for it in one short question/
+      ),
     });
   });
 
@@ -181,5 +225,39 @@ describe('action tools', () => {
       toolNamed(tools, 'open_map').execute({ place: 'Wawel, Kraków' })
     ).resolves.toBe('Done: showing "Wawel, Kraków" in the maps app.');
     expect(deps.openMap).toHaveBeenCalledWith('Wawel, Kraków');
+  });
+
+  it('does not claim the map is shown while Android asks which app to use', async () => {
+    const tools = createActionTools(
+      makeDeps({ openMap: async () => 'choosing-app' })
+    );
+    const result = await toolNamed(tools, 'open_map').execute({
+      place: 'Wawel',
+    });
+    expect(result).toMatch(/^Not shown yet: /);
+    expect(result).toContain('which app');
+  });
+
+  it('reports a place no maps app could open as failed', async () => {
+    const tools = createActionTools(
+      makeDeps({ openMap: async () => 'failed' })
+    );
+    await expect(
+      toolNamed(tools, 'open_map').execute({ place: 'Wawel' })
+    ).resolves.toBe('Failed: no maps app could open it.');
+  });
+});
+
+describe('the clock tools on a platform without a clock to drive', () => {
+  it('are not offered at all, so the model never calls a timer that cannot start', () => {
+    const names = createActionTools({
+      copyText: async () => undefined,
+      openUrl: async () => true,
+      openMap: async () => 'launched',
+      clockExists: false,
+    }).map((tool) => tool.schema.name);
+    expect(names).not.toContain('set_timer');
+    expect(names).not.toContain('set_reminder');
+    expect(names).toContain('copy_to_clipboard');
   });
 });

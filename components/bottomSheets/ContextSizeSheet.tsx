@@ -1,11 +1,12 @@
 import React, { RefObject } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { StyleSheet, Text } from 'react-native';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { ContextSizeSelector } from '../settings/ContextSizeSelector';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { CONVERSATION_MEMORY_LABEL } from '../../constants/conversation-memory-copy';
 import { space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 
@@ -19,15 +20,22 @@ const ContextSizeSheet = ({ bottomSheetModalRef, disabled = false }: Props) => {
 
   return (
     <BackDismissibleSheetModal ref={bottomSheetModalRef} enableDynamicSizing>
-      <BottomSheetView style={styles.sheet} testID="context-size-sheet">
-        <Text style={styles.title} accessibilityRole="header">
+      <BottomSheetScrollView
+        contentContainerStyle={styles.sheet}
+        testID="context-size-sheet"
+      >
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           {CONVERSATION_MEMORY_LABEL}
         </Text>
         <ContextSizeSelector
           disabled={disabled}
           label={CONVERSATION_MEMORY_LABEL}
         />
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
 };

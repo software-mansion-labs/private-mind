@@ -15,6 +15,7 @@ export interface KnowledgeToolDeps {
 }
 
 const DOCUMENT_RESULT_MAX_CHARS = 2500;
+const POUND_STERLING = 'GBP';
 const CONVERSATION_RESULT_MAX_CHARS = 2000;
 
 const CURRENCY_CODES: ReadonlySet<string> = new Set(ECB_CURRENCY_CODES);
@@ -61,6 +62,7 @@ const searchDocumentsTool = (
 ): ChatTool => ({
   label: 'Searched your documents',
   kind: 'info',
+  returnsPassages: true,
   maxResultChars: DOCUMENT_RESULT_MAX_CHARS,
   schema: {
     name: 'search_documents',
@@ -85,6 +87,7 @@ const searchConversationsTool = (
 ): ChatTool => ({
   label: 'Searched earlier chats',
   kind: 'info',
+  returnsPassages: true,
   maxResultChars: CONVERSATION_RESULT_MAX_CHARS,
   schema: {
     name: 'search_conversations',
@@ -129,9 +132,9 @@ const convertUnitsTool = (deps: KnowledgeToolDeps): ChatTool => ({
     parameters: {
       type: 'object',
       properties: {
-        value: { type: 'string', description: 'e.g. 12.5' },
-        from: { type: 'string', description: 'e.g. km, lb, °F, EUR' },
-        to: { type: 'string', description: 'e.g. mi, kg, °C, PLN' },
+        value: { type: 'string' },
+        from: { type: 'string', description: 'e.g. km, °F, EUR' },
+        to: { type: 'string', description: 'e.g. mi, °C, PLN' },
       },
       required: ['value', 'from', 'to'],
     },
@@ -155,6 +158,17 @@ const convertUnitsTool = (deps: KnowledgeToolDeps): ChatTool => ({
         toCurrency,
         signal
       );
+    }
+    const poundWeight =
+      (fromCurrency ?? toCurrency) === POUND_STERLING
+        ? convertUnits(
+            value,
+            fromCurrency ? 'lb' : from,
+            toCurrency ? 'lb' : to
+          )
+        : undefined;
+    if (poundWeight?.ok) {
+      return `${value} ${poundWeight.from} = ${poundWeight.value} ${poundWeight.to}`;
     }
     if (fromCurrency || toCurrency) {
       return `Error: "${fromCurrency ? to : from}" is not a currency I know; use ISO codes such as EUR, USD or PLN.`;

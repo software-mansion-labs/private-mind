@@ -1,4 +1,8 @@
-import { voiceLevels, withSpeechSway } from '../utils/voiceLevels';
+import {
+  ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB,
+  voiceLevels,
+  withSpeechSway,
+} from '../utils/voiceLevels';
 
 const SAMPLE_RATE = 16000;
 const CHUNK = 2400;
@@ -57,6 +61,30 @@ describe('voiceLevels', () => {
 
     expect(deep.low).toBeGreaterThan(deep.high);
     expect(hiss.high).toBeGreaterThan(hiss.low);
+  });
+
+  it('lifts the quieter android voice-recognition mic to the same height as iOS', () => {
+    const boost = 10 ** (-ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB / 20);
+    const [ios] = voiceLevels(tone(440, 0.1), SAMPLE_RATE, 1);
+    const [android] = voiceLevels(
+      tone(440, 0.1 * boost),
+      SAMPLE_RATE,
+      1,
+      ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB
+    );
+
+    expect(android.level).toBeCloseTo(ios.level, 5);
+  });
+
+  it('still ignores a quiet room on the boosted android mic', () => {
+    const [slice] = voiceLevels(
+      tone(440, 0.002),
+      SAMPLE_RATE,
+      1,
+      ANDROID_VOICE_RECOGNITION_MIC_BOOST_DB
+    );
+
+    expect(slice.level).toBe(0);
   });
 
   it('never reports more than full scale', () => {

@@ -33,6 +33,11 @@ import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetch
 import { removeBundledModelLeftovers } from '../utils/bundledModelCleanup';
 import { noteAppLaunch } from '../utils/reviewPrompt';
 import { useDownloadsSurviveBackground } from '../hooks/useDownloadsSurviveBackground';
+import { MODAL_ROUTES } from '../constants/modal-routes';
+import { installGlobalErrorHandler } from '../utils/globalErrorHandler';
+import ErrorReportContextTracker from '../components/ErrorReportContextTracker';
+
+installGlobalErrorHandler();
 
 initExecutorch({ resourceFetcher: ExpoResourceFetcher });
 
@@ -55,48 +60,16 @@ function RootNavigator() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(drawer)" />
-      <Stack.Screen
-        name="(modals)/add-local-model"
-        options={{
-          headerShown: false,
-          presentation: 'modal',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/add-remote-model"
-        options={{
-          headerShown: false,
-          presentation: 'modal',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/edit-local-model/[modelId]"
-        options={{
-          headerShown: false,
-          presentation: 'modal',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/edit-remote-model/[modelId]"
-        options={{
-          headerShown: false,
-          presentation: 'modal',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/model-hub"
-        options={{
-          headerShown: false,
-          presentation: 'modal',
-        }}
-      />
-      <Stack.Screen
-        name="(modals)/settings"
-        options={{
-          headerShown: false,
-          presentation: 'modal',
-        }}
-      />
+      {MODAL_ROUTES.map((name) => (
+        <Stack.Screen
+          key={name}
+          name={name}
+          options={{
+            headerShown: false,
+            presentation: 'modal',
+          }}
+        />
+      ))}
       <Stack.Screen
         name="(modals)/onboarding"
         options={{
@@ -140,6 +113,7 @@ export default function Layout() {
             <VectorStoreProvider>
               <KeyboardProvider>
                 <BottomSheetModalProvider>
+                  <ErrorReportContextTracker />
                   <RootNavigator />
                   <ModelUpdateSheet />
                   <PrivacySheet />

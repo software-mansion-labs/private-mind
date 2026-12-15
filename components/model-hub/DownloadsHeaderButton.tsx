@@ -3,10 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import DownloadArrowIcon from '../../assets/icons/download-arrow.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import {
-  overallProgress,
-  useActiveDownloads,
-} from '../../hooks/useActiveDownloads';
+import { useActiveDownloadsSummary } from '../../hooks/useActiveDownloads';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
@@ -34,9 +31,7 @@ interface Props {
 
 const DownloadsHeaderButton = ({ onPress }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const downloads = useActiveDownloads();
-  const count = downloads.length;
-  const progress = overallProgress(downloads);
+  const { count, progress } = useActiveDownloadsSummary();
   const iconSize = count > 0 ? RING_ICON_SIZE : IDLE_ICON_SIZE;
 
   const handlePress = () => {

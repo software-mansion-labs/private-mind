@@ -10,11 +10,11 @@ import {
   Text,
   StyleSheet,
   View,
-  TextInput,
   Platform,
   useWindowDimensions,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  type TextInputInstance,
 } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { FlashList, FlashListRef, ListRenderItem } from '@shopify/flash-list';
@@ -67,7 +67,7 @@ interface Props {
   onSearchBlur?: () => void;
   onMenuActiveChange?: (active: boolean) => void;
   onNavigate?: () => void;
-  inputRef?: RefObject<TextInput | null>;
+  inputRef?: RefObject<TextInputInstance | null>;
   scrollOffsetRef?: RefObject<number>;
   searchProgress?: SharedValue<number>;
   searchExpansion?: SharedValue<number>;

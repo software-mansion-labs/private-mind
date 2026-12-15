@@ -61,6 +61,12 @@ beforeEach(() => {
   (isWhisperDownloaded as jest.Mock).mockResolvedValue(true);
 });
 
+const settle = async () => {
+  for (let round = 0; round < 10; round += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
 describe('ensureLoaded', () => {
   it('sets isLoading during load and isReady after success', async () => {
     let resolveLoad!: (m: typeof mockModule) => void;
@@ -229,6 +235,21 @@ describe('fetching Whisper ahead of the first dictation', () => {
     expect(fetchWhisperFiles).toHaveBeenCalledTimes(1);
   });
 
+  it('pauses the chat model downloads while Whisper downloads ahead of the first dictation', async () => {
+    (isWhisperDownloaded as jest.Mock).mockResolvedValue(false);
+
+    expect(await useSTTStore.getState().fetchFiles()).toBe(true);
+
+    expect(pauseModelDownloadsWhile).toHaveBeenCalledTimes(1);
+    expect(fetchWhisperFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the chat model downloads running when Whisper is already on the phone', async () => {
+    expect(await useSTTStore.getState().fetchFiles()).toBe(true);
+
+    expect(pauseModelDownloadsWhile).not.toHaveBeenCalled();
+  });
+
   it('waits for an ongoing download before the first dictation loads the model', async () => {
     let finishFetch!: (fetched: boolean) => void;
     (fetchWhisperFiles as jest.Mock).mockReturnValueOnce(
@@ -239,9 +260,10 @@ describe('fetching Whisper ahead of the first dictation', () => {
     mockCreateWhisper.mockResolvedValue(mockModule);
 
     const fetching = useSTTStore.getState().fetchFiles();
+    await settle();
     const loading = useSTTStore.getState().ensureLoaded();
-    await Promise.resolve();
-    expect(isWhisperDownloaded).not.toHaveBeenCalled();
+    await settle();
+    expect(mockCreateWhisper).not.toHaveBeenCalled();
 
     finishFetch(true);
     await fetching;
@@ -257,6 +279,7 @@ describe('fetching Whisper ahead of the first dictation', () => {
 
     const fetch = deferredFetch();
     const fetching = useSTTStore.getState().fetchFiles();
+    await settle();
     await useSTTStore.getState().cancelFetchFiles();
 
     expect(cancelWhisperFetch).toHaveBeenCalledTimes(1);
@@ -267,6 +290,7 @@ describe('fetching Whisper ahead of the first dictation', () => {
   it('stops retrying the cancel once the fetch has settled', async () => {
     const fetch = deferredFetch();
     const fetching = useSTTStore.getState().fetchFiles();
+    await settle();
     await useSTTStore.getState().cancelFetchFiles();
 
     const isStillFetching = (cancelWhisperFetch as jest.Mock).mock.calls[0][0];
@@ -281,6 +305,7 @@ describe('fetching Whisper ahead of the first dictation', () => {
   it('clears the fetching state as soon as the user cancels', async () => {
     const fetch = deferredFetch();
     const fetching = useSTTStore.getState().fetchFiles();
+    await settle();
     useSTTStore.setState({ filesProgress: 0.5 });
 
     const cancelling = useSTTStore.getState().cancelFetchFiles();
@@ -296,6 +321,7 @@ describe('fetching Whisper ahead of the first dictation', () => {
   it('ignores a fetch that finishes after the cancel', async () => {
     const fetch = deferredFetch();
     const fetching = useSTTStore.getState().fetchFiles();
+    await settle();
     await useSTTStore.getState().cancelFetchFiles();
 
     fetch.finish(true);
@@ -307,6 +333,7 @@ describe('fetching Whisper ahead of the first dictation', () => {
   it('starts a new fetch only after the cancelled one has settled', async () => {
     const cancelled = deferredFetch();
     const first = useSTTStore.getState().fetchFiles();
+    await settle();
     await useSTTStore.getState().cancelFetchFiles();
 
     (fetchWhisperFiles as jest.Mock).mockResolvedValueOnce(true);

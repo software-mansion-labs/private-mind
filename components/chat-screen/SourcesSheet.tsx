@@ -51,6 +51,7 @@ import {
   queryNamesDocument,
   type CitationExcerpt,
 } from '../../utils/citationHighlight';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 export type SheetStyles = ReturnType<typeof createStyles>;
 
@@ -229,7 +230,12 @@ const SourcesSheet = forwardRef<SourcesSheetHandle>((_props, ref) => {
         onContentSizeChange={onContentSizeChange}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.sourcesSheetTitle}>Sources</Text>
+        <Text
+          style={styles.sourcesSheetTitle}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          Sources
+        </Text>
         <View
           style={styles.sourcesList}
           onLayout={(e) => {
@@ -300,6 +306,9 @@ const createStyles = (theme: Theme) =>
       paddingVertical: space.two,
       paddingHorizontal: space.three,
       borderRadius: radius.eighteen,
+    },
+    webRowIconSlot: {
+      justifyContent: 'center',
     },
     webRowText: {
       flex: 1,

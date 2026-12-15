@@ -545,7 +545,8 @@ describe('the custom voice screen', () => {
     setStore({ transcribeSample: jest.fn(async () => null) });
     render(<ReadAloudCustomVoiceScreen />);
     recordSeconds(8);
-    await waitFor(() => expect(screen.queryByLabelText(/^Sample:/)).toBeNull());
+    await act(async () => {});
+    expect(screen.queryByLabelText(/^Sample:/)).toBeNull();
     expect(recordButton()).toBeTruthy();
     expect(store().create).not.toHaveBeenCalled();
   });

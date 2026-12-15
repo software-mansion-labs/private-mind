@@ -1,5 +1,5 @@
 import React, { RefObject } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -10,6 +10,7 @@ import EntryButton from '../EntryButton';
 import LinkAltIcon from '../../assets/icons/link-alt.svg';
 import FolderIcon from '../../assets/icons/folder.svg';
 import { space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   bottomSheetModalRef: RefObject<BottomSheetModal | null>;
@@ -20,8 +21,13 @@ const AddModelSheet = ({ bottomSheetModalRef }: Props) => {
 
   return (
     <BackDismissibleSheetModal ref={bottomSheetModalRef} enableDynamicSizing>
-      <BottomSheetView style={styles.sheetContent}>
-        <Text style={styles.title}>Add model</Text>
+      <BottomSheetScrollView contentContainerStyle={styles.sheetContent}>
+        <Text
+          style={styles.title}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          Add model
+        </Text>
         <View style={styles.buttonGroup}>
           <EntryButton
             icon={<LinkAltIcon width={22} height={22} style={styles.icon} />}
@@ -40,7 +46,7 @@ const AddModelSheet = ({ bottomSheetModalRef }: Props) => {
             }}
           />
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
 };

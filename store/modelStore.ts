@@ -64,6 +64,7 @@ import {
   verificationNeedOf,
   type ModelFileCheck,
 } from '../utils/modelFileIntegrity';
+import { DamagedDownloadError } from '../utils/damagedDownload';
 
 export enum ModelState {
   Downloaded = 'downloaded',
@@ -95,6 +96,52 @@ const pausedForBackground = new Map<DownloadAttempt, string>();
 const pausedForPriority = new Map<DownloadAttempt, string>();
 const sourceFetches = new Map<string, Promise<unknown>>();
 const verifications = new Map<number, Promise<boolean>>();
+
+type ProgressFlush = () => DownloadState | undefined;
+
+const pendingProgress = new Map<number, ProgressFlush>();
+let progressFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const PROGRESS_FLUSH_INTERVAL_MS = 500;
+
+const cancelProgressFlush = () => {
+  if (progressFlushTimer) clearTimeout(progressFlushTimer);
+  progressFlushTimer = null;
+};
+
+const acceptsProgress = (state: DownloadState | undefined) =>
+  state?.status === ModelState.Downloading && !state.verifying;
+
+const flushPendingProgress = () => {
+  progressFlushTimer = null;
+  const flushes = [...pendingProgress];
+  pendingProgress.clear();
+  const { downloadStates } = useModelStore.getState();
+  const updates: Record<string, DownloadState> = {};
+  for (const [modelId, flush] of flushes) {
+    if (!acceptsProgress(downloadStates[modelId])) continue;
+    const next = flush();
+    if (next) updates[modelId] = next;
+  }
+  if (Object.keys(updates).length === 0) return;
+  useModelStore.setState((state) => ({
+    downloadStates: { ...state.downloadStates, ...updates },
+  }));
+};
+
+const queueProgress = (modelId: number, flush: ProgressFlush) => {
+  pendingProgress.set(modelId, flush);
+  progressFlushTimer ??= setTimeout(
+    flushPendingProgress,
+    PROGRESS_FLUSH_INTERVAL_MS
+  );
+};
+
+const dropPendingProgress = (modelId: number, flush?: ProgressFlush) => {
+  if (flush && pendingProgress.get(modelId) !== flush) return;
+  pendingProgress.delete(modelId);
+  if (pendingProgress.size === 0) cancelProgressFlush();
+};
 
 const sourcesOf = (model: Model) =>
   [model.modelPath, model.tokenizerPath, model.tokenizerConfigPath] as const;
@@ -183,25 +230,46 @@ export const resumeDownloadsAfterBackground = () =>
     )
   );
 
+let priorityWorkRunning = 0;
+let priorityWorkDone: Promise<void> = Promise.resolve();
+let finishPriorityWork = () => {};
+
+const startPriorityWork = () => {
+  if (priorityWorkRunning === 0) {
+    priorityWorkDone = new Promise<void>((resolve) => {
+      finishPriorityWork = resolve;
+    });
+  }
+  priorityWorkRunning += 1;
+};
+
+const endPriorityWork = () => {
+  priorityWorkRunning -= 1;
+  if (priorityWorkRunning > 0) return;
+  finishPriorityWork();
+  resumePausedDownloads(
+    pausedForPriority,
+    'resumed-after-priority',
+    pausedForBackground
+  );
+};
+
 export const pauseModelDownloadsWhile = async <T>(
   work: () => Promise<T>
 ): Promise<T> => {
-  pauseInFlight = pauseInFlight.then(() =>
-    pauseActiveDownloads(
-      pausedForPriority,
-      'paused-for-priority',
-      pausedForBackground
-    )
-  );
-  await pauseInFlight;
+  startPriorityWork();
   try {
+    pauseInFlight = pauseInFlight.then(() =>
+      pauseActiveDownloads(
+        pausedForPriority,
+        'paused-for-priority',
+        pausedForBackground
+      )
+    );
+    await pauseInFlight;
     return await work();
   } finally {
-    resumePausedDownloads(
-      pausedForPriority,
-      'resumed-after-priority',
-      pausedForBackground
-    );
+    endPriorityWork();
   }
 };
 
@@ -210,6 +278,10 @@ export const resetDownloadAttempts = () => {
   verifications.clear();
   sourceFetches.clear();
   pausedForPriority.clear();
+  priorityWorkRunning = 0;
+  finishPriorityWork();
+  pendingProgress.clear();
+  cancelProgressFlush();
 };
 
 interface ModelStore {
@@ -248,8 +320,6 @@ interface ModelStore {
   ) => Promise<void>;
 }
 
-const PROGRESS_PUBLISH_INTERVAL_MS = 250;
-
 const stopFetching = async (model: Model, attempt: DownloadAttempt) => {
   const deadline = Date.now() + CANCEL_DEADLINE_MS;
 
@@ -287,13 +357,6 @@ const stopFetching = async (model: Model, attempt: DownloadAttempt) => {
     await wait(CANCEL_POLL_MS);
   }
 };
-
-class DamagedDownloadError extends Error {
-  constructor(source: string) {
-    super(`The downloaded file does not match the published one: ${source}`);
-    this.name = 'DamagedDownloadError';
-  }
-}
 
 export const damagedDownloadCopy = (modelName: string) =>
   `${modelName} download was damaged, so it was removed. Try again.`;
@@ -341,17 +404,23 @@ const fetchSharedSource = async (
   onProgress: (progress: number) => void
 ) => {
   const { model } = attempt;
-  let inFlight = sourceFetches.get(source);
-  while (inFlight) {
-    recordDownloadEvent(
-      model.id,
-      model.modelName,
-      'waiting-for-shared-file',
-      source
-    );
-    await Promise.race([inFlight.catch(() => {}), attempt.cancellation]);
+  for (;;) {
+    const inFlight = sourceFetches.get(source);
+    if (inFlight) {
+      recordDownloadEvent(
+        model.id,
+        model.modelName,
+        'waiting-for-shared-file',
+        source
+      );
+      await Promise.race([inFlight.catch(() => {}), attempt.cancellation]);
+    } else if (priorityWorkRunning > 0) {
+      recordDownloadEvent(model.id, model.modelName, 'waiting-for-priority');
+      await Promise.race([priorityWorkDone, attempt.cancellation]);
+    } else {
+      break;
+    }
     if (attempt.cancelled) return false;
-    inFlight = sourceFetches.get(source);
   }
 
   // Registering must stay synchronous after the check above, or two models can both start fetching the source.
@@ -454,15 +523,27 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
 
   let lastSample: RateSample | undefined;
   let rate: number | undefined;
+  let unflushed: (RateSample & { afterResume: boolean }) | undefined;
+
+  const flushProgress: ProgressFlush = () => {
+    const sample = unflushed;
+    unflushed = undefined;
+    if (!sample || !isCurrent()) return undefined;
+    if (lastSample && !sample.afterResume) {
+      rate = nextProgressRate(rate, lastSample, sample);
+    }
+    lastSample = sample;
+    return { progress: sample.progress, status: ModelState.Downloading, rate };
+  };
+
+  const discardUnflushedProgress = () => {
+    unflushed = undefined;
+    dropPendingProgress(model.id, flushProgress);
+  };
 
   const publish = (progress: number, status: DownloadState['status']) => {
     if (!isCurrent()) return;
-    const sample = { progress, at: Date.now() };
-    if (lastSample && !attempt.resumedSinceLastProgress) {
-      rate = nextProgressRate(rate, lastSample, sample);
-    }
-    attempt.resumedSinceLastProgress = false;
-    lastSample = sample;
+    discardUnflushedProgress();
     useModelStore.setState((state) => ({
       downloadStates: {
         ...state.downloadStates,
@@ -473,6 +554,7 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
 
   const publishVerifying = () => {
     if (!isCurrent()) return;
+    discardUnflushedProgress();
     useModelStore.setState((state) => ({
       downloadStates: {
         ...state.downloadStates,
@@ -499,18 +581,18 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
     recordDownloadEvent(model.id, model.modelName, 'started');
 
     let lastReportedProgress = 0;
-    let lastReportTime = 0;
 
     const reportProgress = (p: number) => {
-      const now = Date.now();
-      if (
-        p > lastReportedProgress &&
-        now - lastReportTime >= PROGRESS_PUBLISH_INTERVAL_MS
-      ) {
-        lastReportedProgress = p;
-        lastReportTime = now;
-        publish(p, ModelState.Downloading);
-      }
+      if (p <= lastReportedProgress || !isCurrent()) return;
+      lastReportedProgress = p;
+      unflushed = {
+        progress: p,
+        at: Date.now(),
+        afterResume:
+          (unflushed?.afterResume ?? false) || attempt.resumedSinceLastProgress,
+      };
+      attempt.resumedSinceLastProgress = false;
+      queueProgress(model.id, flushProgress);
     };
 
     let filesOnDisk = 0;
@@ -561,9 +643,39 @@ const runDownload = async (model: Model, attempt: DownloadAttempt) => {
         return;
       }
 
-      const weightsFile = await checkDownloadedModelFile(model.modelPath, {
-        onHashing: publishVerifying,
-      });
+      const checkWeights = () =>
+        checkDownloadedModelFile(model.modelPath, {
+          onHashing: publishVerifying,
+        });
+
+      let weightsFile = await checkWeights();
+      if (weightsFile === 'damaged') {
+        await deleteRemoteResources(model.modelPath);
+        recordDownloadEvent(
+          model.id,
+          model.modelName,
+          'refetching-damaged',
+          model.modelPath
+        );
+        lastReportedProgress = 0;
+        attempt.resumedSinceLastProgress = true;
+        publish(0, ModelState.Downloading);
+        const refetched = await fetchSurvivingDisconnects(
+          attempt,
+          model.modelPath,
+          reportProgress
+        );
+        if (!refetched || !isCurrent()) {
+          recordDownloadEvent(
+            model.id,
+            model.modelName,
+            'abandoned',
+            'cancelled while fetching the damaged file again'
+          );
+          return;
+        }
+        weightsFile = await checkWeights();
+      }
       if (weightsFile === 'damaged') {
         await deleteRemoteResources(model.modelPath);
         throw new DamagedDownloadError(model.modelPath);
@@ -718,6 +830,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
       attempt ? undefined : 'nothing in flight'
     );
 
+    dropPendingProgress(model.id);
     set((state) => ({
       downloadStates: {
         ...state.downloadStates,

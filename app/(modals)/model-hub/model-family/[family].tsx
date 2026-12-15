@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type HostInstance,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -33,6 +34,7 @@ import GlassScreenHeader, {
 } from '../../../../components/GlassScreenHeader';
 import ModelFamilyTile from '../../../../components/model-hub/ModelFamilyTile';
 import RowGroup from '../../../../components/model-hub/RowGroup';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../../../constants/font-scale';
 import FamilyProviderRow from '../../../../components/model-hub/FamilyProviderRow';
 import SwmAttributionCard from '../../../../components/model-hub/SwmAttributionCard';
 import SwmAttributionContent from '../../../../components/model-hub/SwmAttributionContent';
@@ -57,13 +59,13 @@ const FamilyScreen = () => {
   const { family } = useLocalSearchParams<{ family: string }>();
   const familyName = decodeURIComponent(family ?? '');
 
-  const { models } = useModelStore();
+  const models = useModelStore((state) => state.models);
 
   const modelManagementSheetRef = useRef<BottomSheetModal<Model> | null>(null);
   const wifiWarningSheetRef = useRef<BottomSheetModal<WarningSheetData> | null>(
     null
   );
-  const attributionTitleRef = useRef<Text>(null);
+  const attributionTitleRef = useRef<HostInstance>(null);
   const [attributionOpen, setAttributionOpen] = useState(false);
 
   const familyModels = useMemo(
@@ -133,7 +135,14 @@ const FamilyScreen = () => {
           {...scrollIndicatorProps(headerHeight)}
         >
           {renderAttribution()}
-          {description && <Text style={styles.description}>{description}</Text>}
+          {description && (
+            <Text
+              style={styles.description}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              {description}
+            </Text>
+          )}
           <View style={styles.section}>
             <SectionHeader
               title={`Variants · ${familyModels.length}`}

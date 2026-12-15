@@ -19,7 +19,7 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4.2</string>
+	<string>1.4.3</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
@@ -33,7 +33,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>45</string>
+	<string>46</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSMinimumSystemVersion</key>
@@ -47,6 +47,19 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>youtubemusic</string>
+		<string>spotify</string>
+		<string>youtube</string>
+		<string>music</string>
+	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Private Mind reads your calendar on this phone when you ask about your schedule, and moves an event only after you confirm it. Nothing leaves the device.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Private Mind reads your calendar on this phone when you ask about your schedule, and moves an event only after you confirm it. Nothing leaves the device.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Private Mind looks up a contact on this phone when you ask it to text, email or call someone. Nothing leaves the device.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Private Mind uses the camera only to take a photo you attach to a chat. Photos never leave your device.</string>
 	<key>NSMicrophoneUsageDescription</key>
