@@ -97,7 +97,7 @@ const readMessagesTool = (deps: MessageToolDeps): ChatTool => ({
   schema: {
     name: 'read_messages',
     description:
-      "Recent messages (SMS, chat apps) from this phone's notifications.",
+      "Recent messages (SMS, chat apps, email) from this phone's notifications.",
     parameters: {
       type: 'object',
       properties: {

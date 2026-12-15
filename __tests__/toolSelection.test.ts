@@ -533,6 +533,36 @@ describe('requests that name no tool word', () => {
     ).not.toContain('open_map');
   });
 
+  it.each([
+    'Odczytaj najnowszy email',
+    'Przeczytaj maila od Ani',
+    'Sprawdź, czy mam nowe maile',
+    'Read my latest email',
+    'Check my unread email from Tomasz',
+  ])('offers the received messages, not a new email, for %j', (question) => {
+    const offered = selectToolsForTurn(
+      question,
+      { hasDocuments: false, webEnabled: false },
+      allTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toContain('read_messages');
+    expect(offered).not.toContain('send_email');
+  });
+
+  it.each([
+    'Napisz maila do Ani, że przeczytałem raport',
+    'Email Ania the last report',
+    'Send Tomasz an email: check the latest invoice',
+  ])('keeps writing an email for %j', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((tool) => tool.schema.name)
+    ).toContain('send_email');
+  });
+
   it('keeps the tools of an action the user asked for that has not happened yet', () => {
     expect(
       selectToolsForTurn(

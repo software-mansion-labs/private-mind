@@ -771,6 +771,53 @@ const NEARBY_PLACE_CUES = [
 
 const NEAREST_IN_SPACE_OR_TIME = ['najblizsz'];
 
+const MAIL_WORDS = [
+  'mail',
+  'maila',
+  'maile',
+  'maili',
+  'email',
+  'e-mail',
+  'mejl',
+  'correo',
+  'ईमेल',
+];
+
+const READING_WORDS = [
+  'read ',
+  'check',
+  'show',
+  'latest',
+  'unread',
+  'odczytaj',
+  'przeczytaj',
+  'sprawdz',
+  'pokaz',
+  'najnowsz',
+  'czy mam',
+  'lies',
+  'zeig',
+  'neueste',
+  'lee',
+  'ultimo',
+  'पढ़',
+];
+
+const WRITING_WORDS = [
+  'write',
+  'send',
+  'draft',
+  'reply',
+  'napisz',
+  'wyslij',
+  'odpisz',
+  'schreib',
+  'escribe',
+  'envia',
+  'भेज',
+  'लिख',
+];
+
 const GREETINGS = ['dzien dobry', 'guten tag', 'good day', 'शुभ दिन'];
 
 const CORRECTION_CUES = [
@@ -851,6 +898,14 @@ const GREETING = new RegExp(cuePattern(GREETINGS).source, 'gu');
 const ASKS_FOR_DIRECTIONS = cuePattern(DIRECTIONS_REQUESTS);
 const ASKS_FOR_A_NEARBY_PLACE = cuePattern(NEARBY_PLACE_CUES);
 const SAYS_NEAREST = cuePattern(NEAREST_IN_SPACE_OR_TIME);
+const NAMES_MAIL = cuePattern(MAIL_WORDS);
+const ASKS_TO_READ = cuePattern(READING_WORDS);
+const ASKS_TO_WRITE = cuePattern(WRITING_WORDS);
+
+const asksToReadMail = (folded: string): boolean =>
+  NAMES_MAIL.test(folded) &&
+  ASKS_TO_READ.test(folded) &&
+  !ASKS_TO_WRITE.test(folded);
 
 const looksForANearbyPlace = (folded: string, cued: Set<string>): boolean =>
   ASKS_FOR_A_NEARBY_PLACE.test(folded) ||
@@ -892,6 +947,10 @@ export const cuedToolNames = (question: string): Set<string> => {
     cued.add('add_calendar_event');
   }
   if (looksForANearbyPlace(folded, cued)) cued.add('open_map');
+  if (asksToReadMail(folded)) {
+    cued.add('read_messages');
+    cued.delete('send_email');
+  }
   return cued;
 };
 

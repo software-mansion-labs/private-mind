@@ -83,6 +83,7 @@ class MessageListenerService : NotificationListenerService() {
 
     private fun isMessage(notification: Notification): Boolean =
       notification.category == Notification.CATEGORY_MESSAGE ||
+        notification.category == Notification.CATEGORY_EMAIL ||
         notification.extras.containsKey(Notification.EXTRA_MESSAGES)
 
     fun readableMessagesIn(context: Context, posted: StatusBarNotification): List<ReceivedMessage> =
