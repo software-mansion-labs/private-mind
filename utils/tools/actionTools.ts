@@ -314,7 +314,8 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
   kind: 'action',
   schema: {
     name: 'open_map',
-    description: 'Show a place or address in the maps app.',
+    description:
+      'Show a place, an address or the nearest kind of place (e.g. pharmacy) in the maps app.',
     parameters: {
       type: 'object',
       properties: { place: { type: 'string' } },

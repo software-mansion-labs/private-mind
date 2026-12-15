@@ -750,6 +750,27 @@ const DIRECTIONS_REQUESTS = [
   'como llegar',
 ];
 
+const NEARBY_PLACE_CUES = [
+  'near me',
+  'nearby',
+  'nearest',
+  'closest',
+  'around here',
+  'w poblizu',
+  'w okolicy',
+  'niedaleko mnie',
+  'in der nahe',
+  'in meiner nahe',
+  'cerca de mi',
+  'mas cercano',
+  'mas cercana',
+  'आसपास',
+  'नज़दीक',
+  'नजदीक',
+];
+
+const NEAREST_IN_SPACE_OR_TIME = ['najblizsz'];
+
 const GREETINGS = ['dzien dobry', 'guten tag', 'good day', 'शुभ दिन'];
 
 const CORRECTION_CUES = [
@@ -828,6 +849,14 @@ const OPENS_WITH_QUESTION_WORD = new RegExp(
 const HAS_QUESTION_WORD = cuePattern(QUESTION_WORDS_ANYWHERE);
 const GREETING = new RegExp(cuePattern(GREETINGS).source, 'gu');
 const ASKS_FOR_DIRECTIONS = cuePattern(DIRECTIONS_REQUESTS);
+const ASKS_FOR_A_NEARBY_PLACE = cuePattern(NEARBY_PLACE_CUES);
+const SAYS_NEAREST = cuePattern(NEAREST_IN_SPACE_OR_TIME);
+
+const looksForANearbyPlace = (folded: string, cued: Set<string>): boolean =>
+  ASKS_FOR_A_NEARBY_PLACE.test(folded) ||
+  (SAYS_NEAREST.test(folded) &&
+    !cued.has('read_calendar') &&
+    !cued.has('add_calendar_event'));
 const CORRECTS_PREVIOUS_TURN = cuePattern(CORRECTION_CUES);
 
 const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
@@ -836,6 +865,7 @@ const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
 export const asksAboutRatherThanRequests = (question: string): boolean => {
   const folded = foldForMatching(question);
   if (ASKS_FOR_DIRECTIONS.test(folded)) return false;
+  if (looksForANearbyPlace(folded, cuedToolNames(question))) return false;
   return (
     OPENS_WITH_QUESTION_WORD.test(folded) || HAS_QUESTION_WORD.test(folded)
   );
@@ -861,6 +891,7 @@ export const cuedToolNames = (question: string): Set<string> => {
   ) {
     cued.add('add_calendar_event');
   }
+  if (looksForANearbyPlace(folded, cued)) cued.add('open_map');
   return cued;
 };
 

@@ -504,6 +504,35 @@ describe('requests that name no tool word', () => {
     ).toContain('add_contact');
   });
 
+  it.each([
+    'Znajdź numer do najbliższego mechanika i zadzwoń',
+    'Gdzie jest najbliższa apteka?',
+    'Jakiś warsztat w pobliżu?',
+    'Find a pharmacy near me',
+    'Where is the nearest petrol station?',
+  ])('offers the map for a nearby place in %j', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).toContain('open_map');
+  });
+
+  it.each([
+    'Kiedy jest moje najbliższe spotkanie?',
+    'Co mam w kalendarzu w najbliższy piątek?',
+  ])('keeps the map out of %j, where nearest means next', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).not.toContain('open_map');
+  });
+
   it('keeps the tools of an action the user asked for that has not happened yet', () => {
     expect(
       selectToolsForTurn(
