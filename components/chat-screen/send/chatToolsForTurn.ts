@@ -77,6 +77,10 @@ export const previousQuestionIn = (chatId: number): string | undefined => {
 
 const UNFINISHED_TOOL_STATUSES = new Set(['cancelled', 'error']);
 const ASKS_AT_THE_END = /[?？]\s*$/;
+const CLOSING_QUESTION = /[^.!?。！？\n]*[?？]\s*$/;
+
+export const closingQuestionOf = (answer: string): string | undefined =>
+  answer.trim().match(CLOSING_QUESTION)?.[0].trim() || undefined;
 
 export const previousAnswerIn = (chatId: number) => {
   const { activeChatId, activeChatMessages } = useLLMStore.getState();
@@ -137,6 +141,7 @@ export const chatToolsForTurn = (
       previousAnswerAsked: ASKS_AT_THE_END.test(
         previousAnswer?.content.trim() ?? ''
       ),
+      previousOffer: closingQuestionOf(previousAnswer?.content ?? ''),
       previousToolsUnfinished: !!previousAnswer?.retrievalStats?.tools?.some(
         (use) => UNFINISHED_TOOL_STATUSES.has(use.status)
       ),

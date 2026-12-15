@@ -1,5 +1,6 @@
 import {
   chatToolsForTurn,
+  closingQuestionOf,
   toolsUsedInPreviousAnswer,
 } from '../components/chat-screen/send/chatToolsForTurn';
 import { toolPromptLayout } from '../constants/tool-calling';
@@ -18,6 +19,24 @@ const answer = (content: string, tools: string[]): Message =>
       tools: tools.map((name) => ({ name, label: name, status: 'ok', ms: 1 })),
     },
   }) as unknown as Message;
+
+describe('closingQuestionOf', () => {
+  it.each([
+    [
+      'Ktoś dzwonił o 15:56. Chcesz, abym oddzwonił na numer 601 300 400?',
+      'Chcesz, abym oddzwonił na numer 601 300 400?',
+    ],
+    ['Done!\nShould I text her?', 'Should I text her?'],
+  ])('takes the last question of %j', (answer, question) => {
+    expect(closingQuestionOf(answer)).toBe(question);
+  });
+
+  it('finds nothing when the answer does not end with a question', () => {
+    expect(
+      closingQuestionOf('Is it raining? It is sunny today.')
+    ).toBeUndefined();
+  });
+});
 
 describe('toolsUsedInPreviousAnswer', () => {
   it('names the tools the last finished answer of this chat used', () => {

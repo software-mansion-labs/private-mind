@@ -433,6 +433,61 @@ describe('requests that name no tool word', () => {
     }
   );
 
+  it.each([
+    ['Tak', 'Chcesz, abym oddzwonił na numer 601 300 400?', 'call_phone'],
+    ['Yes', 'Should I text Tomasz that you are running late?', 'send_message'],
+    ['Tak, proszę', 'Mam sprawdzić Twój kalendarz na jutro?', 'read_calendar'],
+  ])(
+    'offers the tool the model proposed when the user answers %j to %j',
+    (reply, previousOffer, tool) => {
+      expect(
+        selectToolsForTurn(
+          reply,
+          {
+            hasDocuments: false,
+            webEnabled: false,
+            previousQuestion: 'Sprawdź ostatnią wiadomość od Ani',
+            previousTools: ['read_messages'],
+            previousToolsSucceeded: true,
+            previousAnswerAsked: true,
+            previousOffer,
+          },
+          allTools()
+        ).map((offered) => offered.schema.name)
+      ).toContain(tool);
+    }
+  );
+
+  it('ignores the closing question of the last answer when the user moves on', () => {
+    expect(
+      selectToolsForTurn(
+        'Tell me a short joke about landlords and their tenants.',
+        {
+          hasDocuments: false,
+          webEnabled: false,
+          previousQuestion: 'Read my last message',
+          previousTools: ['read_messages'],
+          previousToolsSucceeded: true,
+          previousOffer: 'Should I call her back?',
+        },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).not.toContain('call_phone');
+  });
+
+  it.each(['Oddzwoń do Ani', 'Oddzwoń na ten numer'])(
+    'offers a call for %j',
+    (question) => {
+      expect(
+        selectToolsForTurn(
+          question,
+          { hasDocuments: false, webEnabled: false },
+          allTools()
+        ).map((offered) => offered.schema.name)
+      ).toContain('call_phone');
+    }
+  );
+
   it('keeps the tools of an action the user asked for that has not happened yet', () => {
     expect(
       selectToolsForTurn(

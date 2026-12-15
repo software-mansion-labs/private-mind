@@ -8,6 +8,7 @@ export interface ToolTurnState {
   previousTools?: string[];
   previousQuestion?: string;
   previousAnswerAsked?: boolean;
+  previousOffer?: string;
   previousToolsUnfinished?: boolean;
   previousToolsSucceeded?: boolean;
   webOnRequest?: boolean;
@@ -531,6 +532,7 @@ const CUES: Record<ToolName, string[]> = {
     'dial',
     'ring ',
     'zadzwon',
+    'oddzwon',
     'polacz',
     'wybierz numer',
     'anrufen',
@@ -885,6 +887,9 @@ export const selectToolsForTurn = (
   }
   if (answersTheLastTurn && state.previousQuestion) {
     for (const name of cuedToolNames(state.previousQuestion)) cued.add(name);
+  }
+  if (answersTheLastTurn && state.previousOffer) {
+    for (const name of cuedToolNames(state.previousOffer)) cued.add(name);
   }
   const isQuestion = asksAboutRatherThanRequests(question);
   return available
