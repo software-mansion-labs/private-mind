@@ -45,7 +45,8 @@ const PREVIEW_MAX_CHARS = 160;
 const MOBILE_LABEL = /mobile|cell|komór/i;
 
 const PHONE_NUMBER = /^\+?[\d\s().-]+$/;
-const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_ADDRESS =
+  /^[^\s@?&,;:/<>"'%#]+@[^\s@?&,;:/<>"'%#]+\.[^\s@?&,;:/<>"'%#]+$/;
 
 const NOT_IN_CONTACTS = 'Not in your contacts';
 

@@ -90,6 +90,16 @@ describe('send_message', () => {
 });
 
 describe('send_email and call_phone', () => {
+  it.each(['a@b.com?bcc=x@y.com', 'a@b.com,c@d.com', 'a@b.com&cc=x@y.com'])(
+    'never puts %j into a draft as it is',
+    async (to) => {
+      const deps = makeDeps([]);
+      const email = toolNamed(createContactTools(deps), 'send_email');
+      await email.execute({ to, subject: 'Hi', body: 'Hello' });
+      expect(deps.composeEmail).not.toHaveBeenCalled();
+    }
+  );
+
   it("emails a contact's address", async () => {
     const deps = makeDeps();
     const email = toolNamed(createContactTools(deps), 'send_email');
