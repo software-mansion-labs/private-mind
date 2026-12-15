@@ -1,8 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { SvgComponent } from '../utils/SvgComponent';
-import { dimmedOpacity, pressedOpacity } from '../styles/pressable';
+import { PRESSED_OPACITY, dimmedOpacity } from '../styles/pressable';
 import { radius, space, stroke } from '../constants/design-system';
 
 export const CIRCLE_BUTTON_SIZE = 36;
@@ -40,26 +44,36 @@ const CircleButton = ({
     () => createStyles(backgroundColor, borderColor),
     [backgroundColor, borderColor]
   );
+  const pressed = useSharedValue(false);
+  const pressedStyle = useAnimatedStyle(() => ({
+    opacity: pressed.get() ? PRESSED_OPACITY : 1,
+  }));
+  const handlePressIn = useCallback(() => {
+    pressed.set(true);
+    onPressIn?.();
+  }, [onPressIn, pressed]);
+  const handlePressOut = useCallback(() => {
+    pressed.set(false);
+    onPressOut?.();
+  }, [onPressOut, pressed]);
 
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
-      onPressIn={disabled ? undefined : onPressIn}
-      onPressOut={disabled ? undefined : onPressOut}
-      style={({ pressed }) => [
-        styles.circle,
-        (disabled || dimmed) && dimmedOpacity,
-        pressed && pressedOpacity,
-      ]}
+      onPressIn={disabled ? undefined : handlePressIn}
+      onPressOut={disabled ? undefined : handlePressOut}
+      style={[(disabled || dimmed) && dimmedOpacity]}
       disabled={disabled}
       accessibilityState={{ disabled, busy }}
       testID={testID}
     >
-      {busy ? (
-        <ActivityIndicator size="small" color={color} />
-      ) : (
-        <Icon width={size} height={size} color={color} />
-      )}
+      <Animated.View style={[styles.circle, pressedStyle]}>
+        {busy ? (
+          <ActivityIndicator size="small" color={color} />
+        ) : (
+          <Icon width={size} height={size} color={color} />
+        )}
+      </Animated.View>
     </Pressable>
   );
 };

@@ -1,5 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { Text, StyleSheet, Alert, Platform, View } from 'react-native';
+import {
+  Text,
+  StyleSheet,
+  Alert,
+  Platform,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useModelStore } from '../../store/modelStore';
 import GlassScreenHeader, {
@@ -14,6 +21,10 @@ import Toast from 'react-native-toast-message';
 import { Theme } from '../../styles/colors';
 import { CustomKeyboardAvoidingView } from '../../components/CustomKeyboardAvoidingView';
 import { space } from '../../constants/design-system';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 
 export interface RemoteModelFormState {
   remoteModelPath: string;
@@ -25,8 +36,8 @@ export default function AddRemoteModelScreen() {
   const router = useRouter();
   const headerHeight = useGlassScreenHeaderHeight(true);
   const { styles } = useThemedStyles(createStyles, headerHeight);
-  const scrollViewRef = useRef<ScrollView>(null);
-  const { addModelToDB } = useModelStore();
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
+  const addModelToDB = useModelStore((state) => state.addModelToDB);
 
   const [
     { remoteModelPath, remoteTokenizerPath, remoteTokenizerConfigPath },
@@ -95,13 +106,21 @@ export default function AddRemoteModelScreen() {
           showsVerticalScrollIndicator={false}
           ref={scrollViewRef}
         >
-          <Text style={styles.description}>
+          <Text
+            style={styles.description}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
             Add a model from HuggingFace or other external sources. You'll need
             the model and tokenizer URLs.
           </Text>
 
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Model URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Model URL
+            </Text>
             <TextFieldInput
               value={remoteModelPath}
               multiline={true}
@@ -111,7 +130,12 @@ export default function AddRemoteModelScreen() {
           </View>
 
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer URL
+            </Text>
             <TextFieldInput
               value={remoteTokenizerPath}
               multiline={true}
@@ -122,7 +146,12 @@ export default function AddRemoteModelScreen() {
           </View>
 
           <View style={styles.textFieldSection}>
-            <Text style={styles.label}>Tokenizer Config URL</Text>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Tokenizer Config URL
+            </Text>
             <TextFieldInput
               value={remoteTokenizerConfigPath}
               multiline={true}

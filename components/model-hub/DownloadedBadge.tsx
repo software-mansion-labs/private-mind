@@ -4,6 +4,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { radius } from '../../constants/design-system';
 import CheckIcon from '../../assets/icons/check.svg';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
 
 const BADGE_SIZE = {
   small: { badge: 16, icon: 10 },
@@ -19,8 +20,9 @@ interface Props {
 }
 
 const DownloadedBadge = ({ size = 'small', testID }: Props) => {
-  const { styles, theme } = useThemedStyles(createStyles, size);
-  const iconSize = BADGE_SIZE[size].icon;
+  const scale = useCappedFontScale();
+  const { styles, theme } = useThemedStyles(createStyles, size, scale);
+  const iconSize = BADGE_SIZE[size].icon * scale;
 
   return (
     <View
@@ -41,11 +43,11 @@ const DownloadedBadge = ({ size = 'small', testID }: Props) => {
 
 export default DownloadedBadge;
 
-const createStyles = (theme: Theme, size: DownloadedBadgeSize) =>
+const createStyles = (theme: Theme, size: DownloadedBadgeSize, scale: number) =>
   StyleSheet.create({
     badge: {
-      width: BADGE_SIZE[size].badge,
-      height: BADGE_SIZE[size].badge,
+      width: BADGE_SIZE[size].badge * scale,
+      height: BADGE_SIZE[size].badge * scale,
       borderRadius: radius.full,
       alignItems: 'center',
       justifyContent: 'center',

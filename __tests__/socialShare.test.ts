@@ -56,7 +56,7 @@ let openURL: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
   mockIsInstalled.mockResolvedValue({ isInstalled: false, message: '' });
-  openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   setPlatform('android');
 });
 

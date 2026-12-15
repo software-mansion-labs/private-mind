@@ -422,6 +422,9 @@ export const extractJsonObject = (
   }
 };
 
+const TRAILING_QUERY_LABEL =
+  /([.?!])\s+\(?(?:web\s+)?search\s+query(?:\s+in\s+\p{L}+)?\.?\)?\s*$/iu;
+
 export const sanitizeSearchQuery = (raw: string): string => {
   if (!raw) return '';
   let q = stripThink(raw);
@@ -435,6 +438,7 @@ export const sanitizeSearchQuery = (raw: string): string => {
     /^(the\s+)?(standalone\s+)?(web\s+)?(search\s+)?(query|question)\s*[:-]\s*/i,
     ''
   );
+  q = q.replace(TRAILING_QUERY_LABEL, '$1');
   q = q.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
   if (!q || q.length > WEB_QUERY_MAX_CHARS) return '';
   return q;

@@ -15,6 +15,10 @@ import { useSettingsStore } from '../../../store/settingsStore';
 import { Feedback } from '../../../utils/Feedback';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../../../constants/settings';
 import { radius, space, stroke } from '../../../constants/design-system';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../../constants/font-scale';
 
 const INPUT_MIN_HEIGHT = 160;
 
@@ -70,10 +74,16 @@ export default function CustomSystemPromptScreen() {
         >
           <View style={styles.section}>
             <View style={styles.labelGroup}>
-              <Text style={styles.label}>
+              <Text
+                style={styles.label}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+              >
                 How would you like Private Mind to respond?
               </Text>
-              <Text style={styles.description}>
+              <Text
+                style={styles.description}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+              >
                 These preferences shape every conversation.
               </Text>
             </View>
@@ -97,16 +107,23 @@ export default function CustomSystemPromptScreen() {
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 style={styles.input}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                 testID="custom-instructions-input"
               />
             </View>
             <View style={styles.footer}>
               {isOverLimit && (
-                <Text style={styles.error}>
+                <Text
+                  style={styles.error}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                >
                   That&apos;s a bit too long — please shorten it.
                 </Text>
               )}
-              <Text style={[styles.counter, isOverLimit && styles.error]}>
+              <Text
+                style={[styles.counter, isOverLimit && styles.error]}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              >
                 {trimmedDraft.length}/{MAX_CUSTOM_SYSTEM_PROMPT_LENGTH}
               </Text>
             </View>

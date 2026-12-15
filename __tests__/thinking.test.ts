@@ -11,6 +11,7 @@ import {
 import restartedAnswers from './fixtures/lfm3AnswersRestartedAfterStrayClose.json';
 import shortSecondAnswers from './fixtures/lfm3ShortSecondAnswersAfterStrayClose.json';
 import reasoningBeforeStrayClose from './fixtures/lfm3ReasoningBeforeStrayClose.json';
+import reasoningThenUnrelatedAnswer from './fixtures/lfm3ReasoningThenUnrelatedAnswer.json';
 import toolCallsAfterStrayClose from './fixtures/lfm3ToolCallAfterStrayClose.json';
 
 describe('mapOutsideThink', () => {
@@ -123,13 +124,13 @@ describe('a close tag no open tag precedes, with thinking off', () => {
     });
   });
 
-  it('keeps both parts when the text after it goes on to something new', () => {
+  it('keeps only the text after it when that text goes on to something new', () => {
     expect(
       cutAtStrayThinkClose(
         'Paris.</think>The capital of France is known for its museums, cafés, fashion houses and the Eiffel Tower.'
       )
     ).toEqual({
-      text: 'Paris.The capital of France is known for its museums, cafés, fashion houses and the Eiffel Tower.',
+      text: 'The capital of France is known for its museums, cafés, fashion houses and the Eiffel Tower.',
       answerEnded: false,
     });
   });
@@ -342,13 +343,13 @@ describe('a long answer followed by a stray close tag, with thinking off', () =>
     ).toEqual({ text: answer, answerEnded: false });
   });
 
-  it('keeps both parts when the text after a long answer is about something else', () => {
+  it('keeps only the text after a long answer when it is about something else', () => {
     const otherSubject =
       'Bees make honey by gathering nectar from flowers and carrying it back to the hive in a special stomach. Worker bees pass the nectar from mouth to mouth, adding enzymes that split its sugars, then spread it into wax cells and fan it with their wings until most of the water evaporates and the honey thickens.';
 
     expect(
       cutThinkingOffAnswer(`${longAnswer}${THINK_CLOSE_TAG}${otherSubject}`)
-    ).toEqual({ text: `${longAnswer}${otherSubject}`, answerEnded: false });
+    ).toEqual({ text: otherSubject, answerEnded: false });
   });
 });
 
@@ -437,6 +438,17 @@ describe('reasoning before a stray close tag, with thinking off', () => {
   });
 });
 
+describe('reasoning before a stray close tag and an answer in other words, with thinking off', () => {
+  it.each(
+    reasoningThenUnrelatedAnswer.map(({ question, raw }) => [question, raw])
+  )('keeps only the answer after the tag for the %s turn', (_question, raw) => {
+    expect(cutThinkingOffAnswer(raw)).toEqual({
+      text: splitAtStrayClose(raw).restart,
+      answerEnded: false,
+    });
+  });
+});
+
 describe('a tool call after a stray close tag, with thinking off', () => {
   it.each(toolCallsAfterStrayClose.map(({ question, raw }) => [question, raw]))(
     'keeps the whole call for the %s turn when the text before the tag announces it',
@@ -473,13 +485,17 @@ describe('a stray close tag between two sentences of one answer, with thinking o
     return `${text.slice(0, at)}${THINK_CLOSE_TAG}${text.slice(at)}`;
   };
 
-  it('keeps a comparison whole when the tag falls before its second half', () => {
+  it('keeps only the second half of a comparison when the tag is placed before it (synthetic placement)', () => {
     const comparison =
       'Cats and dogs are both popular pets, but they differ in temperament and care needs. Cats are typically more independent, require less exercise, and are lower maintenance—ideal for busy individuals who want a quieter companion. They’re also less likely to need walks daily and are often better for first-time pet owners. Dogs, on the other hand, need daily exercise, regular walks, and more attention, making them better for active households. However, they tend to be more energetic, may bark, and require more training and space. Cats are generally quieter and don’t need as much attention, while dogs often enjoy interactive play. In short, cats are lower-energy and easier to house alone, whereas dogs thrive on social interaction and outdoor activity.';
 
+    const secondHalf = comparison.slice(
+      comparison.indexOf('Dogs, on the other hand')
+    );
+
     expect(
       cutThinkingOffAnswer(tagBefore(comparison, 'Dogs, on the other hand'))
-    ).toEqual({ text: comparison, answerEnded: false });
+    ).toEqual({ text: secondHalf, answerEnded: false });
   });
 
   it('keeps a long list whole when the tag falls between two items (synthetic)', () => {

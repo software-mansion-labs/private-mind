@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Flight } from './AttachmentFlight';
@@ -21,6 +21,7 @@ export function useAttachmentFlights({
   onSettled,
 }: FlightOptions) {
   const [flights, setFlights] = useState<Flight[]>([]);
+  const awaitingLaunch = useRef(false);
 
   const attach = useSharedValue(0);
   const strip = useSharedValue(0);
@@ -42,19 +43,24 @@ export function useAttachmentFlights({
 
   const attachAndLeave = useCallback(
     (leaving: Flight[]) => {
+      awaitingLaunch.current = true;
       setFlights(leaving);
       onAttachPhotos(leaving.map((flight) => flight.photo));
-      collapsePanel();
-
-      attach.set(
-        withSpring(1, SPRING.attach, (finished) => {
-          'worklet';
-          if (finished) scheduleOnRN(settle);
-        })
-      );
     },
-    [attach, collapsePanel, onAttachPhotos, settle]
+    [onAttachPhotos]
   );
+
+  const launchFlights = useCallback(() => {
+    if (!awaitingLaunch.current) return;
+    awaitingLaunch.current = false;
+    collapsePanel();
+    attach.set(
+      withSpring(1, SPRING.attach, (finished) => {
+        'worklet';
+        if (finished) scheduleOnRN(settle);
+      })
+    );
+  }, [attach, collapsePanel, settle]);
 
   return {
     flights,
@@ -62,5 +68,6 @@ export function useAttachmentFlights({
     attach,
     strip,
     attachAndLeave,
+    launchFlights,
   };
 }

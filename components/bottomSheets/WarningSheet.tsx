@@ -1,5 +1,5 @@
 import React, { RefObject } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { StyleSheet, Text, View } from 'react-native';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
@@ -8,6 +8,7 @@ import { Theme } from '../../styles/colors';
 import PrimaryButton from '../PrimaryButton';
 import SecondaryButton from '../SecondaryButton';
 import { space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 export interface WarningSheetData {
   title: string;
@@ -31,8 +32,13 @@ const WarningSheet = ({ bottomSheetModalRef, onDismiss }: Props) => {
       onDismiss={onDismiss}
     >
       {(props) => (
-        <BottomSheetView style={styles.sheet}>
-          <Text style={styles.title}>{props.data?.title}</Text>
+        <BottomSheetScrollView contentContainerStyle={styles.sheet}>
+          <Text
+            style={styles.title}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
+            {props.data?.title}
+          </Text>
           <Text style={styles.subText}>{props.data?.subtitle}</Text>
           <View style={styles.buttonGroup}>
             <PrimaryButton
@@ -52,7 +58,7 @@ const WarningSheet = ({ bottomSheetModalRef, onDismiss }: Props) => {
               }}
             />
           </View>
-        </BottomSheetView>
+        </BottomSheetScrollView>
       )}
     </BackDismissibleSheetModal>
   );

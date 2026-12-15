@@ -30,6 +30,8 @@ export const BADGE_BASELINE = 41;
 
 export const OWNER_BASELINE = 112;
 export const OWNER_SIZE = 18;
+export const OWNER_LINE_HEIGHT = 24;
+export const MAX_ONE_LINE_OWNER_LENGTH = 32;
 export const PAGES_BASELINE = 190;
 export const PAGES_SIZE = 76;
 export const PAGES_UNIT_BASELINE = 226;

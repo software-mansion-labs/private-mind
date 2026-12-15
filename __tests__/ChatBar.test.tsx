@@ -91,6 +91,11 @@ jest.mock('../components/bottomSheets/EmbeddingDownloadSheet', () => ({
 
 jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
   const { View, Pressable, Text } = require('react-native');
+  const { useEffect } = require('react');
+  const ShownOverlay = ({ onShown }: { onShown: () => void }) => {
+    useEffect(onShown, [onShown]);
+    return null;
+  };
   return ({
     panel,
     imagesEnabled,
@@ -102,6 +107,7 @@ jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
     panel: {
       mode: string;
       onMenuAction: (action: 'camera' | 'photos' | 'files') => void;
+      onOverlayLayout: () => void;
     };
     imagesEnabled: boolean;
     maxSelection: number;
@@ -117,6 +123,7 @@ jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
     };
   }) => (
     <View testID="attachment-overlay">
+      <ShownOverlay onShown={panel.onOverlayLayout} />
       <Text>{`menu-context-size:${tools?.contextSize?.value}`}</Text>
       <Text>{`mode:${panel.mode}`}</Text>
       <Text>{`menu-think:${tools?.thinkingEnabled ? 'on' : 'off'}`}</Text>
@@ -983,8 +990,6 @@ describe('the model the field loads on focus', () => {
 
 // ─── speech input ─────────────────────────────────────────────────────────────
 
-const SETTLE_ON_CI_MS = 4000;
-
 describe('speech input', () => {
   it('says nothing on the send button while the model merely loads (#380)', () => {
     renderBar({ disabled: true });
@@ -1007,10 +1012,10 @@ describe('speech input', () => {
 
     fireEvent.changeText(screen.getByPlaceholderText('Ask anything'), 'hi');
     fireEvent.press(screen.getByTestId('send-btn'));
+    await act(async () => {});
 
-    await waitFor(() => expect(screen.queryByText('send pending')).toBeNull(), {
-      timeout: SETTLE_ON_CI_MS,
-    });
+    expect(onSend).toHaveBeenCalled();
+    expect(screen.queryByText('send pending')).toBeNull();
   });
 
   it('leaves the send button alone when the model is already up', async () => {

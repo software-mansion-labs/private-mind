@@ -20,7 +20,7 @@ import {
   StyleSheet,
   Text,
   View,
-  type View as ViewType,
+  type ViewInstance,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { showCopiedToast } from '../../utils/copiedToast';
@@ -142,6 +142,7 @@ interface Props {
    * is dismissed to make room for the sheet.
    */
   freeze?: boolean;
+  frozenWhile?: SharedValue<boolean>;
   /**
    * Height of the chat bar overlaying the bottom of the list. The scroll view
    * runs full-screen so messages slide under the bar; this keeps the last
@@ -177,7 +178,7 @@ interface LongPressableMessageProps {
   children: ReactNode;
   messageId: number;
   enabled: boolean;
-  onLongPress: (messageId: number, target: ViewType | null) => void;
+  onLongPress: (messageId: number, target: ViewInstance | null) => void;
 }
 
 const LongPressableMessage = memo(
@@ -187,7 +188,7 @@ const LongPressableMessage = memo(
     enabled,
     onLongPress,
   }: LongPressableMessageProps) => {
-    const targetRef = useRef<ViewType>(null);
+    const targetRef = useRef<ViewInstance>(null);
     const handleLongPress = useCallback(() => {
       onLongPress(messageId, targetRef.current);
     }, [messageId, onLongPress]);
@@ -236,6 +237,7 @@ const Messages = ({
   bottomOffset,
   barHeight,
   freeze = false,
+  frozenWhile,
   chatBarInset,
   topInset,
   fadeBottom,
@@ -370,8 +372,7 @@ const Messages = ({
     release: releaseSendFreeze,
   } = useSendKeyboardFreeze(keyboardLift, extraContentPadding);
   const scrollFreeze = useDerivedValue(
-    () => freeze || sendFrozen.value,
-    [freeze]
+    () => freeze || !!frozenWhile?.value || sendFrozen.value
   );
   const scrollButtonAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -1069,7 +1070,7 @@ const Messages = ({
   };
 
   const handleUserLongPress = useCallback(
-    (messageId: number, target: ViewType | null) => {
+    (messageId: number, target: ViewInstance | null) => {
       const {
         chatHistory: history,
         activeUserActionsId: activeId,
@@ -1400,6 +1401,8 @@ const Messages = ({
           freeze={scrollFreeze}
           applyWorkaroundForContentInsetHitTestBug
           keyboardShouldPersistTaps="handled"
+          scrollsChildToFocus={false}
+          scrollsToTop={false}
           maintainVisibleContentPosition={KEEP_VISIBLE_ROW_ON_PREPEND}
           contentContainerStyle={contentContainerStyle}
           {...scrollIndicatorProps(

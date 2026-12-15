@@ -112,7 +112,7 @@ const createStyles = (theme: Theme) => {
   const paint: ViewStyle = {
     ...FILL,
     backgroundColor: look.base,
-    experimental_backgroundImage: dark ? DARK_IMAGE : LIGHT_IMAGE,
+    backgroundImage: dark ? DARK_IMAGE : LIGHT_IMAGE,
   };
   return StyleSheet.create({
     paint,

@@ -1,7 +1,4 @@
-import {
-  createWhisperSpeechToText,
-  type WhisperSpeechToText,
-} from 'react-native-executorch';
+import type { WhisperSpeechToText } from 'react-native-executorch';
 import { create } from 'zustand';
 import { pauseModelDownloadsWhile } from './modelStore';
 import {
@@ -18,6 +15,7 @@ import {
   showNotEnoughStorage,
 } from '../utils/storageSpace';
 import { refuseOnUnsupportedCpu } from '../utils/cpuSupport';
+import { createWhisperSpeechToText } from '../utils/gatedExecutorch';
 
 const FILES_PROGRESS_INTERVAL_MS = 250;
 
@@ -170,7 +168,14 @@ export const useSTTStore = create<STTStore>((set, get) => {
       const run = async () => {
         if (attempt.cancelled) return false;
         attempt.fetching = true;
-        const fetched = await fetchWhisperFiles(publishProgress)
+        const fetchFiles = async () => {
+          if (attempt.cancelled) return false;
+          return fetchWhisperFiles(publishProgress);
+        };
+        const fetched = await isWhisperDownloaded()
+          .then((onDisk) =>
+            onDisk ? fetchFiles() : pauseModelDownloadsWhile(fetchFiles)
+          )
           .catch((error) => {
             if (isOutOfSpaceError(error)) {
               showNotEnoughStorage(

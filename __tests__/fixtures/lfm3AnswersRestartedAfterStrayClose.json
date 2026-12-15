@@ -10,5 +10,13 @@
   {
     "question": "salty sea",
     "raw": "The sea is salty because the water contains minerals dissolved from land and from the atmosphere. Tides and waves cause water to move, and tiny particles get trapped in the ocean layers. Over time, salts from rocks and plants wash into the ocean, staying there because they can't escape. The constant mixing and evaporation leave the salt concentration higher than pure water, making seawater salty. Marine life also uses the salts for life, but they remain in the water. This makes salt water salty and gives the sea its characteristic taste.</think>The ocean is salty due to dissolved minerals from rocks and weathering on land, which flow into the water as tides and currents move. Salt particles remain in the sea because they can't escape, and evaporation concentrates them. This continuous exchange leaves seawater richer in salt than fresh water. Marine organisms absorb these ions, but they stay in the ocean. Over millions of years, this accumulation makes the sea salty and gives it a distinct flavor."
+  },
+  {
+    "question": "percent of a sum (Polish)",
+    "raw": "Muszę obliczyć, ile zostaje po wydatku na czynsz, który stanowi 35% z 2400 zł.\n\nKrok 1: oblicz 35% z 2400 zł.\n2400 * 0.35 = 840 zł\n\nKrok 2: odejmij ten kwotę od 2400 zł.\n2400 - 840 = 1560 zł\n\nOdpowiedź: zostaje 1560 zł.\n\n\\[\n\\text{2400} \\times 0.35 = 840 \\\\\n\\text{2400} - 840 = 1560\n\\]\n\nZatem mi zostaje **1560 zł**.\n\n\\boxed{1560}</think>Masz 2400 zł i wydajesz 35% na czynsz.  \nWydatek na czynsz: 2400 × 0,35 = 840 zł.  \nZostaje: 2400 − 840 = 1560 zł.\n\nOdpowiedź: **1560 zł**."
+  },
+  {
+    "question": "notice period in a contract (English)",
+    "raw": "The rental contract states in notice period: Either party may end the agreement early with three months' written notice, delivered by email or registered letter. (Source 1, line 4)</think>According to the contract, either party may end the tenancy early with three months' written notice, delivered by email or by registered letter. (Source 1, item 4)"
   }
 ]

@@ -27,11 +27,11 @@ export default function ReadAloudButton({
     state.messageId === messageId ? state.phase : 'idle'
   );
   const isBeingRead = phase !== 'idle' && phase !== 'finished';
-  const toggle = useReadAloudStore((state) => state.toggle);
+  const listen = useReadAloudStore((state) => state.listen);
 
   const handlePress = useCallback(() => {
-    toggle(messageId, plan);
-  }, [toggle, messageId, plan]);
+    listen(messageId, plan);
+  }, [listen, messageId, plan]);
 
   return (
     <Pressable

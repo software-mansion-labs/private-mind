@@ -17,6 +17,7 @@ import {
   Keyboard,
   Platform,
   type LayoutChangeEvent,
+  type TextInputInstance,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -81,6 +82,7 @@ import Toast from 'react-native-toast-message';
 import { useEmbeddingDownloadPrompt } from './useEmbeddingDownloadPrompt';
 import type { SendRefusal } from './send/sendRefusal';
 import { UNSUPPORTED_CPU_REFUSAL } from '../../constants/cpu-support';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
   BAR_GROW_DURATION,
   BAR_GROW_LAYOUT,
@@ -219,6 +221,7 @@ const ChatBar = ({
     attachments,
     embeddingDownloadSheetRef,
     addImages,
+    addCapturingImage,
     pickSystemPhoto,
     presentDownloadSheet,
     pickDocument,
@@ -304,7 +307,7 @@ const ChatBar = ({
     [addImages]
   );
 
-  const { flights, isFlying, attach, strip, attachAndLeave } =
+  const { flights, isFlying, attach, strip, attachAndLeave, launchFlights } =
     useAttachmentFlights({
       hasAttachments: attachments.length > 0,
       onAttachPhotos: handleAttachPhotos,
@@ -363,6 +366,7 @@ const ChatBar = ({
   const contextSizeValue = useContextSizeLabel();
   const openContextSizeSheet = useCallback(() => {
     dismissPanelIfOpen();
+    Keyboard.dismiss();
     contextSizeSheetRef.current?.present();
   }, [dismissPanelIfOpen]);
   const contextSize = useMemo(
@@ -394,7 +398,7 @@ const ChatBar = ({
     ]
   );
 
-  const textInputRef = useRef<RNTextInput>(null);
+  const textInputRef = useRef<TextInputInstance>(null);
   // iOS-only: bump the TextInput key to force a remount when a prompt
   // suggestion is set programmatically. iOS doesn't re-fire onLayout
   // for grow after the input has previously grown and shrunk, so
@@ -827,7 +831,7 @@ const ChatBar = ({
         >
           <PromptSuggestions
             onSelectPrompt={onSelectPrompt}
-            paused={promptsPaused}
+            paused={promptsPaused || panel.mode !== 'closed'}
           />
         </Animated.View>
       )}
@@ -907,6 +911,7 @@ const ChatBar = ({
                       numberOfLines={3}
                       onFocus={() => loadSelectedModel()}
                       placeholder="Ask anything"
+                      maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                       placeholderTextColor={theme.text.onChatBarMuted}
                       value={userInput}
                       editable={!isHoldingInput}
@@ -980,6 +985,9 @@ const ChatBar = ({
             flights={flights}
             isFlying={isFlying}
             attachAndLeave={attachAndLeave}
+            attachPhotos={handleAttachPhotos}
+            attachCapture={addCapturingImage}
+            launchFlights={launchFlights}
             attachedIds={attachments.map((attachment) => attachment.id)}
             maxSelection={MAX_IMAGE_ATTACHMENTS}
             imagesEnabled={isVisionModel}

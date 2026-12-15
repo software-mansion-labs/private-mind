@@ -9,7 +9,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   (AsyncStorage.getItem as jest.Mock).mockResolvedValue('12');
   (AsyncStorage.setItem as jest.Mock).mockResolvedValue(undefined);
-  jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 });
 
 describe('rating the app from settings', () => {
