@@ -1,4 +1,5 @@
 import { THINK_CLOSE, THINK_OPEN } from '../constants/citations';
+import { TOOL_CALL_OPEN } from '../constants/tool-calling';
 import { isRepetitionFromTheStart } from './loopDetection';
 import {
   extractQueryTerms,
@@ -63,6 +64,8 @@ const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
 const REASONING_OPENER =
   /^[\s"'“*_]*(?:(?:okay|ok|alright|so|hmm|well)\b[\s,.!]*)?(?:the user\b|we (?:need|have|should|must|want)\b|i (?:need|have|should|must|want)\b|let me\b|let[’']s\b|let us\b)/iu;
+const REASONING_SENTENCE =
+  /(?:^|[.!?:]\s+|\n\s*)[\s"'“*_]*(?:the user (?:asked|asks|wants|is asking|said)\b|(?:so|thus|therefore),? (?:the )?(?:final )?answer\b|thus\b|therefore,? (?:i|we)\b|let me\b|let[’']s (?:verify|compute|check|craft|see|think|calculate|count|phrase|write)\b|i (?:should|will|need to|must) (?:answer|respond|reply|output|phrase|translate|list)\b|i[’']ll (?:answer|respond|reply|translate)\b|wait[,:!.]|actually,? (?:need|we|i)\b)/iu;
 const LIST_MARKER = /^\s*(?:(\d+)([.)])|([-*•+]))\s/u;
 const OPENING_MIN_WORDS = 12;
 const SUBJECT_LEAD_TERMS = 2;
@@ -70,6 +73,9 @@ const SECOND_ANSWER_WINDOW_WORDS = 48;
 const RESTATED_HEAD_TERMS_MIN_PERCENT = 60;
 const TAIL_TERMS_FROM_HEAD_MIN_PERCENT = 60;
 const SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT = 33;
+
+const soundsLikeReasoning = (text: string): boolean =>
+  REASONING_OPENER.test(text) || REASONING_SENTENCE.test(text);
 
 const endsAUnit = (visible: string): boolean => {
   const trimmed = visible.trimEnd();
@@ -182,11 +188,15 @@ const repeatsHeadsFirstSentence = (held: HeldTail, tail: string): boolean =>
   held.headFirstSentence !== '' &&
   firstSentenceWords(tail) === held.headFirstSentence;
 
+const opensAToolCall = (tail: string): boolean =>
+  tail.trimStart().startsWith(TOOL_CALL_OPEN);
+
 const judgeTail = (
   held: HeldTail,
   tail: string,
   finished: boolean
 ): TailVerdict => {
+  if (opensAToolCall(tail)) return 'answer';
   if (continuesHeadsList(held, tail)) return 'continuation';
   const words = wordsOf(tail);
   if (finished && words.length === 0) return 'continuation';
@@ -215,7 +225,7 @@ const tailAfter = (head: string): HeldTail => {
       SECOND_ANSWER_WINDOW_WORDS,
       Math.max(OPENING_MIN_WORDS, wordsOf(head).length)
     ),
-    headIsReasoning: REASONING_OPENER.test(head),
+    headIsReasoning: soundsLikeReasoning(head),
     nextListMarker: listMarkerOf(lastLineOf(head), 1),
   };
 };

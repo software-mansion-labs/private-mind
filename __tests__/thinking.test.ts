@@ -12,6 +12,7 @@ import restartedAnswers from './fixtures/lfm3AnswersRestartedAfterStrayClose.jso
 import shortSecondAnswers from './fixtures/lfm3ShortSecondAnswersAfterStrayClose.json';
 import reasoningBeforeStrayClose from './fixtures/lfm3ReasoningBeforeStrayClose.json';
 import reasoningThenUnrelatedAnswer from './fixtures/lfm3ReasoningThenUnrelatedAnswer.json';
+import toolCallsAfterStrayClose from './fixtures/lfm3ToolCallAfterStrayClose.json';
 
 describe('mapOutsideThink', () => {
   const upper = (segment: string) => segment.toUpperCase();
@@ -390,6 +391,27 @@ describe('a second answer shorter than the window after a stray close tag, with 
   });
 });
 
+describe('an answer followed by reasoning before a stray close tag, with thinking off', () => {
+  const listThenReasoning = `Jutro (poniedziałek, 12 grudnia 2026) w kalendarzu masz:
+
+- 09:00–09:15: Standup
+- 14:00–14:45: Dentysta (Clinika Uśmiechu)
+
+Therefore answer in Polish. I already have them. The user asked: "Co mam jutro w kalendarzu?" So I list them.
+
+Let's craft nicely.`;
+  const answer = `Jutro, 12 grudnia 2026, w Twoim kalendarzu masz:
+
+- **09:00 – 09:15**: Standup
+- **14:00 – 14:45**: Dentysta (Smile Clinic)`;
+
+  it('shows the answer after the tag and lets it finish when the text before it turns into reasoning (Galaxy S26 Ultra, Polish calendar question)', () => {
+    expect(
+      cutThinkingOffAnswer(`${listThenReasoning}${THINK_CLOSE_TAG}${answer}`)
+    ).toEqual({ text: answer, answerEnded: false });
+  });
+});
+
 describe('reasoning before a stray close tag, with thinking off', () => {
   const [{ raw: reasoningThenAnswer }] = reasoningBeforeStrayClose;
   const { answer: reasoning, restart: answer } =
@@ -425,6 +447,36 @@ describe('reasoning before a stray close tag and an answer in other words, with 
       answerEnded: false,
     });
   });
+});
+
+describe('a tool call after a stray close tag, with thinking off', () => {
+  it.each(toolCallsAfterStrayClose.map(({ question, raw }) => [question, raw]))(
+    'keeps the whole call for the %s turn when the text before the tag announces it',
+    (_question, raw) => {
+      const { restart: call } = splitAtStrayClose(raw);
+      const cut = cutThinkingOffAnswer(raw);
+
+      expect(cut.text.endsWith(call)).toBe(true);
+      expect(cut.answerEnded).toBe(false);
+    }
+  );
+
+  it.each(toolCallsAfterStrayClose.map(({ question, raw }) => [question, raw]))(
+    'lets the call finish generating for the %s turn',
+    (_question, raw) => {
+      const { answer: head, restart: call } = splitAtStrayClose(raw);
+      const filter = createThinkingOffFilter();
+
+      const shown = pushAll(filter, [
+        ...wordChunks(head),
+        THINK_CLOSE_TAG,
+        ...wordChunks(call),
+      ]).join('');
+
+      expect((shown + filter.finish()).endsWith(call)).toBe(true);
+      expect(filter.answerEnded()).toBe(false);
+    }
+  );
 });
 
 describe('a stray close tag between two sentences of one answer, with thinking off', () => {

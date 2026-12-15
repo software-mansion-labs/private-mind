@@ -3451,3 +3451,45 @@ describe('a greeting sent after a real question', () => {
     ]);
   });
 });
+
+describe('prepareMessagesForLLM with a stable system prefix', () => {
+  const turn = (question: string): Message[] => [
+    { id: 1, chatId: 1, role: 'user', content: question, timestamp: 0 },
+    { id: 2, chatId: 1, role: 'assistant', content: '', timestamp: 0 },
+  ];
+  const prepared = (question: string) =>
+    prepareMessagesForLLM(turn(question), [], baseSettings, baseModel, {
+      stableSystemPrefix: true,
+    });
+
+  it('keeps the system message the same whatever the question', () => {
+    expect(prepared('Hi!')[0]).toEqual(
+      prepared('Jaka jest stolica Francji?')[0]
+    );
+    expect(
+      prepared('Hi!')[0].content.startsWith(baseSettings.systemPrompt)
+    ).toBe(true);
+  });
+
+  it("puts today's date into the system message, not after the question", () => {
+    const [system, ...rest] = prepared('What day is it today?');
+    expect(system.content).toContain('CURRENT DATE');
+    expect(rest.at(-1)!.content).not.toContain('CURRENT DATE');
+  });
+
+  it('moves what the question adds to the system prompt onto the question itself', () => {
+    const plain = prepareMessagesForLLM(
+      turn('Jaka jest stolica Francji?'),
+      [],
+      baseSettings,
+      baseModel
+    );
+    const added = plain[0].content
+      .slice(baseSettings.systemPrompt.length)
+      .trim();
+    const last = prepared('Jaka jest stolica Francji?').at(-1)!.content;
+    expect(added.length).toBeGreaterThan(0);
+    expect(last.startsWith('Jaka jest stolica Francji?')).toBe(true);
+    expect(last).toContain(`\n\n[For this answer: ${added}]`);
+  });
+});

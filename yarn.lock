@@ -6541,6 +6541,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-calendar@npm:~58.0.8":
+  version: 58.0.8
+  resolution: "expo-calendar@npm:58.0.8"
+  peerDependencies:
+    expo: "*"
+    react-native: "*"
+  checksum: e9d6d696b9f550b519b6980ff842d7545377bbbd475a901e42c1618fdde4281ec446678f6feb8514a5cc21dfddb8b25bdc4301ada26471006eee540af70f77b6
+  languageName: node
+  linkType: hard
+
 "expo-camera@npm:~58.0.14":
   version: 58.0.14
   resolution: "expo-camera@npm:58.0.14"
@@ -6579,6 +6589,17 @@ __metadata:
     expo: "*"
     react-native: "*"
   checksum: 8af0d8601b7b537618879a9308bbfa6d6d858cacd3d5f228ae8bd2d741e3e4365dbc96e03ee11e579da2a2e4c8bbc01a3c22cfa98bcce60cde7e4951c2faec7a
+  languageName: node
+  linkType: hard
+
+"expo-contacts@npm:~58.0.12":
+  version: 58.0.12
+  resolution: "expo-contacts@npm:58.0.12"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+    react-native: "*"
+  checksum: 5a1c1dddf25bd5f65b836d930cdd5f640f68cef2e3299bd008afb4cedff46961ad7858c07b1e1bde5a6407bbcd38950c0334f3bcb6c936a6f65564bf5d00208a
   languageName: node
   linkType: hard
 
@@ -10989,9 +11010,11 @@ __metadata:
     expo-application: ~58.1.2
     expo-asset: ~58.0.21
     expo-blur: ~58.0.6
+    expo-calendar: ~58.0.8
     expo-camera: ~58.0.14
     expo-clipboard: ~58.0.4
     expo-constants: ~58.0.16
+    expo-contacts: ~58.0.12
     expo-device: ~58.0.5
     expo-document-picker: ~58.0.5
     expo-file-system: ~58.0.17

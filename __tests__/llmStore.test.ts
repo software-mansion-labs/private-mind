@@ -3636,9 +3636,19 @@ describe('runBenchmark', () => {
     mockInstance.interrupt.mockClear();
     mockInstance.getGeneratedTokenCount.mockReturnValue(9999);
     useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
-    for (let i = 0; i < 148; i++) capturedTokenCallback!('tok');
+    for (let i = 0; i < 148; i++) capturedTokenCallback!(`word${i} `);
 
     expect(mockInstance.interrupt).not.toHaveBeenCalled();
+  });
+
+  it('stops a chat turn that falls into a repetition loop', async () => {
+    await loadModel();
+    useLLMStore.setState({ model: baseModel });
+    mockInstance.interrupt.mockClear();
+    useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
+    for (let i = 0; i < 120; i++) capturedTokenCallback!('C, ');
+
+    expect(mockInstance.interrupt).toHaveBeenCalled();
   });
 
   it('tracks a fresh first token on every run without stale carry-over', async () => {

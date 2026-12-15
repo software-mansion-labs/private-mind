@@ -1,3 +1,4 @@
+import { TURN_INSTRUCTIONS_OPEN } from '../constants/tool-calling';
 import {
   ChatSettings,
   type ConversationMemoryStats,
@@ -292,6 +293,12 @@ export const answerLanguageAnchor = (
     : ' (Answer in the same language as this message.)';
 };
 
+const CURRENT_DATE_HEADER =
+  '\n\nCURRENT DATE — from the device clock, correct, and outranking any date found elsewhere:\n';
+
+const dayFactsForTheWholeDay = (): string =>
+  `${CURRENT_DATE_HEADER}${calendarFacts()}`;
+
 const getDateInstruction = (
   sources?: SourceDocument[],
   question?: string
@@ -308,7 +315,7 @@ const getDateInstruction = (
     ? '\nResolve "today", "tomorrow" and weekday names against those lines, quote them exactly, and never ask the user what day it is.'
     : '';
 
-  return `\n\nCURRENT DATE — from the device clock, correct, and outranking any date found elsewhere:\n${calendarFacts(language?.code)}${resolveLine}`;
+  return `${CURRENT_DATE_HEADER}${calendarFacts(language?.code)}${resolveLine}`;
 };
 
 const getIntentInstruction = (
@@ -637,6 +644,8 @@ export interface PrepareMessagesOptions {
   ceilingTokens?: number;
   conversationMemory?: ConversationMemory;
   onConversationMemory?: (stats: ConversationMemoryStats) => void;
+  stableSystemPrefix?: boolean;
+  reservedPromptTokens?: number;
 }
 
 const MAX_SHAPE_INSTRUCTIONS = 4;
@@ -712,6 +721,14 @@ export const answerLanguageOf = (
   );
 };
 
+const turnInstructionsOf = (...parts: string[]): string => {
+  const text = parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ');
+  return text ? `${TURN_INSTRUCTIONS_OPEN}${text}]` : '';
+};
+
 export const prepareMessagesForLLM = (
   chatMessages: Message[],
   context: string[],
@@ -736,6 +753,8 @@ export const prepareMessagesForLLM = (
     ceilingTokens,
     conversationMemory = DEFAULT_CONVERSATION_MEMORY,
     onConversationMemory,
+    stableSystemPrefix = false,
+    reservedPromptTokens,
   } = options;
   const activeChatMessages = chatMessages.map(withQuestionForImage);
   const hasContext = context.some((chunk) => chunk.trim().length > 0);
@@ -744,9 +763,10 @@ export const prepareMessagesForLLM = (
   )?.content;
   const language = answerLanguageOf(chatMessages);
 
-  let systemPrompt = hasContext
-    ? settings.systemPrompt
-    : withoutDefaultDocumentSentence(settings.systemPrompt);
+  let systemPrompt =
+    hasContext && !stableSystemPrefix
+      ? settings.systemPrompt
+      : withoutDefaultDocumentSentence(settings.systemPrompt);
 
   const trimmedCustomPrompt = customSystemPrompt.trim();
   if (trimmedCustomPrompt) {
@@ -755,6 +775,8 @@ export const prepareMessagesForLLM = (
       ? `${systemPrompt}\n\n${guardedCustomPrompt}`
       : guardedCustomPrompt;
   }
+
+  const stableBase = systemPrompt;
 
   if (hasContext) {
     const contextText = context.join(' ');
@@ -801,7 +823,21 @@ export const prepareMessagesForLLM = (
     );
     systemPrompt += getNoFreshContextInstruction(hasPriorWebAnswer);
   }
-  systemPrompt += getDateInstruction(sourceDocuments, question);
+  if (!stableSystemPrefix) {
+    systemPrompt += getDateInstruction(sourceDocuments, question);
+  }
+
+  const turnInstructions = stableSystemPrefix
+    ? turnInstructionsOf(
+        hasContext &&
+          settings.systemPrompt.includes(DEFAULT_PROMPT_DOCUMENT_SENTENCE)
+          ? DEFAULT_PROMPT_DOCUMENT_SENTENCE
+          : '',
+        systemPrompt.slice(stableBase.length)
+      )
+    : '';
+  if (stableSystemPrefix)
+    systemPrompt = `${stableBase}${dayFactsForTheWholeDay()}`;
 
   const nonEventMessages = withoutAnsweredOpeningGreeting(
     activeChatMessages.filter(
@@ -830,6 +866,9 @@ export const prepareMessagesForLLM = (
 
   const lastMessage = messagesWithSystemPrompt.at(-1)!;
 
+  if (turnInstructions) {
+    lastMessage.content = `${lastMessage.content}\n\n${turnInstructions}`;
+  }
   lastMessage.content += answerLanguageAnchor(language);
 
   if (!usesTemplateThinkingSwitch(model)) {
@@ -848,6 +887,7 @@ export const prepareMessagesForLLM = (
     thinkingEnabled: settings.thinkingEnabled,
     carriesSources: hasContext,
     ceilingTokens,
+    reservedPromptTokens,
   });
   const budgetChars = Math.floor(
     getSourceCharBudget(model, conversationWindow, budgetSample) * budgetScale

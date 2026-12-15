@@ -1,0 +1,12 @@
+[
+  {
+    "question": "find a contact (Hindi)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, tool round",
+    "raw": "मैं तोमाश (Tomash) का फ़ोन नंबर खोजने के लिए अपना tool `find_contact` का उपयोग करूंगा।</think><tool_call>\n<function=find_contact>\n<parameter=name>\nतोमाश\n</parameter>\n</function>\n</tool_call>"
+  },
+  {
+    "question": "call a contact (Hindi)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, tool round",
+    "raw": "मैं \"तोमाश\" को कॉल करने के लिए `call_phone` टूल का उपयोग करता हूँ। हालाँकि, मुझे आवश्यक संपर्क जैसे नाम या संख्या नहीं मिली है। कृपया बताएं कि तोमाश का नाम या संपर्क संख्या क्या है? (Note: I'm about to call \"तोमाश\" with the `call_phone` tool, but I don't have the required information such as name or number. Please tell me the name or contact number of तोमाश.)\n\n**But wait** — I need to actually invoke the tool if I have the parameter. The user said \"तोमाश को कॉल करो।\" which means \"Call तोमाश.\" The tool `call_phone` requires the parameter `to`. I don't have that. However, maybe I can assume the parameter is the name \"तोमाश\"? But it's ambiguous. According to the tool description, I should not guess. However, the instruction says \"Only call tools when necessary\" and if not enough info, maybe I can answer directly? But the tool needs `to`. I could try calling with `to: \"तोमाश\"`? It's a name, might be a person's name. In many contexts, names are strings. I'll proceed to call with `to: \"तोमाश\"`.\n\nLet me invoke `call_phone` with `to` as \"तोमाश\".</think><tool_call>\n<function=call_phone>\n<parameter=to>\nतोमाश\n</parameter>\n</function>\n</tool_call>"
+  }
+]
