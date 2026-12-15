@@ -33,6 +33,7 @@ import {
   claimsMissingEvidenceItHas,
 } from '../utils/messageSources';
 import { SourceDocument } from '../database/chatRepository';
+import { REQUESTED_LANGUAGE } from '../utils/questionLanguage';
 import { formatContextChunks } from '../utils/contextUtils';
 import { hybridRetrieve } from '../utils/hybridRetrieval';
 import type { OPSQLiteVectorStore } from '@react-native-rag/op-sqlite';
@@ -1026,6 +1027,15 @@ describe('isAnswerInOtherLanguage', () => {
 
   it('says nothing when the thread has no known language', () => {
     expect(isAnswerInOtherLanguage('The weather is sunny.', null)).toBe(false);
+  });
+
+  it('says nothing when the user asked for the answer in another language', () => {
+    expect(
+      isAnswerInOtherLanguage(
+        'Good morning, how are you? I hope you are well today.',
+        REQUESTED_LANGUAGE
+      )
+    ).toBe(false);
   });
 });
 

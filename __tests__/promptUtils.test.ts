@@ -332,6 +332,34 @@ describe('prepareMessagesForLLM', () => {
       expect(result.at(-1)!.content).toContain('(Answer in English.)');
     });
 
+    it('lets a translation request set the answer language instead of the question language', () => {
+      const messages: Message[] = [
+        {
+          id: 1,
+          chatId: 1,
+          role: 'user',
+          content: 'Przetłumacz na angielski: dzień dobry, jak się masz?',
+          timestamp: 0,
+        },
+        { id: 2, chatId: 1, role: 'assistant', content: '', timestamp: 0 },
+      ];
+      const result = prepareMessagesForLLM(
+        messages,
+        [],
+        baseSettings,
+        baseModel
+      );
+      expect(result[0].content).not.toContain(
+        'Write the whole answer in Polish'
+      );
+      expect(result[0].content).toContain(
+        'write the translated words or the text it asks for in that language, and every other word of the answer in the language the message itself is written in'
+      );
+      expect(result.at(-1)!.content).toContain(
+        '(Write what the user asked for in the language they named; every other word in the language the user wrote in.)'
+      );
+    });
+
     it('keeps the thread language when the follow-up is too short to name one', () => {
       const messages: Message[] = [
         {
