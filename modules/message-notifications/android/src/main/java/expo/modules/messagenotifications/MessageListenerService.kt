@@ -40,12 +40,12 @@ class MessageListenerService : NotificationListenerService() {
 
   override fun onNotificationPosted(notification: StatusBarNotification?) {
     if (notification == null) return
-    remember(messagesIn(this, notification))
+    remember(readableMessagesIn(this, notification))
   }
 
   fun currentMessages(): List<ReceivedMessage> {
     val active = try {
-      activeNotifications?.flatMap { messagesIn(this, it) } ?: emptyList()
+      activeNotifications?.flatMap { readableMessagesIn(this, it) } ?: emptyList()
     } catch (error: SecurityException) {
       emptyList()
     }
@@ -85,7 +85,14 @@ class MessageListenerService : NotificationListenerService() {
       notification.category == Notification.CATEGORY_MESSAGE ||
         notification.extras.containsKey(Notification.EXTRA_MESSAGES)
 
-    fun messagesIn(context: Context, posted: StatusBarNotification): List<ReceivedMessage> {
+    fun readableMessagesIn(context: Context, posted: StatusBarNotification): List<ReceivedMessage> =
+      try {
+        messagesIn(context, posted)
+      } catch (error: Exception) {
+        emptyList()
+      }
+
+    private fun messagesIn(context: Context, posted: StatusBarNotification): List<ReceivedMessage> {
       val notification = posted.notification ?: return emptyList()
       if (posted.packageName == context.packageName) return emptyList()
       if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return emptyList()
