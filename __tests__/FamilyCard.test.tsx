@@ -19,6 +19,7 @@ jest.mock('react-native-gesture-handler', () => {
 jest.mock('../components/model-hub/ModelFamilyTile', () => ({
   __esModule: true,
   default: () => null,
+  useFamilyTileTopOffset: () => 0,
 }));
 
 const mockDownloadStates: Record<number, { progress: number; status: string }> =

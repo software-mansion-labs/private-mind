@@ -45,6 +45,7 @@ import {
 import { outsideThinkSegments, stripThinkBlocks } from './thinking';
 import {
   detectQuestionLanguage,
+  isRequestedLanguage,
   type QuestionLanguage,
 } from './questionLanguage';
 
@@ -422,7 +423,7 @@ export const isAnswerInOtherLanguage = (
   answer: string,
   expected: QuestionLanguage | null
 ): boolean => {
-  if (!expected) return false;
+  if (!expected || isRequestedLanguage(expected)) return false;
   const visible = stripThinkBlocks(answer);
   if (!visible) return false;
   const actual = detectQuestionLanguage(visible);
@@ -600,15 +601,15 @@ const pickLocalCitationsByAnswer = (
     .map((s) => s.doc);
 };
 
-const loadWholeAttachments = async (
-  activeAttachmentSources: SourceRow[],
+export const loadWholeDocuments = async (
+  documents: SourceRow[],
   vectorStore: OPSQLiteVectorStore,
   sourceTokenBudget: number
 ): Promise<ContextChunk[] | null> => {
-  if (activeAttachmentSources.length === 0) return null;
+  if (documents.length === 0) return null;
   try {
     const perDocument = await Promise.all(
-      activeAttachmentSources.map((source) =>
+      documents.map((source) =>
         loadDocumentChunks(vectorStore, source.id, source.name)
       )
     );
@@ -622,6 +623,25 @@ const loadWholeAttachments = async (
     console.error('Error loading whole attachment:', error);
     return null;
   }
+};
+
+const writtenLanguageOf = (documents: SourceRow[]): QuestionLanguage | null =>
+  documents.every((document) => document.firstChunk)
+    ? detectQuestionLanguage(
+        documents.map((document) => document.firstChunk).join('\n')
+      )
+    : null;
+
+export const wholeDocumentsWrittenInAnotherLanguage = async (
+  question: string,
+  documents: SourceRow[],
+  vectorStore: OPSQLiteVectorStore,
+  sourceTokenBudget: number
+): Promise<ContextChunk[] | null> => {
+  const asked = detectQuestionLanguage(question);
+  const written = writtenLanguageOf(documents);
+  if (!asked || !written || asked.code === written.code) return null;
+  return loadWholeDocuments(documents, vectorStore, sourceTokenBudget);
 };
 
 const retrieveChunks = async (
@@ -720,7 +740,7 @@ export const buildMessageSources = async ({
     );
     const wholeAttachments =
       passWholeDocument && sourceTokenBudget !== undefined
-        ? await loadWholeAttachments(
+        ? await loadWholeDocuments(
             activeAttachmentSources,
             vectorStore,
             sourceTokenBudget
@@ -742,9 +762,21 @@ export const buildMessageSources = async ({
             extraChunks
           )
         : [];
-    const relevantChunks = [...(wholeAttachments ?? []), ...retrievedChunks];
+    const wholeDocumentsAcrossLanguages =
+      !wholeAttachments &&
+      retrievedChunks.length === 0 &&
+      sourceTokenBudget !== undefined
+        ? await wholeDocumentsWrittenInAnotherLanguage(
+            userInput,
+            activeSources,
+            vectorStore,
+            sourceTokenBudget
+          )
+        : null;
+    const wholeDocuments = wholeAttachments ?? wholeDocumentsAcrossLanguages;
+    const relevantChunks = [...(wholeDocuments ?? []), ...retrievedChunks];
     context.push(...formatContextChunks(relevantChunks));
-    if (!wholeAttachments) context.push(...attachmentOverview());
+    if (!wholeDocuments) context.push(...attachmentOverview());
 
     const retrieved = getSourceDocumentsFromChunks(relevantChunks);
     sourceDocuments = assembleSourceDocuments(
@@ -838,6 +870,11 @@ const sharesWording = (
   return false;
 };
 
+const namesAnywhereIn = (text: string): Set<string> =>
+  new Set(
+    [...text.matchAll(NAME_RUN)].map((match) => foldForMatching(match[0]))
+  );
+
 export const answerUsesNoRetrievedEvidence = (
   answer: string,
   question: string | undefined,
@@ -845,14 +882,17 @@ export const answerUsesNoRetrievedEvidence = (
 ): boolean => {
   const visible = stripThinkBlocks(answer).trim();
   if (visible.length < EVIDENCE_MIN_ANSWER_CHARS) return false;
+  const sources = context.replace(SOURCE_MARKER_LINE, '');
   const asked = distinctiveEvidence(question ?? '');
-  const offered = distinctiveEvidence(context.replace(SOURCE_MARKER_LINE, ''));
+  const offered = distinctiveEvidence(sources);
   for (const term of asked) offered.delete(term);
   if (offered.size < EVIDENCE_MIN_TOKENS) return false;
   const carried = distinctiveEvidence(visible);
   if (carried.size === 0) return !sharesWording(visible, context, question);
+  const named = namesAnywhereIn(sources);
   for (const term of carried) {
     if (offered.has(term)) return false;
+    if (named.has(term) && !asked.has(term)) return false;
   }
   return true;
 };

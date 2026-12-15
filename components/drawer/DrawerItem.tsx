@@ -1,5 +1,5 @@
 import React, { memo, useRef } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, type ViewInstance } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -10,8 +10,10 @@ import {
 } from '../../constants/drawer-layout';
 import { dimmedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const CHAT_LABEL_FONT_SIZE = 15;
+const LABEL_MAX_LINES = { nav: 2, chat: 1 } as const;
 
 export interface WindowRect {
   x: number;
@@ -22,7 +24,7 @@ export interface WindowRect {
 
 interface Props {
   label: string;
-  active: boolean;
+  active?: boolean;
   onPress: () => void;
   onLongPress?: (rect: WindowRect) => void;
   highlighted?: boolean;
@@ -36,7 +38,7 @@ interface Props {
 export const DrawerItem = memo(
   ({
     label,
-    active,
+    active = false,
     onPress,
     onLongPress,
     highlighted,
@@ -47,7 +49,7 @@ export const DrawerItem = memo(
     variant = 'nav',
   }: Props) => {
     const { styles } = useThemedStyles(createStyles);
-    const rowRef = useRef<View>(null);
+    const rowRef = useRef<ViewInstance>(null);
 
     const handleLongPress = onLongPress
       ? () =>
@@ -70,7 +72,8 @@ export const DrawerItem = memo(
           <View style={[styles.content, dimmed && dimmedOpacity]}>
             {icon}
             <Text
-              numberOfLines={1}
+              numberOfLines={LABEL_MAX_LINES[variant]}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
               style={[
                 styles.label,
                 variant === 'chat' && styles.chatLabel,

@@ -20,6 +20,7 @@ import {
   WIDE_INTRO_ART_MAX_WIDTH,
 } from '../../constants/onboarding';
 import { useOnboardingLayout } from '../../hooks/useOnboardingLayout';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   onPressStart: () => void;
@@ -110,6 +111,7 @@ function OnboardingIntroPanel({ onPressStart }: Props) {
               styles.linePrimary,
               isSplit && styles.lineLeading,
             ]}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           >
             Your private AI mind.
           </Animated.Text>
@@ -120,6 +122,7 @@ function OnboardingIntroPanel({ onPressStart }: Props) {
               styles.lineAccent,
               isSplit && styles.lineLeading,
             ]}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           >
             In your pocket.
           </Animated.Text>

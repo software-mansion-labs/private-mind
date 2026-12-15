@@ -338,7 +338,8 @@ describe('downloadModel', () => {
       return (
         arg?.downloadStates?.[baseModel.id]?.status ===
           ModelState.Downloading &&
-        arg?.downloadStates?.[baseModel.id]?.progress > 0
+        arg?.downloadStates?.[baseModel.id]?.progress > 0 &&
+        !arg?.downloadStates?.[baseModel.id]?.verifying
       );
     });
     // Duplicate percentage should not have been reported twice

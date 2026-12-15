@@ -5,6 +5,7 @@ import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { radius, rowChevron, space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { type SwmModelRole } from '../../constants/family-descriptions';
 import {
   ATTRIBUTION_CARD_HINT,
@@ -24,18 +25,19 @@ interface Props {
   role: SwmModelRole;
   provider: string;
   onPress: () => void;
+  subtitle?: string;
 }
 
-const SwmAttributionCard = ({ role, provider, onPress }: Props) => {
+const SwmAttributionCard = ({ role, provider, onPress, subtitle }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const title = SWM_ROLE_TITLES[role];
-  const subtitle = `Original model by ${provider}`;
+  const shownSubtitle = subtitle ?? `Original model by ${provider}`;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${subtitle}`}
+      accessibilityLabel={`${title}. ${shownSubtitle}`}
       accessibilityHint={ATTRIBUTION_CARD_HINT}
       style={({ pressed }) => [styles.card, pressed && pressedOpacity]}
       testID="swm-attribution-card"
@@ -46,16 +48,29 @@ const SwmAttributionCard = ({ role, provider, onPress }: Props) => {
         style={{ color: theme.text.primary }}
       />
       <View style={styles.text}>
-        <Text style={styles.prefix}>{SWM_ROLE_PREFIXES[role]}</Text>
+        {role !== 'original' && (
+          <Text
+            style={styles.prefix}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {SWM_ROLE_PREFIXES[role]}
+          </Text>
+        )}
         <Text
           style={styles.title}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={NAME_MIN_FONT_SCALE}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         >
           {SWM_AI_LABS_NAME}
         </Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        <Text
+          style={styles.subtitle}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {shownSubtitle}
+        </Text>
       </View>
       <ChevronRightIcon
         width={rowChevron.width}

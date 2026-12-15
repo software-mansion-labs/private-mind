@@ -1,20 +1,13 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import WebIcon from '../../assets/icons/web.svg';
 import CheckIcon from '../../assets/icons/check.svg';
 import InfoIcon from '../../assets/icons/info-circle.svg';
-import LogoIcon from '../../assets/icons/logo.svg';
 import WebFavicon from './WebFavicon';
+import ActivityAnimation from './activity/ActivityAnimation';
 import { type Row } from './webSearchTrace';
 import {
   CONNECTOR_GAP,
@@ -22,6 +15,8 @@ import {
   ROW_PADDING_V,
   STEP_DOT_SIZE,
 } from './webSearchTraceConstants';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
 
 interface Props {
   row: Row;
@@ -30,28 +25,6 @@ interface Props {
   onOpen: (url?: string) => void;
   onOpenChallenge: () => void;
 }
-
-const ActiveStepMarker = () => {
-  const pulse = useSharedValue(0);
-  useEffect(() => {
-    pulse.set(
-      withRepeat(
-        withTiming(1, { duration: 700, easing: Easing.inOut(Easing.ease) }),
-        -1,
-        true
-      )
-    );
-  }, [pulse]);
-  const pulseStyle = useAnimatedStyle(() => ({
-    opacity: 0.45 + 0.55 * pulse.get(),
-    transform: [{ scale: 0.85 + 0.2 * pulse.get() }],
-  }));
-  return (
-    <Animated.View style={pulseStyle} testID="web-search-active-marker">
-      <LogoIcon width={13} height={15} />
-    </Animated.View>
-  );
-};
 
 const rowContentEqual = (a: Row, b: Row): boolean => {
   const prev = a as Record<string, unknown>;
@@ -77,11 +50,14 @@ const WebSearchTraceRow = ({
   onOpen,
   onOpenChallenge,
 }: Props) => {
-  const { styles, theme } = useThemedStyles(createStyles);
+  const labelLineHeight =
+    lineHeights.xs * useCappedFontScale(EXTENDED_TEXT_MAX_SCALE);
+  const markerSlot = Math.max(MARKER_SIZE, labelLineHeight);
+  const { styles, theme } = useThemedStyles(createStyles, markerSlot);
 
   const markerVisible =
     row.type === 'step' && !row.done ? STEP_DOT_SIZE : MARKER_SIZE;
-  const inset = (MARKER_SIZE - markerVisible) / 2;
+  const inset = (markerSlot - markerVisible) / 2;
 
   const connectors = (
     <>
@@ -98,7 +74,7 @@ const WebSearchTraceRow = ({
           style={[
             styles.connector,
             {
-              top: ROW_PADDING_V + MARKER_SIZE - inset + CONNECTOR_GAP,
+              top: ROW_PADDING_V + markerSlot - inset + CONNECTOR_GAP,
               bottom: 0,
             },
           ]}
@@ -125,7 +101,11 @@ const WebSearchTraceRow = ({
             <CheckIcon width={11} height={11} style={styles.doneCheck} />
           </View>
         ) : row.active ? (
-          <ActiveStepMarker />
+          <ActivityAnimation
+            kind="radar"
+            size={MARKER_SIZE}
+            testID="web-search-active-marker"
+          />
         ) : (
           <View style={styles.stepDot} />
         );
@@ -146,7 +126,10 @@ const WebSearchTraceRow = ({
     switch (row.type) {
       case 'challenge':
         return (
-          <Text style={styles.challengeLabel} numberOfLines={1}>
+          <Text
+            style={styles.challengeLabel}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
             Tap to confirm you’re not a robot
           </Text>
         );
@@ -156,14 +139,17 @@ const WebSearchTraceRow = ({
             style={
               row.tone === 'warn' ? styles.noteWarnLabel : styles.noteLabel
             }
-            numberOfLines={1}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
             {row.label}
           </Text>
         );
       case 'step':
         return (
-          <Text style={styles.stepLabel} numberOfLines={1}>
+          <Text
+            style={styles.stepLabel}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
             {row.label}
           </Text>
         );
@@ -171,7 +157,7 @@ const WebSearchTraceRow = ({
         return (
           <Text
             style={[styles.host, row.failed ? styles.hostFailed : null]}
-            numberOfLines={1}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
             {row.host}
             {row.failed && row.note ? (
@@ -232,7 +218,7 @@ const WebSearchTraceRow = ({
 
 export default React.memo(WebSearchTraceRow, rowsEqual);
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, markerSlot: number) =>
   StyleSheet.create({
     rowWrap: {
       position: 'relative',
@@ -245,7 +231,7 @@ const createStyles = (theme: Theme) =>
     },
     marker: {
       width: MARKER_SIZE,
-      height: MARKER_SIZE,
+      height: markerSlot,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -263,7 +249,7 @@ const createStyles = (theme: Theme) =>
     },
     row: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: 8,
       paddingVertical: ROW_PADDING_V,
     },

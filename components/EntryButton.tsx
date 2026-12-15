@@ -10,6 +10,7 @@ import {
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { Theme } from '../styles/colors';
+import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 import { pressedOpacity } from '../styles/pressable';
 
 interface Props {
@@ -38,7 +39,12 @@ const EntryButton = ({
       style={({ pressed }) => [styles.button, style, pressed && pressedOpacity]}
     >
       {icon}
-      <Text style={[styles.text, textStyle]}>{text}</Text>
+      <Text
+        style={[styles.text, textStyle]}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
+        {text}
+      </Text>
     </Pressable>
   );
 };
@@ -48,7 +54,7 @@ export default EntryButton;
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     button: {
-      height: 40,
+      minHeight: 40,
       paddingVertical: 8,
       paddingHorizontal: 12,
       gap: 12,
@@ -58,6 +64,7 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
     },
     text: {
+      flexShrink: 1,
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.md,
       color: theme.text.primary,

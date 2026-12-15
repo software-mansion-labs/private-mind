@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, type LayoutChangeEvent } from 'react-native';
 import { openExternalUrl } from '../../utils/web/openExternalUrl';
-import { space } from '../../constants/design-system';
+import { space, textStyles } from '../../constants/design-system';
 import RowChevron from './RowChevron';
 import SourceIcon from '../../assets/icons/source.svg';
 import WebFavicon from './WebFavicon';
@@ -10,6 +10,11 @@ import { hostname } from '../../utils/web/hostname';
 import { getDocumentType, isSpreadsheetType } from '../../utils/documentType';
 import { type CitationExcerpt } from '../../utils/citationHighlight';
 import { type SheetStyles } from './SourcesSheet';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
 
 const renderPassage = (excerpt: CitationExcerpt, styles: SheetStyles) => {
   const { text, span } = excerpt;
@@ -55,6 +60,9 @@ const SourceRow = ({
   onToggle,
   onLayout,
 }: SourceRowProps) => {
+  const titleLineHeight =
+    textStyles.bodySecondaryMedium.lineHeight *
+    useCappedFontScale(EXTENDED_TEXT_MAX_SCALE);
   const isWeb = source.kind === 'web' && !!source.url;
   const docType = isWeb ? hostname(source.url!) : getDocumentType(source.name);
   const hasPassage = !isWeb && !!source.passage && !isSpreadsheetType(docType);
@@ -69,12 +77,22 @@ const SourceRow = ({
         accessibilityLabel={source.name}
         testID="source-item"
       >
-        <WebFavicon url={source.url!} size={space.four} />
+        <View style={[styles.webRowIconSlot, { height: titleLineHeight }]}>
+          <WebFavicon url={source.url!} size={space.four} />
+        </View>
         <View style={styles.webRowText}>
-          <Text style={styles.webRowTitle} numberOfLines={2}>
+          <Text
+            style={styles.webRowTitle}
+            numberOfLines={3}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
             {source.name}
           </Text>
-          <Text style={styles.webRowHost} numberOfLines={1}>
+          <Text
+            style={styles.webRowHost}
+            numberOfLines={1}
+            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+          >
             {hostname(source.url!)}
           </Text>
         </View>
@@ -100,12 +118,20 @@ const SourceRow = ({
             style={styles.typeBadgeIcon}
           />
           {docType ? (
-            <Text style={styles.typeBadgeText} numberOfLines={1}>
+            <Text
+              style={styles.typeBadgeText}
+              numberOfLines={1}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
               {docType}
             </Text>
           ) : null}
         </View>
-        <Text style={styles.sourceRowName} numberOfLines={1}>
+        <Text
+          style={styles.sourceRowName}
+          numberOfLines={2}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           {source.name}
         </Text>
         {hasPassage ? (

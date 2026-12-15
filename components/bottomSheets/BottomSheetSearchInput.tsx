@@ -4,7 +4,7 @@ import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { TEXT_SELECTION, Theme } from '../../styles/colors';
-import { space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { SearchFieldIcon, SearchFieldSurface } from '../SearchField';
 
 interface Props {
@@ -41,6 +41,7 @@ const BottomSheetSearchInput = ({
         clearButtonMode="while-editing"
         returnKeyType="search"
         accessibilityLabel={placeholder}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
       />
     </SearchFieldSurface>
   );
@@ -52,7 +53,8 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     input: {
       flex: 1,
-      paddingVertical: space.twoHalf,
+      alignSelf: 'stretch',
+      paddingVertical: 0,
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.md,
       color: theme.text.primary,

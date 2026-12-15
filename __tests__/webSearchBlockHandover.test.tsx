@@ -1,7 +1,8 @@
 import React from 'react';
-import { render, act } from '@testing-library/react-native';
+import { render, act, fireEvent } from '@testing-library/react-native';
 import { type WebSearchTraceEntry } from '../store/webSearchStore';
 import { type SourceDocument } from '../database/chatRepository';
+import { type Row } from '../components/chat-screen/webSearchTrace';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({
@@ -12,16 +13,40 @@ jest.mock('../context/ThemeContext', () => ({
   }),
 }));
 
-const mockTraceListMounts = { count: 0 };
+const mockSheet = {
+  mounts: 0,
+  present: jest.fn(),
+  dismiss: jest.fn(),
+  lastRows: [] as Row[],
+  lastTitle: '',
+  lastOnOpenChallenge: (() => {}) as () => void,
+};
 
-jest.mock('../components/chat-screen/WebSearchTraceList', () => {
-  const { createElement, useEffect } = require('react');
+jest.mock('../components/chat-screen/WebSearchSheet', () => {
+  const { createElement, useEffect, useImperativeHandle } = require('react');
   const { View } = require('react-native');
-  return function TraceListMock() {
+  return function WebSearchSheetMock({
+    ref,
+    rows,
+    title,
+    onOpenChallenge,
+  }: {
+    ref: unknown;
+    rows: Row[];
+    title: string;
+    onOpenChallenge: () => void;
+  }) {
+    useImperativeHandle(ref, () => ({
+      present: mockSheet.present,
+      dismiss: mockSheet.dismiss,
+    }));
     useEffect(() => {
-      mockTraceListMounts.count += 1;
+      mockSheet.mounts += 1;
     }, []);
-    return createElement(View, { testID: 'trace-list' });
+    mockSheet.lastRows = rows;
+    mockSheet.lastTitle = title;
+    mockSheet.lastOnOpenChallenge = onOpenChallenge;
+    return createElement(View, { testID: 'web-search-sheet' });
   };
 });
 
@@ -64,45 +89,60 @@ const savedResults: SourceDocument[] = [
 const renderLive = () =>
   render(<WebSearchBlock isSearching trace={liveTrace} results={[]} />);
 
-const expandTrace = () =>
-  act(() => {
-    useWebSearchStore.getState().setTraceExpanded(true);
-  });
-
-describe('the hand-over from the live trace to the saved sources', () => {
+describe('the web search line and its details sheet', () => {
   beforeEach(() => {
-    mockTraceListMounts.count = 0;
+    mockSheet.mounts = 0;
+    mockSheet.present.mockClear();
+    mockSheet.dismiss.mockClear();
     act(() => {
       useWebSearchStore.setState({
         webSearchTrace: [],
-        traceExpanded: false,
         challengeActive: false,
       });
     });
   });
 
-  it('keeps the same trace list mounted when the turn finishes', () => {
+  it('shows only the title line in the chat while searching', () => {
     const view = renderLive();
-    expandTrace();
 
-    const mountsWhileLive = mockTraceListMounts.count;
-    expect(mountsWhileLive).toBeGreaterThan(0);
-
-    view.rerender(
-      <WebSearchBlock isSearching={false} trace={[]} results={savedResults} />
+    expect(view.getByTestId('web-search-title').props.children).toBe(
+      'Searching the web…'
     );
-
-    expect(mockTraceListMounts.count).toBe(mountsWhileLive);
+    expect(view.queryByText('population of Warsaw')).toBeNull();
   });
 
-  it('still shows the trace after the hand-over', () => {
+  it('opens the sheet with every trace row when the line is pressed', () => {
     const view = renderLive();
-    expandTrace();
+
+    fireEvent.press(view.getByTestId('web-search-block'));
+
+    expect(mockSheet.present).toHaveBeenCalledTimes(1);
+    expect(mockSheet.lastRows.length).toBeGreaterThan(0);
+    expect(mockSheet.lastTitle).toBe('Searching the web…');
+  });
+
+  it('keeps the same sheet mounted when the turn finishes', () => {
+    const view = renderLive();
+    const mountsWhileLive = mockSheet.mounts;
+    expect(mountsWhileLive).toBe(1);
 
     view.rerender(
       <WebSearchBlock isSearching={false} trace={[]} results={savedResults} />
     );
 
-    expect(view.getByTestId('trace-list')).toBeTruthy();
+    expect(mockSheet.mounts).toBe(mountsWhileLive);
+    expect(mockSheet.lastTitle).toBe('Searched the web');
+    expect(mockSheet.lastRows.length).toBeGreaterThan(0);
+  });
+
+  it('closes the sheet before opening a verification challenge', () => {
+    const openChallenge = jest.fn();
+    useWebSearchStore.setState({ openChallenge });
+    renderLive();
+
+    act(() => mockSheet.lastOnOpenChallenge());
+
+    expect(mockSheet.dismiss).toHaveBeenCalledTimes(1);
+    expect(openChallenge).toHaveBeenCalledTimes(1);
   });
 });

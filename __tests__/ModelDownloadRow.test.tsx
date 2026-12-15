@@ -369,6 +369,20 @@ describe('download action', () => {
     );
   });
 
+  it('keeps the cancel button in place but disabled while verifying, so the row does not shift', () => {
+    const cancelDownload = jest.fn().mockResolvedValue(undefined);
+    withDownloadStates(
+      { 1: { status: ModelState.Downloading, progress: 1, verifying: true } },
+      { cancelDownload }
+    );
+    renderRow();
+    expect(screen.getByText('Verifying…')).toBeTruthy();
+    const cancel = screen.getByTestId('model-download-row-cancel');
+    expect(cancel.props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(cancel);
+    expect(cancelDownload).not.toHaveBeenCalled();
+  });
+
   it('calls cancelDownload when cancel button pressed while downloading', async () => {
     const cancelDownload = jest.fn().mockResolvedValue(undefined);
     withDownloadStates(

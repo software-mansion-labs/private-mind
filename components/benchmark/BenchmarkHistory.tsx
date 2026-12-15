@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -16,6 +16,9 @@ import { radius, space, stroke } from '../../constants/design-system';
 interface Props {
   modalRef: React.RefObject<BottomSheetModal<BenchmarkResultSheetData> | null>;
   benchmarkList: BenchmarkResult[];
+  header?: React.ReactElement;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+  topInset?: number;
 }
 
 const RowSeparator = () => {
@@ -23,7 +26,13 @@ const RowSeparator = () => {
   return <View style={styles.separator} />;
 };
 
-const BenchmarkHistory = ({ modalRef, benchmarkList }: Props) => {
+const BenchmarkHistory = ({
+  modalRef,
+  benchmarkList,
+  header,
+  contentContainerStyle,
+  topInset,
+}: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const getModelById = useModelStore((state) => state.getModelById);
   const lastIndex = benchmarkList.length - 1;
@@ -54,8 +63,9 @@ const BenchmarkHistory = ({ modalRef, benchmarkList }: Props) => {
     <FlatList
       data={benchmarkList}
       keyExtractor={(item) => item.id.toString()}
-      contentContainerStyle={styles.listContent}
-      {...scrollIndicatorProps()}
+      contentContainerStyle={[styles.listContent, contentContainerStyle]}
+      {...scrollIndicatorProps(topInset)}
+      ListHeaderComponent={header}
       renderItem={renderItem}
       ItemSeparatorComponent={RowSeparator}
       ListEmptyComponent={

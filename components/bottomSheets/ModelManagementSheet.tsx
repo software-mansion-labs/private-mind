@@ -1,5 +1,5 @@
 import React, { RefObject } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -119,14 +119,13 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const db = useSQLiteContext();
 
-  const { removeModel } = useModelStore();
+  const removeModel = useModelStore((state) => state.removeModel);
   const { deleteModelFiles, ConfirmElement: DeleteFilesConfirm } =
     useDeleteModelFiles();
   const { confirm, ConfirmElement: RemoveModelConfirm } = useConfirm();
 
   const leaveSheetFor = (navigate: () => void) => {
     bottomSheetModalRef.current?.dismiss();
-    if (router.canDismiss()) router.dismissAll();
     navigate();
   };
 
@@ -140,7 +139,7 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
         icon: ChatIcon,
         tone: 'accent',
         onPress: () =>
-          leaveSheetFor(() => startPhantomChat(db, 'replace', model)),
+          leaveSheetFor(() => startPhantomChat(db, 'dismiss-to', model)),
       });
       actions.push({
         key: 'benchmark',
@@ -148,7 +147,9 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
         icon: BenchmarkIcon,
         tone: 'neutral',
         onPress: () =>
-          leaveSheetFor(() => router.replace(`/benchmark?modelId=${model.id}`)),
+          leaveSheetFor(() =>
+            router.push(`/model-hub/benchmark?modelId=${model.id}`)
+          ),
       });
     }
     if (model.source !== 'built-in') {
@@ -160,8 +161,8 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
         onPress: () => {
           router.push(
             model.source === 'remote'
-              ? `edit-remote-model/${model.id}`
-              : `edit-local-model/${model.id}`
+              ? `/edit-remote-model/${model.id}`
+              : `/edit-local-model/${model.id}`
           );
           bottomSheetModalRef.current?.dismiss();
         },
@@ -263,9 +264,9 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
       >
         {(props) =>
           props.data ? (
-            <BottomSheetView style={styles.container}>
+            <BottomSheetScrollView contentContainerStyle={styles.container}>
               {renderContent(props.data)}
-            </BottomSheetView>
+            </BottomSheetScrollView>
           ) : null
         }
       </BackDismissibleSheetModal>

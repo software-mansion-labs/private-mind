@@ -91,6 +91,11 @@ jest.mock('../components/bottomSheets/EmbeddingDownloadSheet', () => ({
 
 jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
   const { View, Pressable, Text } = require('react-native');
+  const { useEffect } = require('react');
+  const ShownOverlay = ({ onShown }: { onShown: () => void }) => {
+    useEffect(onShown, [onShown]);
+    return null;
+  };
   return ({
     panel,
     imagesEnabled,
@@ -102,6 +107,7 @@ jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
     panel: {
       mode: string;
       onMenuAction: (action: 'camera' | 'photos' | 'files') => void;
+      onOverlayLayout: () => void;
     };
     imagesEnabled: boolean;
     maxSelection: number;
@@ -113,9 +119,12 @@ jest.mock('../components/chat-screen/attachments/AttachmentOverlay', () => {
       onThinkingToggle?: () => void;
       webSearchEnabled?: boolean;
       onWebSearchToggle?: () => void;
+      contextSize?: { value: string };
     };
   }) => (
     <View testID="attachment-overlay">
+      <ShownOverlay onShown={panel.onOverlayLayout} />
+      <Text>{`menu-context-size:${tools?.contextSize?.value}`}</Text>
       <Text>{`mode:${panel.mode}`}</Text>
       <Text>{`menu-think:${tools?.thinkingEnabled ? 'on' : 'off'}`}</Text>
       <Text>{`menu-think-available:${
@@ -174,23 +183,29 @@ jest.mock('../components/chat-screen/AttachmentThumbnail', () => {
   );
 });
 
+let mockSpeechMounts = 0;
 jest.mock('../components/chat-screen/ChatSpeechInput', () => {
-  const { View, Pressable } = require('react-native');
+  const { View, Pressable, Text } = require('react-native');
+  const { useState } = require('react');
   return ({
     onSubmit,
     onCancel,
   }: {
     onSubmit: (transcript: string) => void;
     onCancel: () => void;
-  }) => (
-    <View testID="speech-input">
-      <Pressable
-        testID="speech-submit"
-        onPress={() => onSubmit('voice transcript')}
-      />
-      <Pressable testID="speech-cancel" onPress={onCancel} />
-    </View>
-  );
+  }) => {
+    const [mount] = useState(() => ++mockSpeechMounts);
+    return (
+      <View testID="speech-input">
+        <Text testID="speech-mount">{mount}</Text>
+        <Pressable
+          testID="speech-submit"
+          onPress={() => onSubmit('voice transcript')}
+        />
+        <Pressable testID="speech-cancel" onPress={onCancel} />
+      </View>
+    );
+  };
 });
 
 jest.mock('../components/chat-screen/PromptSuggestions', () => {
@@ -238,7 +253,7 @@ jest.mock('../components/chat-screen/ChatBarActions', () => {
       <Pressable testID="attach-btn" onPress={onAttach}>
         <Text>+</Text>
       </Pressable>
-      {isGenerating || isProcessingPrompt ? (
+      {isGenerating || isProcessingPrompt || (sendInFlight && !sendPending) ? (
         <Pressable testID="interrupt-btn" onPress={onInterrupt}>
           <Text>Stop</Text>
         </Pressable>
@@ -281,9 +296,16 @@ jest.mock('../utils/modelCompatibility', () => ({
 import ChatBar from '../components/chat-screen/ChatBar';
 import { MODEL_UPDATE_TEXT } from '../constants/model-update';
 import { useLLMStore } from '../store/llmStore';
+import { ModelState, useModelStore } from '../store/modelStore';
+import NetInfo from '@react-native-community/netinfo';
 import { useEmbeddingModelStore } from '../store/embeddingModelStore';
 import { AudioManager } from 'react-native-audio-api';
 import Toast from 'react-native-toast-message';
+import { useSettingsStore } from '../store/settingsStore';
+import {
+  forgetModelContextCapacities,
+  rememberModelContextCapacity,
+} from '../utils/modelContextCapacity';
 
 const mockUseLLMStore = useLLMStore as unknown as jest.Mock;
 const mockAudioManager = AudioManager as jest.Mocked<typeof AudioManager>;
@@ -406,6 +428,83 @@ describe('model unavailable', () => {
   });
 });
 
+describe('a model removed from the phone, for example as damaged', () => {
+  const removedModel = { ...downloadedModel, isDownloaded: false };
+  const { downloadModel: realDownloadModel } = useModelStore.getState();
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    useModelStore.setState({
+      downloadStates: {},
+      downloadModel: realDownloadModel,
+    });
+  });
+
+  it('offers Download again on the card itself, so recovery never depends on a toast a sheet can cover', async () => {
+    const onSelectModel = jest.fn();
+    jest
+      .spyOn(NetInfo, 'fetch')
+      .mockResolvedValue({ isConnected: true, type: 'wifi' } as never);
+    const downloadModel = jest
+      .spyOn(useModelStore.getState(), 'downloadModel')
+      .mockResolvedValue();
+    renderBar({ model: removedModel, onSelectModel });
+
+    fireEvent.press(screen.getByTestId('model-unavailable-download-again'));
+
+    await waitFor(() =>
+      expect(downloadModel).toHaveBeenCalledWith(removedModel)
+    );
+    expect(onSelectModel).not.toHaveBeenCalled();
+  });
+
+  it('shows how far the download got, and no verification step in the chat', () => {
+    useModelStore.setState({
+      downloadStates: {
+        [removedModel.id]: { status: ModelState.Downloading, progress: 0.42 },
+      },
+    });
+    renderBar({ model: removedModel });
+    expect(screen.getByText('Downloading 42%')).toBeTruthy();
+
+    act(() => {
+      useModelStore.setState({
+        downloadStates: {
+          [removedModel.id]: {
+            status: ModelState.Downloading,
+            progress: 1,
+            verifying: true,
+          },
+        },
+      });
+    });
+    expect(screen.getByText('Downloading 100%')).toBeTruthy();
+    expect(screen.queryByText('Verifying…')).toBeNull();
+  });
+
+  it('keeps the normal composer for a downloaded model whatever its download state says', () => {
+    useModelStore.setState({
+      downloadStates: {
+        [downloadedModel.id]: {
+          status: ModelState.Downloading,
+          progress: 1,
+          verifying: true,
+        },
+      },
+    });
+    renderBar({ model: downloadedModel });
+
+    expect(screen.getByPlaceholderText('Ask anything')).toBeTruthy();
+    expect(screen.queryByTestId('model-unavailable-card')).toBeNull();
+    expect(screen.queryByText('Verifying…')).toBeNull();
+  });
+
+  it('does not offer to download a model the user added from files on the phone', () => {
+    renderBar({ model: { ...removedModel, source: 'local' as never } });
+    expect(screen.queryByTestId('model-unavailable-download-again')).toBeNull();
+  });
+});
+
 describe('model that must be updated before it can answer', () => {
   const mustUpdate = {
     ...downloadedModel,
@@ -504,7 +603,7 @@ describe('downloaded model — text input', () => {
     );
   });
 
-  it('keeps the send button up while the turn is still being created (#408)', async () => {
+  it('offers stop, not the mic, while the turn is still being created (#408)', async () => {
     let release: (accepted: boolean) => void = () => {};
     const onSend = jest.fn(
       () =>
@@ -517,13 +616,42 @@ describe('downloaded model — text input', () => {
     fireEvent.press(screen.getByTestId('send-btn'));
 
     expect(screen.queryByTestId('speech-btn')).toBeNull();
-    expect(screen.getByTestId('send-btn')).toBeTruthy();
+    expect(screen.getByTestId('interrupt-btn')).toBeTruthy();
 
     await act(async () => {
       release(true);
     });
 
     expect(screen.getByTestId('speech-btn')).toBeTruthy();
+  });
+
+  it('stops the turn a stop tapped before it started', async () => {
+    const interrupt = jest.fn();
+    let turnStarted = false;
+    mockUseLLMStore.mockImplementation(
+      (selector?: (state: Partial<LLMStore>) => unknown) => {
+        const state = {
+          isGenerating: false,
+          isProcessingPrompt: turnStarted,
+          generatingForChatId: turnStarted ? defaultProps.chatId : null,
+          interrupt,
+          loadModel: jest.fn(),
+          model: null,
+        };
+        return selector ? selector(state) : state;
+      }
+    );
+    const onSend = jest.fn(() => new Promise<boolean>(() => {}));
+    const { rerender } = renderBar({ onSend });
+    fireEvent.changeText(screen.getByPlaceholderText('Ask anything'), 'Hello');
+    fireEvent.press(screen.getByTestId('send-btn'));
+    fireEvent.press(screen.getByTestId('interrupt-btn'));
+    expect(interrupt).not.toHaveBeenCalled();
+
+    turnStarted = true;
+    rerender(<ChatBar {...defaultProps} onSend={jest.fn()} />);
+
+    expect(interrupt).toHaveBeenCalledTimes(1);
   });
 
   it('calls onSend with current input when send button is pressed', () => {
@@ -862,8 +990,6 @@ describe('the model the field loads on focus', () => {
 
 // ─── speech input ─────────────────────────────────────────────────────────────
 
-const SETTLE_ON_CI_MS = 4000;
-
 describe('speech input', () => {
   it('says nothing on the send button while the model merely loads (#380)', () => {
     renderBar({ disabled: true });
@@ -886,10 +1012,10 @@ describe('speech input', () => {
 
     fireEvent.changeText(screen.getByPlaceholderText('Ask anything'), 'hi');
     fireEvent.press(screen.getByTestId('send-btn'));
+    await act(async () => {});
 
-    await waitFor(() => expect(screen.queryByText('send pending')).toBeNull(), {
-      timeout: SETTLE_ON_CI_MS,
-    });
+    expect(onSend).toHaveBeenCalled();
+    expect(screen.queryByText('send pending')).toBeNull();
   });
 
   it('leaves the send button alone when the model is already up', async () => {
@@ -940,6 +1066,54 @@ describe('speech input', () => {
     expect(onSpeechInputChange).toHaveBeenLastCalledWith(false);
   });
 
+  it('opens a fresh dictation when the mic is tapped while the cancelled one still fades out', async () => {
+    const reanimated = require('react-native-reanimated');
+    const withTiming = jest
+      .spyOn(reanimated, 'withTiming')
+      .mockImplementation((value) => value);
+    renderBar();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('speech-btn'));
+    });
+    const firstMount = screen.getByTestId('speech-mount').props.children;
+
+    fireEvent.press(screen.getByTestId('speech-cancel'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('speech-btn'));
+    });
+
+    expect(screen.getByTestId('speech-mount').props.children).not.toBe(
+      firstMount
+    );
+    withTiming.mockRestore();
+  });
+
+  it('keeps a reopened dictation when the earlier fade-out reports finishing late', async () => {
+    const reanimated = require('react-native-reanimated');
+    const fadeOutEnds: ((finished: boolean) => void)[] = [];
+    const withTiming = jest
+      .spyOn(reanimated, 'withTiming')
+      .mockImplementation((value, _config, callback) => {
+        if (value === 0 && callback) {
+          fadeOutEnds.push(callback as (finished: boolean) => void);
+        }
+        return value;
+      });
+    renderBar();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('speech-btn'));
+    });
+    fireEvent.press(screen.getByTestId('speech-cancel'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('speech-btn'));
+    });
+
+    act(() => fadeOutEnds.forEach((end) => end(true)));
+
+    expect(screen.getByTestId('speech-input')).toBeTruthy();
+    withTiming.mockRestore();
+  });
+
   it('switches to speech input view after mic button press when permission granted', async () => {
     renderBar();
     await act(async () => {
@@ -964,6 +1138,20 @@ describe('speech input', () => {
     expect(screen.queryByTestId('speech-input')).toBeNull();
   });
 
+  it('keeps dictating when the chat model stops being available mid-dictation', async () => {
+    const { rerender } = renderBar();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('speech-btn'));
+    });
+    rerender(
+      <ChatBar
+        {...defaultProps}
+        model={{ ...downloadedModel, isDownloaded: false }}
+      />
+    );
+    expect(screen.getByTestId('speech-input')).toBeTruthy();
+  });
+
   it('calls onSend with transcript and hides speech input on submit', async () => {
     const onSend = jest.fn();
     renderBar({ onSend });
@@ -972,7 +1160,9 @@ describe('speech input', () => {
     });
     fireEvent.press(screen.getByTestId('speech-submit'));
     expect(onSend).toHaveBeenCalledWith('voice transcript', undefined, []);
-    expect(screen.queryByTestId('speech-input')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByTestId('speech-input')).toBeNull()
+    );
   });
 
   it('spins the send button where the mic would be while a dictated message goes out', async () => {
@@ -1076,7 +1266,9 @@ describe('speech input', () => {
     });
     fireEvent.press(screen.getByTestId('speech-cancel'));
     expect(onSend).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('speech-input')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByTestId('speech-input')).toBeNull()
+    );
   });
 
   it('does not call onSend when transcript is empty on submit', async () => {
@@ -1098,7 +1290,9 @@ describe('speech input', () => {
     fireEvent.press(screen.getByTestId('speech-submit'));
     // With the module-level mock, transcript = 'voice transcript' (non-empty), so we
     // verify the guard by checking the original mock behavior
-    expect(screen.queryByTestId('speech-input')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByTestId('speech-input')).toBeNull()
+    );
   });
 });
 
@@ -1510,6 +1704,62 @@ describe('model badge', () => {
     renderBar({ onSelectModel });
     fireEvent.press(screen.getByTestId('composer-model-badge'));
     expect(onSelectModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the context size entry for this chat', () => {
+  const smallVision = {
+    ...downloadedModel,
+    id: 23,
+    modelName: 'LFM 2.5 VL - 450M',
+  };
+  const lfm3 = {
+    ...downloadedModel,
+    id: 11,
+    modelName: 'LFM 3 - 1.7B',
+    thinking: true,
+  };
+
+  beforeEach(() => {
+    useSettingsStore.setState({ conversationMemory: 'high' });
+  });
+
+  afterEach(() => {
+    forgetModelContextCapacities();
+    useSettingsStore.setState({ conversationMemory: 'auto' });
+  });
+
+  it("names the level alone when this chat's model stops below it", () => {
+    rememberModelContextCapacity(smallVision.id, 2048);
+    renderBar({ model: smallVision });
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
+  });
+
+  it('names the level alone while Think is on', () => {
+    rememberModelContextCapacity(lfm3.id, 8192);
+    renderBar({ model: lfm3, thinkingEnabled: true });
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
+  });
+
+  it('names the level alone when the model reaches it', () => {
+    rememberModelContextCapacity(lfm3.id, 8192);
+    renderBar({ model: lfm3 });
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
+  });
+
+  it('guesses no number before the model has ever loaded', () => {
+    renderBar({ model: smallVision });
+    expect(screen.getByText('menu-context-size:High')).toBeTruthy();
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
+  });
+
+  it('keeps the sizes in the sheet global', () => {
+    rememberModelContextCapacity(smallVision.id, 2048);
+    renderBar({ model: smallVision });
+    expect(screen.getByTestId('context-size-high')).toHaveTextContent(/8k/);
   });
 });
 

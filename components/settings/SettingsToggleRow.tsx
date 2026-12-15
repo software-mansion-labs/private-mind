@@ -4,8 +4,12 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { SETTINGS_ROW_HEIGHT } from './SettingsRow';
 import { ThemedSwitch } from '../ThemedSwitch';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
+
+const TOGGLE_LABEL_MAX_LINES = 2;
 
 interface Props {
   label: string;
@@ -13,6 +17,7 @@ interface Props {
   icon?: React.ReactNode;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  testID?: string;
 }
 
 export const SettingsToggleRow = ({
@@ -21,30 +26,55 @@ export const SettingsToggleRow = ({
   icon,
   value,
   onValueChange,
+  testID,
 }: Props) => {
-  const { styles } = useThemedStyles(createStyles);
+  const labelLineHeight = lineHeights.md * useCappedFontScale();
+  const { styles } = useThemedStyles(createStyles, labelLineHeight);
 
   return (
     <View style={styles.row}>
-      {icon}
+      {icon && <View style={styles.labelLineSlot}>{icon}</View>}
       <View style={styles.texts}>
-        <Text style={styles.label}>{label}</Text>
-        {description && <Text style={styles.description}>{description}</Text>}
+        <Text
+          numberOfLines={TOGGLE_LABEL_MAX_LINES}
+          style={styles.label}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {label}
+        </Text>
+        {description && (
+          <Text
+            style={styles.description}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
+            {description}
+          </Text>
+        )}
       </View>
-      <ThemedSwitch value={value} onValueChange={onValueChange} />
+      <View style={styles.labelLineSlot}>
+        <ThemedSwitch
+          value={value}
+          onValueChange={onValueChange}
+          testID={testID}
+        />
+      </View>
     </View>
   );
 };
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, labelLineHeight: number) =>
   StyleSheet.create({
     row: {
       minHeight: SETTINGS_ROW_HEIGHT,
       paddingVertical: space.three,
       paddingHorizontal: space.four,
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: space.three,
+    },
+    labelLineSlot: {
+      height: labelLineHeight,
+      justifyContent: 'center',
     },
     texts: {
       flex: 1,
@@ -53,6 +83,7 @@ const createStyles = (theme: Theme) =>
     label: {
       fontFamily: fontFamily.medium,
       fontSize: fontSizes.md,
+      lineHeight: lineHeights.md,
       color: theme.text.primary,
     },
     description: {

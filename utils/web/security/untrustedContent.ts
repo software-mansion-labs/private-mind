@@ -1,3 +1,4 @@
+import { isGoogleUtilityPage } from '../googleUtilityPages';
 import type { WebSearchResult } from '../types';
 import { isHttpUrl } from './outboundFetch';
 
@@ -79,6 +80,7 @@ export const parseSerpMessage = (raw: string): SerpMessage | null => {
       const results = Array.isArray(parsed.results)
         ? parsed.results
             .filter(isWebSearchResult)
+            .filter((result) => !isGoogleUtilityPage(result.url))
             .slice(0, SERP_HARD_MAX_RESULTS)
             .map(sanitizeResult)
         : [];

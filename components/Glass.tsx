@@ -43,8 +43,14 @@ const NativeGlass = GlassView as ComponentType<NativeGlassProps>;
 
 export type GlassStyleName = 'regular' | 'none';
 
-function useGlassStyle(target: GlassStyleName, duration: number) {
-  const [style, setStyle] = useState<GlassStyleName>('none');
+function useGlassStyle(
+  target: GlassStyleName,
+  duration: number,
+  materialOnMount: boolean
+) {
+  const [style, setStyle] = useState<GlassStyleName>(
+    materialOnMount ? target : 'none'
+  );
   useEffect(() => setStyle(target), [target]);
   return { style, animate: true, animationDuration: duration };
 }
@@ -91,6 +97,7 @@ export interface GlassProps extends ViewProps {
   scheme?: 'theme' | 'dark';
   fade?: SharedValue<number>;
   duration?: number;
+  materialOnMount?: boolean;
   children?: ReactNode;
 }
 
@@ -103,6 +110,7 @@ export function Glass({
   duration = 0.25,
   scheme = 'theme',
   fade,
+  materialOnMount = false,
   style,
   children,
   ...rest
@@ -110,7 +118,11 @@ export function Glass({
   const { theme } = useTheme();
   const dark = scheme === 'dark' || isDarkTheme(theme);
   const schemeTint = scheme === 'dark' ? DARK_SCHEME_SCRIM : undefined;
-  const glassEffectStyle = useGlassStyle(active ? 'regular' : 'none', duration);
+  const glassEffectStyle = useGlassStyle(
+    active ? 'regular' : 'none',
+    duration,
+    materialOnMount
+  );
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: fade ? fade.get() : 1,
   }));

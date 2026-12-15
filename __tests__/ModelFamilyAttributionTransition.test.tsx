@@ -18,19 +18,20 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('../store/modelStore', () => ({
-  useModelStore: () => ({
-    models: [
-      {
-        id: 1,
-        modelName: 'Gemma 4 - E2B',
-        family: 'Gemma 4',
-        source: 'built-in',
-        modelPath:
-          'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch/resolve/main/m.pte',
-        isDownloaded: false,
-      },
-    ],
-  }),
+  useModelStore: (selector: (state: object) => unknown) =>
+    selector({
+      models: [
+        {
+          id: 1,
+          modelName: 'Gemma 4 - E2B',
+          family: 'Gemma 4',
+          source: 'built-in',
+          modelPath:
+            'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch/resolve/main/m.pte',
+          isDownloaded: false,
+        },
+      ],
+    }),
 }));
 
 jest.mock('@gorhom/bottom-sheet', () => ({
@@ -58,7 +59,7 @@ jest.mock('../components/GlassScreenHeader', () => {
   };
 });
 
-import FamilyScreen from '../app/(modals)/model-family/[family]';
+import FamilyScreen from '../app/(modals)/model-hub/model-family/[family]';
 
 const CARD_NAME =
   'Optimized by Software Mansion AI Labs. Original model by Google';

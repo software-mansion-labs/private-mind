@@ -12,17 +12,21 @@ import { prepareMessagesForLLM } from '../utils/promptUtils';
 import { conversationWindowFor } from '../utils/conversationWindow';
 import {
   bestWindow,
-  createRecallEmbeddingCache,
-  embedConversationForRecall,
   questionTermsFor,
-  recallEmbeddingPool,
+  weightedCoverage,
+} from '../utils/recall/recallTerms';
+import {
   recallShareFor,
   selectRecalledMessages,
-  weightedCoverage,
   withoutLeastRanked,
-  type RecallEmbedder,
   type RecalledMessage,
-} from '../utils/conversationRecall';
+} from '../utils/recall/recallSelection';
+import {
+  createRecallEmbeddingCache,
+  embedConversationForRecall,
+  recallEmbeddingPool,
+  type RecallEmbedder,
+} from '../utils/recall/recallEmbeddings';
 import { retrievalStatsLines } from '../utils/retrievalStatsLine';
 import type {
   ChatSettings,
@@ -167,6 +171,22 @@ describe.each(windowTokens)(
       );
 
       expect(estimatePromptTokens(allText(prompt))).toBeLessThanOrEqual(budget);
+    });
+
+    it('leaves room for a reserved prompt prefix such as the stable tool catalog', () => {
+      const whole = getConversationTokenBudget(
+        model,
+        conversationWindowFor(model, { memory: 'auto' })
+      );
+      const withCatalog = getConversationTokenBudget(
+        model,
+        conversationWindowFor(model, {
+          memory: 'auto',
+          reservedPromptTokens: 1700,
+        })
+      );
+
+      expect(withCatalog).toBe(Math.max(0, whole - 1700));
     });
 
     it('caps the recalled block at the window share', () => {

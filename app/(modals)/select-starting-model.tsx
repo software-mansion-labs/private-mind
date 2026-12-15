@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, Text, ScrollView, Image } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  Text,
+  ScrollView,
+  Image,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import Toast from 'react-native-toast-message';
@@ -31,12 +38,7 @@ import {
   getDeviceMemoryGB,
   isModelCompatible,
 } from '../../utils/modelCompatibility';
-import {
-  radius,
-  space,
-  stroke,
-  textStyles,
-} from '../../constants/design-system';
+import { radius, space, textStyles } from '../../constants/design-system';
 import {
   formatDownloadPercent,
   hasDownloadStarted,
@@ -50,7 +52,6 @@ import {
 
 const APP_ICON_SIZE = 72;
 const SECTION_GAP = 28;
-const CARD_BORDER_ROOM = stroke.strong;
 
 const BYTES_PER_GB = 1_000_000_000;
 
@@ -58,12 +59,25 @@ const totalSizeGb = (models: Model[], features: StartingFeature[]) =>
   models.reduce((sum, model) => sum + (model.modelSize ?? 0), 0) +
   features.reduce((sum, feature) => sum + feature.sizeGb, 0);
 
+const formatGb = (gb: number) => `${gb.toFixed(2)} GB`;
+
+const counted = (count: number, noun: string) =>
+  `${count} ${count === 1 ? noun : `${noun}s`}`;
+
 const downloadLabel = (models: Model[], features: StartingFeature[]) => {
   if (models.length === 0) return 'Select a model';
-  const count = models.length + features.length;
-  const noun = count === 1 ? 'model' : 'models';
-  return `Download ${count} ${noun} · ${totalSizeGb(models, features).toFixed(2)} GB`;
+  const total = formatGb(totalSizeGb(models, features));
+  return features.length > 0
+    ? `Download · ${total}`
+    : `Download ${counted(models.length, 'model')} · ${total}`;
 };
+
+const downloadSummary = (models: Model[], features: StartingFeature[]) =>
+  `${counted(models.length, 'model')} (${formatGb(
+    totalSizeGb(models, [])
+  )}) + ${counted(features.length, 'feature')} (${formatGb(
+    totalSizeGb([], features)
+  )})`;
 
 type Phase = 'select' | 'downloading' | 'ready';
 
@@ -94,11 +108,12 @@ function SelectStartingModelScreen() {
   >([]);
   const {
     features,
+    checked: featuresChecked,
     download: downloadFeature,
     cancel: cancelFeature,
   } = useStartingFeatures();
   const isContinuingRef = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const revealFeaturesRef = useRef(false);
   const cancelledFeaturesRef = useRef(new Set<StartingFeatureKey>());
   const { initPhantomChat } = useChatStore();
@@ -266,63 +281,87 @@ function SelectStartingModelScreen() {
       0
     );
   const featuresAlreadyOnPhone =
+    featuresChecked &&
     startedFeatures.length === 0 &&
     features.every((feature) => feature.status === 'downloaded');
+  const noModelFitsDevice = startingModels?.length === 0;
   const overallProgress = totalSize > 0 ? downloadedSize / totalSize : 0;
 
-  const primaryButton = {
-    select: {
-      text: downloadLabel(selectedModels, featuresToDownload),
-      onPress: downloadSelected,
-      disabled: selectedModels.length === 0,
-    },
-    downloading: {
-      text: hasDownloadStarted(overallProgress)
-        ? `Downloading… ${formatDownloadPercent(overallProgress)}`
-        : 'Starting download…',
-      onPress: () => {},
-      disabled: true,
-    },
-    ready: {
-      text: 'Start chatting',
-      onPress: handleStartChatting,
-      disabled: false,
-    },
-  }[phase];
+  const showDownloadSummary =
+    !noModelFitsDevice &&
+    phase === 'select' &&
+    selectedModels.length > 0 &&
+    featuresToDownload.length > 0;
 
   const handleSkip = () => {
     router.back();
   };
 
+  const continueWithoutModel = {
+    text: 'Continue',
+    onPress: handleSkip,
+    disabled: false,
+  };
+
+  const primaryButton = noModelFitsDevice
+    ? continueWithoutModel
+    : {
+        select: {
+          text: downloadLabel(selectedModels, featuresToDownload),
+          onPress: downloadSelected,
+          disabled: selectedModels.length === 0,
+        },
+        downloading: {
+          text: hasDownloadStarted(overallProgress)
+            ? `Downloading… ${formatDownloadPercent(overallProgress)}`
+            : 'Starting download…',
+          onPress: () => {},
+          disabled: true,
+        },
+        ready: {
+          text: 'Start chatting',
+          onPress: handleStartChatting,
+          disabled: false,
+        },
+      }[phase];
+
+  const header = (
+    <View style={styles.header}>
+      <Image
+        source={require('../../assets/icons/icon.png')}
+        style={styles.appIcon}
+        testID="starting-model-app-icon"
+      />
+      <Text style={styles.title}>
+        {noModelFitsDevice
+          ? 'No recommended model fits this device'
+          : 'Choose a starting model'}
+      </Text>
+      <Text style={styles.description}>
+        {noModelFitsDevice
+          ? 'Our recommended models need more memory than this device has. You can explore more models in the app.'
+          : 'Download your first model to get started with Private Mind.'}
+      </Text>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Image
-            source={require('../../assets/icons/icon.png')}
-            style={styles.appIcon}
-            testID="starting-model-app-icon"
-          />
-          <Text style={styles.title}>Choose a starting model</Text>
-          <Text style={styles.description}>
-            Download your first model to get started with Private Mind.
-          </Text>
-        </View>
-
-        <ScrollView
-          ref={scrollRef}
-          style={styles.modelsScroll}
-          showsVerticalScrollIndicator={false}
-          onContentSizeChange={scrollToRevealedFeatures}
-        >
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          noModelFitsDevice && styles.centeredContent,
+        ]}
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={scrollToRevealedFeatures}
+      >
+        {header}
+        {startingModels !== null && !noModelFitsDevice && (
           <View style={styles.sections}>
             <View style={styles.section}>
               <SectionHeader title="Chat models" />
-              {startingModels?.length === 0 && (
-                <Text style={styles.noModelsFit}>
-                  No suggested model fits this device's memory.
-                </Text>
-              )}
               {startingModels?.map((model) => (
                 <ModelDownloadRow
                   key={model.id}
@@ -338,7 +377,7 @@ function SelectStartingModelScreen() {
                 />
               ))}
             </View>
-            {!featuresAlreadyOnPhone && (
+            {featuresChecked && !featuresAlreadyOnPhone && (
               <View style={styles.section}>
                 <StartingFeatureList
                   features={features}
@@ -356,20 +395,27 @@ function SelectStartingModelScreen() {
               </View>
             )}
           </View>
-        </ScrollView>
-      </View>
+        )}
+      </ScrollView>
 
       <View style={styles.footer}>
+        {showDownloadSummary && (
+          <Text style={styles.downloadSummary}>
+            {downloadSummary(selectedModels, featuresToDownload)}
+          </Text>
+        )}
         <PrimaryButton
           text={primaryButton.text}
           onPress={primaryButton.onPress}
           disabled={primaryButton.disabled}
         />
-        <EntryButton
-          style={styles.skipButton}
-          text="Skip for now"
-          onPress={handleSkip}
-        />
+        {!noModelFitsDevice && (
+          <EntryButton
+            style={styles.skipButton}
+            text="Skip for now"
+            onPress={handleSkip}
+          />
+        )}
       </View>
     </View>
   );
@@ -386,10 +432,17 @@ const createStyles = (theme: Theme) =>
       gap: SECTION_GAP,
       backgroundColor: theme.bg.softPrimary,
     },
-    content: {
+    scroll: {
       flex: 1,
+    },
+    content: {
+      flexGrow: 1,
       gap: SECTION_GAP,
       paddingTop: space.six,
+    },
+    centeredContent: {
+      justifyContent: 'center',
+      paddingTop: 0,
     },
     header: {
       gap: space.three,
@@ -416,19 +469,8 @@ const createStyles = (theme: Theme) =>
       color: theme.text.defaultSecondary,
       textAlign: 'center',
     },
-    modelsScroll: {
-      margin: -CARD_BORDER_ROOM,
-    },
-    noModelsFit: {
-      fontSize: fontSizes.sm,
-      lineHeight: lineHeights.sm,
-      fontFamily: fontFamily.regular,
-      color: theme.text.defaultSecondary,
-      textAlign: 'center',
-    },
     sections: {
       gap: space.five,
-      padding: CARD_BORDER_ROOM,
     },
     section: {
       gap: space.two,
@@ -437,6 +479,11 @@ const createStyles = (theme: Theme) =>
       ...textStyles.bodyTertiaryRegular,
       color: theme.text.defaultTertiary,
       paddingHorizontal: space.one,
+    },
+    downloadSummary: {
+      ...textStyles.bodySecondaryRegular,
+      color: theme.text.defaultSecondary,
+      textAlign: 'center',
     },
     footer: {
       gap: space.twoHalf,
@@ -447,7 +494,7 @@ const createStyles = (theme: Theme) =>
     skipButton: {
       justifyContent: 'center',
       alignItems: 'center',
-      height: 48,
+      minHeight: 48,
       paddingHorizontal: space.twoHalf,
     },
   });

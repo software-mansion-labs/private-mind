@@ -1,3 +1,4 @@
+import { TURN_INSTRUCTIONS_OPEN } from '../constants/tool-calling';
 import {
   ChatSettings,
   type ConversationMemoryStats,
@@ -33,13 +34,16 @@ import {
   type RecallCandidate,
   type RecallSelection,
   type RecallRole,
-} from './conversationRecall';
+} from './recall/recallSelection';
 import { RECALL_MIN_KEPT_SHARE } from '../constants/conversation-memory';
 import { conversationWindowFor } from './conversationWindow';
 import { calendarFacts, mentionsTime, namesAnotherDay } from './calendarFacts';
 import type { WebIntentKind } from './web/intentKind';
 import {
+  asksForAnotherLanguage,
   detectThreadLanguage,
+  isRequestedLanguage,
+  REQUESTED_LANGUAGE,
   type QuestionLanguage,
 } from './questionLanguage';
 import { unnamedSubjects } from './web/subjectNaming';
@@ -237,7 +241,11 @@ const MIRROR_UNKNOWN_LANGUAGE =
 const MIRROR_UNKNOWN_LANGUAGE_OVER_SOURCES =
   'Write the whole answer in the language of the latest user message, and do not switch language or script partway through. Take that language from the message itself, not from the sources and not from these instructions: if the message is not written in English, the answer is not in English either.';
 
+const REQUESTED_LANGUAGE_INSTRUCTION =
+  'The latest user message asks for a translation or names another language: write the translated words or the text it asks for in that language, and every other word of the answer in the language the message itself is written in.';
+
 const namedLanguageInstruction = (language: QuestionLanguage): string => {
+  if (isRequestedLanguage(language)) return REQUESTED_LANGUAGE_INSTRUCTION;
   const inScript = language.script ? `, written in ${language.script}` : '';
   const noLatin = language.script
     ? ' Never transliterate the answer into the Latin alphabet.'
@@ -274,6 +282,12 @@ export const focusedRetrySystemPrompt = (
     languageInstruction(language),
   ].join('\n');
 
+const CURRENT_DATE_HEADER =
+  '\n\nCURRENT DATE — from the device clock, correct, and outranking any date found elsewhere:\n';
+
+const dayFactsForTheWholeDay = (): string =>
+  `${CURRENT_DATE_HEADER}${calendarFacts()}`;
+
 const getDateInstruction = (
   sources?: SourceDocument[],
   question?: string
@@ -290,7 +304,7 @@ const getDateInstruction = (
     ? '\nResolve "today", "tomorrow" and weekday names against those lines, quote them exactly, and never ask the user what day it is.'
     : '';
 
-  return `\n\nCURRENT DATE — from the device clock, correct, and outranking any date found elsewhere:\n${calendarFacts(language?.code)}${resolveLine}`;
+  return `${CURRENT_DATE_HEADER}${calendarFacts(language?.code)}${resolveLine}`;
 };
 
 const getIntentInstruction = (
@@ -619,6 +633,8 @@ export interface PrepareMessagesOptions {
   ceilingTokens?: number;
   conversationMemory?: ConversationMemory;
   onConversationMemory?: (stats: ConversationMemoryStats) => void;
+  stableSystemPrefix?: boolean;
+  reservedPromptTokens?: number;
 }
 
 const MAX_SHAPE_INSTRUCTIONS = 4;
@@ -696,11 +712,20 @@ export const answerLanguageOf = (
   chatMessages: Message[]
 ): QuestionLanguage | null => {
   const typed = userContents(chatMessages);
+  if (asksForAnotherLanguage(typed.at(-1) ?? '')) return REQUESTED_LANGUAGE;
   return (
     detectThreadLanguage(typed) ??
     (tooShortToJudgeLanguage(typed.at(-1) ?? '') ? deviceLanguage() : null) ??
     detectThreadLanguage(userContents(chatMessages.map(withQuestionForImage)))
   );
+};
+
+const turnInstructionsOf = (...parts: string[]): string => {
+  const text = parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ');
+  return text ? `${TURN_INSTRUCTIONS_OPEN}${text}]` : '';
 };
 
 export const prepareMessagesForLLM = (
@@ -727,6 +752,8 @@ export const prepareMessagesForLLM = (
     ceilingTokens,
     conversationMemory = DEFAULT_CONVERSATION_MEMORY,
     onConversationMemory,
+    stableSystemPrefix = false,
+    reservedPromptTokens,
   } = options;
   const activeChatMessages = chatMessages.map(withQuestionForImage);
   const hasContext = context.some((chunk) => chunk.trim().length > 0);
@@ -735,9 +762,10 @@ export const prepareMessagesForLLM = (
   )?.content;
   const language = answerLanguageOf(chatMessages);
 
-  let systemPrompt = hasContext
-    ? settings.systemPrompt
-    : withoutDefaultDocumentSentence(settings.systemPrompt);
+  let systemPrompt =
+    hasContext && !stableSystemPrefix
+      ? settings.systemPrompt
+      : withoutDefaultDocumentSentence(settings.systemPrompt);
 
   const trimmedCustomPrompt = customSystemPrompt.trim();
   if (trimmedCustomPrompt) {
@@ -746,6 +774,8 @@ export const prepareMessagesForLLM = (
       ? `${systemPrompt}\n\n${guardedCustomPrompt}`
       : guardedCustomPrompt;
   }
+
+  const stableBase = systemPrompt;
 
   if (hasContext) {
     const contextText = context.join(' ');
@@ -792,7 +822,21 @@ export const prepareMessagesForLLM = (
     );
     systemPrompt += getNoFreshContextInstruction(hasPriorWebAnswer);
   }
-  systemPrompt += getDateInstruction(sourceDocuments, question);
+  if (!stableSystemPrefix) {
+    systemPrompt += getDateInstruction(sourceDocuments, question);
+  }
+
+  const turnInstructions = stableSystemPrefix
+    ? turnInstructionsOf(
+        hasContext &&
+          settings.systemPrompt.includes(DEFAULT_PROMPT_DOCUMENT_SENTENCE)
+          ? DEFAULT_PROMPT_DOCUMENT_SENTENCE
+          : '',
+        systemPrompt.slice(stableBase.length)
+      )
+    : '';
+  if (stableSystemPrefix)
+    systemPrompt = `${stableBase}${dayFactsForTheWholeDay()}`;
 
   const nonEventMessages = activeChatMessages.filter(
     (msg): msg is Message & { role: Exclude<Message['role'], 'event'> } =>
@@ -820,6 +864,10 @@ export const prepareMessagesForLLM = (
   const lastMessage = messagesWithSystemPrompt.at(-1)!;
   const languageTurn = answerLanguageTurn(language);
 
+  if (turnInstructions) {
+    lastMessage.content = `${lastMessage.content}\n\n${turnInstructions}`;
+  }
+
   if (!usesTemplateThinkingSwitch(model)) {
     if (settings.thinkingEnabled) {
       lastMessage.content += ' /think';
@@ -836,6 +884,7 @@ export const prepareMessagesForLLM = (
     thinkingEnabled: settings.thinkingEnabled,
     carriesSources: hasContext,
     ceilingTokens,
+    reservedPromptTokens,
   });
   const budgetChars = Math.floor(
     getSourceCharBudget(model, conversationWindow, budgetSample) * budgetScale

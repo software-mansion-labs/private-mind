@@ -6,11 +6,13 @@ const mockSetParams = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ setParams: mockSetParams }),
+  useRouter: () => ({ setParams: mockSetParams, back: jest.fn() }),
 }));
 
-jest.mock('expo-router/react-navigation', () => ({
-  useHeaderHeight: () => 0,
+jest.mock('../components/GlassScreenHeader', () => ({
+  __esModule: true,
+  default: () => null,
+  useGlassScreenHeaderHeight: () => 0,
 }));
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => ({}) }));
@@ -31,9 +33,11 @@ const mockModels = [
 ];
 
 jest.mock('../store/modelStore', () => ({
-  useModelStore: () => ({
-    getModelById: (id: number) => mockModels.find((m) => m.id === id),
-  }),
+  useModelStore: (selector: (state: object) => unknown) =>
+    selector({
+      models: mockModels,
+      getModelById: (id: number) => mockModels.find((m) => m.id === id),
+    }),
 }));
 
 jest.mock('../database/benchmarkRepository', () => ({
@@ -50,13 +54,16 @@ jest.mock('../hooks/useBenchmarkRunner', () => () => ({
   cancelBenchmark: jest.fn(),
 }));
 
-jest.mock('../hooks/useDefaultHeader', () => () => {});
-
 jest.mock('../components/benchmark/BenchmarkModal', () => ({
   BenchmarkModal: () => null,
 }));
 jest.mock('../components/bottomSheets/BenchmarkResultSheet', () => () => null);
-jest.mock('../components/benchmark/BenchmarkHistory', () => () => null);
+jest.mock(
+  '../components/benchmark/BenchmarkHistory',
+  () =>
+    ({ header }: { header?: React.ReactElement }) =>
+      header ?? null
+);
 
 jest.mock('../components/benchmark/ModelSelector', () => {
   const { Pressable, Text } = require('react-native');
@@ -79,7 +86,7 @@ jest.mock('../components/benchmark/ModelSelector', () => {
   };
 });
 
-import BenchmarkScreen from '../app/(drawer)/benchmark';
+import BenchmarkScreen from '../app/(modals)/model-hub/benchmark';
 
 const selectedName = () =>
   screen.getByTestId('selected-model').props.children as string;

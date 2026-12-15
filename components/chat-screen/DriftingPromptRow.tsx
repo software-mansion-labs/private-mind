@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -26,7 +26,7 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import type { PromptSuggestion } from '../../constants/default-prompts';
 import { pressedOpacity } from '../../styles/pressable';
 import { GUTTER } from './attachments/constants';
-import { Glass } from '../Glass';
+import { Glass, LIQUID_GLASS } from '../Glass';
 import {
   DRIFT_RESUME_MS,
   DRIFT_SETTLE_MS,
@@ -157,7 +157,7 @@ const DriftingPromptRow = ({
                 <SuggestionPill
                   key={suggestion.id}
                   suggestion={suggestion}
-                  onPress={() => onSelectPrompt(suggestion.prompt)}
+                  onSelectPrompt={onSelectPrompt}
                 />
               ))}
             </View>
@@ -170,10 +170,13 @@ const DriftingPromptRow = ({
 
 interface PillProps {
   suggestion: PromptSuggestion;
-  onPress: () => void;
+  onSelectPrompt: (prompt: string) => void;
 }
 
-const SuggestionPill = ({ suggestion, onPress }: PillProps) => {
+const SuggestionPill = memo(function Pill({
+  suggestion,
+  onSelectPrompt,
+}: PillProps) {
   const { styles, theme } = useThemedStyles(createStyles);
   const { icon: Icon, tone } = suggestion;
   const toneColors = theme.label[tone];
@@ -182,7 +185,7 @@ const SuggestionPill = ({ suggestion, onPress }: PillProps) => {
     <Glass radius={PILL_HEIGHT / 2} fallbackTint={theme.bg.chatBar}>
       <Pressable
         style={({ pressed }) => [styles.pill, pressed && pressedOpacity]}
-        onPress={onPress}
+        onPress={() => onSelectPrompt(suggestion.prompt)}
         accessibilityRole="button"
         accessibilityLabel={`${suggestion.title}: ${suggestion.prompt}`}
         testID="prompt-suggestion-pill"
@@ -209,14 +212,14 @@ const SuggestionPill = ({ suggestion, onPress }: PillProps) => {
       </Pressable>
     </Glass>
   );
-};
+});
 
 export default DriftingPromptRow;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     viewport: {
-      overflow: 'hidden',
+      overflow: LIQUID_GLASS ? 'visible' : 'hidden',
       marginHorizontal: -GUTTER,
       paddingVertical: PILL_SHADOW_ROOM,
       marginVertical: -PILL_SHADOW_ROOM,

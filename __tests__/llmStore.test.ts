@@ -1,6 +1,7 @@
 import {
   BACKGROUND_RELEASE_DELAY_MS,
   MODEL_WARMUP_TIMEOUT_MS,
+  holdNextTurnUntil,
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
   modelNeedsUpdateCopy,
@@ -946,7 +947,7 @@ describe('sendChatMessage', () => {
       expect(storedAnswer()).toBe(answer);
     });
 
-    it('keeps both parts, like any stray tag, when the text before it was reasoning', async () => {
+    it('lets the answer after reasoning finish, then keeps only the answer', async () => {
       let seenWhileStreaming: string | undefined;
       mockInstance.generate.mockImplementationOnce(async () => {
         capturedTokenCallback!(reasoning);
@@ -961,8 +962,8 @@ describe('sendChatMessage', () => {
 
       expect(seenWhileStreaming).toBe(reasoning);
       expect(mockInstance.interrupt).not.toHaveBeenCalled();
-      expect(shownAnswer()).toBe(`${reasoning}${answer}`);
-      expect(storedAnswer()).toBe(`${reasoning}${answer}`);
+      expect(shownAnswer()).toBe(answer);
+      expect(storedAnswer()).toBe(answer);
     });
 
     it('streams the next turn in full after a turn that ended at the tag', async () => {
@@ -1053,6 +1054,120 @@ describe('sendChatMessage', () => {
       }
 
       expect(interruptsDuringRetry).toBe(0);
+    });
+  });
+
+  describe('a think block LFM 3 writes on its own, with thinking off', () => {
+    const lfm3 = {
+      ...baseModel,
+      modelName: 'LFM 3 - 1.7B',
+      family: 'LFM 3',
+      thinking: true,
+    };
+    const plan =
+      'The user wants to learn about quantum computing. I will cover qubits, then applications.';
+    const answer =
+      'Quantum computing uses qubits, which can hold a superposition of states.';
+
+    const ask = (thinkingEnabled: boolean) =>
+      useLLMStore
+        .getState()
+        .sendChatMessage(
+          'Teach me about quantum computing and its potential applications.',
+          1,
+          noSources,
+          { ...settings, thinkingEnabled }
+        );
+
+    const shownAnswer = () =>
+      useLLMStore.getState().activeChatMessages.at(-1)?.content;
+
+    const storedAnswer = () =>
+      mockPersistMessage.mock.calls
+        .map(([, message]) => message as Message)
+        .findLast((message) => message.role === 'assistant')?.content;
+
+    const streamChunks = (chunks: string[], seen: (string | undefined)[]) =>
+      mockInstance.generate.mockImplementationOnce(async () => {
+        for (const chunk of chunks) {
+          capturedTokenCallback!(chunk);
+          await flushFrame();
+          seen.push(shownAnswer());
+        }
+        return chunks.join('');
+      });
+
+    beforeEach(() => {
+      useLLMStore.setState({
+        model: lfm3,
+        activeChatId: 1,
+        activeChatMessages: [],
+      });
+    });
+
+    it('shows and stores only the answer after the block it closed', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks(['<think>', plan, '</think>', '\n\n', answer], seen);
+
+      await ask(false);
+
+      expect(seen.filter((text) => text?.includes('think'))).toEqual([]);
+      expect(seen.filter((text) => text?.includes('qubits, then'))).toEqual([]);
+      expect(shownAnswer()).toBe(answer);
+      expect(storedAnswer()).toBe(answer);
+    });
+
+    it('holds a block it never closed while it streams, then shows it as the answer', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks(['<think>', '\n\n', answer], seen);
+
+      await ask(false);
+
+      expect(seen).toEqual(['', '', '']);
+      expect(shownAnswer()).toBe(answer);
+      expect(storedAnswer()).toBe(answer);
+    });
+
+    it('never shows a tag or the plan when the tags are split across tokens', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks(['<thi', `nk>${plan}</th`, 'ink>', answer], seen);
+
+      await ask(false);
+
+      expect(seen).toEqual(['', '', '', answer]);
+      expect(storedAnswer()).toBe(answer);
+    });
+
+    it('drops the bubble when the block it never closed only loops', async () => {
+      const looped = '<think>cząstek cząstek cząstek cząstek cząstek';
+      mockInstance.generate.mockImplementationOnce(async () => {
+        capturedTokenCallback!(looped);
+        await flushFrame();
+        return looped;
+      });
+
+      await ask(false);
+
+      expect(
+        useLLMStore.getState().activeChatMessages.map((m) => m.role)
+      ).toEqual(['user']);
+      expect(useLLMStore.getState().generationError?.message).toBe(
+        'Failed to generate a response.'
+      );
+    });
+
+    it('keeps the reasoning in its block when thinking is on', async () => {
+      const seen: (string | undefined)[] = [];
+      streamChunks([plan, '</think>', answer], seen);
+
+      await ask(true);
+
+      expect(seen).toEqual([
+        `<think>${plan}`,
+        `<think>${plan}</think>`,
+        `<think>${plan}</think>${answer}`,
+      ]);
+      expect(storedAnswer()).toBe(`<think>${plan}</think>${answer}`);
     });
   });
 
@@ -1992,6 +2107,36 @@ describe('sendChatMessage', () => {
     expect(useLLMStore.getState().generationError).toBeNull();
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       'Kazimierz Wielki był królem Polski i zreformował prawo.'
+    );
+  });
+
+  it('keeps a translation in the language the user asked for', async () => {
+    mockInstance.generate.mockResolvedValueOnce(
+      'Good morning, how are you? I hope you are doing well today.'
+    );
+    useLLMStore.setState({
+      model: baseModel,
+      activeChatId: 1,
+      activeChatMessages: [],
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Przetłumacz na angielski: dzień dobry, jak się masz? Mam nadzieję, że dobrze.',
+        1,
+        noSources,
+        settings
+      );
+
+    const prompts = mockInstance.generate.mock.calls.map(
+      ([messages]) => (messages as { content: string }[]).at(-1)?.content ?? ''
+    );
+    expect(
+      prompts.some((prompt) => prompt.includes('written in the wrong language'))
+    ).toBe(false);
+    expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
+      'Good morning, how are you? I hope you are doing well today.'
     );
   });
 
@@ -3489,9 +3634,19 @@ describe('runBenchmark', () => {
     mockInstance.interrupt.mockClear();
     mockInstance.getGeneratedTokenCount.mockReturnValue(9999);
     useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
-    for (let i = 0; i < 148; i++) capturedTokenCallback!('tok');
+    for (let i = 0; i < 148; i++) capturedTokenCallback!(`word${i} `);
 
     expect(mockInstance.interrupt).not.toHaveBeenCalled();
+  });
+
+  it('stops a chat turn that falls into a repetition loop', async () => {
+    await loadModel();
+    useLLMStore.setState({ model: baseModel });
+    mockInstance.interrupt.mockClear();
+    useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
+    for (let i = 0; i < 120; i++) capturedTokenCallback!('C, ');
+
+    expect(mockInstance.interrupt).toHaveBeenCalled();
   });
 
   it('tracks a fresh first token on every run without stale carry-over', async () => {
@@ -4674,6 +4829,28 @@ describe('the conversation digest never holds up the next message', () => {
     await turn;
   });
 
+  it('tells others it is writing a digest only for as long as the digest runs', async () => {
+    let finishDigest!: (text: string) => void;
+    mockInstance.generate.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finishDigest = resolve;
+      })
+    );
+    const seen: boolean[] = [];
+    const unsubscribe = useLLMStore.subscribe((state) =>
+      seen.push(state.isUtilityGenerating)
+    );
+    const digest = useLLMStore
+      .getState()
+      .generateUtility([{ role: 'user', content: 'topic?' }], digestOptions);
+    expect(useLLMStore.getState().isUtilityGenerating).toBe(true);
+    finishDigest('topic\n');
+    await digest;
+    unsubscribe();
+    expect(useLLMStore.getState().isUtilityGenerating).toBe(false);
+    expect(seen).toContain(true);
+  });
+
   it('stops a digest as soon as its topic line is complete, instead of letting the model write on', async () => {
     const onToken = capturedTokenCallback!;
     let finishDigest!: (text: string) => void;
@@ -4696,6 +4873,52 @@ describe('the conversation digest never holds up the next message', () => {
 
     expect(mockInstance.interrupt).toHaveBeenCalledTimes(1);
     expect(digest).toBe('joke, scarecrow joke\n');
+  });
+});
+
+describe('a turn held until a reading aloud has wound down', () => {
+  const settings = { systemPrompt: 'be helpful' };
+
+  beforeEach(async () => {
+    await loadModel();
+    mockPersistMessage.mockResolvedValue(42);
+    mockInstance.generate.mockResolvedValue('Answer.');
+    useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+  });
+
+  it('shows the question at once and starts generating only after the reading let go', async () => {
+    let release!: () => void;
+    holdNextTurnUntil(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      })
+    );
+
+    const turn = useLLMStore
+      .getState()
+      .sendChatMessage('question', 1, noSources, settings);
+    for (let tick = 0; tick < 20; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    expect(
+      useLLMStore.getState().activeChatMessages.map((message) => message.role)
+    ).toEqual(['user', 'assistant']);
+    expect(mockInstance.generate).not.toHaveBeenCalled();
+
+    release();
+    await turn;
+    expect(mockInstance.generate).toHaveBeenCalled();
+  });
+
+  it('still answers when the reading failed to wind down cleanly', async () => {
+    holdNextTurnUntil(Promise.reject(new Error('audio session stuck')));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('question', 1, noSources, settings);
+
+    expect(mockInstance.generate).toHaveBeenCalled();
   });
 });
 

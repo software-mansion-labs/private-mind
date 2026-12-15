@@ -1,5 +1,5 @@
-import React, { createRef } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { createRef, type ReactNode } from 'react';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import {
   render,
   screen,
@@ -29,8 +29,6 @@ jest.mock('expo-router', () => ({
   router: {
     push: jest.fn(),
     replace: jest.fn(),
-    canDismiss: jest.fn(() => false),
-    dismissAll: jest.fn(),
   },
 }));
 
@@ -55,24 +53,39 @@ jest.mock('../hooks/useConfirm', () => ({
 
 // BottomSheetModal — immediately render children with injected data
 jest.mock('@gorhom/bottom-sheet', () => {
-  const React = require('react');
+  const { forwardRef } = require('react');
   const { View } = require('react-native');
-  let _injectedData: any = null;
+  let injectedData: unknown = null;
 
-  const BottomSheetModal = React.forwardRef((props: any, _ref: any) => {
-    if (!props.children || !_injectedData) return null;
-    return <View>{props.children({ data: _injectedData })}</View>;
-  });
+  const BottomSheetModal = forwardRef(
+    (props: { children?: (sheet: { data: unknown }) => ReactNode }) => {
+      if (!props.children || !injectedData) return null;
+      return <View>{props.children({ data: injectedData })}</View>;
+    }
+  );
   // Attach a way for tests to set the data before rendering
-  (BottomSheetModal as any).__setData = (d: any) => {
-    _injectedData = d;
-  };
+  Object.assign(BottomSheetModal, {
+    __setData: (data: unknown) => {
+      injectedData = data;
+    },
+  });
 
   return {
     BottomSheetModal,
-    BottomSheetView: ({ children, style }: any) => (
-      <View style={style}>{children}</View>
-    ),
+    BottomSheetView: ({
+      children,
+      style,
+    }: {
+      children: ReactNode;
+      style?: StyleProp<ViewStyle>;
+    }) => <View style={style}>{children}</View>,
+    BottomSheetScrollView: ({
+      children,
+      contentContainerStyle,
+    }: {
+      children: ReactNode;
+      contentContainerStyle?: StyleProp<ViewStyle>;
+    }) => <View style={contentContainerStyle}>{children}</View>,
     BottomSheetBackdrop: () => null,
   };
 });
@@ -84,14 +97,22 @@ import { useModelStore } from '../store/modelStore';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import Toast from 'react-native-toast-message';
 import { startPhantomChat } from '../utils/startPhantomChat';
+import { router } from 'expo-router';
+import type { Model } from '../database/modelRepository';
 
 const mockUseModelStore = useModelStore as unknown as jest.Mock;
-const setSheetData = (BottomSheetModal as any).__setData;
+const provideStore = (state: object) =>
+  mockUseModelStore.mockImplementation((selector: (store: object) => unknown) =>
+    selector(state)
+  );
+const setSheetData = (
+  BottomSheetModal as unknown as { __setData: (data: unknown) => void }
+).__setData;
 
 const baseModel = {
   id: 1,
   modelName: 'Test Model',
-  source: 'remote' as const,
+  source: 'remote' as Model['source'],
   isDownloaded: true,
   modelPath: '',
   tokenizerPath: '',
@@ -106,7 +127,7 @@ const renderSheet = (model = baseModel) => {
 };
 
 beforeEach(() => {
-  mockUseModelStore.mockReturnValue({
+  provideStore({
     removeModel: jest.fn(),
     removeModelFiles: jest.fn(),
   });
@@ -143,8 +164,25 @@ describe('Initial stage', () => {
     fireEvent.press(screen.getByText('Start a chat'));
     expect(startPhantomChat).toHaveBeenCalledWith(
       expect.anything(),
-      'replace',
+      'dismiss-to',
       expect.objectContaining({ id: baseModel.id })
+    );
+  });
+
+  it('opens the benchmark inside the models sheet', () => {
+    renderSheet();
+    fireEvent.press(screen.getByText('Run benchmark'));
+    expect(router.push).toHaveBeenCalledWith(
+      `/model-hub/benchmark?modelId=${baseModel.id}`
+    );
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('opens editing by its full path, from any screen in the models sheet', () => {
+    renderSheet({ ...baseModel, source: 'remote' });
+    fireEvent.press(screen.getByText('Edit model'));
+    expect(router.push).toHaveBeenCalledWith(
+      `/edit-remote-model/${baseModel.id}`
     );
   });
 
@@ -159,7 +197,7 @@ describe('Initial stage', () => {
   });
 
   it('does not show "Edit model" for built-in models', () => {
-    renderSheet({ ...baseModel, source: 'built-in' as any });
+    renderSheet({ ...baseModel, source: 'built-in' as const });
     expect(screen.queryByText('Edit model')).toBeNull();
   });
 
@@ -169,7 +207,7 @@ describe('Initial stage', () => {
   });
 
   it('does not show "Delete downloaded files" for local models', () => {
-    renderSheet({ ...baseModel, source: 'local' as any, isDownloaded: true });
+    renderSheet({ ...baseModel, source: 'local' as const, isDownloaded: true });
     expect(screen.queryByText('Delete downloaded files')).toBeNull();
   });
 
@@ -179,7 +217,7 @@ describe('Initial stage', () => {
   });
 
   it('does not show "Remove from the app" for built-in models', () => {
-    renderSheet({ ...baseModel, source: 'built-in' as any });
+    renderSheet({ ...baseModel, source: 'built-in' as const });
     expect(screen.queryByText('Remove from the app')).toBeNull();
   });
 });
@@ -188,11 +226,13 @@ describe('Initial stage', () => {
 
 describe('Delete downloaded files', () => {
   it('dismisses the sheet and hands off to the shared delete confirmation', () => {
-    const ref = createRef<any>();
+    const ref = createRef<BottomSheetModal<Model>>();
     const dismiss = jest.fn();
     setSheetData(baseModel);
     render(<ModelManagementSheet bottomSheetModalRef={ref} />);
-    ref.current = { dismiss };
+    Object.assign(ref, {
+      current: { dismiss } as unknown as BottomSheetModal<Model>,
+    });
 
     fireEvent.press(screen.getByText('Delete downloaded files'));
 
@@ -206,7 +246,7 @@ describe('Delete downloaded files', () => {
 describe('Remove from the app', () => {
   it('removes the model and shows a toast once confirmed', async () => {
     const removeModel = jest.fn().mockResolvedValue(undefined);
-    mockUseModelStore.mockReturnValue({ removeModel });
+    provideStore({ removeModel });
     mockConfirm.mockResolvedValue(true);
     renderSheet();
 
@@ -223,7 +263,7 @@ describe('Remove from the app', () => {
 
   it('keeps the model when the confirmation is cancelled', async () => {
     const removeModel = jest.fn();
-    mockUseModelStore.mockReturnValue({ removeModel });
+    provideStore({ removeModel });
     mockConfirm.mockResolvedValue(false);
     renderSheet();
 

@@ -1,10 +1,12 @@
 import { Model } from '../database/modelRepository';
+import { gigabytesCopy } from '../constants/copy/units';
 
 export type ParamsUnit = 'B' | 'B params';
 
 type MetaPart = string | null | undefined | false;
 
-export const formatGB = (gigabytes: number) => `${gigabytes.toFixed(2)} GB`;
+export const formatGB = (gigabytes: number) =>
+  gigabytesCopy(gigabytes.toFixed(2));
 
 export const joinMeta = (parts: MetaPart[]) =>
   parts.filter(Boolean).join(' · ');

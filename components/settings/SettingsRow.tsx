@@ -6,7 +6,7 @@ import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { rowChevron, space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
-import { pressedOpacity } from '../../styles/pressable';
+import { DIMMED_OPACITY, pressedOpacity } from '../../styles/pressable';
 import ChevronRightIcon from '../../assets/icons/chevron-right.svg';
 
 export const SETTINGS_ROW_HEIGHT = 48;
@@ -19,7 +19,14 @@ interface Props {
   value?: string;
   valueTestID?: string;
   showChevron?: boolean;
+  detail?: string;
+  disabled?: boolean;
+  selected?: boolean;
+  expanded?: boolean;
+  accessory?: React.ReactNode;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
+  accessibilityRole?: 'button' | 'link';
   testID?: string;
 }
 
@@ -31,7 +38,14 @@ export const SettingsRow = ({
   value,
   valueTestID,
   showChevron = false,
+  detail,
+  disabled = false,
+  selected,
+  expanded,
+  accessory,
   accessibilityLabel,
+  accessibilityHint,
+  accessibilityRole = 'button',
   testID,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
@@ -39,10 +53,17 @@ export const SettingsRow = ({
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      disabled={disabled}
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled, selected, expanded }}
       testID={testID}
-      style={({ pressed }) => [styles.row, pressed && pressedOpacity]}
+      style={({ pressed }) => [
+        styles.row,
+        disabled && styles.disabled,
+        pressed && pressedOpacity,
+      ]}
     >
       {icon}
       <Text
@@ -60,6 +81,14 @@ export const SettingsRow = ({
           {value}
         </Text>
       ) : null}
+      {!!detail && (
+        <Text
+          style={styles.detail}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {detail}
+        </Text>
+      )}
       {showChevron ? (
         <View style={styles.chevronSlot}>
           <ChevronRightIcon
@@ -69,6 +98,7 @@ export const SettingsRow = ({
           />
         </View>
       ) : null}
+      {accessory}
     </Pressable>
   );
 };
@@ -99,6 +129,14 @@ const createStyles = (theme: Theme) =>
     },
     chevronSlot: {
       marginLeft: -space.one,
+    },
+    disabled: {
+      opacity: DIMMED_OPACITY,
+    },
+    detail: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.xs,
+      color: theme.text.defaultTertiary,
     },
     chevron: {
       color: theme.text.defaultTertiary,

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { useRouter, usePathname } from 'expo-router';
+import { useRouter } from 'expo-router';
 import Animated, {
   Easing,
   interpolate,
@@ -10,10 +10,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import { useLLMStore } from '../../store/llmStore';
 import { Theme } from '../../styles/colors';
 import CubeIcon from '../../assets/icons/cube.svg';
 import { DrawerItem } from './DrawerItem';
+import { Feedback } from '../../utils/Feedback';
 import {
   NAV_COLLAPSE_DURATION,
   SECTION_GAP,
@@ -26,20 +26,12 @@ interface Props {
   collapsed: boolean;
   height: number;
   onMeasured: (height: number) => void;
-  onNavigate?: () => void;
 }
 
-export const DrawerNavSection = ({
-  collapsed,
-  height,
-  onMeasured,
-  onNavigate,
-}: Props) => {
+export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
   const router = useRouter();
-  const pathname = usePathname();
-  const interrupt = useLLMStore((state) => state.interrupt);
 
   const [rendered, setRendered] = useState(!collapsed);
   const progress = useSharedValue(collapsed ? 0 : 1);
@@ -81,17 +73,16 @@ export const DrawerNavSection = ({
       marginBottom: interpolate(progress.get(), [0, 1], [0, SECTION_GAP]),
       opacity: progress.get(),
     };
-  }, [height]);
+  });
 
   const handleSectionLayout = (event: LayoutChangeEvent) => {
     const measured = event.nativeEvent.layout.height;
     if (measured > 0) onMeasured(measured);
   };
 
-  const goToModelHub = () => {
-    interrupt();
-    router.replace('/model-hub');
-    onNavigate?.();
+  const openModelHub = () => {
+    Feedback.navigate();
+    router.push('/model-hub');
   };
 
   if (!rendered) return null;
@@ -101,12 +92,14 @@ export const DrawerNavSection = ({
       style={[styles.wrapper, animatedStyle]}
       pointerEvents={collapsed ? 'none' : 'auto'}
     >
-      <View onLayout={handleSectionLayout}>
+      <View
+        onLayout={handleSectionLayout}
+        style={height ? styles.measuredContent : undefined}
+      >
         <DrawerItem
           icon={<CubeIcon width={20} height={20} style={styles.icon} />}
           label="Manage models"
-          active={pathname === '/model-hub'}
-          onPress={goToModelHub}
+          onPress={openModelHub}
         />
       </View>
     </Animated.View>
@@ -118,6 +111,12 @@ const createStyles = (theme: Theme) =>
     wrapper: {
       overflow: 'hidden',
       marginBottom: SECTION_GAP,
+    },
+    measuredContent: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
     },
     icon: {
       color: theme.text.primary,

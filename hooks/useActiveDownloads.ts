@@ -1,30 +1,24 @@
-import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Model } from '../database/modelRepository';
-import { ModelState, useModelStore } from '../store/modelStore';
+import { DownloadState, ModelState, useModelStore } from '../store/modelStore';
 
-export interface ActiveDownload {
+interface ActiveDownload {
   model: Model;
   progress: number;
-  rate?: number;
 }
 
-export const useActiveDownloads = (): ActiveDownload[] => {
-  const models = useModelStore((state) => state.models);
-  const downloadStates = useModelStore((state) => state.downloadStates);
+const activeDownloadsOf = (
+  models: Model[],
+  downloadStates: Record<string, DownloadState>
+): ActiveDownload[] =>
+  models.flatMap((model) => {
+    const state = downloadStates[model.id];
+    return state?.status === ModelState.Downloading
+      ? [{ model, progress: state.progress }]
+      : [];
+  });
 
-  return useMemo(
-    () =>
-      models.flatMap((model) => {
-        const state = downloadStates[model.id];
-        return state?.status === ModelState.Downloading
-          ? [{ model, progress: state.progress, rate: state.rate }]
-          : [];
-      }),
-    [models, downloadStates]
-  );
-};
-
-export const overallProgress = (downloads: ActiveDownload[]) => {
+const overallProgress = (downloads: ActiveDownload[]) => {
   const totalGB = downloads.reduce(
     (sum, d) => sum + (d.model.modelSize ?? 0),
     0
@@ -42,3 +36,20 @@ export const overallProgress = (downloads: ActiveDownload[]) => {
     ) / totalGB
   );
 };
+
+export const useActiveDownloadModels = (): Model[] =>
+  useModelStore(
+    useShallow((state) =>
+      activeDownloadsOf(state.models, state.downloadStates).map(
+        ({ model }) => model
+      )
+    )
+  );
+
+export const useActiveDownloadsSummary = () =>
+  useModelStore(
+    useShallow((state) => {
+      const downloads = activeDownloadsOf(state.models, state.downloadStates);
+      return { count: downloads.length, progress: overallProgress(downloads) };
+    })
+  );

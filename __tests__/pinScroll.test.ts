@@ -322,6 +322,7 @@ describe('stoppedTurnLandsShort', () => {
     isGenerating: false,
     floorStillReserved: false,
     atBottom: true,
+    chatStillOpening: false,
   };
 
   it('settles a stop taken while following the answer, where the marker lands below the fold', () => {
@@ -348,5 +349,11 @@ describe('stoppedTurnLandsShort', () => {
 
   it('does not yank the list back down under someone who scrolled away', () => {
     expect(stoppedTurnLandsShort({ ...settled, atBottom: false })).toBe(false);
+  });
+
+  it('leaves a chat that was stopped in an earlier session to its own snap to the end while it opens', () => {
+    expect(stoppedTurnLandsShort({ ...settled, chatStillOpening: true })).toBe(
+      false
+    );
   });
 });

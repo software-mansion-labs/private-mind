@@ -11,6 +11,7 @@ import {
 } from '../../constants/web';
 import { useScrapeHost } from '../../hooks/useScrapeHost';
 import { isAllowedScrapeNavigation } from '../../utils/web/security/scrapeNavigation';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const WebScrapeSheet = () => {
   const { styles, theme } = useThemedStyles(createStyles);
@@ -40,10 +41,16 @@ const WebScrapeSheet = () => {
 
       {revealed && (
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>
+          <Text
+            style={styles.headerTitle}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
             Private Mind is browsing for you
           </Text>
-          <Text style={styles.headerHint}>
+          <Text
+            style={styles.headerHint}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
             Confirm you’re human to continue
           </Text>
         </View>
@@ -80,7 +87,12 @@ const WebScrapeSheet = () => {
             accessibilityRole="button"
             testID="web-challenge-cancel"
           >
-            <Text style={styles.secondaryLabel}>Skip search</Text>
+            <Text
+              style={styles.secondaryLabel}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Skip search
+            </Text>
           </Pressable>
           <Pressable
             onPress={recheck}
@@ -88,7 +100,12 @@ const WebScrapeSheet = () => {
             accessibilityRole="button"
             testID="web-challenge-done"
           >
-            <Text style={styles.primaryLabel}>Done</Text>
+            <Text
+              style={styles.primaryLabel}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Done
+            </Text>
           </Pressable>
         </View>
       )}

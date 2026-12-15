@@ -1,5 +1,6 @@
 import {
   buildChatSections,
+  flattenChatSections,
   getRelativeDateSection,
   sortChatsByRecency,
 } from '../components/drawer/chatSections';
@@ -88,5 +89,35 @@ describe('buildChatSections', () => {
 
   it('returns no sections when nothing matches', () => {
     expect(buildChatSections(chats, 'nonexistent', NOW)).toEqual([]);
+  });
+});
+
+describe('flattenChatSections', () => {
+  it('puts each section title before its chats, marking only the first title', () => {
+    const pizza = makeChat({ id: 1, title: 'Pizza' });
+    const notes = makeChat({ id: 2, title: 'Notes' });
+    const rome = makeChat({ id: 3, title: 'Rome' });
+
+    const items = flattenChatSections([
+      ['Today', [pizza, notes]],
+      ['Yesterday', [rome]],
+    ]);
+
+    expect(items).toEqual([
+      { type: 'header', key: 'header-Today', title: 'Today', first: true },
+      { type: 'chat', key: 'chat-1', chat: pizza },
+      { type: 'chat', key: 'chat-2', chat: notes },
+      {
+        type: 'header',
+        key: 'header-Yesterday',
+        title: 'Yesterday',
+        first: false,
+      },
+      { type: 'chat', key: 'chat-3', chat: rome },
+    ]);
+  });
+
+  it('returns no items when there are no sections', () => {
+    expect(flattenChatSections([])).toEqual([]);
   });
 });
