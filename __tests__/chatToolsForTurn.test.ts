@@ -27,8 +27,8 @@ describe('closingQuestionOf', () => {
       'Chcesz, abym oddzwonił na numer 601 300 400?',
     ],
     ['Done!\nShould I text her?', 'Should I text her?'],
-  ])('takes the last question of %j', (answer, question) => {
-    expect(closingQuestionOf(answer)).toBe(question);
+  ])('takes the last question of %j', (reply, question) => {
+    expect(closingQuestionOf(reply)).toBe(question);
   });
 
   it('finds nothing when the answer does not end with a question', () => {
