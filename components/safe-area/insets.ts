@@ -25,3 +25,21 @@ export const addSideInsets = (a: SideInsets, b: SideInsets): SideInsets => ({
 
 export const widthBetweenSideInsets = (width: number, ...sides: SideInsets[]) =>
   sides.reduce((rest, side) => rest - side.left - side.right, width);
+
+export const withWiderSideInsets = (
+  insets: EdgeInsets,
+  sides: SideInsets
+): EdgeInsets => ({
+  ...insets,
+  left: Math.max(insets.left, sides.left),
+  right: Math.max(insets.right, sides.right),
+});
+
+export const sideOnlyTheScreenInsets = (
+  window: SideInsets,
+  screen: SideInsets
+): 'left' | 'right' | null => {
+  if (screen.left > window.left) return 'left';
+  if (screen.right > window.right) return 'right';
+  return null;
+};

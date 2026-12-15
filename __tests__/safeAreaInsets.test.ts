@@ -1,9 +1,11 @@
 import {
   addSideInsets,
+  sideOnlyTheScreenInsets,
   TOP_INSET_FLOOR,
   widthBetweenSideInsets,
   withoutSideInsets,
   withTopInsetFloor,
+  withWiderSideInsets,
 } from '../components/safe-area/insets';
 import {
   REGULAR_HEIGHT_MIN,
@@ -68,5 +70,39 @@ describe('screenHeaderHeight', () => {
     expect(screenHeaderHeight(PHONE_LANDSCAPE, false, 0)).toBeLessThan(
       screenHeaderHeight(PORTRAIT, false, 0)
     );
+  });
+});
+
+const LEFT_SPLIT_WINDOW = { top: 20, right: 0, bottom: 34, left: 0 };
+const LEFT_SPLIT_SCREEN = { left: 84, right: 0 };
+
+describe('withWiderSideInsets', () => {
+  it('takes the rail the native header adds in the left Split View window', () => {
+    expect(withWiderSideInsets(LEFT_SPLIT_WINDOW, LEFT_SPLIT_SCREEN)).toEqual({
+      top: 20,
+      right: 0,
+      bottom: 34,
+      left: 84,
+    });
+  });
+
+  it('does not stack the folded rail the window already reports', () => {
+    expect(
+      withWiderSideInsets(DUO_RAIL_INSETS, { left: 0, right: 84 })
+    ).toEqual(DUO_RAIL_INSETS);
+  });
+});
+
+describe('sideOnlyTheScreenInsets', () => {
+  it('names the left rail that only the native header screen reports', () => {
+    expect(sideOnlyTheScreenInsets(LEFT_SPLIT_WINDOW, LEFT_SPLIT_SCREEN)).toBe(
+      'left'
+    );
+  });
+
+  it('names nothing when the window reports the rail too', () => {
+    expect(
+      sideOnlyTheScreenInsets(DUO_RAIL_INSETS, { left: 0, right: 84 })
+    ).toBeNull();
   });
 });

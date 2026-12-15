@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import type { HostInstance, TextLayoutEvent, ViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type TextLayoutLine = TextLayoutEvent['nativeEvent']['lines'][number];
 
@@ -69,7 +70,13 @@ export const useHeadingAnchor = (
     [measure]
   );
 
-  useLayoutEffect(measure, [containerHeight, measure]);
+  const { left: leadingInset, right: trailingInset } = useSafeAreaInsets();
+  useLayoutEffect(measure, [
+    containerHeight,
+    leadingInset,
+    trailingInset,
+    measure,
+  ]);
 
   return { textRef, anchor, onTextLayout };
 };

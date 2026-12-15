@@ -9,6 +9,7 @@ import {
   type HeaderBarButtonItem,
 } from 'react-native-screens';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
+import ScreenSideInsets from '../safe-area/ScreenSideInsets';
 
 const NO_EDGE_EFFECTS = {
   top: 'hidden',
@@ -89,7 +90,7 @@ const NativeHeaderHost = ({
         }}
       >
         <HeaderHeightContext.Provider value={headerHeight}>
-          {children}
+          <ScreenSideInsets>{children}</ScreenSideInsets>
         </HeaderHeightContext.Provider>
       </ScreenStackItem>
     </ScreenStack>
