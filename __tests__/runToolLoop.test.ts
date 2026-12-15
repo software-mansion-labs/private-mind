@@ -542,6 +542,30 @@ describe('runToolLoop with actions', () => {
     expect(result.result.response).toBe('OK, no timer.');
   });
 
+  it('turns a card that fails to build into a tool error the model can answer', async () => {
+    const base = toolSet();
+    const calculate = base.tools.find(
+      (tool) => tool.schema.name === 'calculate'
+    )!;
+    const brokenCard = {
+      ...calculate,
+      kind: 'action' as const,
+      confirmation: async () => {
+        throw new Error('contacts provider died');
+      },
+    };
+    const { generate, calls } = scripted([CALCULATE_CALL, 'Something broke.']);
+    const result = await loop(generate, {
+      toolSet: { ...base, tools: [brokenCard] },
+      confirmAction: async () => true,
+    });
+    expect(result.uses[0].status).toBe('error');
+    expect(calls[1].messages.at(-1)?.content).toBe(
+      'Error: calculate failed: contacts provider died'
+    );
+    expect(result.result.response).toBe('Something broke.');
+  });
+
   it('treats a turn without a way to ask as a cancel', async () => {
     const { tools, setTimer } = withTimer();
     const { generate } = scripted([TIMER_CALL, 'No timer.']);

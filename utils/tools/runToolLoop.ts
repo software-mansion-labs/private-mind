@@ -181,6 +181,11 @@ const statusOf = (content: string): ToolUse['status'] => {
     : 'ok';
 };
 
+const failedRun = (call: LLMToolCall, error: unknown): ToolRun => ({
+  content: `Error: ${call.name} failed: ${String((error as Error)?.message ?? error)}`,
+  status: 'error',
+});
+
 const executeTool = async (
   tool: ChatTool,
   call: LLMToolCall,
@@ -197,10 +202,7 @@ const executeTool = async (
       handoff,
     };
   } catch (error) {
-    return {
-      content: `Error: ${call.name} failed: ${String((error as Error)?.message ?? error)}`,
-      status: 'error',
-    };
+    return failedRun(call, error);
   }
 };
 
@@ -229,10 +231,15 @@ const runTool = async (
   userWords: string,
   signal?: AbortSignal
 ): Promise<ToolRun> => {
-  const unsaid = tool.saysWhatUserNeverSaid?.(call.arguments, userWords);
-  if (unsaid) return { content: unsaid, status: 'error' };
-  if (!tool.confirmation) return executeTool(tool, call, signal);
-  const request = await tool.confirmation(call.arguments);
+  let request: Awaited<ReturnType<NonNullable<ChatTool['confirmation']>>>;
+  try {
+    const unsaid = tool.saysWhatUserNeverSaid?.(call.arguments, userWords);
+    if (unsaid) return { content: unsaid, status: 'error' };
+    if (!tool.confirmation) return executeTool(tool, call, signal);
+    request = await tool.confirmation(call.arguments);
+  } catch (error) {
+    return failedRun(call, error);
+  }
   if ('error' in request) {
     return { content: request.error, status: 'error', access: request.access };
   }
