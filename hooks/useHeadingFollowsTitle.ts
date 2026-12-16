@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { headingOffsetToTitle } from '../components/safe-area/insets';
+import { useStableCallback } from './useStableCallback';
+
+interface Pane {
+  contentCentre: number;
+  paneCentre: number;
+  layout: string;
+}
+
+const offsetSettledIn = new Map<string, number>();
+let titleFromPaneCentre: number | null = null;
+
+export const forgetSettledHeadingOffsets = () => {
+  offsetSettledIn.clear();
+  titleFromPaneCentre = null;
+};
+
+const offsetExpectedIn = ({ contentCentre, paneCentre }: Pane) =>
+  titleFromPaneCentre === null
+    ? 0
+    : headingOffsetToTitle(paneCentre + titleFromPaneCentre, contentCentre);
+
+export function useHeadingFollowsTitle(pane: Pane) {
+  const [, setSettledCount] = useState(0);
+
+  const onTitleCentreSettled = useStableCallback((titleCentre: number) => {
+    const offset = headingOffsetToTitle(titleCentre, pane.contentCentre);
+    const fromPaneCentre = titleCentre - pane.paneCentre;
+    const alreadyKnown =
+      offsetSettledIn.get(pane.layout) === offset &&
+      titleFromPaneCentre === fromPaneCentre;
+    if (alreadyKnown) return;
+    offsetSettledIn.set(pane.layout, offset);
+    titleFromPaneCentre = fromPaneCentre;
+    setSettledCount((count) => count + 1);
+  });
+
+  return {
+    headingOffset: offsetSettledIn.get(pane.layout) ?? offsetExpectedIn(pane),
+    onTitleCentreSettled,
+  };
+}
