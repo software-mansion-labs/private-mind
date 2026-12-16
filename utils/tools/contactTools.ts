@@ -7,7 +7,12 @@ import {
   type ToolConfirmation,
   type ToolOutput,
 } from './chatTools';
-import { clippedText, missingArgument, stringArgument } from './toolArguments';
+import {
+  clippedText,
+  missingArgument,
+  previewText,
+  stringArgument,
+} from './toolArguments';
 import { untrustedToolLine } from './untrustedToolText';
 
 export interface ContactCard {
@@ -218,7 +223,7 @@ const sendMessageTool = (deps: ContactToolDeps): ChatTool => ({
     if ('error' in recipient) return recipient;
     return {
       title: `Text ${recipient.name}?`,
-      detail: `${withContactsNote(describeRecipient(recipient), recipient)}\n${clippedText(text, PREVIEW_MAX_CHARS)}`,
+      detail: `${withContactsNote(describeRecipient(recipient), recipient)}\n${previewText(text, PREVIEW_MAX_CHARS)}`,
       confirmLabel: 'Open Messages',
     };
   },
@@ -277,7 +282,7 @@ const sendEmailTool = (deps: ContactToolDeps): ChatTool => ({
       detail: [
         withContactsNote(describeRecipient(recipient), recipient),
         subject,
-        clippedText(body, PREVIEW_MAX_CHARS),
+        previewText(body, PREVIEW_MAX_CHARS),
       ]
         .filter(Boolean)
         .join('\n'),

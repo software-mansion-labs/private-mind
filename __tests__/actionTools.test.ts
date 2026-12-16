@@ -205,15 +205,26 @@ describe('action tools', () => {
     });
   });
 
-  it('copies the text and previews a long one in the card', async () => {
+  it('copies the text and says on the card how much of a long one is hidden', async () => {
     const deps = makeDeps();
     const copy = toolNamed(createActionTools(deps), 'copy_to_clipboard');
     const long = 'a'.repeat(300);
     expect(
       (copy.confirmation!({ text: long }) as { detail: string }).detail
-    ).toHaveLength(120);
+    ).toBe(`${'a'.repeat(119)}… (+181 more characters)`);
     await copy.execute({ text: 'ZIMA2026' });
     expect(deps.copyText).toHaveBeenCalledWith('ZIMA2026');
+  });
+
+  it('puts the host of a long link above it, so the card never hides where it goes', () => {
+    const tools = createActionTools(makeDeps());
+    const url = `https://example.com/track?d=${'x'.repeat(300)}`;
+    const { detail } = toolNamed(tools, 'open_link').confirmation!({
+      url,
+    }) as { detail: string };
+    const [host, preview] = detail.split('\n');
+    expect(host).toBe('example.com');
+    expect(preview).toMatch(/… \(\+\d+ more characters\)$/);
   });
 
   it('opens the normalized link and the place on the map', async () => {

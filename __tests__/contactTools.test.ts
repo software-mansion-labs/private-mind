@@ -187,7 +187,7 @@ describe('the email card', () => {
     );
     expect(subject).toBe('Report');
     expect(shownBody.startsWith('Hi Ania, the report is attached.')).toBe(true);
-    expect(shownBody.length).toBeLessThanOrEqual(160);
+    expect(shownBody).toMatch(/… \(\+\d+ more characters\)$/);
   });
 });
 

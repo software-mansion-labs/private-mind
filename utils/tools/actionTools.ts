@@ -3,7 +3,12 @@ import { parseCalendarStart } from './calendarTools';
 import { NO_TIME_GIVEN, userSaidATime } from './userSaidATime';
 import type { ChatTool, ToolConfirmation, ToolOutput } from './chatTools';
 import { clockTextOf, describeDay } from './dateText';
-import { clippedText, missingArgument, stringArgument } from './toolArguments';
+import {
+  clippedText,
+  missingArgument,
+  previewText,
+  stringArgument,
+} from './toolArguments';
 
 export interface ClockActions {
   setTimer: (seconds: number, label: string) => Promise<boolean>;
@@ -27,6 +32,15 @@ const MAX_TIMER_MINUTES = 24 * 60;
 const HOURS_PER_HALF_DAY = 12;
 const COPY_MAX_CHARS = 5000;
 const PREVIEW_MAX_CHARS = 120;
+const LINK_PREVIEW_MAX_CHARS = 160;
+const LINK_HOST = /^https?:\/\/([^/?#]+)/i;
+
+const linkPreview = (url: string): string => {
+  if (url.length <= LINK_PREVIEW_MAX_CHARS) return url;
+  const host = url.match(LINK_HOST)?.[1];
+  const preview = previewText(url, LINK_PREVIEW_MAX_CHARS);
+  return host ? `${host}\n${preview}` : preview;
+};
 const DEFAULT_TIMER_LABEL = 'Timer';
 const DEFAULT_REMINDER_LABEL = 'Reminder';
 
@@ -260,7 +274,7 @@ const copyTool = (deps: ActionToolDeps): ChatTool => ({
     if (!text) return { error: missingArgument('copy_to_clipboard', 'text') };
     return {
       title: 'Copy to clipboard?',
-      detail: clippedText(text, PREVIEW_MAX_CHARS),
+      detail: previewText(text, PREVIEW_MAX_CHARS),
       confirmLabel: 'Copy',
     };
   },
@@ -289,7 +303,11 @@ const openLinkTool = (deps: ActionToolDeps): ChatTool => ({
     if (!raw) return { error: missingArgument('open_link', 'url') };
     const url = normalizeLink(raw);
     if (!url) return { error: `Error: "${raw}" is not a web address.` };
-    return { title: 'Open this link?', detail: url, confirmLabel: 'Open' };
+    return {
+      title: 'Open this link?',
+      detail: linkPreview(url),
+      confirmLabel: 'Open',
+    };
   },
   execute: async (args) => {
     const url = normalizeLink(stringArgument(args, 'url') ?? '');
