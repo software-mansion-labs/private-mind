@@ -201,6 +201,9 @@ export const createSourceBuilder = ({
       earlierUserMessages: history
         .filter((message) => message.role === 'user')
         .map((message) => message.content),
+      earlierAnswers: history
+        .filter((message) => message.role === 'assistant')
+        .map((message) => message.content),
     });
     const browsesForTurn = toolSet?.maxRounds !== undefined;
     const turnWindow =

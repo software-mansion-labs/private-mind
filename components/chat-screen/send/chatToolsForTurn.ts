@@ -37,6 +37,7 @@ import type { AgentPage } from '../../../utils/web/agent/agentPage';
 import { createAppBrowsingTools } from '../../../utils/web/agent/appBrowsing';
 import {
   checkBeforeAnswering,
+  asksToCompute,
   searchInsteadOfAnswering,
   COMPACT_BROWSING_LIMITS,
   FULL_BROWSING_LIMITS,
@@ -49,6 +50,7 @@ import {
   asksAboutSomethingNearby,
   placeIsUnknown,
 } from '../../../utils/web/agent/nearbyQuestion';
+import { earlierFiguresNote } from '../../../utils/web/agent/earlierFigures';
 import { resolveCurrencyQuote } from '../../../utils/web/resolvers/currencyQuote';
 
 export interface ToolTurnParams {
@@ -65,6 +67,7 @@ export interface ToolTurnParams {
   onPageRead?: (page: AgentPage) => void;
   windowTokens?: number;
   earlierUserMessages?: string[];
+  earlierAnswers?: string[];
 }
 
 export const browsesCompactly = (windowTokens?: number): boolean =>
@@ -174,7 +177,12 @@ export const chatToolsForTurn = (
       ...(asksAboutSomethingNearby(params.question)
         ? [NEARBY_PLACE_GUIDANCE]
         : []),
-    ].join('\n\n'),
+      ...(asksToCompute(params.question)
+        ? [earlierFiguresNote(params.earlierAnswers ?? [])]
+        : []),
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
     maxRounds: compact ? COMPACT_WEB_AGENT_ROUNDS : MAX_WEB_AGENT_ROUNDS,
     promptReserveTokens: compact
       ? COMPACT_WEB_AGENT_PROMPT_RESERVE_TOKENS
