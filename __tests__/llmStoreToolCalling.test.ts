@@ -163,6 +163,24 @@ describe('sendChatMessage with tools', () => {
     });
   });
 
+  it('asks again when the answer redoes the sum and drops the calculator result', async () => {
+    instance.generate
+      .mockImplementationOnce(streamed(CALCULATE_CALL))
+      .mockImplementationOnce(streamed('17 × 23 comes to 3,910.'))
+      .mockImplementation(streamed('17 × 23 is 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is 17*23?', 1, sourcesWith(toolSet()), settings);
+
+    const retry = instance.generate.mock.calls[2]![0] as {
+      role: string;
+      content: string;
+    }[];
+    expect(retry.at(-1)?.content).toContain('calculate returned: 391');
+    expect(persistedAnswer()?.content).toBe('17 × 23 is 391.');
+  });
+
   it('retries an agent answer with everything the tools returned, not lines picked from the last page', async () => {
     const pageTool: ChatToolSet = {
       guidance: '',

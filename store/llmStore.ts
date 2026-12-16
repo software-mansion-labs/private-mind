@@ -93,6 +93,10 @@ import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
 import { answerAfterNarration } from '../utils/web/agent/answerAfterNarration';
 import { citePricesBySource } from '../utils/web/agent/agentSources';
 import {
+  calculatorResultLeftOut,
+  calculatorResultRetryPrompt,
+} from '../utils/web/agent/calculatorResult';
+import {
   pricesMissingFromEvidence,
   reducedPricesGivenAsFull,
   withoutUnbackedPrices,
@@ -1836,6 +1840,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       let toolUses: ToolUse[] = [];
       let readBrowsedSources: (answer: string) => SourceDocument[] = () => [];
       let toolEvidence = '';
+      let turnToolResults = '';
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
       };
@@ -2061,6 +2066,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
             typeof message.content === 'string'
               ? message.content
               : JSON.stringify(message.content ?? '')
+          )
+          .join('\n');
+        turnToolResults = loop.exchange
+          .filter((message) => message.role !== 'assistant')
+          .map((message) =>
+            typeof message.content === 'string' ? message.content : ''
           )
           .join('\n');
         readBrowsedSources = (answer) =>
@@ -2327,6 +2338,20 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           'Answer gives a reduced price as the normal one, retrying once',
           continuedRetry(reducedPriceRetryPrompt(reducedAsFull(finalResponse))),
           (retried) =>
+            unbackedPrices(retried).length > 0 ||
+            isAnswerInOtherLanguage(retried, answerLanguage)
+        );
+      }
+
+      const leftOutResult = (text: string): number | null =>
+        calculatorResultLeftOut(text, turnToolResults);
+      const ignoredResult = finalResponse ? leftOutResult(finalResponse) : null;
+      if (!nudged && get().isGenerating && ignoredResult !== null) {
+        await nudgeOnce(
+          'Answer does not state the calculator result, retrying once',
+          continuedRetry(calculatorResultRetryPrompt(ignoredResult)),
+          (retried) =>
+            leftOutResult(retried) !== null ||
             unbackedPrices(retried).length > 0 ||
             isAnswerInOtherLanguage(retried, answerLanguage)
         );
