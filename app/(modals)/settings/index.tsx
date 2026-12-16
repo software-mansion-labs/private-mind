@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { router, useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
@@ -52,16 +52,15 @@ import { Theme } from '../../../styles/colors';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
 import { space } from '../../../constants/design-system';
 import {
+  SETTINGS_TOOLS_ROW_LABEL,
+  TOOLS_SETTINGS_OFF,
+  TOOLS_SETTINGS_ON,
+} from '../../../constants/copy/tools-settings';
+import {
   SETTINGS_AUDIO_GROUP_TITLE,
   SETTINGS_VOICE_ROW_LABEL,
   settingsVoiceRowAccessibilityLabel,
 } from '../../../constants/copy/read-aloud-settings';
-
-const TOOLS_DESCRIPTION = Platform.select({
-  ios: 'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, and the web when Web is on. Music, adding or moving calendar events, texts, emails, calls, copying, links and maps always ask you first.',
-  default:
-    'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, messages you receive (after you allow notification access), and the web when Web is on. Timers, reminders, music, the flashlight, adding or moving calendar events, texts, emails, calls, copying and opening apps, links or maps always ask you first.',
-});
 
 const SettingsScreen = () => {
   const navigation = useRouter();
@@ -79,9 +78,6 @@ const SettingsScreen = () => {
   );
   const toolCallingEnabled = useSettingsStore(
     (state) => state.toolCallingEnabled
-  );
-  const setToolCallingEnabled = useSettingsStore(
-    (state) => state.setToolCallingEnabled
   );
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
   const setHapticsEnabled = useSettingsStore(
@@ -113,6 +109,7 @@ const SettingsScreen = () => {
     navigation.push('/settings/custom-system-prompt');
   const handleOpenReadAloud = () =>
     navigation.push('/settings/read-aloud-settings');
+  const handleOpenTools = () => navigation.push('/settings/tools');
   const handleOpenAppInfo = () => navigation.push('/settings/app-info');
   const hasUsage = useHasUsage();
   const handleOpenMyPrivateMind = () =>
@@ -180,13 +177,14 @@ const SettingsScreen = () => {
             onValueChange={setShowPerformanceMetrics}
             testID="settings-speed-stats-switch"
           />
-          <SettingsToggleRow
-            label="Tools (experimental)"
-            description={TOOLS_DESCRIPTION}
+          <SettingsRow
+            label={SETTINGS_TOOLS_ROW_LABEL}
             icon={<WrenchIcon width={20} height={20} style={styles.rowIcon} />}
-            value={toolCallingEnabled}
-            onValueChange={setToolCallingEnabled}
-            testID="settings-tools-switch"
+            value={toolCallingEnabled ? TOOLS_SETTINGS_ON : TOOLS_SETTINGS_OFF}
+            valueTestID="settings-tools-value"
+            onPress={handleOpenTools}
+            showChevron
+            testID="settings-tools"
           />
         </SettingsGroup>
         {readAloudSettingsReachable && (
