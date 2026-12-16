@@ -38,6 +38,11 @@ scripts/serve-with-key.py         # prints the address and a key to type
 `serve-with-key.py` forwards to port 11434 by default; pass
 `--upstream-port 1234` for LM Studio or the port of your MLX server.
 
+If the phone cannot connect although the script is running, check the macOS
+firewall. It asks once per Python version whether to accept incoming
+connections, and until you allow it a phone's request hangs without an error.
+A Homebrew upgrade of Python counts as a new version.
+
 ### Ollama: raise the context length
 
 Ollama cuts every conversation to 4096 tokens unless told otherwise, and drops
@@ -53,4 +58,6 @@ OLLAMA_CONTEXT_LENGTH=16384 ollama serve
 - A thinking model's reasoning is not shown; the chat says "Thinking…" until
   the answer starts.
 - An answer in progress is lost when the app goes to the background, and is
-  asked for again when you return.
+  asked for again when you return. iOS suspends the app at once. Samsung
+  phones close a background app's connections after about five seconds, and
+  only a foreground service would prevent that.
