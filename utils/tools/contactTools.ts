@@ -8,6 +8,7 @@ import {
   type ToolOutput,
 } from './chatTools';
 import { clippedText, missingArgument, stringArgument } from './toolArguments';
+import { untrustedToolLine } from './untrustedToolText';
 
 export interface ContactCard {
   name: string;
@@ -418,10 +419,37 @@ const addContactTool = (deps: ContactToolDeps): ChatTool => ({
   },
 });
 
-export const createContactTools = (deps: ContactToolDeps): ChatTool[] => [
-  findContactTool(deps),
-  sendMessageTool(deps),
-  sendEmailTool(deps),
-  callTool(deps),
-  addContactTool(deps),
-];
+const withCleanText = (card: ContactCard): ContactCard => ({
+  name: untrustedToolLine(card.name),
+  phones: card.phones.map((phone) => ({
+    number: untrustedToolLine(phone.number),
+    label: phone.label && untrustedToolLine(phone.label),
+  })),
+  emails: card.emails.map((email) => ({
+    address: untrustedToolLine(email.address),
+    label: email.label && untrustedToolLine(email.label),
+  })),
+});
+
+const readingCleanCards = (deps: ContactToolDeps): ContactToolDeps => ({
+  ...deps,
+  findContacts: async (name) => {
+    const found = await deps.findContacts(name);
+    return found === ACCESS_DENIED ? found : found.map(withCleanText);
+  },
+  findContactByAddress: async (address, channel) => {
+    const owner = await deps.findContactByAddress(address, channel);
+    return owner && owner !== ACCESS_DENIED ? withCleanText(owner) : owner;
+  },
+});
+
+export const createContactTools = (deps: ContactToolDeps): ChatTool[] => {
+  const cleanDeps = readingCleanCards(deps);
+  return [
+    findContactTool(cleanDeps),
+    sendMessageTool(cleanDeps),
+    sendEmailTool(cleanDeps),
+    callTool(cleanDeps),
+    addContactTool(cleanDeps),
+  ];
+};

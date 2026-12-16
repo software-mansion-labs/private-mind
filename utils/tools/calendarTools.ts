@@ -9,6 +9,7 @@ import { clockTextOf, dayFromDescription, describeDay } from './dateText';
 import { ASK_THE_USER, stringArgument } from './toolArguments';
 import { partOfDayIn, startsInPartOfDay, type PartOfDay } from './partOfDay';
 import { foldForMatching } from '../queryTerms';
+import { untrustedToolLine } from './untrustedToolText';
 
 export interface CalendarEntry {
   id?: string;
@@ -35,6 +36,7 @@ export type EventFormOutcome =
 
 export interface EventChange {
   title: string;
+  renamed: boolean;
   start: Date;
   end: Date;
 }
@@ -742,7 +744,12 @@ const changeOf = (
       error: `Error: "${entry.title}" is already on ${slotOf(entry.start, entry.end)}; nothing to change.`,
     };
   }
-  return { title, start, end: new Date(start.getTime() + length) };
+  return {
+    title,
+    renamed: title !== entry.title,
+    start,
+    end: new Date(start.getTime() + length),
+  };
 };
 
 const editOf = async (
@@ -874,8 +881,25 @@ const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
   },
 });
 
-export const createCalendarTools = (deps: CalendarToolDeps): ChatTool[] => [
-  readCalendarTool(deps),
-  addEventTool(deps),
-  editEventTool(deps),
-];
+const withCleanText = (entry: CalendarEntry): CalendarEntry => ({
+  ...entry,
+  title: untrustedToolLine(entry.title),
+  location: entry.location && untrustedToolLine(entry.location),
+});
+
+const readingCleanEntries = (deps: CalendarToolDeps): CalendarToolDeps => ({
+  ...deps,
+  readEvents: async (from, to) => {
+    const entries = await deps.readEvents(from, to);
+    return entries === ACCESS_DENIED ? entries : entries.map(withCleanText);
+  },
+});
+
+export const createCalendarTools = (deps: CalendarToolDeps): ChatTool[] => {
+  const cleanDeps = readingCleanEntries(deps);
+  return [
+    readCalendarTool(cleanDeps),
+    addEventTool(cleanDeps),
+    editEventTool(cleanDeps),
+  ];
+};

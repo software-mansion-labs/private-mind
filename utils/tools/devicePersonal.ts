@@ -100,7 +100,7 @@ const updateEvent = async (
     if (!(await calendarAllowed())) return ACCESS_DENIED;
     const event = await Calendar.ExpoCalendarEvent.get(id);
     await event.update({
-      title: change.title,
+      ...(change.renamed && { title: change.title }),
       startDate: change.start,
       endDate: change.end,
     });

@@ -1,10 +1,9 @@
-import { stripSpecialTokens } from '../specialTokens';
-import { sanitizeUntrustedText } from '../web/security/untrustedContent';
 import { ACCESS_DENIED } from './calendarTools';
 import { needsAccess, type ChatTool } from './chatTools';
 import { clockTextOf, describeDay } from './dateText';
 import { nameMatchesQuery } from './personName';
 import { stringArgument } from './toolArguments';
+import { untrustedToolLine } from './untrustedToolText';
 
 export interface ReceivedMessage {
   app: string;
@@ -32,26 +31,23 @@ const ACCESS_NEEDED =
 const NO_MESSAGES =
   "No messages in the phone's notifications. Messages the user already opened or dismissed before notification access was turned on cannot be read.";
 
-const singleLine = (text: string): string =>
-  stripSpecialTokens(sanitizeUntrustedText(text)).replace(/\s+/g, ' ').trim();
-
 const clipped = (text: string): string =>
   text.length > MESSAGE_TEXT_MAX_CHARS
     ? `${text.slice(0, MESSAGE_TEXT_MAX_CHARS)}…`
     : text;
 
 const senderOf = (message: ReceivedMessage): string => {
-  const sender = singleLine(message.sender);
-  const conversation = singleLine(message.conversation ?? '');
+  const sender = untrustedToolLine(message.sender);
+  const conversation = untrustedToolLine(message.conversation ?? '');
   return conversation && conversation !== sender
     ? `${sender} in ${conversation}`
     : sender;
 };
 
 const messageLine = (message: ReceivedMessage): string =>
-  `${describeDay(message.time)} ${clockTextOf(message.time)} · ${singleLine(
+  `${describeDay(message.time)} ${clockTextOf(message.time)} · ${untrustedToolLine(
     message.app
-  )} · ${senderOf(message)}: ${clipped(singleLine(message.text))}`;
+  )} · ${senderOf(message)}: ${clipped(untrustedToolLine(message.text))}`;
 
 const isFrom = (from: string) => {
   const matches = nameMatchesQuery(from);
@@ -60,10 +56,9 @@ const isFrom = (from: string) => {
 };
 
 const sendersOf = (messages: ReceivedMessage[]): string[] =>
-  [...new Set(messages.map((message) => singleLine(message.sender)))].slice(
-    0,
-    MAX_LISTED_SENDERS
-  );
+  [
+    ...new Set(messages.map((message) => untrustedToolLine(message.sender))),
+  ].slice(0, MAX_LISTED_SENDERS);
 
 const nothingFrom = (from: string, everyone: ReceivedMessage[]): string => {
   const line = `No messages from "${from}" in the phone's notifications.`;
