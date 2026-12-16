@@ -2,6 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Settings } from 'react-native-pulsar';
 import { useSettingsStore } from '../store/settingsStore';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
+import { collectMessageNotifications } from '../modules/message-notifications';
+
+jest.mock('../modules/message-notifications', () => ({
+  collectMessageNotifications: jest.fn(),
+}));
 
 describe('useSettingsStore', () => {
   beforeEach(() => {
@@ -21,6 +26,13 @@ describe('useSettingsStore', () => {
     useSettingsStore.getState().setConversationMemory('high');
     expect(useSettingsStore.getState().conversationMemory).toBe('high');
     useSettingsStore.getState().setConversationMemory('auto');
+  });
+
+  it('collects received messages only while tools are on', () => {
+    useSettingsStore.getState().setToolCallingEnabled(true);
+    expect(collectMessageNotifications).toHaveBeenLastCalledWith(true);
+    useSettingsStore.getState().setToolCallingEnabled(false);
+    expect(collectMessageNotifications).toHaveBeenLastCalledWith(false);
   });
 
   it('follows the system theme until the user picks one', () => {

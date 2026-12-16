@@ -10,6 +10,7 @@ export interface ReceivedMessage {
 
 interface NativeMessageNotifications {
   hasAccess: () => boolean;
+  setCollecting: (collecting: boolean) => void;
   recentMessages: () => Promise<ReceivedMessage[] | null>;
   openAccessSettings: () => Promise<boolean>;
 }
@@ -26,3 +27,6 @@ export const readMessageNotifications = async (): Promise<
 
 export const openMessageAccessSettings = async (): Promise<boolean> =>
   (await nativeModule?.openAccessSettings()) ?? false;
+
+export const collectMessageNotifications = (collecting: boolean): void =>
+  nativeModule?.setCollecting(collecting);

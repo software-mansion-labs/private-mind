@@ -39,7 +39,7 @@ class MessageListenerService : NotificationListenerService() {
   }
 
   override fun onNotificationPosted(notification: StatusBarNotification?) {
-    if (notification == null) return
+    if (notification == null || !isCollecting(this)) return
     remember(readableMessagesIn(this, notification))
   }
 
@@ -49,19 +49,34 @@ class MessageListenerService : NotificationListenerService() {
     } catch (error: SecurityException) {
       emptyList()
     }
+    if (!isCollecting(this)) return active
     remember(active)
     return synchronized(seen) { seen.values.toList() }
   }
 
   companion object {
     private const val MAX_REMEMBERED = 200
-    private const val REMEMBER_MS = 7L * 24 * 60 * 60 * 1000
+    private const val REMEMBER_MS = 24L * 60 * 60 * 1000
+    private const val PREFERENCES = "message-notifications"
+    private const val COLLECTING = "collecting"
 
     @Volatile
     var connected: MessageListenerService? = null
       private set
 
     private val seen = LinkedHashMap<String, ReceivedMessage>()
+
+    fun setCollecting(context: Context, collecting: Boolean) {
+      context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(COLLECTING, collecting)
+        .apply()
+      if (!collecting) synchronized(seen) { seen.clear() }
+    }
+
+    private fun isCollecting(context: Context): Boolean =
+      context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        .getBoolean(COLLECTING, false)
 
     private fun remember(messages: List<ReceivedMessage>) {
       if (messages.isEmpty()) return
