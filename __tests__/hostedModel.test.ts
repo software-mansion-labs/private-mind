@@ -10,6 +10,7 @@ import {
   hostedModelRecord,
   hostedSourceOf,
   isHostedModel,
+  isSameHostedModel,
 } from '../utils/hostedModel';
 import { hasMemoryForWebSearch } from '../utils/modelCompatibility';
 
@@ -94,4 +95,20 @@ it('names a model at an outside service after that service', () => {
     hostedModelRecord('https://openrouter.ai/api/v1', 'qwen/qwen3-32b')
       .modelName
   ).toBe('qwen3-32b (openrouter.ai)');
+});
+
+it('recognises the same model at the same server, so its key can be replaced', () => {
+  const added = hostedModelRecord('http://10.0.0.2:8080/v1', 'big');
+  expect(
+    isSameHostedModel(
+      added,
+      hostedModelRecord('http://10.0.0.2:8080/v1', 'big')
+    )
+  ).toBe(true);
+  expect(
+    isSameHostedModel(
+      added,
+      hostedModelRecord('http://10.0.0.3:8080/v1', 'big')
+    )
+  ).toBe(false);
 });

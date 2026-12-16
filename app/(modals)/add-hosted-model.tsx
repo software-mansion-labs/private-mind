@@ -28,6 +28,7 @@ import {
   HostedAddressError,
   hostedModelRecord,
   hostedPlaceAt,
+  isSameHostedModel,
 } from '../../utils/hostedModel';
 import {
   findHostedServer,
@@ -110,11 +111,20 @@ export default function AddHostedModelScreen() {
 
   const addModel = async (baseUrl: string, modelId: string) => {
     const record = hostedModelRecord(baseUrl, modelId);
-    const nameTaken = useModelStore
+    const sameName = useModelStore
       .getState()
-      .models.some((model) => model.modelName === record.modelName);
-    if (nameTaken) {
+      .models.find((model) => model.modelName === record.modelName);
+    if (sameName && !isSameHostedModel(sameName, record)) {
       setProblem(`${record.modelName} is already added. Remove it first.`);
+      return;
+    }
+    if (sameName) {
+      await saveHostedApiKey(baseUrl, apiKey);
+      Toast.show({
+        type: 'defaultToast',
+        text1: `${record.modelName} now uses this key`,
+      });
+      router.back();
       return;
     }
     await saveHostedApiKey(baseUrl, apiKey);

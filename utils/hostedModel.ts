@@ -96,3 +96,11 @@ export const hostedModelRecord = (
   tokenizerPath: remoteModelId,
   tokenizerConfigPath: '',
 });
+
+export const isSameHostedModel = (
+  one: Pick<Model, 'modelPath' | 'tokenizerPath'>,
+  other: Pick<Model, 'modelPath' | 'tokenizerPath'>
+): boolean =>
+  isHostedModel(one) &&
+  one.modelPath === other.modelPath &&
+  one.tokenizerPath === other.tokenizerPath;
