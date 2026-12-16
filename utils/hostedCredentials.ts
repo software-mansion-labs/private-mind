@@ -1,4 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
+import type { Model } from '../database/modelRepository';
+import { hostedSourceOf, isHostedModel } from './hostedModel';
 
 const KEY_PREFIX = 'hosted-key.';
 
@@ -20,3 +22,15 @@ export const saveHostedApiKey = async (
 export const readHostedApiKey = async (
   baseUrl: string
 ): Promise<string | null> => SecureStore.getItemAsync(slotFor(baseUrl));
+
+export const forgetHostedApiKeyNoModelUses = async (
+  removed: Pick<Model, 'modelPath' | 'tokenizerPath'>,
+  remaining: Pick<Model, 'modelPath' | 'tokenizerPath'>[]
+): Promise<void> => {
+  if (!isHostedModel(removed)) return;
+  const { baseUrl } = hostedSourceOf(removed);
+  const stillUsed = remaining.some(
+    (model) => isHostedModel(model) && hostedSourceOf(model).baseUrl === baseUrl
+  );
+  if (!stillUsed) await SecureStore.deleteItemAsync(slotFor(baseUrl));
+};
