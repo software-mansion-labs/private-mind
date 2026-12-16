@@ -5,6 +5,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSettingsStore } from '../store/settingsStore';
 import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import { useToolConfirmationStore } from '../store/toolConfirmationStore';
+import { prepareMessagesForLLM } from '../utils/promptUtils';
 
 jest.mock('../modules/memory-probe', () => ({
   isPhysFootprintAvailable: () => false,
@@ -203,6 +204,36 @@ describe('sendChatMessage with tools', () => {
     }[];
     expect(retry.some((message) => message.role === 'tool')).toBe(true);
     expect(persistedAnswer()?.content).toBe('Bilet normalny kosztuje 45 zł.');
+  });
+
+  it('keeps prices an earlier answer in the chat gave when the reply works out a figure from them', async () => {
+    const yearlyCall =
+      '<tool_call>\n<function=calculate>\n<parameter=expression>\n(66.80-63)*12\n</parameter>\n</function>\n</tool_call>';
+    const answer =
+      'Der alte Preis war 63 Euro, der neue ist 66,80 Euro. Im Jahr zahlen Sie 45,60 Euro mehr.';
+    (prepareMessagesForLLM as jest.Mock).mockReturnValueOnce([
+      { role: 'system', content: 'You are helpful.' },
+      { role: 'user', content: 'Was kostet das Ticket?' },
+      {
+        role: 'assistant',
+        content: 'Bis Dezember 63 Euro im Monat, ab Januar 66,80 Euro.',
+      },
+      { role: 'user', content: 'Wie viel mehr zahle ich im Jahr?' },
+    ]);
+    instance.generate
+      .mockImplementationOnce(streamed(yearlyCall))
+      .mockImplementation(streamed(answer));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Wie viel mehr zahle ich im Jahr?',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    expect(persistedAnswer()?.content).toBe(answer);
   });
 
   it('never shows the streamed tool call in the chat', async () => {

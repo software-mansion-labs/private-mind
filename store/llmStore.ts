@@ -2051,8 +2051,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
         effectivePrepared = [...guided, ...loop.exchange];
         toolUses = loop.uses;
-        toolEvidence = loop.exchange
-          .filter((message) => message.role !== 'assistant')
+        toolEvidence = [
+          ...messagesWithSystemPrompt.filter(
+            (message) => message.role === 'assistant'
+          ),
+          ...loop.exchange.filter((message) => message.role !== 'assistant'),
+        ]
           .map((message) =>
             typeof message.content === 'string'
               ? message.content
