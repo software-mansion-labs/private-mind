@@ -26,6 +26,11 @@ import {
   DRAWER_SEARCH_BAR_HEIGHT,
 } from '../../constants/drawer-layout';
 import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
+import { useSidebar } from './SidebarContext';
+import {
+  SIDEBAR_TOGGLE_GAP,
+  SIDEBAR_TOGGLE_SIZE,
+} from '../../constants/sidebar';
 
 const BACK_ICON_SIZE = 20;
 const ICON_FADE_OUT_END = 0.6;
@@ -79,13 +84,29 @@ export const DrawerTopBar = ({
     widthBeforeStatus
   );
 
-  const pillStyle = useAnimatedStyle(() => ({
-    width: interpolate(
-      expansionValue.get(),
-      [0, 1],
-      [collapsedPillWidth, expandedPillWidth]
-    ),
-  }));
+  const { engaged: sidebarEngaged, liveListWidth } = useSidebar();
+  const stopsAtStatus = trailingEdge !== null;
+  const pillStyle = useAnimatedStyle(() => {
+    if (sidebarEngaged.get()) {
+      const besideList =
+        liveListWidth.get() -
+        DRAWER_HORIZONTAL_PADDING * 2 -
+        SIDEBAR_TOGGLE_SIZE -
+        SIDEBAR_TOGGLE_GAP;
+      return {
+        width: stopsAtStatus
+          ? Math.min(besideList, widthBeforeStatus)
+          : besideList,
+      };
+    }
+    return {
+      width: interpolate(
+        expansionValue.get(),
+        [0, 1],
+        [collapsedPillWidth, expandedPillWidth]
+      ),
+    };
+  });
 
   const searchIconStyle = useAnimatedStyle(() => {
     const t = value.get();

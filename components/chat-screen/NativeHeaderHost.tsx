@@ -1,7 +1,11 @@
 import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, type NativeSyntheticEvent } from 'react-native';
 import { useDrawerProgress } from 'expo-router/drawer';
-import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
+import Animated, {
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle,
+} from 'react-native-reanimated';
 import {
   ScreenStack,
   ScreenStackHeaderCenterView,
@@ -9,7 +13,9 @@ import {
   type HeaderBarButtonItem,
 } from 'react-native-screens';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { useSidebar } from '../drawer/SidebarContext';
 import ScreenSideInsets from '../safe-area/ScreenSideInsets';
+import LivePane from './LivePane';
 
 const NO_EDGE_EFFECTS = {
   top: 'hidden',
@@ -28,6 +34,7 @@ const NO_BAR_ITEMS: BarItems = { left: [], right: [] };
 // UIKit places rail items from where the header sits in the window on every layout pass, so a pass while the drawer has slid the chat aside strands them mid-screen.
 const useItemsOnlyAtRest = (latest: BarItems): BarItems => {
   const drawerProgress = useDrawerProgress();
+  const sidebar = useSidebar();
   const [atRest, setAtRest] = useState(() => drawerProgress.get() === 0);
 
   useAnimatedReaction(
@@ -37,7 +44,7 @@ const useItemsOnlyAtRest = (latest: BarItems): BarItems => {
     }
   );
 
-  return atRest ? latest : NO_BAR_ITEMS;
+  return atRest || sidebar.available ? latest : NO_BAR_ITEMS;
 };
 
 interface Props {
@@ -56,6 +63,10 @@ const NativeHeaderHost = ({
   children,
 }: Props) => {
   const [headerHeight, setHeaderHeight] = useState(0);
+  const { railInset } = useSidebar();
+  const overContentStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: railInset.get() / 2 }],
+  }));
   const latestItems = useMemo(
     () => ({ left: leftItems, right: rightItems }),
     [leftItems, rightItems]
@@ -86,12 +97,16 @@ const NativeHeaderHost = ({
           headerLeftBarButtonItems: items.left,
           headerRightBarButtonItems: items.right,
           children: (
-            <ScreenStackHeaderCenterView>{title}</ScreenStackHeaderCenterView>
+            <ScreenStackHeaderCenterView>
+              <Animated.View style={overContentStyle}>{title}</Animated.View>
+            </ScreenStackHeaderCenterView>
           ),
         }}
       >
         <HeaderHeightContext.Provider value={headerHeight}>
-          <ScreenSideInsets>{children}</ScreenSideInsets>
+          <ScreenSideInsets>
+            <LivePane>{children}</LivePane>
+          </ScreenSideInsets>
         </HeaderHeightContext.Provider>
       </ScreenStackItem>
     </ScreenStack>

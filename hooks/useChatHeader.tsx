@@ -9,10 +9,7 @@ import NewChatHeaderButton from '../components/NewChatHeaderButton';
 import ChatTitle from '../components/chat-screen/ChatTitle';
 import OnDevicePill from '../components/chat-screen/OnDevicePill';
 import MeasuredHeaderTitle from '../components/chat-screen/MeasuredHeaderTitle';
-import {
-  contentCentreX,
-  headingOffsetToTitle,
-} from '../components/safe-area/insets';
+import { contentCentreX } from '../components/safe-area/insets';
 import DrawerToggleButton from '../components/drawer/DrawerToggleButton';
 import { useNavigation } from 'expo-router';
 import { useChatMenu } from '../components/chat-menu/useChatMenu';
@@ -25,7 +22,12 @@ import {
 import { HEADER_EDGE_PX } from '../constants/header-actions';
 import { useVerticalBarSide } from './useVerticalBarSide';
 import { useStatusCorner } from './useStatusCorner';
+import {
+  useFoldInset,
+  useScreenWidth,
+} from '../components/drawer/SidebarContext';
 import { useHeaderBarItems } from './useHeaderBarItems';
+import { useHeadingFollowsTitle } from './useHeadingFollowsTitle';
 
 interface Props {
   chatId: number;
@@ -52,7 +54,8 @@ export default function useChatHeader({
   const chat = getChatById(chatId);
   const chatTitle = chat ? chat.title : ``;
   const [titleBottom, setTitleBottom] = useState<number>();
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  const { width, offsetX } = useScreenWidth();
   const insets = useSafeAreaInsets();
   const actionsInRail = useVerticalBarSide() !== null;
   const statusCorner = useStatusCorner();
@@ -60,7 +63,7 @@ export default function useChatHeader({
     width,
     insets,
     actionsInRail ? HEADER_EDGE_PX : HEADER_BUTTON_RESERVE,
-    cornerReserve(statusCorner, width)
+    cornerReserve(statusCorner, windowWidth)
   );
 
   const { openMenu, openChatId, MenuElements } = useChatMenu({
@@ -73,9 +76,9 @@ export default function useChatHeader({
     () =>
       openMenu(
         { id: chatId, title: chatTitle },
-        { x: 0, y: titleBottom ?? 0, width, height: 0, align: 'center' }
+        { x: offsetX, y: titleBottom ?? 0, width, height: 0, align: 'center' }
       ),
-    [openMenu, chatId, chatTitle, titleBottom, width]
+    [openMenu, chatId, chatTitle, titleBottom, width, offsetX]
   );
 
   const title = useMemo(
@@ -116,23 +119,26 @@ export default function useChatHeader({
     showNewChat: true,
     newChatIsNoOp: isEmpty,
   });
-  const contentCentre = contentCentreX(width, insets);
-  const [pillCentre, setPillCentre] = useState<number | null>(null);
+  const contentCentre = offsetX + contentCentreX(width, insets);
+  const foldInset = useFoldInset();
+  const { headingOffset: offsetToPill, onTitleCentreSettled } =
+    useHeadingFollowsTitle({
+      contentCentre,
+      paneCentre: contentCentre - foldInset / 2,
+      layout: `${windowWidth}:${offsetX}:${insets.left}:${insets.right}`,
+    });
   const nativeTitle = useMemo(
     () =>
       hideTitle ? (
-        <MeasuredHeaderTitle onCentreMeasured={setPillCentre}>
+        <MeasuredHeaderTitle onCentreMeasured={onTitleCentreSettled}>
           {title}
         </MeasuredHeaderTitle>
       ) : (
         title
       ),
-    [hideTitle, title]
+    [hideTitle, onTitleCentreSettled, title]
   );
-  const headingOffset =
-    usesNativeHeader() && hideTitle && pillCentre !== null
-      ? headingOffsetToTitle(pillCentre, contentCentre)
-      : 0;
+  const headingOffset = usesNativeHeader() && hideTitle ? offsetToPill : 0;
   const nativeHeader = useMemo<NativeChatHeader | null>(
     () => (usesNativeHeader() ? { title: nativeTitle, ...barItems } : null),
     [barItems, nativeTitle]
