@@ -6,14 +6,14 @@ export interface Release {
 }
 
 export const LATEST_RELEASE: Release = {
-  version: '1.4.3',
-  title: 'Smoother listening',
+  version: '1.4.4',
+  title: 'Quicker to speak',
   highlights: [
-    'The read-aloud bar now shows the voice download and moves with the speech',
-    'The read-aloud bar no longer turns see-through on iPhone',
-    'The voice keeps downloading when you send a message meanwhile',
-    'A smaller, faster app on Android, with steadier model downloads and fewer crashes',
-    'Steadier attachment menu, sheets and keyboard in chat',
+    'Read aloud starts sooner after an answer, and the next message no longer waits for it',
+    'Answers stay in the language you write in, and follow it when you ask for a translation',
+    'The chat remembers what you said in your first message',
+    'Cleaner web search results',
+    'Better layout with large font sizes',
   ],
   opensOnLaunch: true,
 };
