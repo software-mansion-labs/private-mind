@@ -41,7 +41,9 @@ export const WEB_BROWSING_GUIDANCE =
   'different product or date. Stop as soon as the pages you read answer the ' +
   'question, then answer in the language of the question. Use only what ' +
   'the pages say: copy every number, price, date and time exactly as the ' +
-  'page writes it, together with what it refers to.';
+  'page writes it, together with what it refers to. If the question takes ' +
+  'for granted something the pages do not show, such as an event that did ' +
+  'not happen, say the pages do not confirm it instead of explaining it.';
 
 export const COMPACT_WEB_BROWSING_GUIDANCE =
   "To answer from the web: call web_search with the user's own words, then " +
