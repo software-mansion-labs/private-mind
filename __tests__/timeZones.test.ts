@@ -190,6 +190,24 @@ describe('convertTime', () => {
     ).toMatch(/^Error: unknown place "Krakatai"/);
   });
 
+  it('reads a city spelt a letter or two off', () => {
+    expect(zoneOfPlace('Kraachi')).toBe('Asia/Karachi');
+    expect(zoneOfPlace('Londra')).toBe('Europe/London');
+    expect(zoneOfPlace('Sidney')).toBe('Australia/Sydney');
+  });
+
+  it('does not stretch a short or distant name to a city', () => {
+    expect(zoneOfPlace('Rome2')).toBe('Europe/Rome');
+    expect(zoneOfPlace('Bonn')).toBeNull();
+    expect(zoneOfPlace('Krakatai')).toBeNull();
+  });
+
+  it('answers for now when the call passes a date as the origin city', () => {
+    expect(
+      convertTime({ to: 'Sydney', from: 'Wednesday, 16 December 2026' }, WINTER)
+    ).toContain('It is now 23:00 in Sydney');
+  });
+
   it('asks for another name instead of guessing an unknown place', () => {
     expect(
       convertTime({ to: 'Atlantis', from: 'Warsaw', time: '15:00' }, WINTER)

@@ -47,7 +47,9 @@ export interface ChatToolSet {
   maxRounds?: number;
   readSources?: (answer?: string) => SourceDocument[];
   promptReserveTokens?: number;
-  beforeAnswer?: (uses: { name: string; status: string }[]) => string | null;
+  beforeAnswer?: (
+    uses: { name: string; status: string; argument?: string }[]
+  ) => string | null;
   callInstead?: (
     uses: { name: string; status: string }[]
   ) => LLMToolCall | null;

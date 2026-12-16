@@ -3,7 +3,7 @@ import type { LLMToolCall } from '../../../types/llmMessage';
 import { isSmallTalk } from '../buildSearchQuery';
 import { SIGN_IN_NEEDED_PREFIX } from '../../tools/runToolLoop';
 import { stringArgument } from '../../tools/toolArguments';
-import { needsTimeConversion } from '../../tools/timeZones';
+import { needsTimeConversion, placesNamedIn } from '../../tools/timeZones';
 import { hostname } from '../hostname';
 import type { WebSearchResult } from '../types';
 import type { AgentPage, NumberedChoice, PageLoader } from './agentPage';
@@ -590,10 +590,34 @@ const readingChecksFor = (
     : [];
 };
 
-const timeCheckFor = (uses: { name: string; status: string }[]) =>
-  uses.some((use) => use.name === 'convert_time')
-    ? null
-    : CONVERT_TIME_BEFORE_ANSWERING;
+type CheckedUse = { name: string; status: string; argument?: string };
+
+export const convertTimeForPlace = (place: string): string =>
+  `The question asks about ${place}, and no convert_time call above is for ${place}. Call convert_time with to = ${place}, with the same from and time as before, then answer.`;
+
+const placeLeftOut = (question: string, uses: CheckedUse[]): string | null => {
+  const converted = new Set(
+    uses
+      .filter((use) => use.name === 'convert_time' && use.status === 'ok')
+      .flatMap((use) => placesNamedIn(use.argument ?? ''))
+      .map((place) => place.zone)
+  );
+  return (
+    placesNamedIn(question).find((place) => !converted.has(place.zone))?.name ??
+    null
+  );
+};
+
+const timeCheckFor = (question: string, uses: CheckedUse[]) => {
+  if (!uses.some((use) => use.name === 'convert_time')) {
+    return CONVERT_TIME_BEFORE_ANSWERING;
+  }
+  const argumentsKnown = uses.some(
+    (use) => use.name === 'convert_time' && use.argument !== undefined
+  );
+  const missing = argumentsKnown ? placeLeftOut(question, uses) : null;
+  return missing ? convertTimeForPlace(missing) : null;
+};
 
 const computeCheckFor = (
   question: string,
@@ -613,12 +637,12 @@ export const checkBeforeAnswering = (
 ) => {
   const sent = new Set<string>();
   const convertsTime = options.convertsTime ?? needsTimeConversion(question);
-  return (uses: { name: string; status: string }[]): string | null => {
+  return (uses: CheckedUse[]): string | null => {
     const reading = readingChecksFor(question, uses, convertsTime).find(
       (check) => !sent.has(check)
     );
     const working = convertsTime
-      ? timeCheckFor(uses)
+      ? timeCheckFor(question, uses)
       : computeCheckFor(question, uses);
     const due = [reading ?? null, working].filter(
       (check): check is string => check !== null && !sent.has(check)

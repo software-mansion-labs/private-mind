@@ -6,6 +6,7 @@ import {
   SEARCH_BLOCKED,
   COMPUTE_BEFORE_ANSWERING,
   CONVERT_TIME_BEFORE_ANSWERING,
+  convertTimeForPlace,
   searchInsteadOfAnswering,
   searchQueryFor,
   asksToCompute,
@@ -881,6 +882,30 @@ describe('checkBeforeAnswering', () => {
     });
 
     expect(check([])).toBe(CONVERT_TIME_BEFORE_ANSWERING);
+  });
+  it('asks for the city a follow-up names when the call was for the earlier one', () => {
+    const check = checkBeforeAnswering('A w Nowym Jorku?', {
+      convertsTime: true,
+    });
+    const earlierCity = [
+      {
+        name: 'convert_time',
+        status: 'ok',
+        argument: 'Tokio, Warszawa, 15:00',
+      },
+    ];
+
+    expect(check(earlierCity)).toBe(convertTimeForPlace('nowym jorku'));
+    expect(
+      check([
+        ...earlierCity,
+        {
+          name: 'convert_time',
+          status: 'ok',
+          argument: 'Nowy Jork, Warszawa, 15:00',
+        },
+      ])
+    ).toBeNull();
   });
   it('falls back to the arithmetic check when the time tool is not offered', () => {
     const check = checkBeforeAnswering(

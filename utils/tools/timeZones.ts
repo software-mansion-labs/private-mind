@@ -26,6 +26,7 @@ const PLACES_BY_ZONE: Record<string, string[]> = {
   ],
   'Europe/London': [
     'london',
+    'londra',
     'londyn',
     'londynie',
     'londynu',
@@ -516,6 +517,52 @@ const isKnownZone = (zone: string): boolean => {
 
 const IANA_ZONE = /^[A-Za-z]+(?:\/[A-Za-z_+-]+){1,2}$/;
 
+const MIN_FUZZY_LENGTH = 5;
+const LETTERS_PER_ALLOWED_TYPO = 3;
+
+const editDistance = (a: string, b: string): number => {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+    previous = current;
+  }
+  return previous[b.length];
+};
+
+const LATIN_PLACES = PLACES_LONGEST_FIRST.filter(
+  (place) => LATIN_ONLY.test(place) && place.length >= MIN_FUZZY_LENGTH
+);
+
+const nearestSpelling = (folded: string): string | null => {
+  if (!LATIN_ONLY.test(folded) || folded.length < MIN_FUZZY_LENGTH) {
+    return null;
+  }
+  const allowed = Math.floor(folded.length / LETTERS_PER_ALLOWED_TYPO);
+  const scored = LATIN_PLACES.filter((place) => place.length === folded.length)
+    .map((place) => ({
+      place,
+      distance: editDistance(folded, place),
+    }))
+    .filter(({ distance }) => distance <= allowed);
+  if (scored.length === 0) return null;
+  const best = Math.min(...scored.map(({ distance }) => distance));
+  const zones = new Set(
+    scored
+      .filter(({ distance }) => distance === best)
+      .map(({ place }) => ZONE_BY_PLACE.get(place))
+  );
+  return zones.size === 1
+    ? scored.find(({ distance }) => distance === best)!.place
+    : null;
+};
+
 export const zoneOfPlace = (place: string): string | null => {
   const trimmed = place.trim();
   if (IANA_ZONE.test(trimmed) && isKnownZone(trimmed)) return trimmed;
@@ -526,7 +573,9 @@ export const zoneOfPlace = (place: string): string | null => {
   const exact = ZONE_BY_PLACE.get(folded);
   if (exact) return exact;
   const inside = placeInside(folded);
-  return inside ? (ZONE_BY_PLACE.get(inside) ?? null) : null;
+  if (inside) return ZONE_BY_PLACE.get(inside) ?? null;
+  const near = nearestSpelling(folded);
+  return near ? (ZONE_BY_PLACE.get(near) ?? null) : null;
 };
 
 const MS_PER_MINUTE = 60_000;
@@ -783,10 +832,20 @@ export const convertTime = (
   if (!toZone) return unknownPlace(request.to);
   const fromFallback =
     request.from && !askedFromZone ? fromQuestion(toZone) : null;
+  const fromIsNotAPlace =
+    request.from !== undefined &&
+    request.from !== null &&
+    !askedFromZone &&
+    !fromFallback &&
+    NOW_OR_A_DATE.test(request.from);
   const fromZone = askedFromZone ?? fromFallback?.zone ?? null;
-  if (request.from && !fromZone) return unknownPlace(request.from);
+  if (request.from && !fromZone && !fromIsNotAPlace) {
+    return unknownPlace(request.from);
+  }
   const toName = toFallback?.name ?? request.to;
-  const fromName = fromFallback?.name ?? request.from ?? HERE;
+  const fromName = fromIsNotAPlace
+    ? HERE
+    : (fromFallback?.name ?? request.from ?? HERE);
   if (LANDS_OR_ARRIVES.test(question) && request.time && !request.duration) {
     return ARRIVAL_NEEDS_DURATION;
   }
