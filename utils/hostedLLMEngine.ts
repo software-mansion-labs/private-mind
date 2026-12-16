@@ -145,12 +145,14 @@ export class HostedLLMEngine implements LLMEngineSurface {
 
   private constructor(
     private readonly source: HostedSource,
-    private readonly onToken: (token: string) => void
+    private readonly onToken: (token: string) => void,
+    private readonly onReasoningChange: (isReasoning: boolean) => void
   ) {}
 
   static async load(
     source: HostedSource,
-    onToken: (token: string) => void
+    onToken: (token: string) => void,
+    onReasoningChange: (isReasoning: boolean) => void = () => {}
   ): Promise<HostedLLMEngine> {
     if (source.answersBeforeAsked) {
       const available = await listHostedModels(source.baseUrl, source.apiKey);
@@ -161,7 +163,7 @@ export class HostedLLMEngine implements LLMEngineSurface {
         );
       }
     }
-    return new HostedLLMEngine(source, onToken);
+    return new HostedLLMEngine(source, onToken, onReasoningChange);
   }
 
   configure({
@@ -213,6 +215,7 @@ export class HostedLLMEngine implements LLMEngineSurface {
     } catch (error) {
       if (!request.signal.aborted) throw error;
     } finally {
+      this.onReasoningChange(false);
       clearTimeout(silenceTimer);
       if (this.activeRequest === request) this.activeRequest = null;
     }
@@ -274,8 +277,10 @@ export class HostedLLMEngine implements LLMEngineSurface {
     if (chunk.error) throw new HostedModelError(JSON.stringify(chunk.error));
     const delta = chunk.choices?.[0]?.delta;
     if (delta?.reasoning || delta?.reasoning_content) {
+      if (!this.reasonedBeforeAnswering) this.onReasoningChange(true);
       this.reasonedBeforeAnswering = true;
     }
+    if (delta?.content) this.onReasoningChange(false);
     if (delta?.content || delta?.reasoning || delta?.reasoning_content) {
       onActivity();
     }

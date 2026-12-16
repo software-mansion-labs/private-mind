@@ -36,6 +36,7 @@ import { attributeSourcesByBlock } from '../../utils/attributeSources';
 import DominantSourceBadge from './DominantSourceBadge';
 import { WEB_TRACE_TRANSITION_MS } from './webSearchTraceConstants';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
+import { useAnsweringModelStore } from '../../store/answeringModelStore';
 import { useHostedPlace } from '../../hooks/useHostedPlace';
 import { hostedStartingLabel } from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -197,6 +198,7 @@ const MessageItem = memo(
   }: MessageItemProps) => {
     const { styles } = useThemedStyles(createStyles);
     const hostedPlace = useHostedPlace();
+    const isReasoning = useAnsweringModelStore((state) => state.isReasoning);
     const modelStartingLabel = hostedPlace
       ? hostedStartingLabel(hostedPlace)
       : MODEL_STARTING_LABEL;
@@ -466,7 +468,13 @@ const MessageItem = memo(
               <ToolConfirmationCard messageLocalId={message.localId} />
               {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
-                  label={isModelStarting ? modelStartingLabel : 'Generating…'}
+                  label={
+                    isModelStarting
+                      ? modelStartingLabel
+                      : isReasoning
+                        ? 'Thinking…'
+                        : 'Generating…'
+                  }
                 />
               ) : null}
               <Animated.View

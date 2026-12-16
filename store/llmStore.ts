@@ -1,3 +1,4 @@
+import { useAnsweringModelStore } from './answeringModelStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   type ConversationMemory,
@@ -880,6 +881,12 @@ const loadModelInstance = async (
 
 let lastHostedLoadError: unknown = null;
 
+const showWhetherModelIsReasoning = (isReasoning: boolean) => {
+  if (useAnsweringModelStore.getState().isReasoning !== isReasoning) {
+    useAnsweringModelStore.setState({ isReasoning });
+  }
+};
+
 const loadHostedEngine = async (
   model: Model,
   onToken: (token: string) => void
@@ -887,7 +894,11 @@ const loadHostedEngine = async (
   try {
     const source = hostedSourceOf(model);
     const apiKey = await readHostedApiKey(source.baseUrl);
-    return await HostedLLMEngine.load({ ...source, apiKey }, onToken);
+    return await HostedLLMEngine.load(
+      { ...source, apiKey },
+      onToken,
+      showWhetherModelIsReasoning
+    );
   } catch (error) {
     lastHostedLoadError = error;
     throw error;

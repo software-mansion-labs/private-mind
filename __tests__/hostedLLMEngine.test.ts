@@ -254,3 +254,27 @@ it('does not count hidden reasoning tokens as the answer it streamed', async () 
 
   expect(engine.getGeneratedTokenCount()).toBe(2);
 });
+
+it('reports reasoning until the first word of the answer arrives', async () => {
+  const chunk = (body: object) => `data: ${JSON.stringify(body)}\n\n`;
+  const reasoningStates: boolean[] = [];
+  fetchMock.mockResolvedValueOnce(modelList);
+  const engine = await HostedLLMEngine.load(
+    source,
+    () => {},
+    (isReasoning) => reasoningStates.push(isReasoning)
+  );
+  fetchMock.mockResolvedValueOnce(
+    streamOf([
+      bytes(chunk({ choices: [{ delta: { reasoning_content: 'hm' } }] })),
+      bytes(chunk({ choices: [{ delta: { reasoning_content: 'ok' } }] })),
+      bytes(delta('366')),
+      bytes('data: [DONE]\n\n'),
+    ])
+  );
+
+  await engine.generate(question);
+
+  expect(reasoningStates.slice(0, 2)).toEqual([true, false]);
+  expect(reasoningStates.at(-1)).toBe(false);
+});
