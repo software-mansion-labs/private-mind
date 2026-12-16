@@ -1,4 +1,8 @@
 import { fetch } from 'expo/fetch';
+import {
+  HOSTED_FIRST_TOKEN_TIMEOUT_MS,
+  HOSTED_SILENCE_TIMEOUT_MS,
+} from '../constants/hosted-models';
 import { HostedLLMEngine } from '../utils/hostedLLMEngine';
 
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
@@ -95,4 +99,50 @@ it('fails the turn when the Mac disappears mid-answer', async () => {
   const engine = await loadEngine();
   fetchMock.mockResolvedValueOnce(streamOf([bytes(delta('one'))]));
   await expect(engine.generate(question)).rejects.toThrow('closed mid-answer');
+});
+
+describe('when the Mac goes silent without closing the connection', () => {
+  const silentAfter =
+    (chunks: Uint8Array[]) => (_url: string, init: { signal: AbortSignal }) => {
+      const queue = [...chunks];
+      return Promise.resolve({
+        ok: true,
+        body: {
+          getReader: () => ({
+            read: () =>
+              queue.length > 0
+                ? Promise.resolve({ done: false, value: queue.shift() })
+                : new Promise((_resolve, reject) =>
+                    init.signal.addEventListener('abort', () =>
+                      reject(new Error('aborted'))
+                    )
+                  ),
+          }),
+        },
+      });
+    };
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('fails a started answer after the silence limit', async () => {
+    const engine = await loadEngine();
+    fetchMock.mockImplementationOnce(silentAfter([bytes(delta('one'))]));
+    const outcome = expect(engine.generate(question)).rejects.toThrow(
+      'stopped answering'
+    );
+    await jest.advanceTimersByTimeAsync(HOSTED_SILENCE_TIMEOUT_MS);
+    await outcome;
+  });
+
+  it('leaves a large model longer to load before the first token', async () => {
+    const engine = await loadEngine();
+    fetchMock.mockImplementationOnce(silentAfter([]));
+    const settled = jest.fn();
+    engine.generate(question).catch(settled);
+    await jest.advanceTimersByTimeAsync(HOSTED_FIRST_TOKEN_TIMEOUT_MS - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
 });

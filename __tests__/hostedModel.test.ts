@@ -1,5 +1,8 @@
 import { getPromptTokenBudget } from '../constants/context-window';
-import { chatTemplateFlagsFor } from '../constants/model-profiles';
+import {
+  chatTemplateFlagsFor,
+  isWebSearchReady,
+} from '../constants/model-profiles';
 import type { Model } from '../database/modelRepository';
 import {
   HostedAddressError,
@@ -8,6 +11,7 @@ import {
   isHostedModel,
   normalizeHostedAddress,
 } from '../utils/hostedModel';
+import { hasMemoryForWebSearch } from '../utils/modelCompatibility';
 
 describe('normalizeHostedAddress', () => {
   it.each([
@@ -61,4 +65,15 @@ describe('a hosted model', () => {
   it('is not confused with a downloaded model', () => {
     expect(isHostedModel({ modelPath: 'https://hf.co/model.pte' })).toBe(false);
   });
+});
+
+it('offers web search although the server does not report a model size', () => {
+  const stored = {
+    ...hostedModelRecord('http://10.0.0.2:8080/v1', 'big'),
+    id: 1,
+    parameters: null as unknown as undefined,
+    modelSize: null as unknown as undefined,
+  };
+  expect(isWebSearchReady(stored)).toBe(true);
+  expect(hasMemoryForWebSearch(stored)).toBe(true);
 });

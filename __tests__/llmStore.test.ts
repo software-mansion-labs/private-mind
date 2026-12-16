@@ -39,6 +39,9 @@ jest.mock('../modules/memory-probe', () => ({
 
 jest.mock('../database/chatRepository');
 jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
+jest.mock('../utils/hostedLLMEngine', () => ({
+  HostedLLMEngine: { load: jest.fn(async () => mockInstance) },
+}));
 jest.mock('../utils/Feedback', () => ({
   Feedback: { firstToken: jest.fn() },
 }));
@@ -1895,6 +1898,24 @@ describe('sendChatMessage', () => {
       message: 'Failed to generate a response.',
     });
     expect(mockInstance.delete).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['asks a hosted model once', 'hosted:http://10.0.0.2:8080/v1', 1],
+    ['asks an on-device model again with less', baseModel.modelPath, 2],
+  ])('%s when the answer breaks', async (_rule, modelPath, attempts) => {
+    await loadModel({ ...baseModel, modelPath });
+    mockInstance.generate.mockReset().mockRejectedValue(new Error('gone'));
+    useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('ping', 1, noSources, settings);
+
+    expect(mockInstance.generate).toHaveBeenCalledTimes(attempts);
+    expect(useLLMStore.getState().generationError?.message).toBe(
+      'Failed to generate a response.'
+    );
   });
 
   it('retries a failed generation without persisting the user message twice', async () => {

@@ -183,6 +183,7 @@ export const PROFILE_BY_FAMILY: Record<string, Partial<ModelProfile>> = {
     thinkingSwitch: 'template',
     contextWindowTokens: HOSTED_CONTEXT_WINDOW_TOKENS,
     webPlanner: 'llm',
+    webSearchReady: true,
   },
 };
 

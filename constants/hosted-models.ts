@@ -1,6 +1,8 @@
 export const HOSTED_MODEL_FAMILY = 'On your Mac';
 export const HOSTED_CONTEXT_WINDOW_TOKENS = 16384;
 export const HOSTED_CONNECT_TIMEOUT_MS = 5_000;
+export const HOSTED_FIRST_TOKEN_TIMEOUT_MS = 120_000;
+export const HOSTED_SILENCE_TIMEOUT_MS = 20_000;
 export const HOSTED_DEFAULT_MAX_TOKENS = 4096;
 
 export const hostedModelUnreachableCopy = (modelName: string) =>

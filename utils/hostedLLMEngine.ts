@@ -3,6 +3,8 @@ import {
   HOSTED_CONNECT_TIMEOUT_MS,
   HOSTED_CONTEXT_WINDOW_TOKENS,
   HOSTED_DEFAULT_MAX_TOKENS,
+  HOSTED_FIRST_TOKEN_TIMEOUT_MS,
+  HOSTED_SILENCE_TIMEOUT_MS,
 } from '../constants/hosted-models';
 import type { LLMMessage } from '../types/llmMessage';
 import type {
@@ -111,8 +113,19 @@ export class HostedLLMEngine implements LLMEngineSurface {
     const request = new AbortController();
     this.activeRequest = request;
     let response = '';
+    let wentSilent = false;
+    let silenceTimer: ReturnType<typeof setTimeout> | undefined;
+    const expectTokenWithin = (limitMs: number) => {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(() => {
+        wentSilent = true;
+        request.abort();
+      }, limitMs);
+    };
+    expectTokenWithin(HOSTED_FIRST_TOKEN_TIMEOUT_MS);
     try {
       await this.streamCompletion(messages, maxNewTokens, request, (token) => {
+        expectTokenWithin(HOSTED_SILENCE_TIMEOUT_MS);
         response += token;
         this.generatedTokens += 1;
         this.onToken(token);
@@ -120,8 +133,10 @@ export class HostedLLMEngine implements LLMEngineSurface {
     } catch (error) {
       if (!request.signal.aborted) throw error;
     } finally {
+      clearTimeout(silenceTimer);
       if (this.activeRequest === request) this.activeRequest = null;
     }
+    if (wentSilent) throw new HostedModelError('The Mac stopped answering');
     return response;
   }
 

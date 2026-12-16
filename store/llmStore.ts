@@ -2108,7 +2108,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
       } catch (error) {
         if (abortController.signal.aborted || !stillOurs()) throw error;
-        if (appWasAwayDuringTurn) throw error;
+        if (appWasAwayDuringTurn || isHostedModel(currentModel)) throw error;
         console.warn(
           'Chat generation failed, retrying with a reduced prompt',
           error
