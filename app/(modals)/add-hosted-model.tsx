@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView } from 'react-native-gesture-handler';
 import Toast from 'react-native-toast-message';
@@ -37,6 +37,8 @@ import {
 } from '../../utils/hostedServerSearch';
 
 const NO_MODELS_COPY = 'The server answered, but it offers no models.';
+const LOCAL_NETWORK_CONSENT_HINT =
+  ' If iOS just asked about devices on your local network, allow it and try again.';
 const NOWHERE_YET: HostedPlace = { onOwnNetwork: true, host: 'that address' };
 const SEARCH_APPEARS_ABOVE = 8;
 const MODELS_SHOWN_AT_ONCE = 30;
@@ -91,7 +93,15 @@ export default function AddHostedModelScreen() {
       else {
         const failure =
           error instanceof HostedServerNotFound ? error.failure : 'unreachable';
-        setProblem(hostedFailureCopy(failure, placeTypedAs(address)));
+        const place = placeTypedAs(address);
+        const consentMayBePending =
+          Platform.OS === 'ios' &&
+          place.onOwnNetwork &&
+          failure === 'unreachable';
+        setProblem(
+          hostedFailureCopy(failure, place) +
+            (consentMayBePending ? LOCAL_NETWORK_CONSENT_HINT : '')
+        );
       }
     } finally {
       setIsConnecting(false);
