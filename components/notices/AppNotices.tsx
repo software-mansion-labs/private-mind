@@ -1,9 +1,16 @@
-import React, { useState, type ReactNode } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Pressable,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
 import {
@@ -20,11 +27,18 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { Glass } from '../Glass';
 import { pressedOpacity } from '../../styles/pressable';
 import CloseIcon from '../../assets/icons/close.svg';
+import { useFoldDivisions } from '../../hooks/useFoldDivisions';
+import { spanClearOfFold } from '../../constants/fold';
+import { REGULAR_WIDTH_SHEET_MAX } from '../../constants/bottom-sheet';
 
 const STACK_GAP = 8;
 const HEADER_CLEARANCE = 16;
 const DISMISS_HIT_SLOP = 12;
 const DISMISS_ICON_SIZE = 13;
+
+const NoticesPushContext = createContext(0);
+
+export const useNoticesPush = () => useContext(NoticesPushContext);
 
 interface Props {
   children: ReactNode;
@@ -35,6 +49,12 @@ const AppNotices = ({ children }: Props) => {
   const notices = useNoticeStore((state) => state.notices);
   const dismissNotice = useNoticeStore((state) => state.dismissNotice);
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const divisions = useFoldDivisions();
+  const clearOfRailAndFold = useMemo(() => {
+    const span = spanClearOfFold(windowWidth, insets, divisions);
+    return { left: span.from, right: windowWidth - span.to };
+  }, [divisions, windowWidth, insets]);
   const hasNotices = notices.length > 0;
   const [stackHeight, setStackHeight] = useState(0);
   const contentInsets = hasNotices
@@ -46,14 +66,20 @@ const AppNotices = ({ children }: Props) => {
 
   return (
     <View style={styles.root}>
-      <SafeAreaInsetsContext.Provider value={contentInsets}>
-        <ThemeProvider>
-          <View style={styles.content}>{children}</View>
-        </ThemeProvider>
-      </SafeAreaInsetsContext.Provider>
+      <NoticesPushContext.Provider value={contentInsets.top - insets.top}>
+        <SafeAreaInsetsContext.Provider value={contentInsets}>
+          <ThemeProvider>
+            <View style={styles.content}>{children}</View>
+          </ThemeProvider>
+        </SafeAreaInsetsContext.Provider>
+      </NoticesPushContext.Provider>
       {hasNotices && (
         <View
-          style={[styles.stack, { paddingTop: insets.top + STACK_GAP }]}
+          style={[
+            styles.stack,
+            clearOfRailAndFold,
+            { paddingTop: insets.top + STACK_GAP },
+          ]}
           onLayout={measureStack}
           pointerEvents="box-none"
           testID="notice-stack"
@@ -132,13 +158,14 @@ const createStyles = (theme: Theme) =>
     stack: {
       position: 'absolute',
       top: 0,
-      left: 0,
-      right: 0,
+      alignItems: 'center',
       gap: STACK_GAP,
       paddingHorizontal: 12,
       paddingBottom: HEADER_CLEARANCE,
     },
     card: {
+      width: '100%',
+      maxWidth: REGULAR_WIDTH_SHEET_MAX,
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: 12,

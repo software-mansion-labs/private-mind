@@ -52,6 +52,8 @@ import { ReservedRegionsProvider } from 'react-native-reserved-regions';
 import SideSafeArea from '../components/safe-area/SideSafeArea';
 import { NativeHeaderScope } from '../components/GlassScreenHeader';
 import { useNativeModalHeaderOptions } from '../hooks/useNativeModalHeaderOptions';
+import { OnFoldSide } from '../components/fold/FoldSide';
+import { SYSTEM_MODAL_FOLD_SIDE } from '../constants/fold';
 
 installGlobalErrorHandler();
 
@@ -81,13 +83,15 @@ function ModalContentFrame({
       style={styles.modalFrame}
       initialMetrics={{ insets, frame }}
     >
-      <NativeHeaderScope>
-        {insetsItsOwnScreens(routeName) ? (
-          children
-        ) : (
-          <SideSafeArea style={styles.fill}>{children}</SideSafeArea>
-        )}
-      </NativeHeaderScope>
+      <OnFoldSide side={SYSTEM_MODAL_FOLD_SIDE}>
+        <NativeHeaderScope>
+          {insetsItsOwnScreens(routeName) ? (
+            children
+          ) : (
+            <SideSafeArea style={styles.fill}>{children}</SideSafeArea>
+          )}
+        </NativeHeaderScope>
+      </OnFoldSide>
     </SafeAreaProvider>
   );
 }

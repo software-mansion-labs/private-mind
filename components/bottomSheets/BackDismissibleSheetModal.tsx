@@ -1,5 +1,7 @@
-import React, { type Ref, useCallback, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import React, { type Ref, useCallback, useMemo, useRef, useState } from 'react';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
@@ -9,6 +11,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBackToDismiss } from '../../hooks/useBackToDismiss';
 import { useHoldModal } from '../../hooks/useHoldModal';
+import { useFoldDivisions } from '../../hooks/useFoldDivisions';
+import { useOwnFoldSide } from '../fold/FoldSide';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { radius, space, stroke } from '../../constants/design-system';
@@ -17,9 +21,20 @@ import {
   SHEET_HANDLE_INDICATOR_WIDTH,
   SHEET_HANDLE_PADDING,
   SHEET_RADIUS,
+  sheetSideMargins,
 } from '../../constants/bottom-sheet';
 
 const SHEET_TOP_GAP = space.four;
+
+const AboveNativeChrome = ({ children }: { children?: React.ReactNode }) => (
+  <FullWindowOverlay>
+    <GestureHandlerRootView style={overlayStyles.fill}>
+      {children}
+    </GestureHandlerRootView>
+  </FullWindowOverlay>
+);
+
+const SHEET_CONTAINER = Platform.OS === 'ios' ? AboveNativeChrome : undefined;
 
 type Props<T> = BottomSheetModalProps<T> & {
   ref?: Ref<BottomSheetModal<T> | null>;
@@ -39,8 +54,14 @@ const BackDismissibleSheetModal = <T,>({
   ...props
 }: Props<T>) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
+  const divisions = useFoldDivisions();
+  const side = useOwnFoldSide();
+  const besideTheFold = useMemo(
+    () => sheetSideMargins(windowWidth, { left, right }, divisions, side),
+    [windowWidth, left, right, divisions, side]
+  );
   const sheetRef = useRef<BottomSheetModal<T> | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -72,7 +93,8 @@ const BackDismissibleSheetModal = <T,>({
     <BottomSheetModal<T>
       {...props}
       ref={attachRef}
-      style={[{ marginLeft: left, marginRight: right }, style]}
+      style={[besideTheFold, style]}
+      containerComponent={props.containerComponent ?? SHEET_CONTAINER}
       maxDynamicContentSize={
         maxDynamicContentSize ?? windowHeight - theme.insets.top - SHEET_TOP_GAP
       }
@@ -97,6 +119,12 @@ const BackDismissibleSheetModal = <T,>({
 };
 
 export default BackDismissibleSheetModal;
+
+const overlayStyles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+});
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({

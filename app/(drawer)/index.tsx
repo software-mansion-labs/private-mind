@@ -13,6 +13,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import useDefaultHeader from '../../hooks/useDefaultHeader';
 import { StyleSheet, View } from 'react-native';
 import { NewChatBackground } from '../../components/chat-screen/NewChatBackground';
+import { useBackdropBehindNotices } from '../../components/chat-screen/HeaderHost';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useImportChat } from '../../hooks/useImportChat';
 import { useModelStore } from '../../store/modelStore';
@@ -23,6 +24,13 @@ import NoModelWelcome from '../../components/NoModelWelcome';
 import NativeHeaderHost from '../../components/chat-screen/NativeHeaderHost';
 import { usesNativeHeader } from '../../constants/native-header';
 import { useHeaderBarItems } from '../../hooks/useHeaderBarItems';
+
+const WELCOME_BACKDROP = <NewChatBackground />;
+
+const WelcomeBackdrop = () => {
+  useBackdropBehindNotices(WELCOME_BACKDROP);
+  return WELCOME_BACKDROP;
+};
 
 let coldStartRedirectPending = true;
 
@@ -113,7 +121,7 @@ export default function App() {
 
   const screen = (
     <View style={styles.container}>
-      <NewChatBackground />
+      <WelcomeBackdrop />
       {!willRedirect && (
         <NoModelWelcome
           onChooseModel={openModels}
