@@ -37,7 +37,9 @@ const backedAmounts = (evidence: string): number[] => [
   ...calculatedAmounts(evidence),
 ];
 
-const MAX_MULTIPLIER = 1000;
+const MAX_MULTIPLIER = 100_000;
+const MONTHS_IN_YEAR = 12;
+const MINOR_UNITS_PER_MAJOR = 100;
 const PLAIN_NUMBER = /\d+(?:[.,]\d+)?/g;
 
 const multipliersIn = (text: string): number[] =>
@@ -46,6 +48,27 @@ const multipliersIn = (text: string): number[] =>
     .filter(
       (value) => Number.isInteger(value) && value > 1 && value <= MAX_MULTIPLIER
     );
+
+const MINOR_UNIT_PRICE =
+  /(\d+(?:[.,]\d+)?)\s*(?:cents?|ct|paise|pais[ae]|groszy|grosze|gr)(?![\p{L}])/giu;
+
+const minorUnitPrices = (text: string): number[] =>
+  [...text.matchAll(MINOR_UNIT_PRICE)].map(
+    (match) => Number(match[1].replace(',', '.')) / MINOR_UNITS_PER_MAJOR
+  );
+
+const backedMinorUnitPrices = (answer: string, evidence: string): number[] => {
+  const backed = minorUnitPrices(evidence);
+  return minorUnitPrices(answer).filter((value) =>
+    backed.some((figure) => Math.abs(value - figure) < SAME_AMOUNT_TOLERANCE)
+  );
+};
+
+const perYearAndMonth = (value: number): number[] => [
+  value,
+  value * MONTHS_IN_YEAR,
+  value / MONTHS_IN_YEAR,
+];
 
 const workedOutFrom = (operands: number[], multipliers: number[]): number[] => {
   const pairs = operands.flatMap((first, index) =>
@@ -57,7 +80,7 @@ const workedOutFrom = (operands: number[], multipliers: number[]): number[] => {
   return [
     ...pairs,
     ...bases.flatMap((base) => multipliers.map((factor) => base * factor)),
-  ];
+  ].flatMap(perYearAndMonth);
 };
 
 export const pricesMissingFromEvidence = (
@@ -72,7 +95,7 @@ export const pricesMissingFromEvidence = (
     backed.some((figure) => matches(value, figure));
   const statedBacked = tokens.flatMap(amountsOf).filter(isBacked);
   const workedOut = workedOutFrom(
-    [...new Set(statedBacked)],
+    [...new Set([...statedBacked, ...backedMinorUnitPrices(answer, evidence)])],
     [...new Set(multipliersIn(`${question} ${answer}`))]
   );
   return tokens.filter((token) => {

@@ -111,6 +111,26 @@ describe('prices the answer states against what the tools read', () => {
     ).toEqual([]);
   });
 
+  it('keeps a yearly and monthly cost worked out from a price per kWh in cents', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'Bei 37,3 Cent pro kWh und 2500 kWh zahlen Sie 932,50 Euro im Jahr, also etwa 77,71 Euro pro Monat.',
+        'Der durchschnittliche Strompreis liegt bei 37,3 Cent pro kWh (BDEW).',
+        'Was kostet mich das im Jahr bei 2500 kWh Verbrauch?'
+      )
+    ).toEqual([]);
+  });
+
+  it('still flags a yearly cost that the stated price per kWh does not lead to', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'Bei 37,3 Cent pro kWh und 2500 kWh zahlen Sie 1.250 Euro im Jahr.',
+        'Der durchschnittliche Strompreis liegt bei 37,3 Cent pro kWh (BDEW).',
+        'Was kostet mich das im Jahr bei 2500 kWh Verbrauch?'
+      )
+    ).toEqual(['1.250 Euro']);
+  });
+
   it('says nothing about an answer with no prices', () => {
     expect(pricesMissingFromEvidence('Open 10 to 18.', ALLEGRO)).toEqual([]);
   });
