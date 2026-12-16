@@ -102,6 +102,15 @@ describe('prices the answer states against what the tools read', () => {
     ).toEqual(['126 €']);
   });
 
+  it('accepts a total the calculator worked out even when the answer gives no operand', () => {
+    expect(
+      pricesMissingFromEvidence(
+        '50 ग्राम सोने की कुल कीमत ₹5,42,123 है।',
+        'The 24K Gold Price per Gram in India today is ₹10,842.46 INR.\n10842.46 * 50 = 542123\n(3 tool steps left.)'
+      )
+    ).toEqual([]);
+  });
+
   it('says nothing about an answer with no prices', () => {
     expect(pricesMissingFromEvidence('Open 10 to 18.', ALLEGRO)).toEqual([]);
   });
@@ -120,6 +129,14 @@ describe('dropping what still has no backing', () => {
       'Na Ceneo kosztuje 5664,00 zł. Raty do 199 zł są bez odsetek.';
     expect(withoutUnbackedPrices(answer, ['199 zł'])).toBe(
       'Na Ceneo kosztuje 5664,00 zł.'
+    );
+  });
+
+  it('drops a whole sentence whose price has decimals, not just the part before the point', () => {
+    const answer =
+      'आज 24 कैरेट सोने की कीमत ₹10,842.46 प्रति ग्राम है। 50 ग्राम की कुल कीमत ₹5,42,123.80 INR है।';
+    expect(withoutUnbackedPrices(answer, ['₹5,42,123.80'])).toBe(
+      'आज 24 कैरेट सोने की कीमत ₹10,842.46 प्रति ग्राम है।'
     );
   });
 

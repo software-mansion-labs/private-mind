@@ -24,9 +24,17 @@ const matches = (stated: number, backed: number): boolean =>
   (Number.isInteger(stated) &&
     Math.abs(stated - backed) < ROUNDED_AMOUNT_TOLERANCE);
 
+const CALCULATOR_RESULT = /^[\d\s.,+\-*/×÷()%^]+=\s*(-?\d+(?:\.\d+)?)\s*$/gm;
+
+const calculatedAmounts = (evidence: string): number[] =>
+  [...evidence.matchAll(CALCULATOR_RESULT)].map((match) =>
+    Math.abs(Number(match[1]))
+  );
+
 const backedAmounts = (evidence: string): number[] => [
   ...extractCurrencyFigures(collapseSpaces(evidence)),
   ...evidence.split('\n').flatMap(extractCurrencyFigures),
+  ...calculatedAmounts(evidence),
 ];
 
 const MAX_MULTIPLIER = 1000;
@@ -84,7 +92,7 @@ export const pricesIn = (text: string): number[] =>
   extractCurrencyTokens(collapseSpaces(text)).flatMap(amountsOf);
 
 const LIST_ITEM = /^\s*(?:[-*•]|\d+[.)])\s+/;
-const SENTENCE = /[^.!?]+(?:[.!?]+(?!\d)|$)/g;
+const SENTENCE = /(?:[^.!?।۔]|[.!?](?=\d))+(?:[.!?।۔]+|$)/g;
 const MIN_KEPT_CHARS = 20;
 
 const holdsAny = (text: string, tokens: string[]): boolean =>
