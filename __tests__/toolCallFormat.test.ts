@@ -8,6 +8,12 @@ const LFM_CALL =
   '<tool_call>\n<function=calculate>\n<parameter=expression>\n17*23\n</parameter>\n</function>\n</tool_call>';
 
 describe('parseToolCalls', () => {
+  it('treats a call whose opening tag the model dropped as malformed, not as the answer', () => {
+    const written =
+      'Kul lagat 4,084.80 hai.\n\n```web_search**:\nquery: "petrol"\n\n</parameter>\n</function>\n</tool_call>';
+    expect(parseToolCalls(written)).toMatchObject({ kind: 'malformed' });
+  });
+
   it('reads the XML call LFM 3 writes, with each parameter as a string', () => {
     expect(parseToolCalls(LFM_CALL)).toEqual({
       kind: 'calls',

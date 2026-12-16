@@ -71,10 +71,17 @@ const afterLastThought = (response: string): string => {
   return rest.includes(TOOL_CALL_OPEN) ? rest : response;
 };
 
+const ORPHANED_CALL_CLOSE = /<\/(?:tool_call|function|parameter)>/;
+
 export const parseToolCalls = (written: string): ParsedToolCalls => {
   const response = afterLastThought(written);
   const start = response.indexOf(TOOL_CALL_OPEN);
-  if (start === -1) return { kind: 'none' };
+  if (start === -1) {
+    const orphan = ORPHANED_CALL_CLOSE.exec(response);
+    return orphan
+      ? { kind: 'malformed', raw: response.slice(orphan.index) }
+      : { kind: 'none' };
+  }
   const calls: LLMToolCall[] = [];
   for (const block of response.slice(start).matchAll(TOOL_CALL_BLOCK)) {
     const call = parseCallBody(block[1]);
