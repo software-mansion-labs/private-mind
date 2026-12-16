@@ -1,17 +1,14 @@
 import { useCallback } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useTurnInFlight } from './useTurnInFlight';
-import { useSteadyFlag } from './useSteadyFlag';
+import { useTurnInFlight, useTurnLooksInFlight } from './useTurnInFlight';
 import { showTurnInFlightNotice } from '../utils/turnInFlightNotice';
-import { TURN_IN_FLIGHT_HOLD_MS } from '../constants/header-actions';
 import { Feedback } from '../utils/Feedback';
 import { useModelUpdateSheetStore } from '../store/modelUpdateSheetStore';
 import { useChatStore } from '../store/chatStore';
 import { startPhantomChat } from '../utils/startPhantomChat';
 
 export function useHeaderActionsBusy() {
-  const turnInFlight = useTurnInFlight();
-  return useSteadyFlag(turnInFlight, TURN_IN_FLIGHT_HOLD_MS);
+  return useTurnLooksInFlight();
 }
 
 export function useNewChatAction(noOp: boolean) {

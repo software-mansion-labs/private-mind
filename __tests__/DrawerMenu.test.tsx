@@ -155,9 +155,10 @@ describe('DrawerMenu — collapsed', () => {
     expect(screen.getByLabelText('Settings')).toBeTruthy();
   });
 
-  it('opens Settings over the open drawer without stopping a running reply', () => {
-    mockPathname = '/chat/3';
+  it('opens Settings over the open drawer without stopping a reply running in another chat', () => {
+    mockPathname = '/chat/1';
     startTurnInChat(3);
+    mockLlmState.activeChatId = 1;
     const onNavigate = jest.fn();
     renderMenu({ onNavigate });
 
@@ -315,6 +316,122 @@ describe('DrawerMenu — collapsed', () => {
     fireEvent.press(screen.getByTestId('drawer-chat-1'));
 
     expect(mockReplace).toHaveBeenCalledWith('/chat/1');
+  });
+});
+
+describe('DrawerMenu — while a turn is in flight', () => {
+  const TURN_IN_FLIGHT_TOAST = expect.objectContaining({
+    text1: 'Wait for the response to finish or stop it first.',
+  });
+
+  const looksDisabled = (testID: string) =>
+    screen.getByTestId(testID).props.accessibilityState?.disabled === true;
+
+  beforeEach(() => {
+    mockPathname = '/chat/3';
+    startTurnInChat(3);
+  });
+
+  it('refuses to switch to another chat, instead of interrupting the reply', () => {
+    const onNavigate = jest.fn();
+    renderMenu({ onNavigate });
+
+    fireEvent.press(screen.getByTestId('drawer-chat-1'));
+
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockInterrupt).not.toHaveBeenCalled();
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(TURN_IN_FLIGHT_TOAST);
+  });
+
+  it('leaves the reply running when the row of the chat on screen is pressed', () => {
+    renderMenu();
+
+    fireEvent.press(screen.getByTestId('drawer-chat-3'));
+
+    expect(mockInterrupt).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('greys out every way of leaving the chat, and not the chat that is answering', () => {
+    renderMenu();
+
+    expect(looksDisabled('drawer-chat-1')).toBe(true);
+    expect(looksDisabled('drawer-chat-2')).toBe(true);
+    expect(looksDisabled('drawer-new-chat')).toBe(true);
+    expect(looksDisabled('drawer-manage-models')).toBe(true);
+    expect(looksDisabled('drawer-settings')).toBe(true);
+    expect(looksDisabled('drawer-chat-3')).toBe(false);
+  });
+
+  it('refuses Settings, where the reply could be changed under itself', () => {
+    renderMenu();
+
+    fireEvent.press(screen.getByTestId('drawer-settings'));
+
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(navigateFeedback).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(TURN_IN_FLIGHT_TOAST);
+  });
+
+  it('refuses Manage models, where the answering model could be removed', () => {
+    renderMenu();
+
+    fireEvent.press(screen.getByTestId('drawer-manage-models'));
+
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(navigateFeedback).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(TURN_IN_FLIGHT_TOAST);
+  });
+
+  it('leaves search open to use, since it stays in the list', () => {
+    const onOpenSearch = jest.fn();
+    renderMenu({ onOpenSearch });
+
+    fireEvent.press(screen.getByLabelText('Search chats'));
+
+    expect(onOpenSearch).toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('refuses a chat found through search too', () => {
+    renderMenu({ searching: true, search: 'pizza' });
+
+    fireEvent.press(screen.getByTestId('drawer-chat-1'));
+
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith(TURN_IN_FLIGHT_TOAST);
+  });
+
+  it('still opens the chat menu on a long press, which does not leave the chat', () => {
+    renderMenu();
+
+    fireEvent(screen.getByTestId('drawer-chat-1'), 'longPress');
+
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockInterrupt).not.toHaveBeenCalled();
+  });
+
+  it('greys nothing out while no reply is being written', () => {
+    noTurnRunning();
+    renderMenu();
+
+    expect(looksDisabled('drawer-chat-1')).toBe(false);
+    expect(looksDisabled('drawer-new-chat')).toBe(false);
+    expect(looksDisabled('drawer-manage-models')).toBe(false);
+    expect(looksDisabled('drawer-settings')).toBe(false);
+  });
+
+  it('lets chats be switched again once the reply has finished', () => {
+    const { rerender } = renderMenu();
+
+    noTurnRunning();
+    rerender(<DrawerMenu {...defaultProps} search=" " />);
+    fireEvent.press(screen.getByTestId('drawer-chat-1'));
+
+    expect(mockReplace).toHaveBeenCalledWith('/chat/1');
+    expect(mockToast).not.toHaveBeenCalled();
   });
 });
 
