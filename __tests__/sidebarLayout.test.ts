@@ -1,5 +1,7 @@
 import {
+  paneOffset,
   SIDEBAR_MIN_CONTENT_WIDTH,
+  SIDEBAR_RAIL_WIDTH,
   SIDEBAR_WIDTH,
   sidebarLayout,
 } from '../constants/sidebar';
@@ -45,5 +47,30 @@ describe('sidebarLayout', () => {
   it('ignores a horizontal fold, which does not divide the columns', () => {
     const fold = { x: 0, y: 330, width: 951, height: 20 };
     expect(sidebarLayout(951, DUO_RAIL, [fold]).width).toBe(SIDEBAR_WIDTH);
+  });
+});
+
+describe('paneOffset', () => {
+  it('starts the chat pane at the window edge where there is no sidebar', () => {
+    expect(paneOffset(sidebarLayout(402, NO_INSETS, []), false, 0)).toBe(0);
+  });
+
+  it('starts it after the sidebar while the sidebar shows', () => {
+    expect(paneOffset(sidebarLayout(951, DUO_RAIL, []), false, 0)).toBe(
+      SIDEBAR_WIDTH
+    );
+  });
+
+  it('starts it after the toggle rail while the sidebar is hidden', () => {
+    expect(paneOffset(sidebarLayout(951, DUO_RAIL, []), true, 0)).toBe(
+      SIDEBAR_RAIL_WIDTH
+    );
+  });
+
+  it('starts it past the fold on the half-open Duo', () => {
+    const fold = { x: 455.5, y: 0, width: 40, height: 669 };
+    expect(paneOffset(sidebarLayout(951, DUO_RAIL, [fold]), false, 0)).toBe(
+      fold.x + fold.width
+    );
   });
 });

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSidebar } from '../drawer/SidebarContext';
+import { useHeaderHostShift } from './HeaderHost';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme, isDarkTheme, withAlpha } from '../../styles/colors';
 
@@ -90,6 +91,7 @@ const DARK_IMAGE = toBackgroundImage(IRIS_DARK);
 export const NewChatBackground = React.memo(() => {
   const { styles } = useThemedStyles(createStyles);
   const { width: windowWidth } = useWindowDimensions();
+  const reachBehindNotices = { top: -useHeaderHostShift() };
   const {
     available: besideSidebar,
     paneShare,
@@ -109,6 +111,7 @@ export const NewChatBackground = React.memo(() => {
         besideSidebar
           ? [styles.windowWide, { width: windowWidth }]
           : styles.fill,
+        reachBehindNotices,
         reachPaneEdgeStyle,
       ]}
       pointerEvents="none"
