@@ -175,6 +175,21 @@
       "systemPrompt": "Jesteś pomocnym asystentem. Udzielaj jasnych, dokładnych i dobrze ustrukturyzowanych odpowiedzi w języku polskim. Gdy otrzymasz kontekst z dokumentów, wykorzystaj te informacje, aby udzielać wyczerpujących odpowiedzi, będąc jednocześnie zwięzłym i rzeczowym."
     },
     {
+      "modelName": "Qwen 3.5 - 0.8B",
+      "family": "Qwen 3.5",
+      "tokenizerPath": "https://huggingface.co/software-mansion/Qwen3.5-ExecuTorch/resolve/v0.11.0/0_8b/tokenizer.json",
+      "modelPath": "https://huggingface.co/software-mansion/Qwen3.5-ExecuTorch/resolve/v0.11.0/0_8b/xnnpack/qwen_3_5_0_8b_xnnpack_8da4w.pte",
+      "tokenizerConfigPath": "https://huggingface.co/software-mansion/Qwen3.5-ExecuTorch/resolve/v0.11.0/0_8b/tokenizer_config.json",
+      "source": "remote",
+      "parameters": 0.8,
+      "modelSize": 0.55,
+      "featured": false,
+      "experimental": true,
+      "thinking": false,
+      "labels": ["Fast", "Small"],
+      "minAppVersion": "1.4.2"
+    },
+    {
       "modelName": "Gemma 4 - 2B",
       "family": "Gemma 4",
       "tokenizerPath": "https://huggingface.co/software-mansion/gemma-4-E2B-it-text-ExecuTorch/resolve/v0.11.0/e2b/tokenizer.json",

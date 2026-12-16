@@ -38,6 +38,9 @@ const QWEN2_5_1_5B_QUANTIZED = onRne011({
 const QWEN2_5_3B_QUANTIZED = onRne011({
   modelName: 'qwen2.5-3b-quantized',
 } as const);
+const QWEN3_5_0_8B_QUANTIZED = onRne011({
+  modelName: 'qwen3.5-0.8b-quantized',
+} as const);
 const LFM2_5_1_2B_INSTRUCT_QUANTIZED = onRne011({
   modelName: 'lfm2.5-1.2b-instruct-quantized',
 } as const);
@@ -129,6 +132,7 @@ const RNE_MODELS = [
   QWEN2_5_0_5B_QUANTIZED,
   QWEN2_5_1_5B_QUANTIZED,
   QWEN2_5_3B_QUANTIZED,
+  QWEN3_5_0_8B_QUANTIZED,
   LFM2_5_1_2B_INSTRUCT_QUANTIZED,
   LFM2_5_VL_1_6B_QUANTIZED,
   LFM2_5_VL_450M_QUANTIZED,
@@ -357,6 +361,20 @@ export const DEFAULT_MODELS: Omit<Model, 'id' | 'isDownloaded'>[] = [
     labels: ['Fast', 'Polish'],
     systemPrompt:
       'Jesteś pomocnym asystentem. Udzielaj jasnych, dokładnych i dobrze ustrukturyzowanych odpowiedzi w języku polskim. Gdy otrzymasz kontekst z dokumentów, wykorzystaj te informacje, aby udzielać wyczerpujących odpowiedzi, będąc jednocześnie zwięzłym i rzeczowym.',
+  },
+  {
+    modelName: 'Qwen 3.5 - 0.8B',
+    family: 'Qwen 3.5',
+    tokenizerPath: QWEN3_5_0_8B_QUANTIZED.tokenizerSource,
+    modelPath: QWEN3_5_0_8B_QUANTIZED.modelSource,
+    tokenizerConfigPath: QWEN3_5_0_8B_QUANTIZED.tokenizerConfigSource,
+    source: 'remote',
+    parameters: 0.8,
+    modelSize: 0.55,
+    featured: false,
+    experimental: true,
+    thinking: false,
+    labels: ['Fast', 'Small'],
   },
   {
     modelName: 'Gemma 4 - 2B',
