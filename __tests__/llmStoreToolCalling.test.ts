@@ -236,6 +236,28 @@ describe('sendChatMessage with tools', () => {
     expect(persistedAnswer()?.content).toBe(answer);
   });
 
+  it('tells the reduced retry that browsing failed when the web agent turn breaks', async () => {
+    instance.generate
+      .mockImplementationOnce(async () => {
+        throw new Error('prompt too long');
+      })
+      .mockImplementation(streamed('I could not confirm that.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'What is the newest iPhone?',
+        1,
+        sourcesWith({ ...toolSet(), maxRounds: 3 }),
+        settings
+      );
+
+    const retryOptions = (prepareMessagesForLLM as jest.Mock).mock.calls.at(
+      -1
+    )![4];
+    expect(retryOptions.webSearchFailed).toBe(true);
+  });
+
   it('never shows the streamed tool call in the chat', async () => {
     const seen: string[] = [];
     instance.generate

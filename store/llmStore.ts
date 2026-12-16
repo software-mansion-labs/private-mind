@@ -2084,6 +2084,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           error
         );
         updateChatStateForGeneration(set, 'generating');
+        const browsingFailed = toolSet?.maxRounds !== undefined;
         effectivePrepared = prepareMessagesForLLM(
           get().activeChatMessages,
           context,
@@ -2097,7 +2098,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
             webIntent: webIntent,
             webSubQueries: webSubQueries,
             webWeak: webWeak,
-            webSearchFailed: webSearchFailed,
+            webSearchFailed: webSearchFailed || browsingFailed,
             digest: digestForChat(get, chatId) ?? undefined,
             openingWelcome: openingWelcome ?? undefined,
             recallSimilarities,
