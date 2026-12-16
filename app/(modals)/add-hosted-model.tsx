@@ -126,6 +126,7 @@ export default function AddHostedModelScreen() {
     router.back();
   };
 
+  const hasModelsToPick = !!server && server.modelIds.length > 0;
   const matchingModels = server
     ? hostedModelsMatching(server.modelIds, search)
     : [];
@@ -143,15 +144,17 @@ export default function AddHostedModelScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Text
-            style={styles.body}
-            maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
-          >
-            Chat with a model that runs somewhere else: on your own computer
-            (Ollama, LM Studio, MLX) or at a service such as OpenRouter. With
-            these models your messages, and any sources added to them, leave
-            this phone.
-          </Text>
+          {!hasModelsToPick && (
+            <Text
+              style={styles.body}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              Chat with a model that runs somewhere else: on your own computer
+              (Ollama, LM Studio, MLX) or at a service such as OpenRouter. With
+              these models your messages, and any sources added to them, leave
+              this phone.
+            </Text>
+          )}
           <View style={styles.section}>
             <Text
               style={styles.label}
@@ -166,24 +169,30 @@ export default function AddHostedModelScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
+              returnKeyType="search"
+              onSubmitEditing={() => void findModels()}
             />
           </View>
-          <View style={styles.section}>
-            <Text
-              style={styles.label}
-              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
-            >
-              API key (optional)
-            </Text>
-            <TextFieldInput
-              value={apiKey}
-              onChangeText={changeApiKey}
-              placeholder="Only if the server asks for one"
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry
-            />
-          </View>
+          {!hasModelsToPick && (
+            <View style={styles.section}>
+              <Text
+                style={styles.label}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              >
+                API key (optional)
+              </Text>
+              <TextFieldInput
+                value={apiKey}
+                onChangeText={changeApiKey}
+                placeholder="Only if the server asks for one"
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                returnKeyType="search"
+                onSubmitEditing={() => void findModels()}
+              />
+            </View>
+          )}
           {problem && (
             <Text
               style={styles.problem}
@@ -219,11 +228,13 @@ export default function AddHostedModelScreen() {
             </Text>
           )}
         </ScrollView>
-        <PrimaryButton
-          text={isConnecting ? 'Connecting…' : 'Find models'}
-          disabled={isConnecting || !address.trim()}
-          onPress={() => void findModels()}
-        />
+        {!hasModelsToPick && (
+          <PrimaryButton
+            text={isConnecting ? 'Connecting…' : 'Find models'}
+            disabled={isConnecting || !address.trim()}
+            onPress={() => void findModels()}
+          />
+        )}
       </View>
       <GlassScreenHeader
         title="Connect a model"
