@@ -61,6 +61,7 @@ export class WebViewScrapeProvider implements WebSearchProvider {
   private challengeActive = false;
   private cancelled = false;
   private currentFamily: string | null = null;
+  private lastSearchBlocked = false;
   private readonly challengedAt = new Map<string, number>();
 
   constructor(
@@ -85,6 +86,10 @@ export class WebViewScrapeProvider implements WebSearchProvider {
 
   isChallengeActive(): boolean {
     return this.challengeActive;
+  }
+
+  wasLastSearchBlocked(): boolean {
+    return this.lastSearchBlocked;
   }
 
   attachHost(host: ScraperHost): void {
@@ -148,6 +153,7 @@ export class WebViewScrapeProvider implements WebSearchProvider {
     if (options.signal?.aborted) return [];
 
     this.cancelled = false;
+    this.lastSearchBlocked = false;
     const max = options.maxResults ?? WEB_SEARCH_MAX_RESULTS;
     let lastError: Error | null = null;
 
@@ -189,9 +195,11 @@ export class WebViewScrapeProvider implements WebSearchProvider {
       });
 
       if (results.length > 0) return results.slice(0, max);
-      if (this.cancelled) return [];
+      if (this.cancelled) break;
     }
 
+    this.lastSearchBlocked = engines.some(challengedThisRun);
+    if (this.cancelled) return [];
     if (lastError) throw lastError;
     return [];
   }

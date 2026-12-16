@@ -2,6 +2,7 @@ import {
   COMPACT_BROWSING_LIMITS,
   OPEN_A_PAGE_FIRST,
   SEARCH_BEFORE_ANSWERING,
+  SEARCH_BLOCKED,
   answeredWithoutReading,
   checkBeforeAnswering,
   createBrowsingTools,
@@ -632,6 +633,44 @@ describe('browsing tools', () => {
     );
     expect(second).toBe(first);
     expect(loader.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the model a blocked search found nothing to answer from, and lets it search again', async () => {
+    let blocked = true;
+    const search = jest.fn(async () =>
+      blocked
+        ? []
+        : [{ title: 'Champion', url: 'https://f1.example/2026', snippet: '' }]
+    );
+    const tools = createBrowsingTools({
+      goal: 'Who won the 2026 drivers championship?',
+      search,
+      searchWasBlocked: () => blocked,
+      loader: loaderFor({}),
+    });
+
+    expect(
+      await tool(tools, 'web_search').execute({ query: 'F1 champion 2026' })
+    ).toBe(SEARCH_BLOCKED);
+
+    blocked = false;
+    expect(
+      await tool(tools, 'web_search').execute({ query: 'F1 champion 2026' })
+    ).toContain('[1] Champion');
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('still reports an honest empty search as no results', async () => {
+    const tools = createBrowsingTools({
+      goal: 'qzxv',
+      search: async () => [],
+      searchWasBlocked: () => false,
+      loader: loaderFor({}),
+    });
+
+    expect(
+      await tool(tools, 'web_search').execute({ query: 'qzxv' })
+    ).toContain('No results for "qzxv"');
   });
 
   it('does not search again for the same words in a different order', async () => {

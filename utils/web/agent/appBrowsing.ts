@@ -51,6 +51,7 @@ export const createAppBrowsingTools = ({
   createBrowsingTools({
     goal,
     search: (query, signal) => webViewScrapeProvider.search(query, { signal }),
+    searchWasBlocked: () => webViewScrapeProvider.wasLastSearchBlocked(),
     readSearch,
     factSearch: (query, signal) =>
       placeAndSiteResults(query, fetchText, signal),

@@ -266,6 +266,46 @@ describe('WebViewScrapeProvider engine chain', () => {
 
     expect(results).toEqual([]);
     expect(navigated).toHaveLength(1);
+    expect(provider.wasLastSearchBlocked()).toBe(true);
+  });
+
+  it('does not call an honest empty result page a block', async () => {
+    const provider = new WebViewScrapeProvider();
+    attach(provider, {});
+
+    expect(await settle(provider.search('qzxv nonexistent'))).toEqual([]);
+    expect(provider.wasLastSearchBlocked()).toBe(false);
+  });
+
+  it('forgets an earlier block once a search returns results', async () => {
+    const provider = new WebViewScrapeProvider();
+    let blocking = true;
+    provider.attachHost({
+      navigate: (url: string, nonce: number) => {
+        if (blocking) {
+          provider.handleMessage(
+            JSON.stringify({ type: 'serp-challenge', nonce })
+          );
+          provider.skipEngine();
+          return;
+        }
+        provider.handleMessage(
+          JSON.stringify({
+            type: 'serp-results',
+            results: [hit('https://a.com/x')],
+            nonce,
+          })
+        );
+      },
+    });
+
+    await settle(provider.search('warsaw weather'));
+    expect(provider.wasLastSearchBlocked()).toBe(true);
+
+    blocking = false;
+    await jest.advanceTimersByTimeAsync(SCRAPE_CHALLENGE_COOLDOWN_MS);
+    await settle(provider.search('krakow weather'));
+    expect(provider.wasLastSearchBlocked()).toBe(false);
   });
 
   it('moves to the next engine when one of them shows a challenge', async () => {
@@ -285,6 +325,7 @@ describe('WebViewScrapeProvider engine chain', () => {
 
     expect(results).toEqual([]);
     expect(navigated.map(engineOf)).toEqual(['ddg-html', 'brave', 'mojeek']);
+    expect(provider.wasLastSearchBlocked()).toBe(true);
   });
 
   it('honours an already-aborted signal without navigating', async () => {

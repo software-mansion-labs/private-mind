@@ -21,6 +21,7 @@ import {
 export interface BrowsingDeps {
   goal: string;
   search: (query: string, signal?: AbortSignal) => Promise<WebSearchResult[]>;
+  searchWasBlocked?: () => boolean;
   siteSearch?: (
     query: string,
     signal?: AbortSignal
@@ -149,6 +150,9 @@ const targetUrl = (
   };
 };
 
+export const SEARCH_BLOCKED =
+  'Error: the search engine is blocking searches right now (it asked to prove a human is searching), so nothing was searched. Do not answer from memory, and do not guess names, numbers or dates. Tell the user, in the language of the question, that the web search is unavailable at the moment and to try again in a few minutes.';
+
 const SAME_SEARCH_NOTE =
   'This search asks for the same words as an earlier one, so here are its results again. Open one of them instead of searching again.';
 
@@ -185,6 +189,7 @@ const pagePreview = (
 export const createBrowsingTools = ({
   goal,
   search,
+  searchWasBlocked,
   siteSearch,
   readSearch,
   factSearch,
@@ -305,6 +310,7 @@ export const createBrowsingTools = ({
         ...leading,
         ...web.filter((result) => !seen.has(result.url)),
       ].slice(0, limits.searchResults + leading.length);
+      if (results.length === 0 && searchWasBlocked?.()) return SEARCH_BLOCKED;
       session.searches.set(key, results);
       session.choices = results.map((result) => ({
         url: result.url,
