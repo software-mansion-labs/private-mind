@@ -9,6 +9,11 @@ import {
 } from '../utils/web/figureGrounding';
 
 describe('extractCurrencyFigures', () => {
+  it('reads a figure below one as a decimal, not as thousands', () => {
+    expect(
+      extractCurrencyFigures('0,372 € pro kWh und $0.372 per kWh')
+    ).toEqual([0.372, 0.372]);
+  });
   it('parses a comma-thousands, dot-decimal figure', () => {
     expect(extractCurrencyFigures('$64,146.36')).toEqual([64146.36]);
   });

@@ -22,9 +22,14 @@ const PRICE_STATEMENT = new RegExp(
   'giu'
 );
 
+const LEADING_ZERO_FRACTION = /^0[.,]\d+$/;
+
 const normalizeFigure = (raw: string): number | null => {
   const compact = raw.replace(/[^\d.,]/g, '');
   if (!compact) return null;
+  if (LEADING_ZERO_FRACTION.test(compact)) {
+    return Number(compact.replace(',', '.'));
+  }
 
   const lastComma = compact.lastIndexOf(',');
   const lastDot = compact.lastIndexOf('.');
