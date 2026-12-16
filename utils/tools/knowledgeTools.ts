@@ -2,10 +2,17 @@ import { ECB_CURRENCY_CODES } from '../../constants/web-quotes';
 import type { ChatTool } from './chatTools';
 import { missingArgument, stringArgument } from './toolArguments';
 import { convertUnits, parseQuantity } from './unitConversion';
+import {
+  scaleIn,
+  scaleMissingNote,
+  withoutDigitGrouping,
+  withoutScale,
+} from './amountScale';
 
 export interface KnowledgeToolDeps {
   searchDocuments?: (query: string, signal?: AbortSignal) => Promise<string>;
   searchConversations?: (query: string) => Promise<string>;
+  question?: string;
   convertCurrency?: (
     amount: number,
     from: string,
@@ -143,18 +150,25 @@ const convertUnitsTool = (deps: KnowledgeToolDeps): ChatTool => ({
     if (!rawValue) return missingArgument('convert_units', 'value');
     if (!from) return missingArgument('convert_units', 'from');
     if (!to) return missingArgument('convert_units', 'to');
-    const value = parseQuantity(rawValue);
-    if (value === undefined) return `Error: "${rawValue}" is not a number.`;
-    const fromCurrency = currencyCodeOf(from);
-    const toCurrency = currencyCodeOf(to);
+    const scale = scaleIn(`${rawValue} ${from}`);
+    const parsed = parseQuantity(withoutDigitGrouping(withoutScale(rawValue)));
+    if (parsed === undefined) return `Error: "${rawValue}" is not a number.`;
+    const value = parsed * scale;
+    const fromCurrency = currencyCodeOf(withoutScale(from));
+    const toCurrency = currencyCodeOf(withoutScale(to));
     if (fromCurrency && toCurrency) {
-      return convertCurrencyWith(
+      const converted = await convertCurrencyWith(
         deps.convertCurrency,
         value,
         fromCurrency,
         toCurrency,
         signal
       );
+      const result = Number(/=\s*([\d.]+)/.exec(converted)?.[1] ?? Number.NaN);
+      const note = Number.isFinite(result)
+        ? scaleMissingNote(deps.question ?? '', scale, result)
+        : null;
+      return note ? `${converted}\n${note}` : converted;
     }
     if (fromCurrency || toCurrency) {
       return `Error: "${fromCurrency ? to : from}" is not a currency I know; use ISO codes such as EUR, USD or PLN.`;
