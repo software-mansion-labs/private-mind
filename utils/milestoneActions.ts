@@ -1,9 +1,11 @@
-import {
-  MILESTONE_DETAIL,
-  MILESTONE_DETAIL_SHARE_ONLY,
-} from '../constants/copy/milestone';
+import { milestoneDetailCopy } from '../constants/copy/milestone';
+import { formatCount, formatPages, tokensToPages } from './usageStats';
 
 export const milestoneOffersRating = (os: string): boolean => os !== 'ios';
 
-export const milestoneDetail = (os: string): string =>
-  milestoneOffersRating(os) ? MILESTONE_DETAIL : MILESTONE_DETAIL_SHARE_ONLY;
+export const milestoneDetail = (os: string, tokens: number): string =>
+  milestoneDetailCopy(
+    formatCount(tokens),
+    formatPages(tokensToPages(tokens)),
+    milestoneOffersRating(os)
+  );

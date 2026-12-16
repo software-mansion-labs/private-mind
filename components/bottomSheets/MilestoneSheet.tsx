@@ -44,6 +44,9 @@ const MilestoneSheet = () => {
   const milestonePages = useMilestoneNudgeStore(
     (state) => state.milestonePages
   );
+  const milestoneTokens = useMilestoneNudgeStore(
+    (state) => state.milestoneTokens
+  );
   const dismissMilestone = useMilestoneNudgeStore(
     (state) => state.dismissMilestone
   );
@@ -79,7 +82,9 @@ const MilestoneSheet = () => {
           <Text style={styles.title} accessibilityRole="header">
             {milestoneHeadline(milestonePages ?? 0)}
           </Text>
-          <Text style={styles.detail}>{milestoneDetail(Platform.OS)}</Text>
+          <Text style={styles.detail}>
+            {milestoneDetail(Platform.OS, milestoneTokens)}
+          </Text>
         </View>
         <View style={styles.actions}>
           <PrimaryButton text={MILESTONE_SHARE_LABEL} onPress={handleShare} />

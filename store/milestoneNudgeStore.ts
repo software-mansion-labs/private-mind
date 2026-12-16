@@ -2,12 +2,15 @@ import { create } from 'zustand';
 
 interface MilestoneNudgeStore {
   milestonePages: number | null;
-  showMilestone: (pages: number) => void;
+  milestoneTokens: number;
+  showMilestone: (pages: number, tokens: number) => void;
   dismissMilestone: () => void;
 }
 
 export const useMilestoneNudgeStore = create<MilestoneNudgeStore>((set) => ({
   milestonePages: null,
-  showMilestone: (pages) => set({ milestonePages: pages }),
+  milestoneTokens: 0,
+  showMilestone: (pages, tokens) =>
+    set({ milestonePages: pages, milestoneTokens: tokens }),
   dismissMilestone: () => set({ milestonePages: null }),
 }));

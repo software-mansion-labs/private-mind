@@ -43,7 +43,8 @@ const reachedMilestone = async (
 const showMilestone = async (db: SQLiteDatabase, pages: number) => {
   try {
     await markMilestoneShown(db, pages);
-    useMilestoneNudgeStore.getState().showMilestone(pages);
+    const { tokens } = summarizeUsage(await loadUsageTotals(db));
+    useMilestoneNudgeStore.getState().showMilestone(pages, tokens);
   } catch (error) {
     console.warn('Showing the milestone failed:', error);
   }

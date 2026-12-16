@@ -110,10 +110,10 @@ describe('the owner line on the card', () => {
 describe('the milestone headline', () => {
   it('names the phone in the milestone headline', () => {
     expect(milestoneHeadline(100, 'Pixel 10')).toBe(
-      'Your Pixel 10 has written 100 A4 pages'
+      'Congratulations! Your Pixel 10 has written 100 A4 pages'
     );
     expect(milestoneHeadline(1000, null)).toBe(
-      'Your phone has written 1,000 A4 pages'
+      'Congratulations! Your phone has written 1,000 A4 pages'
     );
   });
 });

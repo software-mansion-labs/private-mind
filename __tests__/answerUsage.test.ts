@@ -85,9 +85,22 @@ describe('counting a finished answer', () => {
   });
 
   it('remembers a milestone as shown before it opens the nudge', async () => {
+    mockLoadUsageTotals.mockResolvedValue(EMPTY_USAGE_TOTALS);
     await countFinishedAnswer(db, finished).show(100);
 
     expect(mockMarkMilestoneShown).toHaveBeenCalledWith(db, 100);
     expect(useMilestoneNudgeStore.getState().milestonePages).toBe(100);
+  });
+
+  it('opens the nudge with the tokens generated so far', async () => {
+    mockLoadUsageTotals.mockResolvedValue({
+      ...EMPTY_USAGE_TOTALS,
+      countedTokens: TOKENS_PER_A4_PAGE * 104,
+    });
+    await countFinishedAnswer(db, finished).show(100);
+
+    expect(useMilestoneNudgeStore.getState().milestoneTokens).toBe(
+      TOKENS_PER_A4_PAGE * 104
+    );
   });
 });
