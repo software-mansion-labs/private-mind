@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { router, useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
@@ -56,12 +56,6 @@ import {
   SETTINGS_VOICE_ROW_LABEL,
   settingsVoiceRowAccessibilityLabel,
 } from '../../../constants/copy/read-aloud-settings';
-
-const TOOLS_DESCRIPTION = Platform.select({
-  ios: 'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, and the web when Web is on. Music, adding or moving calendar events, texts, emails, calls, copying, links and maps always ask you first.',
-  default:
-    'Let LFM 3 use tools: date and time, calculator, units, battery and storage, your documents and earlier chats, your calendar and contacts, messages you receive (after you allow notification access), and the web when Web is on. Timers, reminders, music, the flashlight, adding or moving calendar events, texts, emails, calls, copying and opening apps, links or maps always ask you first.',
-});
 
 const SettingsScreen = () => {
   const navigation = useRouter();
@@ -182,7 +176,6 @@ const SettingsScreen = () => {
           />
           <SettingsToggleRow
             label="Tools (experimental)"
-            description={TOOLS_DESCRIPTION}
             icon={<WrenchIcon width={20} height={20} style={styles.rowIcon} />}
             value={toolCallingEnabled}
             onValueChange={setToolCallingEnabled}
