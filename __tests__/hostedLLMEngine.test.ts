@@ -3,12 +3,16 @@ import {
   HOSTED_FIRST_TOKEN_TIMEOUT_MS,
   HOSTED_SILENCE_TIMEOUT_MS,
 } from '../constants/hosted-models';
-import { HostedLLMEngine } from '../utils/hostedLLMEngine';
+import { HostedLLMEngine, listHostedModels } from '../utils/hostedLLMEngine';
 
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
 
 const fetchMock = fetch as unknown as jest.Mock;
-const source = { baseUrl: 'http://10.0.0.2:8080/v1', remoteModelId: 'big' };
+const source = {
+  baseUrl: 'http://10.0.0.2:8080/v1',
+  remoteModelId: 'big',
+  answersBeforeAsked: true,
+};
 const modelList = { ok: true, json: async () => ({ data: [{ id: 'big' }] }) };
 
 const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'utf8'));
@@ -205,4 +209,31 @@ it('keeps waiting while the model is still reasoning before it answers', async (
   } finally {
     jest.useRealTimers();
   }
+});
+
+it('does not download a service catalogue just to start a chat', async () => {
+  await HostedLLMEngine.load(
+    { baseUrl: 'https://openrouter.ai/api/v1', remoteModelId: 'big' },
+    () => {}
+  );
+
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('lists only models that write text', async () => {
+  fetchMock.mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({
+      data: [
+        { id: 'chat', architecture: { output_modalities: ['text'] } },
+        { id: 'music', architecture: { output_modalities: ['audio'] } },
+        { id: 'plain' },
+      ],
+    }),
+  });
+
+  await expect(listHostedModels('https://x.example/v1')).resolves.toEqual([
+    'chat',
+    'plain',
+  ]);
 });

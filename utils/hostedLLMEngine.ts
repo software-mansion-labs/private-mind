@@ -21,6 +21,7 @@ interface HostedSource {
   baseUrl: string;
   remoteModelId: string;
   apiKey?: string | null;
+  answersBeforeAsked?: boolean;
 }
 
 interface CompletionDelta {
@@ -69,6 +70,33 @@ export const hostedFailureOf = (error: unknown): HostedFailure =>
 const authorization = (apiKey?: string | null): Record<string, string> =>
   apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
 
+interface ListedModel {
+  id?: unknown;
+  architecture?: { output_modalities?: string[] };
+}
+
+const writesText = (entry: ListedModel) =>
+  entry.architecture?.output_modalities?.includes('text') ?? true;
+
+export const hostedKeyIsRefused = async (
+  baseUrl: string,
+  apiKey: string | null
+): Promise<boolean> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HOSTED_CONNECT_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${baseUrl}/key`, {
+      headers: authorization(apiKey),
+      signal: controller.signal,
+    });
+    return response.status === 401 || response.status === 403;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 export const listHostedModels = async (
   baseUrl: string,
   apiKey?: string | null
@@ -81,8 +109,9 @@ export const listHostedModels = async (
       signal: controller.signal,
     });
     if (!response.ok) throw refusal(response.status);
-    const body = (await response.json()) as { data?: { id?: unknown }[] };
+    const body = (await response.json()) as { data?: ListedModel[] };
     return (body.data ?? [])
+      .filter(writesText)
       .map((entry) => entry.id)
       .filter((id): id is string => typeof id === 'string');
   } finally {
@@ -122,12 +151,14 @@ export class HostedLLMEngine implements LLMEngineSurface {
     source: HostedSource,
     onToken: (token: string) => void
   ): Promise<HostedLLMEngine> {
-    const available = await listHostedModels(source.baseUrl, source.apiKey);
-    if (!available.includes(source.remoteModelId)) {
-      throw new HostedModelError(
-        'The server no longer offers this model',
-        'modelGone'
-      );
+    if (source.answersBeforeAsked) {
+      const available = await listHostedModels(source.baseUrl, source.apiKey);
+      if (!available.includes(source.remoteModelId)) {
+        throw new HostedModelError(
+          'The server no longer offers this model',
+          'modelGone'
+        );
+      }
     }
     return new HostedLLMEngine(source, onToken);
   }

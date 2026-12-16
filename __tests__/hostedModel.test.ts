@@ -58,6 +58,7 @@ describe('a hosted model', () => {
     expect(hostedSourceOf(model)).toEqual({
       baseUrl: 'http://192.168.1.20:8080/v1',
       remoteModelId: 'mlx-community/Qwen3.5-9B-4bit',
+      answersBeforeAsked: true,
     });
     expect(model.modelName).toBe('Qwen3.5-9B-4bit (your computer)');
   });

@@ -27,6 +27,29 @@ it('finds the server on whichever usual port answers', async () => {
   });
 });
 
+it('reports a key the service refuses although its model list is public', async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/key') ? { ok: false, status: 401 } : offering('big')
+  );
+
+  await expect(
+    findHostedServer('openrouter.ai/api', 'sk-wrong')
+  ).rejects.toMatchObject({ failure: 'keyRefused' });
+  await expect(
+    findHostedServer('openrouter.ai/api', null)
+  ).rejects.toMatchObject({ failure: 'keyMissing' });
+});
+
+it('accepts a service that has no key check of its own', async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/key') ? { ok: false, status: 404 } : offering('big')
+  );
+
+  await expect(
+    findHostedServer('api.example.com', 'sk-any')
+  ).resolves.toMatchObject({ modelIds: ['big'] });
+});
+
 it('sends the key and reports that the service refused it', async () => {
   fetchMock.mockResolvedValue({ ok: false, status: 401 });
 

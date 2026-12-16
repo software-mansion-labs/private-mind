@@ -14,6 +14,7 @@ export interface HostedPlace {
 export type HostedFailure =
   | 'unreachable'
   | 'keyRefused'
+  | 'keyMissing'
   | 'outOfCredit'
   | 'busy'
   | 'modelGone'
@@ -55,6 +56,8 @@ export const hostedFailureCopy = (
   switch (failure) {
     case 'keyRefused':
       return `${place.host} refused the API key. Add the model again with a valid key.`;
+    case 'keyMissing':
+      return `${place.host} needs an API key.`;
     case 'outOfCredit':
       return `The account at ${place.host} has no credit left for this model.`;
     case 'busy':

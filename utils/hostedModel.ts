@@ -54,13 +54,6 @@ export const isHostedModel = (
 const baseUrlOf = (model: Pick<Model, 'modelPath'>) =>
   model.modelPath.slice(HOSTED_PATH_PREFIX.length);
 
-export const hostedSourceOf = (
-  model: Pick<Model, 'modelPath' | 'tokenizerPath'>
-) => ({
-  baseUrl: baseUrlOf(model),
-  remoteModelId: model.tokenizerPath,
-});
-
 const hostOf = (baseUrl: string) =>
   baseUrl.replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
 
@@ -73,6 +66,14 @@ export const hostedPlaceOf = (
   model: Pick<Model, 'modelPath'> | null | undefined
 ): HostedPlace | null =>
   model && isHostedModel(model) ? hostedPlaceAt(baseUrlOf(model)) : null;
+
+export const hostedSourceOf = (
+  model: Pick<Model, 'modelPath' | 'tokenizerPath'>
+) => ({
+  baseUrl: baseUrlOf(model),
+  remoteModelId: model.tokenizerPath,
+  answersBeforeAsked: hostedPlaceAt(baseUrlOf(model)).onOwnNetwork,
+});
 
 export const hostedModelName = (
   baseUrl: string,

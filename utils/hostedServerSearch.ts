@@ -1,6 +1,10 @@
 import type { HostedFailure } from '../constants/hosted-models';
-import { hostedFailureOf, listHostedModels } from './hostedLLMEngine';
-import { hostedAddressCandidates } from './hostedModel';
+import {
+  hostedFailureOf,
+  hostedKeyIsRefused,
+  listHostedModels,
+} from './hostedLLMEngine';
+import { hostedAddressCandidates, hostedPlaceAt } from './hostedModel';
 
 export interface HostedServer {
   baseUrl: string;
@@ -26,7 +30,14 @@ export const findHostedServer = async (
   }));
   const outcomes = await Promise.allSettled(attempts);
   const answered = outcomes.find((outcome) => outcome.status === 'fulfilled');
-  if (answered) return answered.value;
+  if (answered) {
+    const { baseUrl } = answered.value;
+    const asksForAKey = !hostedPlaceAt(baseUrl).onOwnNetwork;
+    if (asksForAKey && (await hostedKeyIsRefused(baseUrl, apiKey))) {
+      throw new HostedServerNotFound(apiKey ? 'keyRefused' : 'keyMissing');
+    }
+    return answered.value;
+  }
   throw new HostedServerNotFound(
     mostTellingOf(
       outcomes.map((outcome) =>
