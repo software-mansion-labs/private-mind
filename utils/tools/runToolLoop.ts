@@ -99,6 +99,7 @@ const SIGN_IN_NEEDED_LINE = /^Sign-in needed: (https?:\/\/\S+)/;
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
 
 const QUOTED_QUESTION_MAX_CHARS = 300;
+const MAX_SEND_BACKS = 2;
 const FINAL_ANSWER_RULES =
   'Start with the answer itself: the names, numbers, prices, dates or hours the results give. Do not describe the pages or the steps you took. If the results do not answer it, say so in one sentence and give the closest facts they do contain.';
 
@@ -251,7 +252,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   checkIn,
   beforeAnswer,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
-  let sentBack = false;
+  const sentBack = new Set<string>();
   const loopStartedAt = now();
   let nextCheckAt = checkIn ? loopStartedAt + checkIn.everyMs : Infinity;
   let outcome: ToolLoopOutcome = 'round-cap';
@@ -304,9 +305,11 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     const parsed = parseToolCalls(result.writtenText ?? result.response ?? '');
     if (parsed.kind === 'none') {
       const sendBack =
-        !sentBack && round < maxRounds - 1 ? beforeAnswer?.(uses) : null;
-      if (sendBack) {
-        sentBack = true;
+        sentBack.size < MAX_SEND_BACKS && round < maxRounds - 1
+          ? beforeAnswer?.(uses)
+          : null;
+      if (sendBack && !sentBack.has(sendBack)) {
+        sentBack.add(sendBack);
         exchange.push({ role: 'user', content: sendBack });
         continue;
       }

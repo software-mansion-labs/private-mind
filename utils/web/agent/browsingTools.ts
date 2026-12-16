@@ -503,11 +503,47 @@ export const answeredWithoutReading = (
     ? OPEN_A_PAGE_FIRST
     : null;
 
-export const checkBeforeAnswering =
-  (question: string) =>
-  (uses: { name: string; status: string }[]): string | null =>
-    uses.length === 0
-      ? asksForInformation(question) && !asksAboutSomethingNearby(question)
-        ? SEARCH_BEFORE_ANSWERING
-        : null
-      : answeredWithoutReading(uses);
+export const COMPUTE_BEFORE_ANSWERING =
+  'The question asks for a figure you have to work out: a total, a difference, a saving or a conversion. Before answering, call calculate (or convert_units) with the numbers from the results or the conversation above, for example 3*95 or (66.80-63)*12, and give its result. If a number you need, such as an exchange rate, is not above yet, search for it first.';
+
+const ASKS_TO_COMPUTE =
+  /ile (?:za)?p[łl]ac|ile zaoszcz[eę]dz|ile wyjdzie|przelicz|policz|oblicz|o ile (?:wi[eę]cej|mniej|dro[żz]|ta[ńn])|r[óo][żz]nic|[łl][aą]cznie|how much (?:will|would|do|did) i (?:pay|save|spend)|how much (?:more|less|cheaper)|by how much|difference|\bconvert|\bcalculate|in total|altogether|wie viel (?:spare|zahle|kostet)|umrechn|berechn|differenz|insgesamt|um wie viel|कितना (?:बच|देना)|अंतर|कुल कितना|गणना|کتنا بچ|فرق|کل کتنا/iu;
+
+const COMPUTING_TOOLS: ReadonlySet<string> = new Set([
+  'calculate',
+  'convert_units',
+]);
+
+export const asksToCompute = (question: string): boolean =>
+  ASKS_TO_COMPUTE.test(question);
+
+const firstCheckFor = (
+  question: string,
+  uses: { name: string; status: string }[]
+): string | null =>
+  uses.length === 0
+    ? asksForInformation(question) && !asksAboutSomethingNearby(question)
+      ? SEARCH_BEFORE_ANSWERING
+      : null
+    : answeredWithoutReading(uses);
+
+const computeCheckFor = (
+  question: string,
+  uses: { name: string; status: string }[]
+): string | null =>
+  asksToCompute(question) && !uses.some((use) => COMPUTING_TOOLS.has(use.name))
+    ? COMPUTE_BEFORE_ANSWERING
+    : null;
+
+export const checkBeforeAnswering = (question: string) => {
+  const sent = new Set<string>();
+  return (uses: { name: string; status: string }[]): string | null => {
+    const next = [
+      firstCheckFor(question, uses),
+      computeCheckFor(question, uses),
+    ].find((check) => check !== null && !sent.has(check));
+    if (!next) return null;
+    sent.add(next);
+    return next;
+  };
+};

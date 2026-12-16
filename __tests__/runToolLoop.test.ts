@@ -284,7 +284,7 @@ describe('runToolLoop', () => {
     expect(result.uses.map((use) => use.status)).toEqual(['ok', 'ok']);
   });
 
-  it('sends a first answer back once when the check asks for more, then accepts the next', async () => {
+  it('sends the same check back only once, then accepts the next answer', async () => {
     const { generate } = scripted([
       CALCULATE_CALL,
       'Too early.',
@@ -297,7 +297,29 @@ describe('runToolLoop', () => {
       role: 'user',
       content: 'Check it first.',
     });
-    expect(beforeAnswer).toHaveBeenCalledTimes(1);
+    expect(
+      result.exchange.filter((message) => message.content === 'Check it first.')
+    ).toHaveLength(1);
+  });
+
+  it('sends back two different checks in turn, then accepts the answer', async () => {
+    const { generate } = scripted([
+      CALCULATE_CALL,
+      'First try.',
+      'Second try.',
+      'Third try.',
+    ]);
+    const checks = ['Open a page.', 'Work it out.'];
+    const result = await loop(generate, {
+      maxRounds: 6,
+      beforeAnswer: () => checks.shift() ?? null,
+    });
+    expect(result.result.response).toBe('Third try.');
+    expect(
+      result.exchange
+        .filter((message) => message.role === 'user')
+        .map((message) => message.content)
+    ).toEqual(['Open a page.', 'Work it out.']);
   });
 
   it('tells the model how many steps are left when asked to', async () => {

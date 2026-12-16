@@ -3,6 +3,8 @@ import {
   OPEN_A_PAGE_FIRST,
   SEARCH_BEFORE_ANSWERING,
   SEARCH_BLOCKED,
+  COMPUTE_BEFORE_ANSWERING,
+  asksToCompute,
   answeredWithoutReading,
   checkBeforeAnswering,
   createBrowsingTools,
@@ -840,6 +842,44 @@ describe('checkBeforeAnswering', () => {
         { name: 'web_search', status: 'ok' },
       ])
     ).toBe(OPEN_A_PAGE_FIRST);
+  });
+  it('asks for the arithmetic after the reading check, once each', () => {
+    const check = checkBeforeAnswering(
+      'Wie viel spare ich im Jahr gegenüber dem alten Preis?'
+    );
+    const searchedOnly = [{ name: 'web_search', status: 'ok' }];
+
+    expect(check(searchedOnly)).toBe(OPEN_A_PAGE_FIRST);
+    expect(check(searchedOnly)).toBe(COMPUTE_BEFORE_ANSWERING);
+    expect(check(searchedOnly)).toBeNull();
+  });
+  it('stops asking for the arithmetic once calculate has run', () => {
+    expect(
+      checkBeforeAnswering('Ile zapłacę za 3 bilety normalne?')([
+        { name: 'web_search', status: 'ok' },
+        { name: 'open_page', status: 'ok' },
+        { name: 'calculate', status: 'ok' },
+      ])
+    ).toBeNull();
+  });
+});
+
+describe('asksToCompute', () => {
+  it.each([
+    'Ile zapłacę za 3 bilety normalne na Wawel?',
+    'A ile kosztuje w USA? Przelicz na złotówki po dzisiejszym kursie.',
+    'Which costs more right now: one bitcoin or one kilogram of gold? By how much in US dollars?',
+    'Wie viel spare ich im Jahr gegenüber dem alten Preis?',
+    'What is the height difference between the Burj Khalifa and the Shanghai Tower?',
+  ])('recognises a question that needs working out: %s', (question) => {
+    expect(asksToCompute(question)).toBe(true);
+  });
+  it.each([
+    'Jaki jest najnowszy iPhone?',
+    'Who won the most recent Formula 1 drivers championship?',
+    'Wer ist aktuell Bundeskanzler?',
+  ])('leaves a plain lookup alone: %s', (question) => {
+    expect(asksToCompute(question)).toBe(false);
   });
 });
 
