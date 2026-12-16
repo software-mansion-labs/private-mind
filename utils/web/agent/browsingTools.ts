@@ -504,7 +504,7 @@ export const answeredWithoutReading = (
     : null;
 
 export const COMPUTE_BEFORE_ANSWERING =
-  'The question asks for a figure you have to work out: a total, a difference, a saving or a conversion. Before answering, call calculate (or convert_units) with the numbers from the results or the conversation above, for example 3*95 or (66.80-63)*12, and give its result. If a number you need, such as an exchange rate, is not above yet, search for it first.';
+  'The question asks for a figure you have to work out: a total, a difference, a saving or a conversion. Before answering, call calculate (or convert_units) with the numbers from the results or the conversation above, for example 3*95 or (66.80-63)*12, and give its result. Take both numbers in the same unit, for example metres and metres, not metres and feet. If a number you need, such as an exchange rate, is not above yet, search for it first.';
 
 const ASKS_TO_COMPUTE =
   /ile (?:za)?p[łl]ac|ile zaoszcz[eę]dz|ile wyjdzie|przelicz|policz|oblicz|o ile (?:wi[eę]cej|mniej|dro[żz]|ta[ńn]|punkt|procent|wzr|spad|si[eę] zmieni)|r[óo][żz]nic|[łl][aą]cznie|how much (?:will|would|do|did) i (?:pay|save|spend)|how much (?:more|less|cheaper)|by (?:roughly |about |approximately )?how much|how many times|difference|\bconvert|\bcalculate|in total|altogether|wie viel (?:spare|zahle|kostet)|umrechn|berechn|differenz|insgesamt|um wie viel|कितना (?:बच|देना)|अंतर|कुल कितना|गणना|کتنا بچ|فرق|کل کتنا/iu;
