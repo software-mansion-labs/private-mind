@@ -24,6 +24,9 @@ const matches = (stated: number, backed: number): boolean =>
   (Number.isInteger(stated) &&
     Math.abs(stated - backed) < ROUNDED_AMOUNT_TOLERANCE);
 
+const GROUPED_NUMBER =
+  /\d{1,3}(?:[,.\s]\d{2,3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;
+
 const CALCULATOR_RESULT = /^[\d\s.,+\-*/×÷()%^]+=\s*(-?\d+(?:\.\d+)?)\s*$/gm;
 
 const calculatedAmounts = (evidence: string): number[] =>
@@ -31,10 +34,25 @@ const calculatedAmounts = (evidence: string): number[] =>
     Math.abs(Number(match[1]))
   );
 
+const PRICE_WORD =
+  /\b(?:prices?|costs?|fares?|fees?|tariffs?|preis\p{L}*|kosten|tarif\p{L}*|cen[ayi]|koszt\p{L}*|op[łl]at\p{L}*|bilet\p{L}*)\b|किराया|कीमत|मूल्य|शुल्क|قیمت|کرایہ|فیس/iu;
+const MIN_PLAIN_PRICE = 10;
+
+const plainNumbersOnPriceLines = (evidence: string): number[] =>
+  evidence
+    .split('\n')
+    .filter((line) => PRICE_WORD.test(line))
+    .flatMap((line) => line.match(GROUPED_NUMBER) ?? [])
+    .map((token) => normalizeFigure(token))
+    .filter(
+      (value): value is number => value !== null && value >= MIN_PLAIN_PRICE
+    );
+
 const backedAmounts = (evidence: string): number[] => [
   ...extractCurrencyFigures(collapseSpaces(evidence)),
   ...evidence.split('\n').flatMap(extractCurrencyFigures),
   ...calculatedAmounts(evidence),
+  ...plainNumbersOnPriceLines(evidence),
 ];
 
 const MAX_MULTIPLIER = 100_000;
@@ -115,7 +133,7 @@ export const pricesIn = (text: string): number[] =>
   extractCurrencyTokens(collapseSpaces(text)).flatMap(amountsOf);
 
 const LIST_ITEM = /^\s*(?:[-*•]|\d+[.)])\s+/;
-const SENTENCE = /(?:[^.!?।۔]|[.!?](?=\d))+(?:[.!?।۔]+|$)/g;
+const SENTENCE = /(?:[^.!?।۔]|[.!?](?=\S))+(?:[.!?।۔]+|$)/g;
 const MIN_KEPT_CHARS = 20;
 
 const holdsAny = (text: string, tokens: string[]): boolean =>

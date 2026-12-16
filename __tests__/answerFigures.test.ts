@@ -131,6 +131,16 @@ describe('prices the answer states against what the tools read', () => {
     ).toEqual(['1.250 Euro']);
   });
 
+  it('accepts a fare a fare table lists without a currency sign, and a total for several people', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'एक वयस्क का किराया ₹3,235 है। चार लोगों के लिए कुल 3,235 × 4 = ₹12,940 होगा।',
+        'वयस्क (12+) बच्चे (5-11) कुल किराया 1 वयस्क 1A 2A 3A | 5,335 | 3,235 | 2,405',
+        'चार लोगों के लिए कुल कितना लगेगा?'
+      )
+    ).toEqual([]);
+  });
+
   it('says nothing about an answer with no prices', () => {
     expect(pricesMissingFromEvidence('Open 10 to 18.', ALLEGRO)).toEqual([]);
   });
@@ -157,6 +167,14 @@ describe('dropping what still has no backing', () => {
       'आज 24 कैरेट सोने की कीमत ₹10,842.46 प्रति ग्राम है। 50 ग्राम की कुल कीमत ₹5,42,123.80 INR है।';
     expect(withoutUnbackedPrices(answer, ['₹5,42,123.80'])).toBe(
       'आज 24 कैरेट सोने की कीमत ₹10,842.46 प्रति ग्राम है।'
+    );
+  });
+
+  it('keeps a source link whole when the sentence before it is dropped', () => {
+    const answer =
+      'किराया ₹9,999 है।\nस्रोत: https://erail.in/train-fare/12952 पर देखें।';
+    expect(withoutUnbackedPrices(answer, ['₹9,999'])).toBe(
+      'स्रोत: https://erail.in/train-fare/12952 पर देखें।'
     );
   });
 
