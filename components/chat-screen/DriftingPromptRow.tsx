@@ -4,7 +4,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -39,6 +38,7 @@ import {
 } from './promptRowMotion';
 import { useWindowSideInsets } from '../safe-area/SideSafeArea';
 import { useVerticalBarSide } from '../../hooks/useVerticalBarSide';
+import { useScreenWidth, useSidebar } from '../drawer/SidebarContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import MaskedView from '@react-native-masked-view/masked-view';
 
@@ -65,7 +65,8 @@ const DriftingPromptRow = ({
   const { styles } = useThemedStyles(createStyles);
   const windowSides = useWindowSideInsets();
   const railSide = useVerticalBarSide();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth } = useScreenWidth();
+  const { available: besideSidebarRail } = useSidebar();
   const railWidth = railSide ? windowSides[railSide] : 0;
   const viewportWidth = windowWidth - railWidth;
   const viewportEdges = useMemo(
@@ -76,19 +77,31 @@ const DriftingPromptRow = ({
     [railSide, windowSides.left, windowSides.right]
   );
   const railFadeMask = useMemo(() => {
-    if (!railSide) return null;
-    const solidShare = Math.max(0, 1 - RAIL_EDGE_FADE / viewportWidth);
-    const towardRail = railSide === 'right';
+    const fadesAtLeft = railSide === 'left' || besideSidebarRail;
+    const fadesAtRight = railSide === 'right';
+    if (!fadesAtLeft && !fadesAtRight) return null;
     return (
-      <LinearGradient
-        colors={['#000', '#000', 'transparent']}
-        locations={[0, solidShare, 1]}
-        start={{ x: towardRail ? 0 : 1, y: 0.5 }}
-        end={{ x: towardRail ? 1 : 0, y: 0.5 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <View style={[StyleSheet.absoluteFill, styles.maskRow]}>
+        {fadesAtLeft && (
+          <LinearGradient
+            colors={['transparent', '#000']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.maskFade}
+          />
+        )}
+        <View style={styles.maskSolid} />
+        {fadesAtRight && (
+          <LinearGradient
+            colors={['#000', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.maskFade}
+          />
+        )}
+      </View>
     );
-  }, [railSide, viewportWidth]);
+  }, [besideSidebarRail, railSide, styles]);
   const reducedMotion = useReducedMotion();
   const [measuredCycle, setMeasuredCycle] = useState(0);
 
@@ -269,6 +282,16 @@ const createStyles = (theme: Theme) =>
       overflow: LIQUID_GLASS ? 'visible' : 'hidden',
       paddingVertical: PILL_SHADOW_ROOM,
       marginVertical: -PILL_SHADOW_ROOM,
+    },
+    maskRow: {
+      flexDirection: 'row',
+    },
+    maskSolid: {
+      flex: 1,
+      backgroundColor: '#000',
+    },
+    maskFade: {
+      width: RAIL_EDGE_FADE,
     },
     track: {
       flexDirection: 'row',
