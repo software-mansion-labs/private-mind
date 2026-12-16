@@ -2,6 +2,7 @@ import {
   COMPACT_BROWSING_LIMITS,
   OPEN_A_PAGE_FIRST,
   SEARCH_BEFORE_ANSWERING,
+  SEARCH_NOW,
   SEARCH_BLOCKED,
   COMPUTE_BEFORE_ANSWERING,
   asksToCompute,
@@ -863,6 +864,13 @@ describe('checkBeforeAnswering', () => {
     expect(`${first} ${second}`).toContain(COMPUTE_BEFORE_ANSWERING);
     expect(second).toBe(OPEN_A_PAGE_FIRST);
   });
+  it('asks a second, sharper time when the model still answers without searching', () => {
+    const check = checkBeforeAnswering('और वनडे टीम का कप्तान कौन है?');
+
+    expect(check([])).toBe(SEARCH_BEFORE_ANSWERING);
+    expect(check([])).toBe(SEARCH_NOW);
+    expect(check([])).toBeNull();
+  });
   it('stops asking for the arithmetic once calculate has run', () => {
     expect(
       checkBeforeAnswering('Ile zapłacę za 3 bilety normalne?')([
@@ -888,6 +896,10 @@ describe('asksToCompute', () => {
     'Was kostet mich das im Jahr bei 2500 kWh Verbrauch?',
     'Und pro Monat?',
     'By what percentage?',
+    'How much is that in euros?',
+    'If I leave London at 11:00, what local time do I land in New York?',
+    'Ab welchem Ticketpreis pro Jahr lohnt sie sich?',
+    'تو 3 تولے کتنے کے ہوں گے؟',
     'Ile procent więcej zarabia się w Niemczech?',
     'تو 250 ڈالر کتنے روپے ہوں گے؟',
   ])('recognises a question that needs working out: %s', (question) => {

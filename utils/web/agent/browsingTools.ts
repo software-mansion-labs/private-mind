@@ -479,6 +479,9 @@ export const OPEN_A_PAGE_FIRST =
 export const SEARCH_BEFORE_ANSWERING =
   "Before answering, call web_search with the user's own words and check the answer on a page. Facts you remember can be outdated or wrong.";
 
+export const SEARCH_NOW =
+  "You still have not searched, and an answer from memory can be wrong. Reply with only a web_search tool call for the user's question.";
+
 const INFORMATION_REQUEST = /[?？؟]|(?:\S+\s+){2,}\S/u;
 
 const NON_LATIN_LETTER =
@@ -517,32 +520,47 @@ const COMPUTING_TOOLS: ReadonlySet<string> = new Set([
 const ASKS_FOR_PERCENTAGE =
   /(?:what|which|how many) (?:percent|percentage)|by what (?:percent|percentage)|wie viel prozent|wieviel prozent|ile procent|o ile procent|कितने प्रतिशत|कितना प्रतिशत|کتنے فیصد|کتنا فیصد/iu;
 
+const ASKS_FOR_CONVERSION =
+  /\bin (?:euros?|dollars?|us dollars|pounds|z[łl]ot\p{L}*|rupees|yen)\b|\bna (?:z[łl]ot\p{L}*|euro|dolar\p{L}*)|\bin euro\b|in (?:z[łl]oty|pln|eur|usd|inr|pkr)\b|रुपये में|روپے میں|ڈالر میں/iu;
+
+const ASKS_FOR_CLOCK_TIME =
+  /\d{1,2}[:.]\d{2}.*(?:what (?:local )?time|która (?:będzie )?godzin|o której|wie spät|um wie viel uhr|कितने बजे|کتنے بجے)|(?:what (?:local )?time|która (?:będzie )?godzin|o której|wie spät|um wie viel uhr|कितने बजे|کتنے بجے).*\d{1,2}[:.]\d{2}/iu;
+
+const ASKS_WHEN_IT_PAYS_OFF =
+  /lohnt (?:sie |es )?sich|break[- ]even|pays? (?:for )?itself|worth it|op[łl]aca si[eę]|zwraca si[eę]/iu;
+
 const ASKS_FOR_AGE = /ile (?:ma|mia[łl]\p{L}*) lat|how old|wie alt|उम्र|عمر/iu;
 
 const ASKS_PER_PERIOD =
   /pro (?:monat|jahr|tag)|per (?:month|year|day)|a month|monthly|miesi[eę]cznie|na miesi[aą]c|rocznie|प्रति (?:माह|महीने)|ماہانہ/iu;
 
 const PRICED_QUANTITY =
-  /(?<![\d.,])(?:[2-9]|\d{2,})(?:[.,]\d+)?\s*(?:kwh|kg|g|l|litr\p{L}*|lit(?:er|re)s?|gram\p{L}*|st(?:ü|ue)ck|sztuk\p{L}*|tickets?|bilet\p{L}*|dollars?|usd|eur|euro|zł|pln|लीटर|ग्राम|किलो|डॉलर|ڈالر|روپے|لیٹر|گرام)(?![\p{L}])/iu;
+  /(?<![\d.,])(?:[2-9]|\d{2,})(?:[.,]\d+)?\s*(?:kwh|kg|g|l|litr\p{L}*|lit(?:er|re)s?|gram\p{L}*|st(?:ü|ue)ck|sztuk\p{L}*|tickets?|bilet\p{L}*|dollars?|usd|eur|euro|zł|pln|tolas?|लीटर|ग्राम|किलो|डॉलर|तोला|तोले|ڈالر|روپے|لیٹر|گرام|تولہ|تولے)(?![\p{L}])/iu;
 
 export const asksToCompute = (question: string): boolean =>
   [
     ASKS_TO_COMPUTE,
     ASKS_FOR_PERCENTAGE,
+    ASKS_FOR_CONVERSION,
+    ASKS_FOR_CLOCK_TIME,
+    ASKS_WHEN_IT_PAYS_OFF,
     ASKS_FOR_AGE,
     ASKS_PER_PERIOD,
     PRICED_QUANTITY,
   ].some((pattern) => pattern.test(question));
 
-const firstCheckFor = (
+const readingChecksFor = (
   question: string,
   uses: { name: string; status: string }[]
-): string | null =>
-  uses.length === 0
-    ? asksForInformation(question) && !asksAboutSomethingNearby(question)
-      ? SEARCH_BEFORE_ANSWERING
-      : null
-    : answeredWithoutReading(uses);
+): string[] => {
+  if (uses.length > 0) {
+    const reading = answeredWithoutReading(uses);
+    return reading ? [reading] : [];
+  }
+  return asksForInformation(question) && !asksAboutSomethingNearby(question)
+    ? [SEARCH_BEFORE_ANSWERING, SEARCH_NOW]
+    : [];
+};
 
 const computeCheckFor = (
   question: string,
@@ -555,10 +573,12 @@ const computeCheckFor = (
 export const checkBeforeAnswering = (question: string) => {
   const sent = new Set<string>();
   return (uses: { name: string; status: string }[]): string | null => {
-    const due = [
-      firstCheckFor(question, uses),
-      computeCheckFor(question, uses),
-    ].filter((check): check is string => check !== null && !sent.has(check));
+    const reading = readingChecksFor(question, uses).find(
+      (check) => !sent.has(check)
+    );
+    const due = [reading ?? null, computeCheckFor(question, uses)].filter(
+      (check): check is string => check !== null && !sent.has(check)
+    );
     if (due.length === 0) return null;
     due.forEach((check) => sent.add(check));
     return due.join(' ');
