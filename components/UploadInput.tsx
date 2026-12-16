@@ -9,6 +9,7 @@ import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { Theme } from '../styles/colors';
 import { DIMMED_OPACITY, pressedOpacity } from '../styles/pressable';
 import { radius, space, stroke } from '../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 
 interface Props {
   fileInfo: { name: string; size: number | null; uri: string } | null;
@@ -65,16 +66,29 @@ const UploadInput = ({ fileInfo, onChange, disabled = false }: Props) => {
             disabled={disabled}
           >
             <Folder width={17} height={14} style={styles.iconContrast} />
-            <Text style={styles.selectButtonText}>Select a file</Text>
+            <Text
+              style={styles.selectButtonText}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              Select a file
+            </Text>
           </Pressable>
         </View>
       ) : (
         <View style={styles.fileBox}>
           <View style={styles.fileInfo}>
             <AttachmentIcon width={16} height={16} style={styles.iconPrimary} />
-            <Text style={styles.fileText}>{fileInfo.name}</Text>
+            <Text
+              style={styles.fileText}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              {fileInfo.name}
+            </Text>
             {fileInfo.size ? (
-              <Text style={styles.fileTextSecondary}>
+              <Text
+                style={styles.fileTextSecondary}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              >
                 ({formatFileSize(fileInfo.size)})
               </Text>
             ) : null}
@@ -98,7 +112,7 @@ export default UploadInput;
 const createStyles = (theme: Theme, disabled: boolean) =>
   StyleSheet.create({
     emptyBox: {
-      height: 80,
+      minHeight: 80,
       borderWidth: stroke.soft,
       borderStyle: 'dashed',
       borderRadius: radius.twelve,
@@ -109,7 +123,7 @@ const createStyles = (theme: Theme, disabled: boolean) =>
       borderColor: theme.border.soft,
     },
     selectButton: {
-      height: 40,
+      minHeight: 40,
       borderRadius: radius.full,
       paddingHorizontal: space.twoHalf,
       flexDirection: 'row',
@@ -135,11 +149,13 @@ const createStyles = (theme: Theme, disabled: boolean) =>
       opacity: disabled ? DIMMED_OPACITY : 1,
     },
     fileInfo: {
+      flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.two,
     },
     fileText: {
+      flexShrink: 1,
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.sm,
       color: theme.text.primary,

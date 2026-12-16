@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { AudioManager } from 'react-native-audio-api';
 import { createReverbTextToSpeech } from 'react-native-executorch';
-import { useLLMStore } from '../store/llmStore';
+import { holdBackgroundUtilityUntil, useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
 import {
@@ -18,9 +18,11 @@ import {
 import { saveCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
 import { useSettingsStore } from '../store/settingsStore';
 import { createPcmPlayer } from '../utils/read-aloud/pcmPlayer';
+import { pauseModelDownloadsWhile } from '../store/modelStore';
 import {
   cancelReadAloudFetch,
   isReadAloudDownloaded,
+  isReadAloudModelDownloaded,
   localReadAloudModel,
 } from '../utils/read-aloud/readAloudModelFiles';
 import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
@@ -40,6 +42,7 @@ jest.mock('../utils/cpuSupport', () => ({
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
   return {
+    holdBackgroundUtilityUntil: jest.fn(),
     useLLMStore: create(() => ({
       isGenerating: false,
       isProcessingPrompt: false,
@@ -90,8 +93,10 @@ jest.mock('../utils/read-aloud/pcmPlayer', () => ({
 jest.mock('../utils/read-aloud/readAloudModelFiles', () => ({
   cancelReadAloudFetch: jest.fn(async () => 'landed'),
   isReadAloudDownloaded: jest.fn(async () => true),
+  isReadAloudModelDownloaded: jest.fn(async () => true),
   localReadAloudModel: jest.fn(async () => ({ name: 'reverb' })),
   readAloudDownloadBytes: jest.fn(() => 400_000_000),
+  remoteReadAloudBytes: jest.fn(async () => 400_000_000),
 }));
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -176,6 +181,24 @@ const fakePlayer = () => {
   };
 };
 
+const pendingDownload = () => {
+  (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+  (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
+  const download = {
+    finish: (() => {}) as (model: unknown) => void,
+    report: (() => {}) as (progress: number) => void,
+  };
+  (localReadAloudModel as jest.Mock).mockImplementationOnce(
+    (_voice: string, onProgress: (progress: number) => void) => {
+      download.report = onProgress;
+      return new Promise((resolve) => {
+        download.finish = resolve;
+      });
+    }
+  );
+  return download;
+};
+
 let appStateHandler: ((state: string) => void) | null = null;
 const mockCreate = createReverbTextToSpeech as jest.Mock;
 const mockPlayer = createPcmPlayer as jest.Mock;
@@ -194,6 +217,7 @@ beforeEach(() => {
     return { remove: jest.fn() };
   }) as never);
   useReadAloudStore.setState({ creatingVoice: false });
+  useReadAloudStore.getState().forgetVoiceFiles();
   useLLMStore.setState({
     isGenerating: false,
     isProcessingPrompt: false,
@@ -211,6 +235,7 @@ beforeEach(() => {
     readAloudUseAnyway: false,
   });
   (isReadAloudDownloaded as jest.Mock).mockResolvedValue(true);
+  (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(true);
   (tryEstimateChunkSeconds as jest.Mock).mockImplementation(
     jest.requireActual('../utils/read-aloud/estimateSpeechSeconds')
       .tryEstimateChunkSeconds
@@ -440,6 +465,91 @@ describe('cutting the speech into chunks', () => {
   });
 });
 
+describe('reading the next answer with the same voice', () => {
+  const readToEnd = async (messageId: number) => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValueOnce(run.module);
+    mockPlayer.mockReturnValueOnce(player);
+    const reading = store().toggle(messageId, PLAN);
+    await flush();
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  };
+
+  it('skips the file check it already did for the previous answer', async () => {
+    await readToEnd(7);
+    await readToEnd(8);
+
+    expect(isReadAloudDownloaded).toHaveBeenCalledTimes(1);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('finished');
+  });
+
+  it('checks the files again once the voice model was removed', async () => {
+    await readToEnd(7);
+    store().forgetVoiceFiles();
+    await readToEnd(8);
+
+    expect(isReadAloudDownloaded).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the conversation digest that follows an answer', () => {
+  const heldDigest = () => {
+    const calls = jest.mocked(holdBackgroundUtilityUntil).mock.calls;
+    return calls[calls.length - 1]![0];
+  };
+
+  const settled = async (hold: Promise<unknown>) => {
+    let done = false;
+    void hold.then(() => {
+      done = true;
+    });
+    await flush();
+    return done;
+  };
+
+  it('waits until the reading is audible, so the speech model loads without sharing the GPU', async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+
+    const reading = store().toggle(7, PLAN);
+    const hold = heldDigest();
+    await flush();
+    expect(await settled(hold)).toBe(false);
+
+    await run.deliver();
+    expect(store().phase).toBe('speaking');
+    expect(await settled(hold)).toBe(true);
+
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('is let go when the reading is stopped before it made a sound', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+
+    const reading = store().toggle(7, PLAN);
+    const hold = heldDigest();
+    await flush();
+
+    const stopping = store().stop();
+    await run.end();
+    await stopping;
+    await reading;
+
+    expect(await settled(hold)).toBe(true);
+  });
+});
+
 describe('reading an answer aloud', () => {
   it('speaks the chunks as they arrive and releases the model when it is done', async () => {
     const run = fakeRun();
@@ -618,36 +728,57 @@ describe('reading an answer aloud', () => {
     useSTTStore.getState().setDictating(false);
   });
 
-  it('shows download progress and cancels the download when stopped', async () => {
-    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
-    let failDownload!: (error: Error) => void;
-    let reportProgress!: (progress: number) => void;
-    (localReadAloudModel as jest.Mock).mockImplementationOnce(
-      (_voice: string, onProgress: (progress: number) => void) => {
-        reportProgress = onProgress;
-        return new Promise((_resolve, reject) => {
-          failDownload = reject;
-        });
-      }
-    );
+  it('shows download progress and keeps downloading when the reading is stopped', async () => {
+    const download = pendingDownload();
 
     const reading = store().toggle(7, PLAN);
     await flush();
     expect(store().phase).toBe('downloading');
-    reportProgress(0.4);
+    download.report(0.4);
     expect(store().downloadProgress).toBe(0.4);
 
-    const stopping = store().toggle(7, PLAN);
+    await store().toggle(7, PLAN);
+    await reading;
     expect(store().phase).toBe('idle');
-    expect(cancelReadAloudFetch).toHaveBeenCalledWith(
-      PLAN.voice,
-      expect.any(Function)
-    );
+    expect(cancelReadAloudFetch).not.toHaveBeenCalled();
 
-    failDownload(new Error('interrupted'));
-    await Promise.all([stopping, reading]);
+    download.finish({ name: 'reverb' });
+    await flush();
     expect(Toast.show).not.toHaveBeenCalled();
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('keeps downloading when a new message interrupts, and the next reading picks it up', async () => {
+    const download = pendingDownload();
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+
+    const interrupted = store().toggle(7, PLAN);
+    await flush();
+    download.report(0.3);
+    useLLMStore.setState({ isGenerating: true });
+    await interrupted;
+    expect(store().phase).toBe('idle');
+    download.report(0.6);
+    useLLMStore.setState({ isGenerating: false });
+
+    const next = store().toggle(8, PLAN);
+    await flush();
+    expect(store().phase).toBe('downloading');
+    expect(store().downloadProgress).toBe(0.6);
+
+    download.finish({ name: 'reverb' });
+    await flush();
+    await flush();
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await next;
+    expect(store().phase).toBe('finished');
   });
 
   it('tells the user when something goes wrong and returns to idle', async () => {
@@ -2268,5 +2399,249 @@ describe('stopping a reading whose audio is all there', () => {
     mockCreate.mockClear();
     await store().replay();
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('listening to an answer from its speaker button', () => {
+  beforeEach(() => {
+    useReadAloudStore.setState({ downloadPrompt: null });
+  });
+
+  it('asks to download the voice first instead of starting a silent download', async () => {
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
+    await store().listen(7, PLAN);
+    expect(store().downloadPrompt).toEqual({ messageId: 7, plan: PLAN });
+    expect(store().phase).toBe('idle');
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+  });
+
+  it('starts reading right away when the voice is already downloaded', async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().listen(7, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(store().messageId).toBe(7);
+    expect(store().phase).toBe('preparing');
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    expect(store().phase).toBe('finished');
+  });
+
+  it('says the model is busy instead of offering a download it could not use yet', async () => {
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
+    useLLMStore.setState({ isGenerating: true });
+    await store().listen(7, PLAN);
+    expect(store().downloadPrompt).toBeNull();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_BUSY_MESSAGE })
+    );
+  });
+
+  it('does not ask again while the voice is still downloading', async () => {
+    const download = pendingDownload();
+    const started = store().toggle(7, PLAN);
+    await flush();
+    await store().toggle(7, PLAN);
+    await started;
+
+    const reading = store().listen(8, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(store().phase).toBe('downloading');
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await flush();
+  });
+
+  it('does not ask for the whole model again when only this language voice is missing', async () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    const reading = store().listen(7, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(localReadAloudModel).toHaveBeenCalledWith(
+      PLAN.voice,
+      expect.any(Function)
+    );
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+    expect(store().phase).toBe('finished');
+  });
+
+  it('forgets the question once the sheet closes', async () => {
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
+    await store().listen(7, PLAN);
+    store().closeDownloadPrompt();
+    expect(store().downloadPrompt).toBeNull();
+  });
+});
+
+describe('downloading the voice before the first reading', () => {
+  const failingDownload = () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    (isReadAloudModelDownloaded as jest.Mock).mockResolvedValue(false);
+    const download = { fail: (() => {}) as (error: Error) => void };
+    (localReadAloudModel as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          download.fail = reject;
+        })
+    );
+    return download;
+  };
+
+  beforeEach(() => {
+    useReadAloudStore.setState({ downloadPrompt: null, voiceDownload: null });
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('fetches the voice next to the chat model downloads instead of pausing them', async () => {
+    const download = pendingDownload();
+
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    expect(localReadAloudModel).toHaveBeenCalledWith(
+      PLAN.voice,
+      expect.any(Function)
+    );
+    expect(pauseModelDownloadsWhile).not.toHaveBeenCalled();
+
+    download.finish({ name: 'reverb' });
+    await expect(fetched).resolves.toBe(true);
+  });
+
+  it('still puts a voice a reading waits for ahead of the chat model downloads', async () => {
+    const download = pendingDownload();
+
+    const reading = store().toggle(7, PLAN);
+    await flush();
+    expect(pauseModelDownloadsWhile).toHaveBeenCalledTimes(1);
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await flush();
+  });
+
+  it('shows its progress and clears it once the files are in', async () => {
+    const download = pendingDownload();
+
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    expect(store().voiceDownload).toEqual({ voice: PLAN.voice, progress: 0 });
+    download.report(0.4);
+    expect(store().voiceDownload).toEqual({
+      voice: PLAN.voice,
+      progress: 0.4,
+    });
+
+    download.finish({ name: 'reverb' });
+    await fetched;
+    expect(store().voiceDownload).toBeNull();
+  });
+
+  it('downloads nothing when the voice is already on the phone', async () => {
+    await expect(store().downloadVoice(PLAN.voice)).resolves.toBe(true);
+    expect(localReadAloudModel).not.toHaveBeenCalled();
+    expect(store().voiceDownload).toBeNull();
+  });
+
+  it('lets the speaker button join the download instead of asking for it again', async () => {
+    const download = pendingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+
+    const reading = store().listen(7, PLAN);
+    await flush();
+    expect(store().downloadPrompt).toBeNull();
+    expect(store().phase).toBe('downloading');
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await fetched;
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels the fetch and reports the voice as not downloaded', async () => {
+    const download = failingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+
+    await store().cancelVoiceDownload();
+    expect(cancelReadAloudFetch).toHaveBeenCalledWith(
+      PLAN.voice,
+      expect.any(Function)
+    );
+    expect(store().voiceDownload).toBeNull();
+
+    download.fail(new Error('cancelled'));
+    await expect(fetched).resolves.toBe(false);
+    expect(Toast.show).not.toHaveBeenCalled();
+  });
+
+  it('asks for the voice again from the speaker button after a cancelled download', async () => {
+    const download = failingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    await store().cancelVoiceDownload();
+
+    await store().listen(7, PLAN);
+    expect(store().downloadPrompt).toEqual({ messageId: 7, plan: PLAN });
+
+    download.fail(new Error('cancelled'));
+    await fetched;
+  });
+
+  it('leaves the fetch running when a reading is waiting for it', async () => {
+    const download = pendingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+    const reading = store().toggle(7, PLAN);
+    await flush();
+
+    await store().cancelVoiceDownload();
+    expect(cancelReadAloudFetch).not.toHaveBeenCalled();
+    expect(store().phase).toBe('downloading');
+
+    await store().stop();
+    await reading;
+    download.finish({ name: 'reverb' });
+    await fetched;
+  });
+
+  it('says how much space is missing when the phone runs out of it', async () => {
+    const download = failingDownload();
+    const fetched = store().downloadVoice(PLAN.voice);
+    await flush();
+
+    download.fail(new Error('No space left on device'));
+    await expect(fetched).resolves.toBe(false);
+    await flush();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'defaultToast' })
+    );
+  });
+
+  it('downloads nothing on a CPU the model cannot run on', async () => {
+    (isReadAloudDownloaded as jest.Mock).mockResolvedValue(false);
+    (refuseOnUnsupportedCpu as jest.Mock).mockRejectedValueOnce(
+      new UnsupportedCpuError()
+    );
+
+    await expect(store().downloadVoice(PLAN.voice)).resolves.toBe(false);
+    expect(localReadAloudModel).not.toHaveBeenCalled();
   });
 });

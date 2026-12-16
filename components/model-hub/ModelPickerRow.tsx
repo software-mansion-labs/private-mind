@@ -71,11 +71,14 @@ const ModelPickerRow = ({
         <ModelFamilyTile family={getModelFamily(model)} size="list" />
       </View>
       <View style={[styles.text, blocked && dimmedOpacity]}>
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}>
           {model.modelName}
         </Text>
         {note ? (
-          <Text style={styles.note} numberOfLines={1}>
+          <Text
+            style={styles.note}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+          >
             {note}
           </Text>
         ) : null}

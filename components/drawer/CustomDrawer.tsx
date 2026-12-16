@@ -4,8 +4,8 @@ import {
   Keyboard,
   Platform,
   StyleSheet,
-  TextInput,
   useWindowDimensions,
+  type TextInputInstance,
 } from 'react-native';
 import Animated, {
   SharedValue,
@@ -52,7 +52,7 @@ const CustomDrawer = ({
   const [now, setNow] = useState(() => Date.now());
   const [navHeight, setNavHeight] = useState(0);
   const menuActiveRef = useRef(false);
-  const inputRef = useRef<TextInput | null>(null);
+  const inputRef = useRef<TextInputInstance | null>(null);
   const scrollOffsetRef = useRef(0);
   const clearSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reshowKeyboardTimer = useRef<ReturnType<typeof setTimeout> | null>(

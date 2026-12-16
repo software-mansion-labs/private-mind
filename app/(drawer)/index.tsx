@@ -31,7 +31,7 @@ export default function App() {
   const onboardingRedirect = useOnboardingRedirect();
 
   const navigation = useNavigation();
-  const { downloadedModels } = useModelStore();
+  const downloadedModels = useModelStore((state) => state.downloadedModels);
   const { loadSources } = useSourceStore();
   const hasAutoRedirectedRef = useRef(false);
   const [redirectFailed, setRedirectFailed] = useState(false);
@@ -117,6 +117,8 @@ export default function App() {
     </>
   );
 }
+
+export { default as ErrorBoundary } from '../../components/ScreenErrorFallback';
 
 const createStyles = () =>
   StyleSheet.create({

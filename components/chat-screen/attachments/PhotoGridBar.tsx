@@ -21,6 +21,7 @@ import {
 } from './constants';
 import { Glass } from '../../Glass';
 import SheetBar from './SheetBar';
+import { CAPPED_TEXT_MAX_SCALE } from '../../../constants/font-scale';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -65,6 +66,7 @@ const ConfirmPill = ({ count, active, fade, onPress }: ConfirmPillProps) => {
     <View pointerEvents="box-none" style={styles.pillSlot}>
       <Text
         numberOfLines={1}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
         onLayout={(event) => setLabelWidth(event.nativeEvent.layout.width)}
         style={[styles.pillLabel, styles.pillSizer]}
       >
@@ -94,12 +96,14 @@ const ConfirmPill = ({ count, active, fade, onPress }: ConfirmPillProps) => {
           />
           <Animated.Text
             numberOfLines={1}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
             style={[styles.pillLabel, styles.pillText, plain]}
           >
             All Photos
           </Animated.Text>
           <Animated.Text
             numberOfLines={1}
+            maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
             style={[styles.pillLabel, styles.pillText, tinted]}
           >
             {label}

@@ -7,6 +7,7 @@ import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { type GroundingCaveatKind } from '../../database/chatRepository';
 import { GROUNDING_CAVEAT_COPY } from '../../constants/web-copy';
 import { radius, space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const CAVEAT_PRIORITY: GroundingCaveatKind[] = [
   'conversion',
@@ -32,7 +33,9 @@ const GroundingCaveatBadges = ({ caveats }: Props) => {
     <View style={styles.container}>
       <View style={styles.note}>
         <InfoIcon width={12} height={12} style={styles.icon} />
-        <Text style={styles.text}>{GROUNDING_CAVEAT_COPY[kind]}</Text>
+        <Text style={styles.text} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}>
+          {GROUNDING_CAVEAT_COPY[kind]}
+        </Text>
       </View>
     </View>
   );

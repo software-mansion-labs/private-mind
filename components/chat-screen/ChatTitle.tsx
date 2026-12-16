@@ -6,8 +6,8 @@ import {
   Pressable,
   useWindowDimensions,
   type LayoutChangeEvent,
-  type NativeSyntheticEvent,
-  type TextLayoutEventData,
+  type ViewInstance,
+  type TextLayoutEvent,
 } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -51,7 +51,7 @@ const ChatTitle = ({
   maxWidth,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
-  const containerRef = useRef<View>(null);
+  const containerRef = useRef<ViewInstance>(null);
   const handleLayout = useCallback(() => {
     containerRef.current?.measureInWindow((_x, y, _width, height) => {
       onBottomMeasured?.(Math.round(y + height));
@@ -66,12 +66,12 @@ const ChatTitle = ({
     setCutTitle(null);
   }, [title, maxWidth]);
   const handleWholeWrap = useCallback(
-    (event: NativeSyntheticEvent<TextLayoutEventData>) =>
+    (event: TextLayoutEvent) =>
       setFitsWhole(event.nativeEvent.lines.length <= 1),
     []
   );
   const handleCutWrap = useCallback(
-    (event: NativeSyntheticEvent<TextLayoutEventData>) =>
+    (event: TextLayoutEvent) =>
       setCutTitle(firstLineOf(event.nativeEvent.lines, title)),
     [title]
   );

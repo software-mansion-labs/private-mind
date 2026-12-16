@@ -1,4 +1,5 @@
 import * as modelProfiles from '../constants/model-profiles';
+import { questionTurnOf } from '../utils/answerLanguageTurn';
 import {
   estimatePromptTokens,
   getConversationTokenBudget,
@@ -155,8 +156,10 @@ describe.each(windowTokens)(
       const { prompt } = prepare(longChat(ASKED));
 
       expect(prompt[0]!.role).toBe('system');
-      expect(prompt.at(-1)!.role).toBe('user');
-      expect(String(prompt.at(-1)!.content).startsWith(ASKED)).toBe(true);
+      expect(questionTurnOf(prompt)!.role).toBe('user');
+      expect(String(questionTurnOf(prompt)!.content).startsWith(ASKED)).toBe(
+        true
+      );
       expect(prompt[1]!.role).toBe('user');
     });
 
@@ -168,6 +171,22 @@ describe.each(windowTokens)(
       );
 
       expect(estimatePromptTokens(allText(prompt))).toBeLessThanOrEqual(budget);
+    });
+
+    it('leaves room for a reserved prompt prefix such as the stable tool catalog', () => {
+      const whole = getConversationTokenBudget(
+        model,
+        conversationWindowFor(model, { memory: 'auto' })
+      );
+      const withCatalog = getConversationTokenBudget(
+        model,
+        conversationWindowFor(model, {
+          memory: 'auto',
+          reservedPromptTokens: 1700,
+        })
+      );
+
+      expect(withCatalog).toBe(Math.max(0, whole - 1700));
     });
 
     it('caps the recalled block at the window share', () => {
@@ -254,7 +273,7 @@ describe('conversationRecall alongside sources and reload', () => {
       { sourceDocuments: [{ name: 'doc', passage: 'body' }] }
     );
 
-    expect(String(prompt.at(-1)!.content)).toContain('<sources>');
+    expect(String(questionTurnOf(prompt)!.content)).toContain('<sources>');
     expect(String(prompt[0]!.content)).toContain(
       `Assistant: ${FACT_REPLY} Burek is a dog.`
     );

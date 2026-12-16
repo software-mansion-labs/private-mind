@@ -126,9 +126,23 @@ describe('assertPublicHttpUrl — hosts the runtime URL leaves un-mapped', () =>
     expect(() => assertPublicHttpUrl('http://１２７.０.０.１/')).toThrow();
   });
 
-  it('rejects any host that stays outside ASCII, since IDNA is not validated here', () => {
-    expect(() => assertPublicHttpUrl('http://bücher.example/')).toThrow(
-      /non-ASCII/
+  it('rejects any host the runtime URL hands back outside ASCII', () => {
+    const RuntimeURL = globalThis.URL;
+    globalThis.URL = class {
+      hostname = 'bücher.example';
+    } as unknown as typeof URL;
+    try {
+      expect(() => assertPublicHttpUrl('http://bücher.example/')).toThrow(
+        /non-ASCII/
+      );
+    } finally {
+      globalThis.URL = RuntimeURL;
+    }
+  });
+
+  it('checks a Unicode host in the punycode form the runtime URL maps it to', () => {
+    expect(assertPublicHttpUrl('http://bücher.example/')).toBe(
+      'xn--bcher-kva.example'
     );
   });
 

@@ -1,6 +1,7 @@
 import {
   BACKGROUND_RELEASE_DELAY_MS,
   MODEL_WARMUP_TIMEOUT_MS,
+  holdBackgroundUtilityUntil,
   holdNextTurnUntil,
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
@@ -14,6 +15,8 @@ import type { Model } from '../database/modelRepository';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as Feedback from '../utils/Feedback';
 import { prepareMessagesForLLM } from '../utils/promptUtils';
+import { questionTurnOf } from '../utils/answerLanguageTurn';
+import type { LLMMessage } from '../types/llmMessage';
 import { useSettingsStore } from '../store/settingsStore';
 import { useWebSearchStore } from '../store/webSearchStore';
 import { OPENING_WELCOMES } from '../constants/opening-greetings';
@@ -48,9 +51,6 @@ jest.mock('../utils/promptUtils', () => ({
     { role: 'user', content: 'hello' },
     { role: 'assistant', content: '' },
   ]),
-  answerLanguageAnchor: jest.fn(
-    () => ' (Answer in the same language as this message.)'
-  ),
   focusedRetrySystemPrompt: jest.fn(() => 'Answer from the quoted lines.'),
   answerLanguageOf: jest.requireActual('../utils/promptUtils').answerLanguageOf,
 }));
@@ -1206,11 +1206,8 @@ describe('sendChatMessage', () => {
         thinkingEnabled: true,
       });
 
-    const retry = mockInstance.generate.mock.calls[1][0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(retry.at(-1)!.content).toMatch(/ \/no_think$/);
+    const retry = mockInstance.generate.mock.calls[1][0] as LLMMessage[];
+    expect(questionTurnOf(retry)!.content).toMatch(/ \/no_think$/);
   });
 
   it('interrupts a turn that yields no token within the first-token budget', async () => {
@@ -2016,7 +2013,12 @@ describe('sendChatMessage', () => {
     );
   });
 
-  it('anchors the continuation nudge to the conversation language and continues from the dangling text', async () => {
+  it('gives the continuation nudge one language instruction, after the nudge, and continues from the dangling text', async () => {
+    (prepareMessagesForLLM as jest.Mock).mockReturnValueOnce([
+      { role: 'system', content: 'You are helpful.' },
+      { role: 'user', content: 'co zabrać do samolotu?' },
+      { role: 'system', content: '(Answer in Polish.)' },
+    ]);
     mockInstance.generate
       .mockResolvedValueOnce('Oto co warto zabrać:')
       .mockResolvedValueOnce('- Paszport');
@@ -2030,22 +2032,24 @@ describe('sendChatMessage', () => {
       .getState()
       .sendChatMessage('co zabrać do samolotu?', 1, noSources, settings);
 
-    const continuationMessages = mockInstance.generate.mock.calls[1][0];
-    const lastMessage = continuationMessages[continuationMessages.length - 1];
-    const echoedAssistantTurn =
-      continuationMessages[continuationMessages.length - 2];
+    const continuationMessages = mockInstance.generate.mock
+      .calls[1][0] as LLMMessage[];
 
-    expect(echoedAssistantTurn).toEqual({
-      role: 'assistant',
-      content: 'Oto co warto zabrać:',
-    });
-    expect(lastMessage.role).toBe('user');
-    expect(lastMessage.content).toContain(
-      'Continue now with ONLY the actual list items'
-    );
-    expect(lastMessage.content).toContain(
-      '(Answer in the same language as this message.)'
-    );
+    expect(continuationMessages.slice(-3)).toEqual([
+      { role: 'assistant', content: 'Oto co warto zabrać:' },
+      {
+        role: 'user',
+        content: expect.stringContaining(
+          'Continue now with ONLY the actual list items'
+        ),
+      },
+      { role: 'system', content: '(Answer in Polish.)' },
+    ]);
+    expect(
+      continuationMessages.filter((message) =>
+        message.content.includes('Answer in')
+      )
+    ).toHaveLength(1);
   });
 
   it('spends the echo nudge, not the list nudge, when the reply is both', async () => {
@@ -2062,12 +2066,13 @@ describe('sendChatMessage', () => {
       .getState()
       .sendChatMessage('Co zabrać do samolotu?', 1, noSources, settings);
 
-    const nudge = mockInstance.generate.mock.calls[1]![0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(nudge.at(-1)!.content).toContain('only repeated the question back');
-    expect(nudge.at(-1)!.content).not.toContain('ONLY the actual list items');
+    const nudge = mockInstance.generate.mock.calls[1]![0] as LLMMessage[];
+    expect(questionTurnOf(nudge)!.content).toContain(
+      'only repeated the question back'
+    );
+    expect(questionTurnOf(nudge)!.content).not.toContain(
+      'ONLY the actual list items'
+    );
     expect(useLLMStore.getState().generationError).toBeNull();
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       'Zabierz paszport, bilet i ładowarkę.'
@@ -2093,15 +2098,46 @@ describe('sendChatMessage', () => {
       .getState()
       .sendChatMessage(question, 1, noSources, settings);
 
-    const nudge = mockInstance.generate.mock.calls[1]![0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(nudge.at(-1)!.content).toContain('written in the wrong language');
-    expect(nudge.at(-1)!.content).not.toContain('ONLY the actual list items');
+    const nudge = mockInstance.generate.mock.calls[1]![0] as LLMMessage[];
+    expect(questionTurnOf(nudge)!.content).toContain(
+      'written in the wrong language'
+    );
+    expect(questionTurnOf(nudge)!.content).not.toContain(
+      'ONLY the actual list items'
+    );
     expect(useLLMStore.getState().generationError).toBeNull();
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       'Kazimierz Wielki był królem Polski i zreformował prawo.'
+    );
+  });
+
+  it('keeps a translation in the language the user asked for', async () => {
+    mockInstance.generate.mockResolvedValueOnce(
+      'Good morning, how are you? I hope you are doing well today.'
+    );
+    useLLMStore.setState({
+      model: baseModel,
+      activeChatId: 1,
+      activeChatMessages: [],
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Przetłumacz na angielski: dzień dobry, jak się masz? Mam nadzieję, że dobrze.',
+        1,
+        noSources,
+        settings
+      );
+
+    const prompts = mockInstance.generate.mock.calls.map(
+      ([messages]) => (messages as { content: string }[]).at(-1)?.content ?? ''
+    );
+    expect(
+      prompts.some((prompt) => prompt.includes('written in the wrong language'))
+    ).toBe(false);
+    expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
+      'Good morning, how are you? I hope you are doing well today.'
     );
   });
 
@@ -2137,8 +2173,10 @@ describe('sendChatMessage', () => {
       .sendChatMessage('', 1, noSources, settings, '/local/castle.jpg');
 
     const nudge = mockInstance.generate.mock.calls[1]?.[0] as
-      { role: string; content: string }[] | undefined;
-    expect(nudge?.at(-1)?.content).toContain('written in the wrong language');
+      LLMMessage[] | undefined;
+    expect(questionTurnOf(nudge ?? [])?.content).toContain(
+      'written in the wrong language'
+    );
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       'Na zdjęciu jest zamek w Krakowie.'
     );
@@ -2208,11 +2246,10 @@ describe('sendChatMessage', () => {
       .getState()
       .sendChatMessage('ile kosztuje?', 1, noSources, settings);
 
-    const nudge = mockInstance.generate.mock.calls[1]![0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(nudge.at(-1)!.content).toContain('only talked about the sources');
+    const nudge = mockInstance.generate.mock.calls[1]![0] as LLMMessage[];
+    expect(questionTurnOf(nudge)!.content).toContain(
+      'only talked about the sources'
+    );
     expect(useLLMStore.getState().generationError).toBeNull();
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       'Cena wynosi 3200 zł.'
@@ -2300,12 +2337,9 @@ describe('sendChatMessage', () => {
         settings
       );
 
-    const nudge = mockInstance.generate.mock.calls[1]![0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(nudge.at(-1)!.content).toContain('first sentence');
-    expect(nudge.at(-1)!.content).toContain('1,86 miliona');
+    const nudge = mockInstance.generate.mock.calls[1]![0] as LLMMessage[];
+    expect(questionTurnOf(nudge)!.content).toContain('first sentence');
+    expect(questionTurnOf(nudge)!.content).toContain('1,86 miliona');
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       digest
     );
@@ -2380,17 +2414,18 @@ describe('sendChatMessage', () => {
       .getState()
       .sendChatMessage(question, 1, specsSources, settings);
 
-    const nudge = mockInstance.generate.mock.calls[1]![0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(nudge.map((message) => message.role)).toEqual(['system', 'user']);
+    const nudge = mockInstance.generate.mock.calls[1]![0] as LLMMessage[];
+    expect(nudge.map((message) => message.role)).toEqual([
+      'system',
+      'user',
+      'system',
+    ]);
     expect(nudge[0]!.content).toBe('Answer from the quoted lines.');
-    expect(nudge.at(-1)!.content).toContain('quoted from the sources');
-    expect(nudge.at(-1)!.content).toContain('144 Hz');
-    expect(nudge.at(-1)!.content).toContain(question);
-    expect(nudge.at(-1)!.content).not.toContain('Klasa energetyczna');
-    expect(nudge.at(-1)!.content).not.toContain('--- Source 1');
+    expect(questionTurnOf(nudge)!.content).toContain('quoted from the sources');
+    expect(questionTurnOf(nudge)!.content).toContain('144 Hz');
+    expect(questionTurnOf(nudge)!.content).toContain(question);
+    expect(questionTurnOf(nudge)!.content).not.toContain('Klasa energetyczna');
+    expect(questionTurnOf(nudge)!.content).not.toContain('--- Source 1');
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
       answer
     );
@@ -2432,11 +2467,8 @@ describe('sendChatMessage', () => {
         settings
       );
 
-    const nudge = mockInstance.generate.mock.calls[1]![0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(nudge.at(-1)!.content).toContain(
+    const nudge = mockInstance.generate.mock.calls[1]![0] as LLMMessage[];
+    expect(questionTurnOf(nudge)!.content).toContain(
       'does not address: "kurs ethereum"'
     );
     expect(useLLMStore.getState().generationError).toBeNull();
@@ -2481,11 +2513,8 @@ describe('sendChatMessage', () => {
         settings
       );
 
-    const nudge = mockInstance.generate.mock.calls[1]![0] as {
-      role: string;
-      content: string;
-    }[];
-    expect(nudge.at(-1)!.content).toContain(
+    const nudge = mockInstance.generate.mock.calls[1]![0] as LLMMessage[];
+    expect(questionTurnOf(nudge)!.content).toContain(
       'does not address: "kurs ethereum"'
     );
     expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
@@ -3606,9 +3635,19 @@ describe('runBenchmark', () => {
     mockInstance.interrupt.mockClear();
     mockInstance.getGeneratedTokenCount.mockReturnValue(9999);
     useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
-    for (let i = 0; i < 148; i++) capturedTokenCallback!('tok');
+    for (let i = 0; i < 148; i++) capturedTokenCallback!(`word${i} `);
 
     expect(mockInstance.interrupt).not.toHaveBeenCalled();
+  });
+
+  it('stops a chat turn that falls into a repetition loop', async () => {
+    await loadModel();
+    useLLMStore.setState({ model: baseModel });
+    mockInstance.interrupt.mockClear();
+    useLLMStore.setState({ isGenerating: true, isProcessingPrompt: false });
+    for (let i = 0; i < 120; i++) capturedTokenCallback!('C, ');
+
+    expect(mockInstance.interrupt).toHaveBeenCalled();
   });
 
   it('tracks a fresh first token on every run without stale carry-over', async () => {
@@ -4881,6 +4920,78 @@ describe('a turn held until a reading aloud has wound down', () => {
       .sendChatMessage('question', 1, noSources, settings);
 
     expect(mockInstance.generate).toHaveBeenCalled();
+  });
+});
+
+describe('a conversation digest waits for a reading aloud to make its first sound', () => {
+  const digestOptions = {
+    background: true,
+    isComplete: (text: string) => text.includes('\n'),
+  };
+
+  const ticks = async (count = 20) => {
+    for (let tick = 0; tick < count; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  };
+
+  beforeEach(async () => {
+    await loadModel();
+    mockInstance.generate.mockResolvedValue('topic\n');
+  });
+
+  afterEach(() => {
+    holdBackgroundUtilityUntil(Promise.resolve());
+  });
+
+  it('starts the digest only once the reading is audible, so the speech model loads without sharing the GPU', async () => {
+    let firstSound!: () => void;
+    holdBackgroundUtilityUntil(
+      new Promise<void>((resolve) => {
+        firstSound = resolve;
+      })
+    );
+    const callsBefore = mockInstance.generate.mock.calls.length;
+
+    const digest = useLLMStore
+      .getState()
+      .generateUtility([{ role: 'user', content: 'topic?' }], digestOptions);
+    await ticks();
+    expect(mockInstance.generate.mock.calls.length).toBe(callsBefore);
+
+    firstSound();
+    expect(await digest).toBe('topic\n');
+    expect(mockInstance.generate.mock.calls.length).toBe(callsBefore + 1);
+  });
+
+  it('runs the digest anyway when the reading never becomes audible within 15 s', async () => {
+    jest.useFakeTimers();
+    try {
+      holdBackgroundUtilityUntil(new Promise<void>(() => {}));
+      const callsBefore = mockInstance.generate.mock.calls.length;
+
+      const digest = useLLMStore
+        .getState()
+        .generateUtility([{ role: 'user', content: 'topic?' }], digestOptions);
+      await jest.advanceTimersByTimeAsync(14_999);
+      expect(mockInstance.generate.mock.calls.length).toBe(callsBefore);
+
+      await jest.advanceTimersByTimeAsync(1);
+      expect(await digest).toBe('topic\n');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('never holds a search planner, which the next answer is waiting for', async () => {
+    holdBackgroundUtilityUntil(new Promise<void>(() => {}));
+    mockInstance.generate.mockResolvedValue('plan');
+
+    expect(
+      await useLLMStore
+        .getState()
+        .generateUtility([{ role: 'user', content: 'plan' }])
+    ).toBe('plan');
   });
 });
 

@@ -28,6 +28,8 @@ import Animated, {
 import ThinkingBlock from './ThinkingBlock';
 import AnimatedChatLoading from './AnimatedChatLoading';
 import WebSearchBlock from './WebSearchBlock';
+import ToolUseBlock from './ToolUseBlock';
+import ToolConfirmationCard from './ToolConfirmationCard';
 import GroundingCaveatBadges from './GroundingCaveatBadges';
 import AttributedAnswer from './AttributedAnswer';
 import { attributeSourcesByBlock } from '../../utils/attributeSources';
@@ -38,6 +40,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useToolConfirmationStore } from '../../store/toolConfirmationStore';
 import { useMessageReadAloudPlan } from '../../hooks/read-aloud/useMessageReadAloudPlan';
 import { Theme } from '../../styles/colors';
 import ImageLightbox from './ImageLightbox';
@@ -58,6 +61,7 @@ import { parseThinkingContent, stripThinkMarkers } from '../../utils/thinking';
 import { stripSpecialTokens } from '../../utils/specialTokens';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface MessageItemProps {
   message: Message;
@@ -248,7 +252,14 @@ const MessageItem = memo(
       Linking.openURL(url).catch(() => {});
     }, []);
 
+    const awaitsConfirmation = useToolConfirmationStore(
+      (state) =>
+        message.localId !== undefined &&
+        state.pending?.messageLocalId === message.localId
+    );
+
     const normalContent = contentParts.normalContent;
+    const usedTools = !!message.retrievalStats?.tools?.length;
     const normalAfterThink = contentParts.normalAfterThink ?? '';
 
     const {
@@ -328,7 +339,12 @@ const MessageItem = memo(
                 height={16}
                 style={styles.sourcesButtonIcon}
               />
-              <Text style={styles.sourcesButtonLabel}>Sources</Text>
+              <Text
+                style={styles.sourcesButtonLabel}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              >
+                Sources
+              </Text>
             </Pressable>
           )}
           {readAloudPlan && (
@@ -420,6 +436,7 @@ const MessageItem = memo(
                 <Animated.Text
                   style={styles.modelName}
                   entering={FadeIn.duration(WEB_TRACE_TRANSITION_MS)}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                 >
                   {modelName}
                 </Animated.Text>
@@ -431,7 +448,17 @@ const MessageItem = memo(
                   results={webResults}
                 />
               )}
-              {isAwaitingFirstToken ? (
+              <ToolUseBlock
+                uses={message.retrievalStats?.tools}
+                reasoning={
+                  message.retrievalStats?.toolAnswerReasoning ??
+                  (contentParts.isThinkingComplete
+                    ? (contentParts.thinkingContent ?? undefined)
+                    : undefined)
+                }
+              />
+              <ToolConfirmationCard messageLocalId={message.localId} />
+              {isAwaitingFirstToken && !awaitsConfirmation ? (
                 <AnimatedChatLoading
                   label={isModelStarting ? MODEL_STARTING_LABEL : 'Generating…'}
                 />
@@ -453,6 +480,7 @@ const MessageItem = memo(
                   />
                 )}
                 {contentParts.hasThinking &&
+                  !usedTools &&
                   contentParts.thinkingContent?.trim() && (
                     <ThinkingBlock
                       id={message.id}

@@ -990,8 +990,6 @@ describe('the model the field loads on focus', () => {
 
 // ─── speech input ─────────────────────────────────────────────────────────────
 
-const SETTLE_ON_CI_MS = 4000;
-
 describe('speech input', () => {
   it('says nothing on the send button while the model merely loads (#380)', () => {
     renderBar({ disabled: true });
@@ -1014,10 +1012,10 @@ describe('speech input', () => {
 
     fireEvent.changeText(screen.getByPlaceholderText('Ask anything'), 'hi');
     fireEvent.press(screen.getByTestId('send-btn'));
+    await act(async () => {});
 
-    await waitFor(() => expect(screen.queryByText('send pending')).toBeNull(), {
-      timeout: SETTLE_ON_CI_MS,
-    });
+    expect(onSend).toHaveBeenCalled();
+    expect(screen.queryByText('send pending')).toBeNull();
   });
 
   it('leaves the send button alone when the model is already up', async () => {

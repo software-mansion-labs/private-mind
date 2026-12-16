@@ -13,6 +13,7 @@ import {
   usesLlmPlanner,
   chatTemplateFlagsFor,
   usesTemplateThinkingSwitch,
+  isToolCallingReady,
 } from '../constants/model-profiles';
 
 describe('WEB_PLANNER_MATRIX', () => {
@@ -235,5 +236,35 @@ describe('the Think switch', () => {
     const qwen = { modelName: 'Qwen 3 - 1.7B', family: 'Qwen 3' };
     expect(usesTemplateThinkingSwitch(qwen)).toBe(false);
     expect(chatTemplateFlagsFor(qwen, false)).toEqual({});
+  });
+});
+
+describe('isToolCallingReady', () => {
+  it('offers tools to the LFM 3 family, which was trained on its call format', () => {
+    expect(
+      isToolCallingReady({
+        modelName: 'LFM 3 - 1.7B',
+        family: 'LFM 3',
+        parameters: 1.7,
+      })
+    ).toBe(true);
+    expect(
+      isToolCallingReady({
+        modelName: 'LFM 3 VL - 2B',
+        family: 'LFM 3',
+        parameters: 2,
+      })
+    ).toBe(true);
+  });
+
+  it('keeps tools away from models nobody measured with them', () => {
+    expect(
+      isToolCallingReady({
+        modelName: 'Qwen 3 - 1.7B',
+        family: 'Qwen 3',
+        parameters: 1.7,
+      })
+    ).toBe(false);
+    expect(isToolCallingReady(null)).toBe(false);
   });
 });

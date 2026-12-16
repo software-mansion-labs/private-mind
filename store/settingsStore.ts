@@ -72,6 +72,8 @@ export interface SettingsStore {
   setHapticsEnabled: (enabled: boolean) => void;
   conversationMemory: ConversationMemory;
   setConversationMemory: (memory: ConversationMemory) => void;
+  toolCallingEnabled: boolean;
+  setToolCallingEnabled: (enabled: boolean) => void;
   hasHydrated: boolean;
 }
 
@@ -177,6 +179,9 @@ export const useSettingsStore = create<SettingsStore>()(
       conversationMemory: DEFAULT_CONVERSATION_MEMORY,
       setConversationMemory: (conversationMemory) =>
         set({ conversationMemory }),
+      toolCallingEnabled: false,
+      setToolCallingEnabled: (toolCallingEnabled) =>
+        set({ toolCallingEnabled }),
       hasHydrated: false,
     }),
     {
@@ -198,6 +203,7 @@ export const useSettingsStore = create<SettingsStore>()(
         readAloudUseAnyway: state.readAloudUseAnyway,
         hapticsEnabled: state.hapticsEnabled,
         conversationMemory: state.conversationMemory,
+        toolCallingEnabled: state.toolCallingEnabled,
       }),
       merge: (persisted, current) => {
         const stored = withoutRetiredKeys(persisted);

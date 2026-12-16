@@ -17,6 +17,7 @@ import {
   Keyboard,
   Platform,
   type LayoutChangeEvent,
+  type TextInputInstance,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -81,6 +82,7 @@ import Toast from 'react-native-toast-message';
 import { useEmbeddingDownloadPrompt } from './useEmbeddingDownloadPrompt';
 import type { SendRefusal } from './send/sendRefusal';
 import { UNSUPPORTED_CPU_REFUSAL } from '../../constants/cpu-support';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
   BAR_GROW_DURATION,
   BAR_GROW_LAYOUT,
@@ -396,7 +398,7 @@ const ChatBar = ({
     ]
   );
 
-  const textInputRef = useRef<RNTextInput>(null);
+  const textInputRef = useRef<TextInputInstance>(null);
   // iOS-only: bump the TextInput key to force a remount when a prompt
   // suggestion is set programmatically. iOS doesn't re-fire onLayout
   // for grow after the input has previously grown and shrunk, so
@@ -909,6 +911,7 @@ const ChatBar = ({
                       numberOfLines={3}
                       onFocus={() => loadSelectedModel()}
                       placeholder="Ask anything"
+                      maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
                       placeholderTextColor={theme.text.onChatBarMuted}
                       value={userInput}
                       editable={!isHoldingInput}

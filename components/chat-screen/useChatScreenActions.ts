@@ -44,7 +44,7 @@ export const useChatScreenActions = ({
   modelSwitching = false,
 }: UseChatScreenActionsOptions) => {
   const { model: loadedModel, loadModel } = useLLMStore();
-  const { getModelById } = useModelStore();
+  const getModelById = useModelStore((state) => state.getModelById);
   const { phantomChat, setPhantomChatSettings } = useChatStore();
 
   const thinkingUsable = !model || !!model.thinking;

@@ -45,8 +45,8 @@ describe('CameraSheet', () => {
     };
     const style = StyleSheet.flatten(tree.props.style);
 
-    expect(style.backgroundColor).toBe(panelPalette(mockTheme).photoFill);
-    expect(style.backgroundColor).not.toBe(mockTheme.bg.lightbox);
+    expect(style?.backgroundColor).toBe(panelPalette(mockTheme).photoFill);
+    expect(style?.backgroundColor).not.toBe(mockTheme.bg.lightbox);
   });
 
   it('says where the permission is turned back on', () => {

@@ -6,6 +6,7 @@ import {
   LFM_2_5_EMBEDDING_SOURCES,
 } from '../constants/embedding-model';
 import { cancelFetchingSources } from './cancelFetching';
+import { fetchRefetchingDamaged } from './damagedDownload';
 import { ensureStorageFor } from './storageSpace';
 
 export const isEmbeddingModelDownloaded = async (): Promise<boolean> => {
@@ -26,13 +27,19 @@ export const embeddingModelDownloadSizeLabel = (): string => {
 export const fetchEmbeddingModelFiles = async (
   onProgress: (progress: number) => void
 ): Promise<boolean> => {
-  if (!(await isEmbeddingModelDownloaded())) {
-    ensureStorageFor(LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES);
+  const fetchFiles = () =>
+    ResourceFetcher.fetch(
+      onProgress,
+      LFM_2_5_EMBEDDING_SOURCES.modelSource!,
+      LFM_2_5_EMBEDDING_SOURCES.tokenizerSource!
+    );
+  if (await isEmbeddingModelDownloaded()) {
+    return (await fetchFiles()) !== null;
   }
-  const paths = await ResourceFetcher.fetch(
-    onProgress,
-    LFM_2_5_EMBEDDING_SOURCES.modelSource!,
-    LFM_2_5_EMBEDDING_SOURCES.tokenizerSource!
+  ensureStorageFor(LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES);
+  const paths = await fetchRefetchingDamaged(
+    fetchFiles,
+    LFM_2_5_EMBEDDING_SOURCES.modelSource!
   );
   return paths !== null;
 };

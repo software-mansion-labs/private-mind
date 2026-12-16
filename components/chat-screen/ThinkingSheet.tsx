@@ -16,6 +16,7 @@ import { Theme } from '../../styles/colors';
 import { space, textStyles } from '../../constants/design-system';
 import { MAX_SHEET_HEIGHT_RATIO } from '../../constants/sources-sheet';
 import MarkdownComponent from './MarkdownComponent';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props extends MessageRef {
   ref?: Ref<BottomSheetModal | null>;
@@ -53,7 +54,11 @@ const ThinkingSheet = ({ ref, id, localId, title, inProgress }: Props) => {
       onDismiss={resetFollowing}
     >
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           {title}
         </Text>
       </View>

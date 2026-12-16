@@ -1,7 +1,5 @@
 import Toast from 'react-native-toast-message';
 import {
-  createReverbTextToSpeech,
-  createWhisperSpeechToText,
   WHISPER_SAMPLE_RATE_HZ,
   type ReverbLanguage,
   type ReverbTextToSpeech,
@@ -17,6 +15,10 @@ import {
   isUnsupportedCpuError,
   refuseOnUnsupportedCpu,
 } from '../utils/cpuSupport';
+import {
+  createReverbTextToSpeech,
+  createWhisperSpeechToText,
+} from '../utils/gatedExecutorch';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import type { CustomVoiceInfo } from '../utils/read-aloud/custom-voice/customVoiceFormat';
 import {

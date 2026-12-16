@@ -4,6 +4,10 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { space, textStyles } from '../../constants/design-system';
+import {
+  CAPPED_TEXT_MAX_SCALE,
+  EXTENDED_TEXT_MAX_SCALE,
+} from '../../constants/font-scale';
 
 interface Props {
   title: string;
@@ -15,10 +19,21 @@ const SectionHeader = ({ title, summary }: Props) => {
 
   return (
     <View style={styles.header}>
-      <Text style={styles.title} accessibilityRole="header">
+      <Text
+        style={styles.title}
+        accessibilityRole="header"
+        maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+      >
         {title}
       </Text>
-      {summary ? <Text style={styles.summary}>{summary}</Text> : null}
+      {summary ? (
+        <Text
+          style={styles.summary}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {summary}
+        </Text>
+      ) : null}
     </View>
   );
 };

@@ -19,6 +19,9 @@ jest.mock('../components/GlassScreenHeader', () => {
   };
 });
 
+jest.mock('../hooks/useHasUsage', () => ({
+  useHasUsage: () => true,
+}));
 jest.mock('../hooks/useImportChat', () => ({
   useImportChat: () => jest.fn(),
 }));

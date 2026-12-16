@@ -20,6 +20,7 @@ import { Feedback } from '../../../utils/Feedback';
 import AttachmentFlight, { type Flight } from './AttachmentFlight';
 import AttachmentMenu, {
   attachmentMenuHeight,
+  useAttachmentMenuWidth,
   type MenuAction,
   type MenuTools,
 } from './AttachmentMenu';
@@ -95,6 +96,7 @@ const AttachmentOverlay = ({
   attachmentsBlocked = false,
   tools = {},
 }: Props) => {
+  const menuWidth = useAttachmentMenuWidth(gridWidth);
   const { styles } = useThemedStyles(createStyles);
   const barTop = sheetBottom - BOTTOM_BAR.inset - BOTTOM_BAR.controlSize;
   const gridRef = useRef<PhotoGridHandle>(null);
@@ -332,6 +334,7 @@ const AttachmentOverlay = ({
             gridWidth={gridWidth}
             gridHeight={gridHeight}
             menuMaxBottom={menuMaxBottom}
+            menuWidth={menuWidth}
             menuHeight={attachmentMenuHeight(tools)}
             sheetTop={sheetTop}
             sheetHeight={gridHeight}
@@ -347,6 +350,7 @@ const AttachmentOverlay = ({
             composerBottom={composerBottom}
             menu={
               <AttachmentMenu
+                width={menuWidth}
                 onSelect={panel.onMenuAction}
                 imagesEnabled={imagesEnabled}
                 attachmentsBlocked={attachmentsBlocked}

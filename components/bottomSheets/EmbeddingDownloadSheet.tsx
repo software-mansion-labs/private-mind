@@ -1,7 +1,8 @@
 import React, { RefObject, useCallback } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { StyleSheet, Text, View } from 'react-native';
+import SheetDownloadProgress from './SheetDownloadProgress';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
@@ -12,8 +13,8 @@ import {
   type EmbeddingModelStatus,
 } from '../../store/embeddingModelStore';
 import { embeddingModelDownloadSizeLabel } from '../../utils/embeddingModel';
-import { radius, space } from '../../constants/design-system';
-import { formatDownloadPercent } from '../../utils/downloadProgress';
+import { space } from '../../constants/design-system';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 type DownloadContext = 'document' | 'web';
 
@@ -97,23 +98,19 @@ const EmbeddingDownloadSheet = ({
       enablePanDownToClose
       onDismiss={onDismiss}
     >
-      <BottomSheetView style={styles.sheet}>
-        <Text style={styles.title}>{TITLES[context]}</Text>
+      <BottomSheetScrollView contentContainerStyle={styles.sheet}>
+        <Text
+          style={styles.title}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          {TITLES[context]}
+        </Text>
         <Text style={styles.subText}>
           {subTextFor(status, context, required)}
         </Text>
 
         {isDownloading ? (
-          <View style={styles.progressRow}>
-            <View style={styles.progressBarContainer}>
-              <View
-                style={[styles.progressBar, { width: `${progress * 100}%` }]}
-              />
-            </View>
-            <Text style={styles.progressText}>
-              {formatDownloadPercent(progress)}
-            </Text>
-          </View>
+          <SheetDownloadProgress progress={progress} />
         ) : (
           <View style={styles.buttonGroup}>
             <PrimaryButton
@@ -123,7 +120,7 @@ const EmbeddingDownloadSheet = ({
             <SecondaryButton text="Cancel" onPress={handleCancel} />
           </View>
         )}
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BackDismissibleSheetModal>
   );
 };
@@ -151,29 +148,5 @@ const createStyles = (theme: Theme) =>
     },
     buttonGroup: {
       gap: space.two,
-    },
-    progressRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.three,
-    },
-    progressBarContainer: {
-      flex: 1,
-      height: 8,
-      borderRadius: radius.full,
-      overflow: 'hidden',
-      backgroundColor: theme.bg.softSecondary,
-    },
-    progressBar: {
-      height: '100%',
-      borderRadius: radius.full,
-      backgroundColor: theme.bg.strongPrimary,
-    },
-    progressText: {
-      fontSize: fontSizes.sm,
-      fontFamily: fontFamily.medium,
-      color: theme.text.primary,
-      minWidth: 40,
-      textAlign: 'right',
     },
   });
