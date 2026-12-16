@@ -47,5 +47,6 @@ export const FAMILY_SWM_ROLES: Record<string, SwmModelRole> = {
   'LFM 2.5': 'optimized',
   'LFM 3': 'optimized',
   'Bielik': 'optimized',
+  'Qwen 3.5': 'optimized',
   'LLaMA 3.2': 'prepared',
 };
