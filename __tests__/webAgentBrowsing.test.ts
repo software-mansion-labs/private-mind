@@ -883,6 +883,11 @@ describe('asksToCompute', () => {
     'What is the height difference between the Burj Khalifa and the Shanghai Tower?',
     'Which of the two has the higher population density, and by roughly how much?',
     'O ile punktów procentowych się zmieniła?',
+    'A ten prezydent — ile ma lat?',
+    'ان کی عمر کتنی ہے؟',
+    'Was kostet mich das im Jahr bei 2500 kWh Verbrauch?',
+    'Und pro Monat?',
+    'تو 250 ڈالر کتنے روپے ہوں گے؟',
   ])('recognises a question that needs working out: %s', (question) => {
     expect(asksToCompute(question)).toBe(true);
   });
@@ -890,6 +895,8 @@ describe('asksToCompute', () => {
     'Jaki jest najnowszy iPhone?',
     'Who won the most recent Formula 1 drivers championship?',
     'Wer ist aktuell Bundeskanzler?',
+    'Wie hoch ist die Zugspitze?',
+    'Ile kosztuje 1 kg jabłek w Biedronce?',
   ])('leaves a plain lookup alone: %s', (question) => {
     expect(asksToCompute(question)).toBe(false);
   });
