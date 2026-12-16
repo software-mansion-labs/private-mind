@@ -887,6 +887,8 @@ describe('asksToCompute', () => {
     'ان کی عمر کتنی ہے؟',
     'Was kostet mich das im Jahr bei 2500 kWh Verbrauch?',
     'Und pro Monat?',
+    'By what percentage?',
+    'Ile procent więcej zarabia się w Niemczech?',
     'تو 250 ڈالر کتنے روپے ہوں گے؟',
   ])('recognises a question that needs working out: %s', (question) => {
     expect(asksToCompute(question)).toBe(true);

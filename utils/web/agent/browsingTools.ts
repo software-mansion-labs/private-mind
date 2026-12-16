@@ -514,6 +514,9 @@ const COMPUTING_TOOLS: ReadonlySet<string> = new Set([
   'convert_units',
 ]);
 
+const ASKS_FOR_PERCENTAGE =
+  /(?:what|which|how many) (?:percent|percentage)|by what (?:percent|percentage)|wie viel prozent|wieviel prozent|ile procent|o ile procent|कितने प्रतिशत|कितना प्रतिशत|کتنے فیصد|کتنا فیصد/iu;
+
 const ASKS_FOR_AGE = /ile (?:ma|mia[łl]\p{L}*) lat|how old|wie alt|उम्र|عمر/iu;
 
 const ASKS_PER_PERIOD =
@@ -523,9 +526,13 @@ const PRICED_QUANTITY =
   /(?<![\d.,])(?:[2-9]|\d{2,})(?:[.,]\d+)?\s*(?:kwh|kg|g|l|litr\p{L}*|lit(?:er|re)s?|gram\p{L}*|st(?:ü|ue)ck|sztuk\p{L}*|tickets?|bilet\p{L}*|dollars?|usd|eur|euro|zł|pln|लीटर|ग्राम|किलो|डॉलर|ڈالر|روپے|لیٹر|گرام)(?![\p{L}])/iu;
 
 export const asksToCompute = (question: string): boolean =>
-  [ASKS_TO_COMPUTE, ASKS_FOR_AGE, ASKS_PER_PERIOD, PRICED_QUANTITY].some(
-    (pattern) => pattern.test(question)
-  );
+  [
+    ASKS_TO_COMPUTE,
+    ASKS_FOR_PERCENTAGE,
+    ASKS_FOR_AGE,
+    ASKS_PER_PERIOD,
+    PRICED_QUANTITY,
+  ].some((pattern) => pattern.test(question));
 
 const firstCheckFor = (
   question: string,
