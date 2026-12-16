@@ -1,6 +1,7 @@
 import {
   BACKGROUND_RELEASE_DELAY_MS,
   MODEL_WARMUP_TIMEOUT_MS,
+  holdBackgroundUtilityUntil,
   holdNextTurnUntil,
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
@@ -4921,6 +4922,78 @@ describe('a turn held until a reading aloud has wound down', () => {
       .sendChatMessage('question', 1, noSources, settings);
 
     expect(mockInstance.generate).toHaveBeenCalled();
+  });
+});
+
+describe('a conversation digest waits for a reading aloud to make its first sound', () => {
+  const digestOptions = {
+    background: true,
+    isComplete: (text: string) => text.includes('\n'),
+  };
+
+  const ticks = async (count = 20) => {
+    for (let tick = 0; tick < count; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  };
+
+  beforeEach(async () => {
+    await loadModel();
+    mockInstance.generate.mockResolvedValue('topic\n');
+  });
+
+  afterEach(() => {
+    holdBackgroundUtilityUntil(Promise.resolve());
+  });
+
+  it('starts the digest only once the reading is audible, so the speech model loads without sharing the GPU', async () => {
+    let firstSound!: () => void;
+    holdBackgroundUtilityUntil(
+      new Promise<void>((resolve) => {
+        firstSound = resolve;
+      })
+    );
+    const callsBefore = mockInstance.generate.mock.calls.length;
+
+    const digest = useLLMStore
+      .getState()
+      .generateUtility([{ role: 'user', content: 'topic?' }], digestOptions);
+    await ticks();
+    expect(mockInstance.generate.mock.calls.length).toBe(callsBefore);
+
+    firstSound();
+    expect(await digest).toBe('topic\n');
+    expect(mockInstance.generate.mock.calls.length).toBe(callsBefore + 1);
+  });
+
+  it('runs the digest anyway when the reading never becomes audible within 15 s', async () => {
+    jest.useFakeTimers();
+    try {
+      holdBackgroundUtilityUntil(new Promise<void>(() => {}));
+      const callsBefore = mockInstance.generate.mock.calls.length;
+
+      const digest = useLLMStore
+        .getState()
+        .generateUtility([{ role: 'user', content: 'topic?' }], digestOptions);
+      await jest.advanceTimersByTimeAsync(14_999);
+      expect(mockInstance.generate.mock.calls.length).toBe(callsBefore);
+
+      await jest.advanceTimersByTimeAsync(1);
+      expect(await digest).toBe('topic\n');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('never holds a search planner, which the next answer is waiting for', async () => {
+    holdBackgroundUtilityUntil(new Promise<void>(() => {}));
+    mockInstance.generate.mockResolvedValue('plan');
+
+    expect(
+      await useLLMStore
+        .getState()
+        .generateUtility([{ role: 'user', content: 'plan' }])
+    ).toBe('plan');
   });
 });
 

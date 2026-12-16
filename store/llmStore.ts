@@ -230,6 +230,35 @@ let nextTurnHeldUntil: Promise<unknown> = Promise.resolve();
 export const holdNextTurnUntil = (released: Promise<unknown>): void => {
   nextTurnHeldUntil = released.catch(() => undefined);
 };
+
+const BACKGROUND_UTILITY_HOLD_LIMIT_MS = 15_000;
+let backgroundUtilityHold: Promise<void> | null = null;
+
+export const holdBackgroundUtilityUntil = (
+  released: Promise<unknown>
+): void => {
+  const hold: Promise<void> = released.then(
+    () => undefined,
+    () => undefined
+  );
+  backgroundUtilityHold = hold;
+  void hold.then(() => {
+    if (backgroundUtilityHold === hold) backgroundUtilityHold = null;
+  });
+};
+
+const awaitBackgroundUtilityRelease = async (
+  hold: Promise<void>
+): Promise<void> => {
+  let expire: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    hold,
+    new Promise((resolve) => {
+      expire = setTimeout(resolve, BACKGROUND_UTILITY_HOLD_LIMIT_MS);
+    }),
+  ]);
+  clearTimeout(expire);
+};
 let runnerChain: Promise<unknown> = Promise.resolve();
 let runnerEpoch = 0;
 
@@ -1056,7 +1085,7 @@ const tidyVisibleAnswer = (response: string): string =>
     truncateAtRepeatedClause(withoutTrailingLoop(normalizeModelText(segment)))
   );
 
-const runUtilityGeneration = (
+const runUtilityGeneration = async (
   set: StoreSet,
   instance: LLMEngine,
   messages: ExecutorchMessage[],
@@ -1064,6 +1093,8 @@ const runUtilityGeneration = (
   run: UtilityRun
 ): Promise<string> => {
   set({ isUtilityGenerating: true });
+  const hold = run.background ? backgroundUtilityHold : null;
+  if (hold) await awaitBackgroundUtilityRelease(hold);
   return withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled() || run.abandoned) {
       set({ isUtilityGenerating: false });
