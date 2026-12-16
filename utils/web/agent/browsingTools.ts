@@ -9,6 +9,12 @@ import { goalTermsOf } from './linkRanking';
 import { asksAboutSomethingNearby } from './nearbyQuestion';
 import { isBotWall } from './botWall';
 import {
+  asksForCurrentState,
+  freshestFirst,
+  outdatedPageNote,
+  withoutPastYears,
+} from './freshness';
+import {
   linkIntentsOf,
   linksWorthOpening,
   pageIsAlreadyOnIntent,
@@ -36,6 +42,7 @@ export interface BrowsingDeps {
     signal?: AbortSignal
   ) => Promise<WebSearchResult[]>;
   loader: PageLoader;
+  now?: () => Date;
   limits?: BrowsingLimits;
   onPageRead?: (page: AgentPage) => void;
   askToSignIn?: (url: string, signal?: AbortSignal) => Promise<boolean>;
@@ -195,6 +202,7 @@ export const createBrowsingTools = ({
   readSearch,
   factSearch,
   loader,
+  now = () => new Date(),
   limits = FULL_BROWSING_LIMITS,
   onPageRead,
   askToSignIn,
@@ -211,6 +219,8 @@ export const createBrowsingTools = ({
     lastQuery: '',
   };
   const focus = () => [goal, session.lastQuery].filter(Boolean).join(' ');
+  const wantsCurrentState = asksForCurrentState(goal);
+  const currentYear = () => now().getFullYear();
 
   const intents = linkIntentsOf(goal);
 
@@ -272,10 +282,13 @@ export const createBrowsingTools = ({
     execute: async (args, signal) => {
       const asked = stringArgument(args, 'query');
       if (!asked) return 'Error: web_search needs a "query" argument.';
-      const query =
+      const written =
         session.searches.size === 0
           ? firstQueryInQuestionScript(goal, asked)
           : asked;
+      const query = wantsCurrentState
+        ? withoutPastYears(written, goal, currentYear())
+        : written;
       session.lastQuery = query;
       const key = searchKey(query);
       const earlier = session.searches.get(key);
@@ -309,7 +322,9 @@ export const createBrowsingTools = ({
       const seen = new Set(leading.map((result) => result.url));
       const results = [
         ...leading,
-        ...web.filter((result) => !seen.has(result.url)),
+        ...(wantsCurrentState ? freshestFirst(web, currentYear()) : web).filter(
+          (result) => !seen.has(result.url)
+        ),
       ].slice(0, limits.searchResults + leading.length);
       if (results.length === 0 && searchWasBlocked?.()) return SEARCH_BLOCKED;
       session.searches.set(key, results);
@@ -382,7 +397,12 @@ export const createBrowsingTools = ({
       const observation = describePage(page, focus(), budget);
       session.choices = observation.choices;
       const followed = await followIntentLink(page, signal);
-      return followed ? `${observation.text}\n\n${followed}` : observation.text;
+      const outdated = wantsCurrentState
+        ? outdatedPageNote(page.text, currentYear())
+        : null;
+      return [outdated, observation.text, followed]
+        .filter((part): part is string => Boolean(part))
+        .join('\n\n');
     },
   };
 

@@ -1,0 +1,89 @@
+import type { WebSearchResult } from '../types';
+
+const CURRENT_STATE_CUE =
+  /\b(?:current(?:ly)?|latest|newest|right now|at the moment|as of today|today|aktuell\p{L}*|derzeit\p{L}*|momentan|neueste\p{L}*|heute|obecn\p{L}*|aktualn\p{L}*|teraz|najnowsz\p{L}*|dzisiaj|dzi[sś])\b|वर्तमान|मौजूदा|अभी|इस समय|नवीनतम|ताज़ा|आज|موجودہ|اس وقت|ابھی|تازہ ترین|آج/iu;
+
+export const asksForCurrentState = (question: string): boolean =>
+  CURRENT_STATE_CUE.test(question);
+
+const DEVANAGARI_ZERO = 0x0966;
+const ARABIC_INDIC_ZERO = 0x0660;
+const EXTENDED_ARABIC_INDIC_ZERO = 0x06f0;
+
+const withAsciiDigits = (text: string): string =>
+  text.replace(/[०-९٠-٩۰-۹]/g, (digit) => {
+    const code = digit.charCodeAt(0);
+    const zero = [
+      DEVANAGARI_ZERO,
+      ARABIC_INDIC_ZERO,
+      EXTENDED_ARABIC_INDIC_ZERO,
+    ].find((start) => code >= start && code < start + 10);
+    return zero === undefined ? digit : String(code - zero);
+  });
+
+const YEAR = /(?<!\d)(?:19|20)\d{2}(?!\d)/g;
+
+export const yearsIn = (text: string): number[] =>
+  (withAsciiDigits(text).match(YEAR) ?? []).map(Number);
+
+const mentionsYear = (result: WebSearchResult, year: number): boolean =>
+  result.publishedAt?.startsWith(String(year)) === true ||
+  yearsIn(
+    [result.title, result.url, result.snippet, result.content ?? ''].join(' ')
+  ).includes(year);
+
+export const freshestFirst = (
+  results: WebSearchResult[],
+  currentYear: number
+): WebSearchResult[] => [
+  ...results.filter((result) => mentionsYear(result, currentYear)),
+  ...results.filter((result) => !mentionsYear(result, currentYear)),
+];
+
+const YEAR_TEXT = '((?:19|20)\\d{2})';
+const AS_OF_PATTERNS = [
+  new RegExp(`\\bas of\\b[^\\n]{0,24}?${YEAR_TEXT}`, 'iu'),
+  new RegExp(`\\b(?:last )?updated\\b[^\\n]{0,24}?${YEAR_TEXT}`, 'iu'),
+  new RegExp(`\\bstand\\b:?[^\\n]{0,24}?${YEAR_TEXT}`, 'iu'),
+  new RegExp(`\\bstan na\\b[^\\n]{0,24}?${YEAR_TEXT}`, 'iu'),
+  new RegExp(
+    `${YEAR_TEXT}[^।.\\n]{0,24}?(?:के हिसाब से|के अनुसार|तक की स्थिति)`,
+    'u'
+  ),
+  new RegExp(`${YEAR_TEXT}[^۔.\\n]{0,24}?(?:کے مطابق|تک کی صورتحال)`, 'u'),
+];
+
+export const statedAsOfYear = (pageText: string): number | null => {
+  const text = withAsciiDigits(pageText);
+  const years = AS_OF_PATTERNS.map((pattern) => pattern.exec(text)?.[1])
+    .filter((year): year is string => year !== undefined)
+    .map(Number);
+  return years.length > 0 ? Math.max(...years) : null;
+};
+
+const OUTDATED_AFTER_YEARS = 2;
+
+export const outdatedPageNote = (
+  pageText: string,
+  currentYear: number
+): string | null => {
+  const asOf = statedAsOfYear(pageText);
+  return asOf !== null && currentYear - asOf >= OUTDATED_AFTER_YEARS
+    ? `Note: this page says it is as of ${asOf}, and it is ${currentYear} now, so what it calls current may be outdated. Open a newer result before answering.`
+    : null;
+};
+
+export const withoutPastYears = (
+  query: string,
+  question: string,
+  currentYear: number
+): string => {
+  const asked = new Set(yearsIn(question));
+  const kept = withAsciiDigits(query)
+    .replace(YEAR, (year) =>
+      Number(year) < currentYear && !asked.has(Number(year)) ? '' : year
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  return kept || query;
+};
