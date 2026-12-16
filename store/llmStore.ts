@@ -18,7 +18,14 @@ import {
   withTemplateThinkOpener,
 } from '../utils/thinking';
 import { create } from 'zustand';
-import { LLMEngine, type ToolPrefix } from '../utils/llmEngine';
+import {
+  LLMEngine,
+  type LLMEngineSurface,
+  type ToolPrefix,
+} from '../utils/llmEngine';
+import { HostedLLMEngine } from '../utils/hostedLLMEngine';
+import { hostedSourceOf, isHostedModel } from '../utils/hostedModel';
+import { hostedModelUnreachableCopy } from '../constants/hosted-models';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
 import { SQLiteDatabase } from 'expo-sqlite';
@@ -221,7 +228,7 @@ export interface LLMStore {
   refreshActiveChatMessages: () => Promise<void>;
 }
 
-let llmInstance: LLMEngine | null = null;
+let llmInstance: LLMEngineSurface | null = null;
 let instanceRunsOnMlx = false;
 let modelOffloadChain: Promise<void> = Promise.resolve();
 let modelLoadChain: Promise<void> = Promise.resolve();
@@ -255,7 +262,7 @@ type LLMGenerationConfig = ReturnType<typeof getGenerationConfigForModel>;
 let appliedGenerationConfig: string | null = null;
 
 const applyGenerationConfig = (
-  instance: LLMEngine,
+  instance: LLMEngineSurface,
   generationConfig: LLMGenerationConfig | undefined
 ) => {
   if (!generationConfig) return;
@@ -276,7 +283,7 @@ type FailedGenerationRequest = {
 };
 
 let failedGenerationRequest: FailedGenerationRequest | null = null;
-let instanceBehindFailedTurn: LLMEngine | null = null;
+let instanceBehindFailedTurn: LLMEngineSurface | null = null;
 
 let appIsAway = false;
 let appIsInBackground = false;
@@ -433,7 +440,7 @@ const utilityRunResult = (run: UtilityRun, result: unknown): string => {
   if (run.completed) return run.text;
   return typeof result === 'string' ? result : '';
 };
-let warmingUp: LLMEngine | null = null;
+let warmingUp: LLMEngineSurface | null = null;
 let warmupStopRequested = false;
 let modelWarmup: Promise<void> = Promise.resolve();
 let sendAbortController: AbortController | null = null;
@@ -561,7 +568,7 @@ const unloadLLM = () => {
   return true;
 };
 
-const interruptQuietly = (instance: LLMEngine) => {
+const interruptQuietly = (instance: LLMEngineSurface) => {
   try {
     instance.interrupt();
   } catch (error) {
@@ -624,7 +631,7 @@ const rememberedToolPrefixFor = async (
   }
 };
 
-const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
+const primeToolPrefixWhenIdle = (instance: LLMEngineSurface) => {
   const prefix = instance.toolPrefix();
   if (!toolPromptLayout.stablePrefix || !prefix) return;
   utilityChain = utilityChain
@@ -641,7 +648,7 @@ const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
 };
 
 const warmUpModel = (
-  instance: LLMEngine,
+  instance: LLMEngineSurface,
   modelName?: string
 ): Promise<void> => {
   if (appIsInBackground) return Promise.resolve();
@@ -695,7 +702,7 @@ export const modelLoadFailedCopy = (modelName: string) =>
 export const modelNeedsUpdateCopy = (modelName: string) =>
   `${modelName} needs a one-time update. Connect to the internet and tap Update.`;
 
-const rememberContextCapacityOf = (model: Model, engine: LLMEngine) => {
+const rememberContextCapacityOf = (model: Model, engine: LLMEngineSurface) => {
   try {
     rememberModelContextCapacity(model.id, engine.getMaxContextLength());
   } catch (error) {
@@ -775,67 +782,70 @@ const loadModelInstance = async (
     instanceRunsOnMlx = runsOnMlxDelegate(model);
     instanceFiles = model;
     if (downloadedWeights) await noteModelLoadStarting(model.modelPath);
-    llmInstance = await LLMEngine.load(
-      {
-        modelSource: fromDisk(model.modelPath),
-        tokenizerSource: fromDisk(model.tokenizerPath),
-        tokenizerConfigSource: fromDisk(model.tokenizerConfigPath),
-        vision: model.vision,
-      },
-      (token) => {
-        if (warmingUp) {
-          if (!warmupStopRequested) {
-            warmupStopRequested = true;
-            interruptQuietly(warmingUp);
-          }
-          return;
+    const onToken = (token: string) => {
+      if (warmingUp) {
+        if (!warmupStopRequested) {
+          warmupStopRequested = true;
+          interruptQuietly(warmingUp);
         }
-        generationSawToken = true;
-        if (streamingUtilityRun) {
-          if (utilityRunShouldStop(streamingUtilityRun, token) && llmInstance) {
-            interruptQuietly(llmInstance);
-          }
-          return;
-        }
-        if (suppressUtilityStreaming) return;
-        if (streamStopRequested) return;
-
-        const isFirstToken = streamTokenCount === 0;
-
-        if (isFirstToken && !get().isBenchmarking) {
-          Feedback.firstToken();
-        }
-
-        /* Temporary solution to handle interrupt during prefill, needs to be fixed in the
-        react-native-executorch library
-        */
-        if (isFirstToken) {
-          const snapshot = get();
-          if (!snapshot.isProcessingPrompt && !snapshot.isGenerating) {
-            streamStopRequested = true;
-            llmInstance?.interrupt();
-            return;
-          }
-          streamFirstTokenTime = performance.now();
-        }
-
-        streamTokenCount += 1;
-        if (
-          benchmarkTokenBudget !== null &&
-          (llmInstance?.getGeneratedTokenCount() ?? 0) >= benchmarkTokenBudget
-        ) {
-          llmInstance?.interrupt();
-        }
-        if (benchmarkTokenBudget === null && stopsARepetitionLoop(token)) {
-          return;
-        }
-        streamBuffer += gatedText(streamedTextOf(token));
-        if (!streamFlushScheduled) {
-          streamFlushScheduled = true;
-          requestAnimationFrame(flushStream);
-        }
+        return;
       }
-    );
+      generationSawToken = true;
+      if (streamingUtilityRun) {
+        if (utilityRunShouldStop(streamingUtilityRun, token) && llmInstance) {
+          interruptQuietly(llmInstance);
+        }
+        return;
+      }
+      if (suppressUtilityStreaming) return;
+      if (streamStopRequested) return;
+
+      const isFirstToken = streamTokenCount === 0;
+
+      if (isFirstToken && !get().isBenchmarking) {
+        Feedback.firstToken();
+      }
+
+      /* Temporary solution to handle interrupt during prefill, needs to be fixed in the
+      react-native-executorch library
+      */
+      if (isFirstToken) {
+        const snapshot = get();
+        if (!snapshot.isProcessingPrompt && !snapshot.isGenerating) {
+          streamStopRequested = true;
+          llmInstance?.interrupt();
+          return;
+        }
+        streamFirstTokenTime = performance.now();
+      }
+
+      streamTokenCount += 1;
+      if (
+        benchmarkTokenBudget !== null &&
+        (llmInstance?.getGeneratedTokenCount() ?? 0) >= benchmarkTokenBudget
+      ) {
+        llmInstance?.interrupt();
+      }
+      if (benchmarkTokenBudget === null && stopsARepetitionLoop(token)) {
+        return;
+      }
+      streamBuffer += gatedText(streamedTextOf(token));
+      if (!streamFlushScheduled) {
+        streamFlushScheduled = true;
+        requestAnimationFrame(flushStream);
+      }
+    };
+    llmInstance = isHostedModel(model)
+      ? await HostedLLMEngine.load(hostedSourceOf(model), onToken)
+      : await LLMEngine.load(
+          {
+            modelSource: fromDisk(model.modelPath),
+            tokenizerSource: fromDisk(model.tokenizerPath),
+            tokenizerConfigSource: fromDisk(model.tokenizerConfigPath),
+            vision: model.vision,
+          },
+          onToken
+        );
     await noteModelLoadSettled();
 
     applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
@@ -854,9 +864,11 @@ const loadModelInstance = async (
     if (!fileStillUsable) return;
     Toast.show({
       type: 'defaultToast',
-      text1: needsUpdate(model)
-        ? modelNeedsUpdateCopy(model.modelName)
-        : modelLoadFailedCopy(model.modelName),
+      text1: isHostedModel(model)
+        ? hostedModelUnreachableCopy(model.modelName)
+        : needsUpdate(model)
+          ? modelNeedsUpdateCopy(model.modelName)
+          : modelLoadFailedCopy(model.modelName),
     });
   }
 };
@@ -1058,7 +1070,7 @@ const tidyVisibleAnswer = (response: string): string =>
 
 const runUtilityGeneration = (
   set: StoreSet,
-  instance: LLMEngine,
+  instance: LLMEngineSurface,
   messages: ExecutorchMessage[],
   model: Model | null,
   run: UtilityRun
@@ -1808,6 +1820,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     }
 
     const openingWelcomeOfThisTurn = async (): Promise<string | null> => {
+      if (isHostedModel(get().model)) return null;
       await waitForSettingsHydration();
       const beforeThisQuestion = isRetry
         ? activeChatMessages.slice(

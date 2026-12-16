@@ -1,0 +1,98 @@
+import { fetch } from 'expo/fetch';
+import { HostedLLMEngine } from '../utils/hostedLLMEngine';
+
+jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
+
+const fetchMock = fetch as unknown as jest.Mock;
+const source = { baseUrl: 'http://10.0.0.2:8080/v1', remoteModelId: 'big' };
+const modelList = { ok: true, json: async () => ({ data: [{ id: 'big' }] }) };
+
+const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'utf8'));
+const delta = (content: string) =>
+  `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+
+const streamOf = (chunks: Uint8Array[]) => {
+  const queue = [...chunks];
+  return {
+    ok: true,
+    body: {
+      getReader: () => ({
+        read: async () =>
+          queue.length > 0
+            ? { done: false, value: queue.shift() }
+            : { done: true, value: undefined },
+      }),
+    },
+  };
+};
+
+const loadEngine = async (onToken: (token: string) => void = () => {}) => {
+  fetchMock.mockResolvedValueOnce(modelList);
+  return HostedLLMEngine.load(source, onToken);
+};
+
+const question = [{ role: 'user' as const, content: 'hi' }];
+
+beforeEach(() => fetchMock.mockReset());
+
+it('refuses to load a model the server does not offer', async () => {
+  fetchMock.mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ data: [{ id: 'other' }] }),
+  });
+  await expect(HostedLLMEngine.load(source, () => {})).rejects.toThrow();
+});
+
+it('streams tokens and reports usage when events and characters are split across packets', async () => {
+  const tokens: string[] = [];
+  const engine = await loadEngine((token) => tokens.push(token));
+  const wire = bytes(
+    `${delta('Zażółć')}${delta(' gęślą')}data: {"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":3}}}\n\ndata: [DONE]\n\n`
+  );
+  fetchMock.mockResolvedValueOnce(
+    streamOf(Array.from(wire, (byte) => Uint8Array.of(byte)))
+  );
+
+  await expect(engine.generate(question)).resolves.toBe('Zażółć gęślą');
+  expect(tokens).toEqual(['Zażółć', ' gęślą']);
+  expect(engine.getPromptTokensCount()).toBe(7);
+  expect(engine.getGeneratedTokenCount()).toBe(5);
+  expect(engine.getReusedPromptTokensCount()).toBe(3);
+});
+
+it('sends the prompt, the limits and the template flags the store configured', async () => {
+  const engine = await loadEngine();
+  engine.configure({
+    generationConfig: { temperature: 0.8, topP: 0.9, repetitionPenalty: 1 },
+  });
+  engine.setChatTemplateFlags({ enable_thinking: false });
+  fetchMock.mockResolvedValueOnce(streamOf([bytes('data: [DONE]\n\n')]));
+  await engine.generate(question, { maxNewTokens: 99 });
+
+  const [url, request] = fetchMock.mock.calls[1];
+  expect(url).toBe('http://10.0.0.2:8080/v1/chat/completions');
+  expect(JSON.parse(request.body)).toEqual({
+    model: 'big',
+    messages: question,
+    stream: true,
+    stream_options: { include_usage: true },
+    max_tokens: 99,
+    temperature: 0.8,
+    top_p: 0.9,
+    chat_template_kwargs: { enable_thinking: false },
+  });
+});
+
+it('returns the partial answer when the user stops it', async () => {
+  const engine = await loadEngine(() => engine.interrupt());
+  fetchMock.mockResolvedValueOnce(
+    streamOf([bytes(delta('one') + delta('two')), bytes(delta('three'))])
+  );
+  await expect(engine.generate(question)).resolves.toBe('one');
+});
+
+it('fails the turn when the Mac disappears mid-answer', async () => {
+  const engine = await loadEngine();
+  fetchMock.mockResolvedValueOnce(streamOf([bytes(delta('one'))]));
+  await expect(engine.generate(question)).rejects.toThrow('closed mid-answer');
+});

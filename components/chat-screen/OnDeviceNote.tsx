@@ -1,5 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
+import { HOSTED_NOTE } from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -19,6 +21,7 @@ export const LEARN_MORE = 'Learn\u00a0more';
 
 export default function OnDeviceNote() {
   const { styles } = useThemedStyles(createStyles);
+  const note = useAnswersFromMac() ? HOSTED_NOTE : ON_DEVICE_NOTE;
   const openPrivacySheet = usePrivacySheetStore(
     (state) => state.openPrivacySheet
   );
@@ -31,7 +34,7 @@ export default function OnDeviceNote() {
       }}
       style={({ pressed }) => [styles.note, pressed && pressedOpacity]}
       accessibilityRole="button"
-      accessibilityLabel={`${ON_DEVICE_NOTE} ${LEARN_MORE}`}
+      accessibilityLabel={`${note} ${LEARN_MORE}`}
       accessibilityHint="Shows how your chats stay private"
       testID="on-device-note"
     >
@@ -41,7 +44,7 @@ export default function OnDeviceNote() {
         style={styles.shield}
       />
       <Text style={styles.text}>
-        {ON_DEVICE_NOTE} <Text style={styles.link}>{LEARN_MORE}</Text>
+        {note} <Text style={styles.link}>{LEARN_MORE}</Text>
       </Text>
     </Pressable>
   );

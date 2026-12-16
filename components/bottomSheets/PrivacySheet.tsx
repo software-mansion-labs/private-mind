@@ -3,6 +3,12 @@ import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import PrimaryButton from '../PrimaryButton';
+import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
+import {
+  HOSTED_PRIVACY_INTRO,
+  HOSTED_PRIVACY_TITLE,
+  HOSTED_PRIVACY_WEB_NOTE,
+} from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import {
@@ -69,6 +75,8 @@ const PRIVACY_ROWS: Row[] = [
   },
 ];
 
+const HOSTED_PRIVACY_ROWS = PRIVACY_ROWS.filter((row) => row.key === 'stored');
+
 const PrivacyRow = ({ row }: { row: Row }) => {
   const { styles } = useThemedStyles(createStyles);
   const Icon = row.icon;
@@ -106,6 +114,8 @@ const PrivacySheet = () => {
     textStyles.bodySecondaryRegular.lineHeight *
     useCappedFontScale(EXTENDED_TEXT_MAX_SCALE);
   const { styles } = useThemedStyles(createStyles, webTextLineHeight);
+  const answersFromMac = useAnswersFromMac();
+  const rows = answersFromMac ? HOSTED_PRIVACY_ROWS : PRIVACY_ROWS;
   const sheetRef = useRef<BottomSheetModal>(null);
 
   useEffect(() => {
@@ -142,17 +152,17 @@ const PrivacySheet = () => {
             accessibilityRole="header"
             maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
-            {PRIVACY_SHEET_TITLE}
+            {answersFromMac ? HOSTED_PRIVACY_TITLE : PRIVACY_SHEET_TITLE}
           </Text>
           <Text
             style={styles.intro}
             maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
-            {PRIVACY_SHEET_INTRO}
+            {answersFromMac ? HOSTED_PRIVACY_INTRO : PRIVACY_SHEET_INTRO}
           </Text>
         </View>
         <View style={styles.group}>
-          {PRIVACY_ROWS.map((row, index) => (
+          {rows.map((row, index) => (
             <Fragment key={row.key}>
               {index > 0 && <View style={styles.separator} />}
               <PrivacyRow row={row} />
@@ -170,7 +180,7 @@ const PrivacySheet = () => {
               style={styles.webText}
               maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
             >
-              {PRIVACY_WEB_NOTE}
+              {answersFromMac ? HOSTED_PRIVACY_WEB_NOTE : PRIVACY_WEB_NOTE}
             </Text>
           </View>
         )}

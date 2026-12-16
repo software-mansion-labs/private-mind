@@ -18,6 +18,8 @@ import {
 import { Glass } from '../Glass';
 import ShieldIcon from '../../assets/icons/shield-check.svg';
 import { pressedOpacity } from '../../styles/pressable';
+import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
+import { HOSTED_PILL } from '../../constants/hosted-models';
 import { usePrivacySheetStore } from '../../store/privacySheetStore';
 import { Feedback } from '../../utils/Feedback';
 
@@ -29,6 +31,7 @@ interface Props {
 
 export default function OnDevicePill({ reveal }: Props) {
   const { styles } = useThemedStyles(createStyles);
+  const label = useAnswersFromMac() ? HOSTED_PILL : ON_DEVICE_PILL;
   const openPrivacySheet = usePrivacySheetStore(
     (state) => state.openPrivacySheet
   );
@@ -63,7 +66,7 @@ export default function OnDevicePill({ reveal }: Props) {
             numberOfLines={1}
             maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           >
-            {ON_DEVICE_PILL}
+            {label}
           </Text>
         </Pressable>
       </Glass>

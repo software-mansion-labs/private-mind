@@ -27,6 +27,7 @@ import BenchmarkIcon from '../../assets/icons/benchmark.svg';
 import ChevronRightIcon from '../../assets/icons/chevron-right.svg';
 import { FAMILY_PROVIDERS } from '../../constants/family-descriptions';
 import { isModelCompatible } from '../../utils/modelCompatibility';
+import { isHostedModel } from '../../utils/hostedModel';
 import { getModelFamily } from '../../utils/modelFamily';
 import { modelSpecParts } from '../../utils/modelMeta';
 import { startPhantomChat } from '../../utils/startPhantomChat';
@@ -152,7 +153,7 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
           ),
       });
     }
-    if (model.source !== 'built-in') {
+    if (model.source !== 'built-in' && !isHostedModel(model)) {
       actions.push({
         key: 'edit',
         label: 'Edit model',

@@ -45,6 +45,14 @@ const AddModelSheet = ({ bottomSheetModalRef }: Props) => {
               bottomSheetModalRef.current?.close();
             }}
           />
+          <EntryButton
+            icon={<LinkAltIcon width={22} height={22} style={styles.icon} />}
+            text="From your Mac"
+            onPress={() => {
+              router.push('/add-hosted-model');
+              bottomSheetModalRef.current?.close();
+            }}
+          />
         </View>
       </BottomSheetScrollView>
     </BackDismissibleSheetModal>
