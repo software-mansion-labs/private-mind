@@ -121,6 +121,18 @@ describe('prices the answer states against what the tools read', () => {
     ).toEqual([]);
   });
 
+  it('keeps a price in cents restated in euros and a monthly share of a calculated total', () => {
+    const evidence =
+      'Der Strompreis beträgt rund 37,2 Cent pro kWh.\n2500 * 0.372 = 930\n';
+    expect(
+      pricesMissingFromEvidence(
+        'Bei 0,372 € pro kWh zahlen Sie im Jahr 930 €, im Monat 77,50 €.',
+        evidence,
+        'Was kostet mich das im Jahr bei 2500 kWh Verbrauch?'
+      )
+    ).toEqual([]);
+  });
+
   it('still flags a yearly cost that the stated price per kWh does not lead to', () => {
     expect(
       pricesMissingFromEvidence(

@@ -34,6 +34,14 @@ const calculatedAmounts = (evidence: string): number[] =>
     Math.abs(Number(match[1]))
   );
 
+const MINOR_UNIT_PRICE =
+  /(\d+(?:[.,]\d+)?)\s*(?:cents?|ct|paise|pais[ae]|groszy|grosze|gr)(?![\p{L}])/giu;
+
+const minorUnitPrices = (text: string): number[] =>
+  [...text.matchAll(MINOR_UNIT_PRICE)].map(
+    (match) => Number(match[1].replace(',', '.')) / MINOR_UNITS_PER_MAJOR
+  );
+
 const PRICE_WORD =
   /\b(?:prices?|costs?|fares?|fees?|tariffs?|preis\p{L}*|kosten|tarif\p{L}*|cen[ayi]|koszt\p{L}*|op[łl]at\p{L}*|bilet\p{L}*)\b|किराया|कीमत|मूल्य|शुल्क|قیمت|کرایہ|فیس/iu;
 const MIN_PLAIN_PRICE = 10;
@@ -53,6 +61,7 @@ const backedAmounts = (evidence: string): number[] => [
   ...evidence.split('\n').flatMap(extractCurrencyFigures),
   ...calculatedAmounts(evidence),
   ...plainNumbersOnPriceLines(evidence),
+  ...minorUnitPrices(evidence),
 ];
 
 const MAX_MULTIPLIER = 100_000;
@@ -66,14 +75,6 @@ const multipliersIn = (text: string): number[] =>
     .filter(
       (value) => Number.isInteger(value) && value > 1 && value <= MAX_MULTIPLIER
     );
-
-const MINOR_UNIT_PRICE =
-  /(\d+(?:[.,]\d+)?)\s*(?:cents?|ct|paise|pais[ae]|groszy|grosze|gr)(?![\p{L}])/giu;
-
-const minorUnitPrices = (text: string): number[] =>
-  [...text.matchAll(MINOR_UNIT_PRICE)].map(
-    (match) => Number(match[1].replace(',', '.')) / MINOR_UNITS_PER_MAJOR
-  );
 
 const backedMinorUnitPrices = (answer: string, evidence: string): number[] => {
   const backed = minorUnitPrices(evidence);
@@ -96,7 +97,7 @@ const workedOutFrom = (operands: number[], multipliers: number[]): number[] => {
   );
   const bases = [...operands, ...pairs];
   return [
-    ...pairs,
+    ...bases,
     ...bases.flatMap((base) => multipliers.map((factor) => base * factor)),
   ].flatMap(perYearAndMonth);
 };
