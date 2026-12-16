@@ -25,7 +25,10 @@ import {
 } from '../utils/llmEngine';
 import { HostedLLMEngine } from '../utils/hostedLLMEngine';
 import { hostedSourceOf, isHostedModel } from '../utils/hostedModel';
-import { hostedModelUnreachableCopy } from '../constants/hosted-models';
+import {
+  HOSTED_UNREACHABLE_ERROR,
+  hostedModelUnreachableCopy,
+} from '../constants/hosted-models';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
 import { SQLiteDatabase } from 'expo-sqlite';
@@ -1595,7 +1598,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       {
         showToUser = true,
         unload = showToUser,
-      }: { showToUser?: boolean; unload?: boolean } = {}
+        message = GENERATION_FAILED,
+      }: { showToUser?: boolean; unload?: boolean; message?: string } = {}
     ) => {
       if (unload) void unloadLLMWhenIdle();
       updateChatStateForGeneration(set, 'failed', {
@@ -1628,7 +1632,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         return;
       }
       if (get().activeChatId === chatId) {
-        set({ generationError: { chatId, message: GENERATION_FAILED } });
+        set({ generationError: { chatId, message } });
       }
     };
 
@@ -1804,7 +1808,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       return true;
     }
     if (!readyModel) {
-      markGenerationFailed(new Error('No model was ready after the load'));
+      if (!isRetry && !userMessagePersisted) {
+        await persistUserMessage().catch((error) =>
+          console.error('Failed to keep the unanswered message', error)
+        );
+      }
+      markGenerationFailed(new Error('No model was ready after the load'), {
+        message: isHostedModel(currentModel)
+          ? HOSTED_UNREACHABLE_ERROR
+          : GENERATION_FAILED,
+      });
       return true;
     }
     if (readyModel.id !== currentModel.id) {

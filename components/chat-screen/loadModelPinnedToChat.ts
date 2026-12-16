@@ -40,10 +40,11 @@ export const beginLoadingPinnedModel = (model: Model): Promise<boolean> =>
       });
   });
 
-export const retryWithPinnedModel = (
+export const retryWithPinnedModel = async (
   model: Model | undefined,
   retryLastGeneration: () => Promise<void>
 ): Promise<void> => {
-  loadModelPinnedToChat(model);
+  if (model && !storeHoldsAModel()) await beginLoadingPinnedModel(model);
+  else loadModelPinnedToChat(model);
   return retryLastGeneration();
 };

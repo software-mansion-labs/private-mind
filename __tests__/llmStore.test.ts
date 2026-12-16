@@ -8,6 +8,8 @@ import {
 } from '../store/llmStore';
 import Toast from 'react-native-toast-message';
 import { LLMEngine } from '../utils/llmEngine';
+import { HostedLLMEngine } from '../utils/hostedLLMEngine';
+import { HOSTED_UNREACHABLE_ERROR } from '../constants/hosted-models';
 import * as chatRepository from '../database/chatRepository';
 import type { Message } from '../database/chatRepository';
 import type { Model } from '../database/modelRepository';
@@ -1915,6 +1917,34 @@ describe('sendChatMessage', () => {
     expect(mockInstance.generate).toHaveBeenCalledTimes(attempts);
     expect(useLLMStore.getState().generationError?.message).toBe(
       'Failed to generate a response.'
+    );
+  });
+
+  it('keeps the question and names the Mac when a hosted model cannot be reached', async () => {
+    const hosted = {
+      ...baseModel,
+      modelPath: 'hosted:http://10.0.0.2:8080/v1',
+    };
+    (HostedLLMEngine.load as jest.Mock).mockRejectedValueOnce(
+      new Error('offline')
+    );
+    useLLMStore.setState({
+      model: hosted,
+      activeChatId: 1,
+      activeChatMessages: [],
+    });
+    void useLLMStore.getState().loadModel(hosted);
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('ping', 1, noSources, settings);
+
+    expect(mockInstance.generate).not.toHaveBeenCalled();
+    expect(
+      useLLMStore.getState().activeChatMessages.map((m) => m.content)
+    ).toEqual(['ping']);
+    expect(useLLMStore.getState().generationError?.message).toBe(
+      HOSTED_UNREACHABLE_ERROR
     );
   });
 

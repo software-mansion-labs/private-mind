@@ -8,6 +8,9 @@ export const HOSTED_DEFAULT_MAX_TOKENS = 4096;
 export const hostedModelUnreachableCopy = (modelName: string) =>
   `Can't reach ${modelName}. Check that the Mac is awake, its server is running and both devices share a network.`;
 
+export const HOSTED_UNREACHABLE_ERROR =
+  "Can't reach your Mac. Check that it is awake and its server is running.";
+
 export const HOSTED_PILL = 'Answers from your Mac';
 export const HOSTED_NOTE = 'This chat is sent to your Mac, which answers it.';
 export const HOSTED_MODEL_STARTING_LABEL = 'Connecting to your Mac…';
