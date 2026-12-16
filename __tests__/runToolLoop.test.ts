@@ -1,5 +1,5 @@
 import {
-  FINAL_ANSWER_NUDGE,
+  finalAnswerNudge,
   runToolLoop,
   withoutRestartedAnswer,
   type ToolRoundResult,
@@ -178,7 +178,20 @@ describe('runToolLoop', () => {
     expect(result.result.response).toBe('Final answer.');
     expect(calls.map((call) => call.withTools)).toEqual([true, true, false]);
     expect(calls[2].messages).toHaveLength(QUESTION.length + 5);
-    expect(calls[2].messages.at(-1)).toEqual(FINAL_ANSWER_NUDGE);
+    expect(calls[2].messages.at(-1)).toEqual(finalAnswerNudge(QUESTION));
+  });
+
+  it('names the current question when it ends a long chat without tools, so an earlier topic is not answered', async () => {
+    const thread: LLMMessage[] = [
+      { role: 'system', content: 'Be helpful.' },
+      { role: 'user', content: 'Ile kosztuje bilet na Wawel?' },
+      { role: 'assistant', content: 'Bilet normalny kosztuje 95 zł.' },
+      { role: 'user', content: 'A jaka będzie tam pogoda w sobotę?' },
+    ];
+    const nudge = finalAnswerNudge(thread).content;
+
+    expect(nudge).toContain('"A jaka będzie tam pogoda w sobotę?"');
+    expect(nudge).not.toContain('Wawel');
   });
 
   it('does not run the same call twice and tells the model to use the first result', async () => {

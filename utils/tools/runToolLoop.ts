@@ -98,10 +98,26 @@ const SIGN_IN_NEEDED_LINE = /^Sign-in needed: (https?:\/\/\S+)/;
 
 const FAILURE_PREFIXES = ['Error:', 'Failed:'];
 
-export const FINAL_ANSWER_NUDGE: LLMMessage = {
-  role: 'user',
-  content:
-    'Stop using tools now and answer my question directly. Start with the answer itself: the names, numbers, prices, dates or hours the results give. Do not describe the pages or the steps you took. If the results do not answer it, say so in one sentence and give the closest facts they do contain.',
+const QUOTED_QUESTION_MAX_CHARS = 300;
+const FINAL_ANSWER_RULES =
+  'Start with the answer itself: the names, numbers, prices, dates or hours the results give. Do not describe the pages or the steps you took. If the results do not answer it, say so in one sentence and give the closest facts they do contain.';
+
+const latestQuestion = (messages: LLMMessage[]): string =>
+  (
+    [...messages].reverse().find((message) => message.role === 'user')
+      ?.content ?? ''
+  )
+    .trim()
+    .slice(0, QUOTED_QUESTION_MAX_CHARS);
+
+export const finalAnswerNudge = (messages: LLMMessage[]): LLMMessage => {
+  const question = latestQuestion(messages);
+  return {
+    role: 'user',
+    content: question
+      ? `Stop using tools now and answer this question directly: "${question}". ${FINAL_ANSWER_RULES}`
+      : `Stop using tools now and answer my question directly. ${FINAL_ANSWER_RULES}`,
+  };
 };
 
 const REPEATED_CALL_RESULT =
@@ -156,7 +172,9 @@ const shrinkToFit = (
     ...toolIndexes.filter((index) => !superseded.includes(index)),
   ];
   for (const index of dropOrder) {
-    if (fitsPrompt([...messages, ...shrunk, FINAL_ANSWER_NUDGE])) break;
+    if (fitsPrompt([...messages, ...shrunk, finalAnswerNudge(messages)])) {
+      break;
+    }
     shrunk[index] = { ...shrunk[index]!, content: DROPPED_RESULT };
   }
   return shrunk;
@@ -371,8 +389,8 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       ...messages,
       ...shrinkToFit(messages, prompted(), fitsPrompt),
       {
-        ...FINAL_ANSWER_NUDGE,
-        content: `${FINAL_ANSWER_NUDGE.content}${answerLanguageNote}`,
+        ...finalAnswerNudge(messages),
+        content: `${finalAnswerNudge(messages).content}${answerLanguageNote}`,
       },
     ],
     false
