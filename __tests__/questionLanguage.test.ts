@@ -27,6 +27,12 @@ describe('detectQuestionLanguage', () => {
     expect(codeOf('jaka jest dzisiaj pogoda w Gdansku')).toBe('pl');
   });
 
+  it('names German when a German question carries a word Portuguese shares', () => {
+    expect(
+      codeOf('Seit wann gilt auf allen deutschen Autobahnen Tempo 130?')
+    ).toBe('de');
+  });
+
   it('names Polish from diacritics', () => {
     expect(codeOf('najświeższe wiadomości ze świata')).toBe('pl');
   });
