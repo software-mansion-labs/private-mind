@@ -54,6 +54,11 @@ const WEB_TOOLS: ReadonlySet<string> = new Set([
   'click_on_page',
 ]);
 
+const AGENT_CORE_TOOLS: ReadonlySet<string> = new Set([
+  'web_search',
+  'open_page',
+]);
+
 const STATE_GATED: ReadonlySet<ToolName> = new Set([
   'web_search',
   'open_page',
@@ -166,6 +171,11 @@ const CUES: Record<ToolName, string[]> = {
     'lacznie',
     'difference',
     'by how much',
+    'roughly how much',
+    'how much more',
+    'how much less',
+    'how many times',
+    'o ile',
     'in total',
     'spare ich',
     'insgesamt',
@@ -430,13 +440,17 @@ const CUES: Record<ToolName, string[]> = {
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
+const MATCHES_NOTHING = /(?!)/u;
+
 const cuePattern = (cues: string[]): RegExp =>
-  new RegExp(
-    `(?<![\\p{L}\\p{M}\\p{N}])(?:${cues
-      .map((cue) => foldForMatching(cue).replace(ESCAPE, '\\$&'))
-      .join('|')})`,
-    'u'
-  );
+  cues.length === 0
+    ? MATCHES_NOTHING
+    : new RegExp(
+        `(?<![\\p{L}\\p{M}\\p{N}])(?:${cues
+          .map((cue) => foldForMatching(cue).replace(ESCAPE, '\\$&'))
+          .join('|')})`,
+        'u'
+      );
 
 const CUE_PATTERNS = Object.fromEntries(
   Object.entries(CUES).map(([name, cues]) => [name, cuePattern(cues)])
@@ -526,10 +540,22 @@ export const selectToolsForTurn = (
   if (readsRatherThanOpens(foldForMatching(question), state)) {
     cued.delete('open_link');
   }
+  if (state.webEnabled) cued.delete('get_current_datetime');
+  const isPreferred = (name: string) =>
+    cued.has(name) || (state.webEnabled && AGENT_CORE_TOOLS.has(name));
   return available
-    .map((tool) => ({ tool, score: scoreOf(tool, cued, state) }))
+    .map((tool) => ({
+      tool,
+      score: scoreOf(tool, cued, state),
+      askedFor: isPreferred(tool.schema.name) ? 1 : 0,
+    }))
     .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score || orderOf(a.tool) - orderOf(b.tool))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.askedFor - a.askedFor ||
+        orderOf(a.tool) - orderOf(b.tool)
+    )
     .slice(0, MAX_TOOLS_PER_TURN)
     .map(({ tool }) => tool);
 };

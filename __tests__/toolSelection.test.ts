@@ -27,6 +27,21 @@ const allTools = (): ChatTool[] =>
     },
   }).tools;
 
+const browsingAgentTools = (): ChatTool[] => {
+  const base = allTools();
+  const stubOf = (name: string): ChatTool => ({
+    ...base.find((tool) => tool.schema.name === 'web_search')!,
+    schema: {
+      ...base.find((tool) => tool.schema.name === 'web_search')!.schema,
+      name,
+    },
+  });
+  return [
+    ...base.filter((tool) => tool.schema.name !== 'web_search'),
+    ...['web_search', 'open_page', 'find_in_page', 'click_on_page'].map(stubOf),
+  ];
+};
+
 type Prompt = (typeof prompts)[number] & { web?: boolean; docs?: boolean };
 
 type Turn = { text: string; web?: boolean; docs?: boolean };
@@ -123,6 +138,29 @@ describe('selectToolsForTurn', () => {
     });
     expect(offered.slice(0, 2)).toEqual(['set_reminder', 'copy_to_clipboard']);
     expect(offered).toHaveLength(MAX_TOOLS_PER_TURN);
+  });
+
+  it('keeps the calculator when a web question asks for a difference in a currency', () => {
+    const offered = selectToolsForTurn(
+      'Which costs more right now: one bitcoin or one kilogram of gold? By how much in US dollars?',
+      { hasDocuments: false, webEnabled: true },
+      browsingAgentTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        'calculate',
+        'convert_units',
+        'web_search',
+        'open_page',
+        'find_in_page',
+      ])
+    );
+  });
+
+  it('never treats a tool without cues as named by the question', () => {
+    const cued = cuedToolNames('Which costs more right now?');
+    expect(cued).not.toContain('find_in_page');
+    expect(cued).not.toContain('click_on_page');
   });
 
   it('reads cues in Polish and Hindi', () => {
