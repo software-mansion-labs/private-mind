@@ -2282,7 +2282,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       }
 
       const unbackedPrices = (text: string): string[] =>
-        toolEvidence ? pricesMissingFromEvidence(text, toolEvidence) : [];
+        toolEvidence
+          ? pricesMissingFromEvidence(text, toolEvidence, currentQuestion ?? '')
+          : [];
       if (
         !nudged &&
         get().isGenerating &&

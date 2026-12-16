@@ -29,18 +29,50 @@ const backedAmounts = (evidence: string): number[] => [
   ...evidence.split('\n').flatMap(extractCurrencyFigures),
 ];
 
+const MAX_MULTIPLIER = 1000;
+const PLAIN_NUMBER = /\d+(?:[.,]\d+)?/g;
+
+const multipliersIn = (text: string): number[] =>
+  [...text.matchAll(PLAIN_NUMBER)]
+    .map((match) => Number(match[0].replace(',', '.')))
+    .filter(
+      (value) => Number.isInteger(value) && value > 1 && value <= MAX_MULTIPLIER
+    );
+
+const workedOutFrom = (operands: number[], multipliers: number[]): number[] => {
+  const pairs = operands.flatMap((first, index) =>
+    operands
+      .slice(index + 1)
+      .flatMap((second) => [Math.abs(first - second), first + second])
+  );
+  const bases = [...operands, ...pairs];
+  return [
+    ...pairs,
+    ...bases.flatMap((base) => multipliers.map((factor) => base * factor)),
+  ];
+};
+
 export const pricesMissingFromEvidence = (
   answer: string,
-  evidence: string
+  evidence: string,
+  question = ''
 ): string[] => {
   const tokens = extractCurrencyTokens(collapseSpaces(answer));
   if (tokens.length === 0) return [];
   const backed = backedAmounts(evidence);
+  const isBacked = (value: number): boolean =>
+    backed.some((figure) => matches(value, figure));
+  const statedBacked = tokens.flatMap(amountsOf).filter(isBacked);
+  const workedOut = workedOutFrom(
+    [...new Set(statedBacked)],
+    [...new Set(multipliersIn(`${question} ${answer}`))]
+  );
   return tokens.filter((token) => {
     const stated = amountsOf(token);
     if (stated.length === 0) return false;
-    return !stated.some((value) =>
-      backed.some((figure) => matches(value, figure))
+    return !stated.some(
+      (value) =>
+        isBacked(value) || workedOut.some((figure) => matches(value, figure))
     );
   });
 };

@@ -8,6 +8,46 @@ const ALLEGRO =
   'Buty męskie Nike Air Max 90 Czarne Rozmiar 44 HM0628-001 4,65(116) | 114 osób kupiło ostatnio 469,00 zł';
 
 describe('prices the answer states against what the tools read', () => {
+  it('keeps a yearly difference worked out from two quoted monthly prices', () => {
+    const answer =
+      'Ab Januar 2027 kostet es 66,80 € statt 63 €. Pro Jahr zahlen Sie 45,60 € mehr.';
+    expect(
+      pricesMissingFromEvidence(
+        answer,
+        'Ab Januar 2027 kostet es 66,80 Euro statt bisher 63 Euro.',
+        'Wie viel spare ich im Jahr, wenn ich es 12 Monate nutze?'
+      )
+    ).toEqual([]);
+  });
+
+  it('keeps the gap between two prices the answer states', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'Gold costs $117,604.85 per kg and one bitcoin $43,872.26, so gold is $73,732.59 more.',
+        'Gold: $117,604.85 per kilogram\nBTC price: $43,872.26'
+      )
+    ).toEqual([]);
+  });
+
+  it('still flags a price no quoted figure leads to', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'Gold costs $117,604.85 per kg and one bitcoin $43,872.26, so gold is $70,000.00 more.',
+        'Gold: $117,604.85 per kilogram\nBTC price: $43,872.26'
+      )
+    ).toEqual(['$70,000.00']);
+  });
+
+  it('does not let a price the answer invents vouch for a total built on it', () => {
+    expect(
+      pricesMissingFromEvidence(
+        'One ticket is 80 zł, so three cost 240 zł.',
+        'Bilet normalny: 95 zł',
+        'Ile zapłacę za 3 bilety?'
+      )
+    ).toEqual(['80 zł', '240 zł']);
+  });
+
   it('flags a rating given as a price', () => {
     expect(
       pricesMissingFromEvidence('**4,65 zł** za rozmiar 44.', ALLEGRO)
