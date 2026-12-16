@@ -843,15 +843,25 @@ describe('checkBeforeAnswering', () => {
       ])
     ).toBe(OPEN_A_PAGE_FIRST);
   });
-  it('asks for the arithmetic after the reading check, once each', () => {
+  it('asks for the arithmetic together with the reading check, once', () => {
     const check = checkBeforeAnswering(
       'Wie viel spare ich im Jahr gegenüber dem alten Preis?'
     );
     const searchedOnly = [{ name: 'web_search', status: 'ok' }];
 
-    expect(check(searchedOnly)).toBe(OPEN_A_PAGE_FIRST);
-    expect(check(searchedOnly)).toBe(COMPUTE_BEFORE_ANSWERING);
+    expect(check(searchedOnly)).toBe(
+      `${OPEN_A_PAGE_FIRST} ${COMPUTE_BEFORE_ANSWERING}`
+    );
     expect(check(searchedOnly)).toBeNull();
+  });
+  it('still gets the arithmetic in when searching and reading both had to be asked for', () => {
+    const check = checkBeforeAnswering('Um wie viel Prozent steigt er?');
+
+    const first = check([]);
+    const second = check([{ name: 'web_search', status: 'ok' }]);
+
+    expect(`${first} ${second}`).toContain(COMPUTE_BEFORE_ANSWERING);
+    expect(second).toBe(OPEN_A_PAGE_FIRST);
   });
   it('stops asking for the arithmetic once calculate has run', () => {
     expect(
@@ -871,6 +881,8 @@ describe('asksToCompute', () => {
     'Which costs more right now: one bitcoin or one kilogram of gold? By how much in US dollars?',
     'Wie viel spare ich im Jahr gegenüber dem alten Preis?',
     'What is the height difference between the Burj Khalifa and the Shanghai Tower?',
+    'Which of the two has the higher population density, and by roughly how much?',
+    'O ile punktów procentowych się zmieniła?',
   ])('recognises a question that needs working out: %s', (question) => {
     expect(asksToCompute(question)).toBe(true);
   });
