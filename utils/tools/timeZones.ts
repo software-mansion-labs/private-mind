@@ -463,6 +463,10 @@ const PLACES_LONGEST_FIRST = [...ZONE_BY_PLACE.keys()].sort(
 
 const MIN_PLACE_LENGTH_INSIDE_A_PHRASE = 4;
 const LETTER = /[\p{L}\p{M}]/u;
+const LATIN_ONLY = /^[a-z ]+$/;
+
+const isShortLatinName = (place: string): boolean =>
+  LATIN_ONLY.test(place) && place.length < MIN_PLACE_LENGTH_INSIDE_A_PHRASE;
 
 const standsAlone = (text: string, start: number, length: number): boolean =>
   !LETTER.test(text[start - 1] ?? '') &&
@@ -470,7 +474,7 @@ const standsAlone = (text: string, start: number, length: number): boolean =>
 
 const placeInside = (folded: string): string | undefined =>
   PLACES_LONGEST_FIRST.find((place) => {
-    if (place.length < MIN_PLACE_LENGTH_INSIDE_A_PHRASE) return false;
+    if (isShortLatinName(place)) return false;
     const start = folded.indexOf(place);
     return start !== -1 && standsAlone(folded, start, place.length);
   });
@@ -634,14 +638,14 @@ const differenceText = (
 };
 
 const CLOCK_TIME =
+  /(?<!\d)(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?!\d)/i;
+const BARE_CLOCK_TIME =
   /^(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?:\s*(?:uhr|h))?$/i;
 const NOON = 12;
 
-export const parseClockTime = (
-  text: string
+const clockFromMatch = (
+  match: RegExpExecArray
 ): { hour: number; minute: number } | null => {
-  const match = CLOCK_TIME.exec(text.trim());
-  if (!match) return null;
   const meridiem = match[3]?.toLowerCase().replace(/\./g, '');
   const rawHour = Number(match[1]);
   const minute = Number(match[2] ?? 0);
@@ -650,6 +654,45 @@ export const parseClockTime = (
     ? (rawHour % NOON) + (meridiem === 'pm' ? NOON : 0)
     : rawHour;
   return hour < 24 && minute < MINUTES_PER_HOUR ? { hour, minute } : null;
+};
+
+export const parseClockTime = (
+  text: string
+): { hour: number; minute: number } | null => {
+  const match = BARE_CLOCK_TIME.exec(text.trim());
+  return match ? clockFromMatch(match) : null;
+};
+
+const AFTERNOON_OR_EVENING =
+  'pm|p\\.m\\.|in the (?:afternoon|evening)|tonight|at night|po po[łl]udniu|wieczorem|wieczór|w nocy|nachmittags|abends|nachts|दोपहर|शाम|रात|دوپہر|شام|رات';
+
+const saidForAfternoon = (
+  clock: { hour: number; minute: number },
+  question: string
+): boolean => {
+  if (clock.hour === 0 || clock.hour >= NOON) return false;
+  const written = `0?${clock.hour}(?:\\s*[:.]\\s*${twoDigits(clock.minute)})?`;
+  return new RegExp(
+    `(?:${AFTERNOON_OR_EVENING})\\s*(?:को |के |at |um |o )?${written}(?!\\d)|(?<!\\d)${written}\\s*(?:बजे |uhr |o'clock )?(?:${AFTERNOON_OR_EVENING})`,
+    'iu'
+  ).test(question);
+};
+
+const NOW_OR_A_DATE =
+  /(?<!\d)(?:19|20)\d{2}(?!\d)|\b(?:now|current|today|teraz|dzi[sś]|jetzt|heute)\b|अभी|आज|ابھی|آج/iu;
+
+const clockGivenIn = (
+  time: string,
+  question: string
+): { hour: number; minute: number } | 'now' | null => {
+  const exact = parseClockTime(time);
+  if (!exact && NOW_OR_A_DATE.test(time)) return 'now';
+  const inside = exact ? null : CLOCK_TIME.exec(time);
+  const clock = exact ?? (inside ? clockFromMatch(inside) : null);
+  if (!clock) return null;
+  return saidForAfternoon(clock, `${time} ${question}`)
+    ? { ...clock, hour: clock.hour + NOON }
+    : clock;
 };
 
 const HOURS_PART =
@@ -687,9 +730,19 @@ const HERE = 'your local time';
 const unknownPlace = (place: string) =>
   `Error: unknown place "${place}". Give a major city in English, such as Tokyo, or a zone such as Asia/Tokyo.`;
 
+const ANOTHER_PLACES_TIME =
+  /time zone|timezone|time difference|strefa czasow|strefie czasow|r[óo][żz]nica czasu|zeitzone|zeitverschiebung|ortszeit|समय क्षेत्र|टाइम ज़ोन|ٹائم زون/iu;
+const ASKS_THE_HOUR =
+  /what (?:local )?time|what(?:'s| is) the time|current time|kt[óo]r(?:a|ej) (?:b[eę]dzie |jest |teraz |jest teraz |tam )*godzin|o kt[óo]rej|wie sp[äa]t|wie viel uhr|wieviel uhr|um wie viel uhr|कितने बजे|क्या समय|समय क्या|کتنے بجے|کیا وقت|وقت کیا/iu;
+const LANDS_OR_ARRIVES =
+  /\bland(?:s|ing)?\b|\barriv\p{L}*|l[aą]duj\p{L}*|wyl[aą]duj\p{L}*|dolec\p{L}*|\blande\p{L}*|\bankomm\p{L}*|ankunft|पहुँच|पहुंच|उतर|پہنچ|اتر/iu;
+const ARRIVAL_NEEDS_DURATION =
+  'For a landing or arrival time, call convert_time again with the length of the trip as duration.';
+
 export const convertTime = (
   request: TimeConversionRequest,
-  now: Date
+  now: Date,
+  question = ''
 ): string => {
   const toZone = zoneOfPlace(request.to);
   if (!toZone) return unknownPlace(request.to);
@@ -697,10 +750,11 @@ export const convertTime = (
   if (request.from && !fromZone) return unknownPlace(request.from);
   const fromName = request.from ?? HERE;
 
-  const clock = request.time ? parseClockTime(request.time) : null;
-  if (request.time && !clock) {
+  const given = request.time ? clockGivenIn(request.time, question) : 'now';
+  if (given === null) {
     return `Error: could not read the time "${request.time}". Write it as 15:00.`;
   }
+  const clock = given === 'now' ? null : given;
   const added = request.duration
     ? parseDurationMinutes(request.duration)
     : null;
@@ -741,16 +795,11 @@ export const convertTime = (
   }
   return (
     `${clockText(startWall)} in ${fromName} (${offsetText(fromOffset)}) is ${clockText(endWall)} in ${request.to} ` +
-    `(${offsetText(toOffset)}), ${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ${difference}`
+    `(${offsetText(toOffset)}), ${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ${difference}` +
+    (LANDS_OR_ARRIVES.test(question) ? ` ${ARRIVAL_NEEDS_DURATION}` : '')
   );
 };
 
-const ANOTHER_PLACES_TIME =
-  /time zone|timezone|time difference|strefa czasow|strefie czasow|r[óo][żz]nica czasu|zeitzone|zeitverschiebung|ortszeit|समय क्षेत्र|टाइम ज़ोन|ٹائم زون/iu;
-const ASKS_THE_HOUR =
-  /what (?:local )?time|what(?:'s| is) the time|current time|kt[óo]r(?:a|ej) (?:b[eę]dzie |jest |teraz |jest teraz |tam )*godzin|o kt[óo]rej|wie sp[äa]t|wie viel uhr|wieviel uhr|um wie viel uhr|कितने बजे|क्या समय|समय क्या|کتنے بجے|کیا وقت|وقت کیا/iu;
-const LANDS_OR_ARRIVES =
-  /\bland(?:s|ing)?\b|\barriv\p{L}*|l[aą]duj\p{L}*|wyl[aą]duj\p{L}*|dolec\p{L}*|\blande\p{L}*|\bankomm\p{L}*|ankunft|पहुँच|पहुंच|उतर|پہنچ|اتر/iu;
 const ASKS_THE_HOUR_NOW =
   /what time is it|what(?:'s| is) the time|current time|kt[óo]ra (?:jest |teraz |jest teraz |tam )*godzin|wie sp[äa]t ist|wie viel uhr ist|wieviel uhr ist|अभी कितने बजे|क्या समय|समय क्या|ابھی کتنے بجے|کیا وقت|وقت کیا/iu;
 const STATES_A_CLOCK_TIME =
@@ -779,7 +828,9 @@ export const continuesTimeQuestion = (
   question: string,
   earlierUserMessages: string[] = []
 ): boolean => {
-  const previous = earlierUserMessages[earlierUserMessages.length - 1];
+  const previous = [...earlierUserMessages]
+    .reverse()
+    .find((message) => message.trim() !== question.trim());
   return (
     previous !== undefined &&
     needsTimeConversion(previous) &&

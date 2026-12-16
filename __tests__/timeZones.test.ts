@@ -21,6 +21,7 @@ describe('zoneOfPlace', () => {
     ['München', 'Europe/Berlin'],
     ['नई दिल्ली', 'Asia/Kolkata'],
     ['کراچی', 'Asia/Karachi'],
+    ['और दुबई में?', 'Asia/Dubai'],
     ['Asia/Kolkata', 'Asia/Kolkata'],
     ['IST', 'Asia/Kolkata'],
   ])('reads %s as %s', (place, zone) => {
@@ -118,6 +119,59 @@ describe('convertTime', () => {
     );
   });
 
+  it('reads an evening hour from the question when the call dropped it', () => {
+    expect(
+      convertTime(
+        { to: 'न्यूयॉर्क', from: 'दिल्ली', time: '6:00' },
+        WINTER,
+        'अगर दिल्ली में शाम 6:00 बजे हैं तो न्यूयॉर्क में कितने बजे होंगे?'
+      )
+    ).toContain('18:00 in दिल्ली (UTC+05:30) is 07:30 in न्यूयॉर्क');
+  });
+
+  it('leaves a morning hour alone when the question says nothing about evening', () => {
+    expect(
+      convertTime(
+        { to: 'New York', from: 'Delhi', time: '6:00' },
+        WINTER,
+        'If it is 6:00 in Delhi, what time is it in New York?'
+      )
+    ).toContain('06:00 in Delhi');
+  });
+
+  it('answers for now when the call passes a date instead of a clock time', () => {
+    expect(
+      convertTime({ to: 'Sydney', time: 'Wednesday, 16 December 2026' }, WINTER)
+    ).toContain('It is now 23:00 in Sydney');
+  });
+
+  it('reads a clock time written with words around it', () => {
+    expect(
+      convertTime({ to: 'Tokyo', from: 'Warsaw', time: '15:00 CET' }, WINTER)
+    ).toContain('15:00 in Warsaw');
+  });
+
+  it('points to the duration when a landing time was asked for without one', () => {
+    const question =
+      'If I leave London at 11:00, what local time do I land in New York?';
+    expect(
+      convertTime(
+        { to: 'New York', from: 'London', time: '11:00' },
+        WINTER,
+        question
+      )
+    ).toContain(
+      'call convert_time again with the length of the trip as duration'
+    );
+    expect(
+      convertTime(
+        { to: 'New York', from: 'London', time: '11:00', duration: '8h' },
+        WINTER,
+        question
+      )
+    ).not.toContain('call convert_time again');
+  });
+
   it('asks for another name instead of guessing an unknown place', () => {
     expect(
       convertTime({ to: 'Atlantis', from: 'Warsaw', time: '15:00' }, WINTER)
@@ -175,6 +229,15 @@ describe('continuesTimeQuestion', () => {
     expect(continuesTimeQuestion('A w Nowym Jorku?', [TIME_QUESTION])).toBe(
       true
     );
+  });
+
+  it('looks past the follow-up itself when the history already holds it', () => {
+    expect(
+      continuesTimeQuestion('A w Nowym Jorku?', [
+        TIME_QUESTION,
+        'A w Nowym Jorku?',
+      ])
+    ).toBe(true);
   });
 
   it('leaves a follow-up alone when the turn before was not about time', () => {

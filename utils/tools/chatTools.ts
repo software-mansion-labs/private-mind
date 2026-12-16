@@ -58,6 +58,7 @@ export interface DeviceStatus {
 
 export interface ChatToolDeps extends KnowledgeToolDeps {
   now: () => Date;
+  question?: string;
   readDeviceStatus: () => Promise<DeviceStatus>;
   searchWeb?: (query: string, signal?: AbortSignal) => Promise<string>;
   browsing?: ChatTool[];
@@ -181,7 +182,8 @@ const timeConversionTool = (deps: ChatToolDeps): ChatTool => ({
         time: stringArgument(args, 'time'),
         duration: stringArgument(args, 'duration'),
       },
-      deps.now()
+      deps.now(),
+      deps.question
     );
   },
 });

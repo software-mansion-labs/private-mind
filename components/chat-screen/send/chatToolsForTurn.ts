@@ -110,6 +110,7 @@ export const chatToolsForTurn = (
   const compact = browsesCompactly(params.windowTokens);
   const all = createChatTools({
     now: () => new Date(),
+    question: params.question,
     readDeviceStatus,
     searchWeb: online ? params.searchWeb : undefined,
     browsing: online
