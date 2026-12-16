@@ -19,6 +19,11 @@ export const insetsMoved = (from: EdgeInsets, to: EdgeInsets) =>
 export const withTopInsetFloor = (insets: EdgeInsets): EdgeInsets =>
   insets.top >= TOP_INSET_FLOOR ? insets : { ...insets, top: TOP_INSET_FLOOR };
 
+export const shiftBelowNotices = (
+  noticesPush: number,
+  deviceTopInset: number
+) => (noticesPush > 0 ? noticesPush + deviceTopInset : 0);
+
 export const withoutSideInsets = (insets: EdgeInsets): EdgeInsets => ({
   ...insets,
   left: 0,

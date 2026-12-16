@@ -24,6 +24,7 @@ import {
   useTurnLooksInFlight,
 } from '../../hooks/useTurnInFlight';
 import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
+import { useOwnFoldSide } from '../fold/FoldSide';
 
 const NAV_EASING = Easing.bezier(...EMPHASIZED_STANDARD);
 
@@ -39,6 +40,7 @@ export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
   const router = useRouter();
   const turnInFlight = useTurnInFlight();
   const looksLocked = useTurnLooksInFlight();
+  const foldSide = useOwnFoldSide();
 
   const [rendered, setRendered] = useState(!collapsed);
   const progress = useSharedValue(collapsed ? 0 : 1);
@@ -89,7 +91,7 @@ export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
 
   const openModelHub = () => {
     if (turnInFlight) {
-      showTurnInFlightNotice();
+      showTurnInFlightNotice(foldSide);
       return;
     }
     Feedback.navigate();
