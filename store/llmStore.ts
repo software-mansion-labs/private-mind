@@ -54,6 +54,7 @@ import { onModelFilesReplaced } from '../utils/modelFilesReplaced';
 import { Feedback } from '../utils/Feedback';
 import {
   answerLanguageAnchor,
+  browsingAnswerNote,
   answerLanguageOf,
   focusedRetrySystemPrompt,
   prepareMessagesForLLM,
@@ -2004,7 +2005,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           remindStepsLeft: activeToolSet.maxRounds !== undefined,
           answerLanguageNote:
             activeToolSet.maxRounds !== undefined
-              ? answerLanguageAnchor(answerLanguageOf(get().activeChatMessages))
+              ? browsingAnswerNote(answerLanguageOf(get().activeChatMessages))
               : '',
           fitsPrompt: (messages) =>
             !currentModel ||

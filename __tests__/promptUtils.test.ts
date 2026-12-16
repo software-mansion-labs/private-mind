@@ -1,4 +1,5 @@
 import {
+  browsingAnswerNote,
   answerLanguageOf,
   focusedRetrySystemPrompt,
   prepareMessagesForLLM,
@@ -3421,5 +3422,19 @@ describe('a greeting sent after a real question', () => {
       'assistant',
       'user',
     ]);
+  });
+});
+
+describe('browsingAnswerNote', () => {
+  it('asks an Urdu browsing answer to stay short', () => {
+    expect(browsingAnswerNote({ code: 'ur', name: 'Urdu' })).toContain(
+      'in one or two short sentences'
+    );
+  });
+
+  it('leaves other languages with the plain language anchor', () => {
+    expect(browsingAnswerNote({ code: 'hi', name: 'Hindi' })).toBe(
+      ' (Answer in Hindi.)'
+    );
   });
 });

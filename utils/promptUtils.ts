@@ -281,6 +281,15 @@ export const answerLanguageAnchor = (
     ? ` (Answer in ${language.name}.)`
     : ' (Answer in the same language as this message.)';
 
+const BRIEF_ANSWER_LANGUAGES: ReadonlySet<string> = new Set(['ur']);
+
+export const browsingAnswerNote = (
+  language: QuestionLanguage | null
+): string =>
+  language && BRIEF_ANSWER_LANGUAGES.has(language.code)
+    ? ` (Answer in ${language.name}, in one or two short sentences: the fact and its figure. Add no explanation and nothing in brackets.)`
+    : answerLanguageAnchor(language);
+
 const getDateInstruction = (
   sources?: SourceDocument[],
   question?: string
