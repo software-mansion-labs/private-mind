@@ -6,33 +6,43 @@ import {
 import type { Model } from '../database/modelRepository';
 import {
   HostedAddressError,
+  hostedAddressCandidates,
   hostedModelRecord,
   hostedSourceOf,
   isHostedModel,
-  normalizeHostedAddress,
 } from '../utils/hostedModel';
 import { hasMemoryForWebSearch } from '../utils/modelCompatibility';
 
-describe('normalizeHostedAddress', () => {
+describe('hostedAddressCandidates', () => {
   it.each([
-    ['192.168.1.20', 'http://192.168.1.20:8080/v1'],
     [' 192.168.1.20:1234 ', 'http://192.168.1.20:1234/v1'],
     ['http://My-Mac.local:8080/v1/', 'http://my-mac.local:8080/v1'],
     ['100.101.102.103:8080', 'http://100.101.102.103:8080/v1'],
     ['https://mac.example.com', 'https://mac.example.com/v1'],
+    ['openrouter.ai/api', 'https://openrouter.ai/api/v1'],
+    ['https://openrouter.ai/api/v1', 'https://openrouter.ai/api/v1'],
+    ['api.example.com/openai/v2/', 'https://api.example.com/openai/v2'],
   ])('reads %s as %s', (input, expected) => {
-    expect(normalizeHostedAddress(input)).toBe(expected);
+    expect(hostedAddressCandidates(input)).toEqual([expected]);
+  });
+
+  it('tries the usual server ports when a bare home address names none', () => {
+    expect(hostedAddressCandidates('192.168.1.20')).toEqual([
+      'http://192.168.1.20:11434/v1',
+      'http://192.168.1.20:1234/v1',
+      'http://192.168.1.20:8080/v1',
+    ]);
   });
 
   it.each([
-    '8.8.8.8:8080',
+    'http://8.8.8.8:8080',
     'http://mac.example.com',
-    '172.32.0.1',
-    '100.128.0.1',
+    'http://172.32.0.1',
     'http://10.0.0.1@evil.com',
+    '10.0.0.1/v1?key=1',
     '',
   ])('refuses %s', (input) => {
-    expect(() => normalizeHostedAddress(input)).toThrow(HostedAddressError);
+    expect(() => hostedAddressCandidates(input)).toThrow(HostedAddressError);
   });
 });
 
@@ -49,7 +59,7 @@ describe('a hosted model', () => {
       baseUrl: 'http://192.168.1.20:8080/v1',
       remoteModelId: 'mlx-community/Qwen3.5-9B-4bit',
     });
-    expect(model.modelName).toBe('Qwen3.5-9B-4bit (Mac)');
+    expect(model.modelName).toBe('Qwen3.5-9B-4bit (your computer)');
   });
 
   it('gets a larger prompt budget than an on-device model', () => {
@@ -76,4 +86,11 @@ it('offers web search although the server does not report a model size', () => {
   };
   expect(isWebSearchReady(stored)).toBe(true);
   expect(hasMemoryForWebSearch(stored)).toBe(true);
+});
+
+it('names a model at an outside service after that service', () => {
+  expect(
+    hostedModelRecord('https://openrouter.ai/api/v1', 'qwen/qwen3-32b')
+      .modelName
+  ).toBe('qwen3-32b (openrouter.ai)');
 });

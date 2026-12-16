@@ -146,3 +146,63 @@ describe('when the Mac goes silent without closing the connection', () => {
     expect(settled).toHaveBeenCalledTimes(1);
   });
 });
+
+it('sends the API key with the model list and the question', async () => {
+  fetchMock.mockResolvedValueOnce(modelList);
+  const engine = await HostedLLMEngine.load(
+    { ...source, apiKey: 'sk-secret' },
+    () => {}
+  );
+  fetchMock.mockResolvedValueOnce(
+    streamOf([bytes(delta('ok')), bytes('data: [DONE]\n\n')])
+  );
+
+  await engine.generate(question);
+
+  for (const [, request] of fetchMock.mock.calls) {
+    expect(request.headers).toMatchObject({
+      Authorization: 'Bearer sk-secret',
+    });
+  }
+});
+
+it.each([
+  [401, 'keyRefused'],
+  [402, 'outOfCredit'],
+  [429, 'busy'],
+])('reads a %i from the server as %s', async (status, failure) => {
+  const engine = await loadEngine();
+  fetchMock.mockResolvedValueOnce({ ok: false, status });
+
+  await expect(engine.generate(question)).rejects.toMatchObject({ failure });
+});
+
+it('keeps waiting while the model is still reasoning before it answers', async () => {
+  jest.useFakeTimers();
+  try {
+    const reasoning = `data: ${JSON.stringify({
+      choices: [{ delta: { content: '', reasoning: 'hm' } }],
+    })}\n\n`;
+    const engine = await loadEngine();
+    let release: (value: unknown) => void = () => {};
+    const steps = [
+      async () => ({ done: false, value: bytes(reasoning) }),
+      () => new Promise((resolve) => (release = resolve)),
+    ];
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      body: { getReader: () => ({ read: () => steps.shift()?.() }) },
+    });
+
+    const answer = engine.generate(question);
+    await jest.advanceTimersByTimeAsync(HOSTED_SILENCE_TIMEOUT_MS - 1);
+    release({
+      done: false,
+      value: bytes(delta('done') + 'data: [DONE]\n\n'),
+    });
+
+    await expect(answer).resolves.toBe('done');
+  } finally {
+    jest.useRealTimers();
+  }
+});

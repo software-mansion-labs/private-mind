@@ -23,12 +23,14 @@ import {
   type LLMEngineSurface,
   type ToolPrefix,
 } from '../utils/llmEngine';
-import { HostedLLMEngine } from '../utils/hostedLLMEngine';
-import { hostedSourceOf, isHostedModel } from '../utils/hostedModel';
+import { HostedLLMEngine, hostedFailureOf } from '../utils/hostedLLMEngine';
+import { readHostedApiKey } from '../utils/hostedCredentials';
 import {
-  HOSTED_UNREACHABLE_ERROR,
-  hostedModelUnreachableCopy,
-} from '../constants/hosted-models';
+  hostedPlaceOf,
+  hostedSourceOf,
+  isHostedModel,
+} from '../utils/hostedModel';
+import { hostedFailureCopy } from '../constants/hosted-models';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
 import { SQLiteDatabase } from 'expo-sqlite';
@@ -839,7 +841,7 @@ const loadModelInstance = async (
       }
     };
     llmInstance = isHostedModel(model)
-      ? await HostedLLMEngine.load(hostedSourceOf(model), onToken)
+      ? await loadHostedEngine(model, onToken)
       : await LLMEngine.load(
           {
             modelSource: fromDisk(model.modelPath),
@@ -868,12 +870,35 @@ const loadModelInstance = async (
     Toast.show({
       type: 'defaultToast',
       text1: isHostedModel(model)
-        ? hostedModelUnreachableCopy(model.modelName)
+        ? hostedFailureCopyFor(model, e)
         : needsUpdate(model)
           ? modelNeedsUpdateCopy(model.modelName)
           : modelLoadFailedCopy(model.modelName),
     });
   }
+};
+
+let lastHostedLoadError: unknown = null;
+
+const loadHostedEngine = async (
+  model: Model,
+  onToken: (token: string) => void
+) => {
+  try {
+    const source = hostedSourceOf(model);
+    const apiKey = await readHostedApiKey(source.baseUrl);
+    return await HostedLLMEngine.load({ ...source, apiKey }, onToken);
+  } catch (error) {
+    lastHostedLoadError = error;
+    throw error;
+  }
+};
+
+const hostedFailureCopyFor = (model: Model, error: unknown): string => {
+  const place = hostedPlaceOf(model);
+  return place
+    ? hostedFailureCopy(hostedFailureOf(error), place)
+    : GENERATION_FAILED;
 };
 
 const STOPPED_BY_USER = 'Stopped by the user';
@@ -1815,7 +1840,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       }
       markGenerationFailed(new Error('No model was ready after the load'), {
         message: isHostedModel(currentModel)
-          ? HOSTED_UNREACHABLE_ERROR
+          ? hostedFailureCopyFor(currentModel, lastHostedLoadError)
           : GENERATION_FAILED,
       });
       return true;
@@ -2651,7 +2676,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     } catch (e) {
       if (stillOurs()) {
         const wasInterrupted = !get().isGenerating && !get().isProcessingPrompt;
-        markGenerationFailed(e, { showToUser: !wasInterrupted });
+        markGenerationFailed(e, {
+          showToUser: !wasInterrupted,
+          ...(isHostedModel(currentModel) && {
+            message: hostedFailureCopyFor(currentModel, e),
+          }),
+        });
         if (wasInterrupted) await markTurnStoppedByUser();
       }
     } finally {

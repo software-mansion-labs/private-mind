@@ -1,21 +1,74 @@
-export const HOSTED_MODEL_FAMILY = 'On your Mac';
+export const HOSTED_MODEL_FAMILY = 'Connected';
 export const HOSTED_CONTEXT_WINDOW_TOKENS = 16384;
 export const HOSTED_CONNECT_TIMEOUT_MS = 5_000;
 export const HOSTED_FIRST_TOKEN_TIMEOUT_MS = 120_000;
 export const HOSTED_SILENCE_TIMEOUT_MS = 20_000;
 export const HOSTED_DEFAULT_MAX_TOKENS = 4096;
+export const HOSTED_PORTS_TRIED_WITHOUT_ONE = ['11434', '1234', '8080'];
 
-export const hostedModelUnreachableCopy = (modelName: string) =>
-  `Can't reach ${modelName}. Check that the Mac is awake, its server is running and both devices share a network.`;
+export interface HostedPlace {
+  onOwnNetwork: boolean;
+  host: string;
+}
 
-export const HOSTED_UNREACHABLE_ERROR =
-  "Can't reach your Mac. Check that it is awake and its server is running.";
+export type HostedFailure =
+  | 'unreachable'
+  | 'keyRefused'
+  | 'outOfCredit'
+  | 'busy'
+  | 'modelGone'
+  | 'wentSilent'
+  | 'other';
 
-export const HOSTED_PILL = 'Answers from your Mac';
-export const HOSTED_NOTE = 'This chat is sent to your Mac, which answers it.';
-export const HOSTED_MODEL_STARTING_LABEL = 'Connecting to your Mac…';
-export const HOSTED_PRIVACY_TITLE = 'Answers from your Mac';
-export const HOSTED_PRIVACY_INTRO =
-  'This model runs on your Mac, not on this phone. What you write, and any sources added to it, are sent there over your network.';
+const nameOf = (place: HostedPlace) =>
+  place.onOwnNetwork ? 'your computer' : place.host;
+
+export const hostedPill = (place: HostedPlace) =>
+  `Answers from ${nameOf(place)}`;
+
+export const hostedNote = (place: HostedPlace) =>
+  place.onOwnNetwork
+    ? 'This chat is sent to a computer on your network, which answers it.'
+    : `This chat is sent over the internet to ${place.host}, which answers it.`;
+
+export const hostedStartingLabel = (place: HostedPlace) =>
+  `Connecting to ${nameOf(place)}…`;
+
+export const hostedPrivacyIntro = (place: HostedPlace) =>
+  place.onOwnNetwork
+    ? 'This model runs on a computer on your network, not on this phone. What you write, and any sources added to it, are sent there.'
+    : `This model runs at ${place.host}, not on this phone. What you write, and any sources added to it, are sent there over the internet and handled under that service's terms.`;
+
 export const HOSTED_PRIVACY_WEB_NOTE =
   'Web search and links you share also send a short search query or the link to fetch results.';
+
+const UNREACHABLE_HINT = {
+  ownNetwork:
+    'Check that it is awake, its server is running and both devices share a network.',
+  internet: 'Check your internet connection.',
+};
+
+export const hostedFailureCopy = (
+  failure: HostedFailure,
+  place: HostedPlace
+): string => {
+  switch (failure) {
+    case 'keyRefused':
+      return `${place.host} refused the API key. Add the model again with a valid key.`;
+    case 'outOfCredit':
+      return `The account at ${place.host} has no credit left for this model.`;
+    case 'busy':
+      return `${place.host} is busy or rate limited. Try again in a moment.`;
+    case 'modelGone':
+      return `${place.onOwnNetwork ? 'Your computer' : place.host} no longer offers this model.`;
+    case 'wentSilent':
+      return `${place.onOwnNetwork ? 'Your computer' : place.host} stopped answering.`;
+    case 'unreachable':
+    case 'other':
+      return `Can't reach ${nameOf(place)}. ${
+        place.onOwnNetwork
+          ? UNREACHABLE_HINT.ownNetwork
+          : UNREACHABLE_HINT.internet
+      }`;
+  }
+};

@@ -3,10 +3,10 @@ import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import PrimaryButton from '../PrimaryButton';
-import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
 import {
-  HOSTED_PRIVACY_INTRO,
-  HOSTED_PRIVACY_TITLE,
+  hostedPill,
+  hostedPrivacyIntro,
   HOSTED_PRIVACY_WEB_NOTE,
 } from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -114,8 +114,8 @@ const PrivacySheet = () => {
     textStyles.bodySecondaryRegular.lineHeight *
     useCappedFontScale(EXTENDED_TEXT_MAX_SCALE);
   const { styles } = useThemedStyles(createStyles, webTextLineHeight);
-  const answersFromMac = useAnswersFromMac();
-  const rows = answersFromMac ? HOSTED_PRIVACY_ROWS : PRIVACY_ROWS;
+  const hostedPlace = useHostedPlace();
+  const rows = hostedPlace ? HOSTED_PRIVACY_ROWS : PRIVACY_ROWS;
   const sheetRef = useRef<BottomSheetModal>(null);
 
   useEffect(() => {
@@ -152,13 +152,15 @@ const PrivacySheet = () => {
             accessibilityRole="header"
             maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
-            {answersFromMac ? HOSTED_PRIVACY_TITLE : PRIVACY_SHEET_TITLE}
+            {hostedPlace ? hostedPill(hostedPlace) : PRIVACY_SHEET_TITLE}
           </Text>
           <Text
             style={styles.intro}
             maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
-            {answersFromMac ? HOSTED_PRIVACY_INTRO : PRIVACY_SHEET_INTRO}
+            {hostedPlace
+              ? hostedPrivacyIntro(hostedPlace)
+              : PRIVACY_SHEET_INTRO}
           </Text>
         </View>
         <View style={styles.group}>
@@ -180,7 +182,7 @@ const PrivacySheet = () => {
               style={styles.webText}
               maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
             >
-              {answersFromMac ? HOSTED_PRIVACY_WEB_NOTE : PRIVACY_WEB_NOTE}
+              {hostedPlace ? HOSTED_PRIVACY_WEB_NOTE : PRIVACY_WEB_NOTE}
             </Text>
           </View>
         )}

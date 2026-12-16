@@ -19,21 +19,35 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useModelStore } from '../../store/modelStore';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
-import { listHostedModels } from '../../utils/hostedLLMEngine';
+import {
+  hostedFailureCopy,
+  type HostedPlace,
+} from '../../constants/hosted-models';
+import { saveHostedApiKey } from '../../utils/hostedCredentials';
 import {
   HostedAddressError,
   hostedModelRecord,
-  normalizeHostedAddress,
+  hostedPlaceAt,
 } from '../../utils/hostedModel';
+import {
+  findHostedServer,
+  hostedModelsMatching,
+  HostedServerNotFound,
+  type HostedServer,
+} from '../../utils/hostedServerSearch';
 
-interface HostedServer {
-  baseUrl: string;
-  modelIds: string[];
-}
+const NO_MODELS_COPY = 'The server answered, but it offers no models.';
+const NOWHERE_YET: HostedPlace = { onOwnNetwork: true, host: 'that address' };
+const SEARCH_APPEARS_ABOVE = 8;
+const MODELS_SHOWN_AT_ONCE = 30;
 
-const UNREACHABLE_COPY =
-  "Can't reach the Mac. Check the address, that the server is running and that both devices share a network.";
-const NO_MODELS_COPY = 'The Mac answered, but it offers no models.';
+const placeTypedAs = (address: string): HostedPlace => {
+  const host = address
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/[:/].*$/, '');
+  return host ? hostedPlaceAt(`https://${host}`) : NOWHERE_YET;
+};
 
 export default function AddHostedModelScreen() {
   const router = useRouter();
@@ -42,30 +56,43 @@ export default function AddHostedModelScreen() {
   const { styles } = useThemedStyles(createStyles, headerHeight);
   const addModelToDB = useModelStore((state) => state.addModelToDB);
   const [address, setAddress] = useState(params.address ?? '');
+  const [apiKey, setApiKey] = useState('');
+  const [search, setSearch] = useState('');
   const [server, setServer] = useState<HostedServer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
 
-  const changeAddress = (text: string) => {
-    setAddress(text);
+  const forgetServer = () => {
     setServer(null);
     setProblem(null);
+    setSearch('');
+  };
+
+  const changeAddress = (text: string) => {
+    setAddress(text);
+    forgetServer();
+  };
+
+  const changeApiKey = (text: string) => {
+    setApiKey(text);
+    forgetServer();
   };
 
   const findModels = async () => {
     Keyboard.dismiss();
-    setServer(null);
-    setProblem(null);
+    forgetServer();
     setIsConnecting(true);
     try {
-      const baseUrl = normalizeHostedAddress(address);
-      const modelIds = await listHostedModels(baseUrl);
-      setServer({ baseUrl, modelIds });
-      if (modelIds.length === 0) setProblem(NO_MODELS_COPY);
+      const found = await findHostedServer(address, apiKey.trim() || null);
+      setServer(found);
+      if (found.modelIds.length === 0) setProblem(NO_MODELS_COPY);
     } catch (error) {
-      setProblem(
-        error instanceof HostedAddressError ? error.message : UNREACHABLE_COPY
-      );
+      if (error instanceof HostedAddressError) setProblem(error.message);
+      else {
+        const failure =
+          error instanceof HostedServerNotFound ? error.failure : 'unreachable';
+        setProblem(hostedFailureCopy(failure, placeTypedAs(address)));
+      }
     } finally {
       setIsConnecting(false);
     }
@@ -80,6 +107,7 @@ export default function AddHostedModelScreen() {
       setProblem(`${record.modelName} is already added. Remove it first.`);
       return;
     }
+    await saveHostedApiKey(baseUrl, apiKey);
     await addModelToDB(record);
     Toast.show({
       type: 'defaultToast',
@@ -87,6 +115,12 @@ export default function AddHostedModelScreen() {
     });
     router.back();
   };
+
+  const matchingModels = server
+    ? hostedModelsMatching(server.modelIds, search)
+    : [];
+  const shownModels = matchingModels.slice(0, MODELS_SHOWN_AT_ONCE);
+  const hiddenModelCount = matchingModels.length - shownModels.length;
 
   return (
     <CustomKeyboardAvoidingView
@@ -103,23 +137,41 @@ export default function AddHostedModelScreen() {
             style={styles.body}
             maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
           >
-            Chat with a larger model running on your own Mac. With these models
-            your messages, and any sources added to them, leave this phone and
-            go to that Mac.
+            Chat with a model that runs somewhere else: on your own computer
+            (Ollama, LM Studio, MLX) or at a service such as OpenRouter. With
+            these models your messages, and any sources added to them, leave
+            this phone.
           </Text>
           <View style={styles.section}>
             <Text
               style={styles.label}
               maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
             >
-              Mac address
+              Address
             </Text>
             <TextFieldInput
               value={address}
               onChangeText={changeAddress}
-              placeholder="192.168.1.20:8080"
+              placeholder="192.168.1.20 or openrouter.ai/api"
               autoCapitalize="none"
               autoCorrect={false}
+              keyboardType="url"
+            />
+          </View>
+          <View style={styles.section}>
+            <Text
+              style={styles.label}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              API key (optional)
+            </Text>
+            <TextFieldInput
+              value={apiKey}
+              onChangeText={changeApiKey}
+              placeholder="Only if the server asks for one"
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
             />
           </View>
           {problem && (
@@ -131,13 +183,31 @@ export default function AddHostedModelScreen() {
               {problem}
             </Text>
           )}
-          {server?.modelIds.map((modelId) => (
-            <EntryButton
-              key={modelId}
-              text={modelId}
-              onPress={() => void addModel(server.baseUrl, modelId)}
+          {server && server.modelIds.length > SEARCH_APPEARS_ABOVE && (
+            <TextFieldInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder={`Search ${server.modelIds.length} models`}
+              autoCapitalize="none"
+              autoCorrect={false}
             />
-          ))}
+          )}
+          {server &&
+            shownModels.map((modelId) => (
+              <EntryButton
+                key={modelId}
+                text={modelId}
+                onPress={() => void addModel(server.baseUrl, modelId)}
+              />
+            ))}
+          {hiddenModelCount > 0 && (
+            <Text
+              style={styles.body}
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              {hiddenModelCount} more. Search to narrow the list.
+            </Text>
+          )}
         </ScrollView>
         <PrimaryButton
           text={isConnecting ? 'Connecting…' : 'Find models'}
@@ -146,7 +216,7 @@ export default function AddHostedModelScreen() {
         />
       </View>
       <GlassScreenHeader
-        title="Model on your Mac"
+        title="Connect a model"
         onBack={() => router.back()}
         icon="close"
         sheet

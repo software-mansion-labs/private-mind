@@ -9,8 +9,8 @@ import {
   type ViewInstance,
   type TextLayoutEvent,
 } from 'react-native';
-import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
-import { HOSTED_PILL } from '../../constants/hosted-models';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
+import { hostedPill } from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
@@ -53,7 +53,8 @@ const ChatTitle = ({
   maxWidth,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
-  const privacyLabel = useAnswersFromMac() ? HOSTED_PILL : ON_DEVICE_LABEL;
+  const hostedPlace = useHostedPlace();
+  const privacyLabel = hostedPlace ? hostedPill(hostedPlace) : ON_DEVICE_LABEL;
   const containerRef = useRef<ViewInstance>(null);
   const handleLayout = useCallback(() => {
     containerRef.current?.measureInWindow((_x, y, _width, height) => {

@@ -47,7 +47,7 @@ const AddModelSheet = ({ bottomSheetModalRef }: Props) => {
           />
           <EntryButton
             icon={<LinkAltIcon width={22} height={22} style={styles.icon} />}
-            text="From your Mac"
+            text="From a computer or service"
             onPress={() => {
               router.push('/add-hosted-model');
               bottomSheetModalRef.current?.close();

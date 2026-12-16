@@ -36,8 +36,8 @@ import { attributeSourcesByBlock } from '../../utils/attributeSources';
 import DominantSourceBadge from './DominantSourceBadge';
 import { WEB_TRACE_TRANSITION_MS } from './webSearchTraceConstants';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
-import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
-import { HOSTED_MODEL_STARTING_LABEL } from '../../constants/hosted-models';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
+import { hostedStartingLabel } from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
@@ -196,8 +196,9 @@ const MessageItem = memo(
     composerRise,
   }: MessageItemProps) => {
     const { styles } = useThemedStyles(createStyles);
-    const modelStartingLabel = useAnswersFromMac()
-      ? HOSTED_MODEL_STARTING_LABEL
+    const hostedPlace = useHostedPlace();
+    const modelStartingLabel = hostedPlace
+      ? hostedStartingLabel(hostedPlace)
       : MODEL_STARTING_LABEL;
     const sentBubbleEntering = useMemo(
       () => sentBubbleEnteringFrom(composerRise),

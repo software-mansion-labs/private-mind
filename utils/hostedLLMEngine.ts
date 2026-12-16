@@ -5,6 +5,7 @@ import {
   HOSTED_DEFAULT_MAX_TOKENS,
   HOSTED_FIRST_TOKEN_TIMEOUT_MS,
   HOSTED_SILENCE_TIMEOUT_MS,
+  type HostedFailure,
 } from '../constants/hosted-models';
 import type { LLMMessage } from '../types/llmMessage';
 import type {
@@ -19,10 +20,17 @@ const STREAM_END = '[DONE]';
 interface HostedSource {
   baseUrl: string;
   remoteModelId: string;
+  apiKey?: string | null;
+}
+
+interface CompletionDelta {
+  content?: string | null;
+  reasoning?: string | null;
+  reasoning_content?: string | null;
 }
 
 interface CompletionChunk {
-  choices?: { delta?: { content?: string | null } }[];
+  choices?: { delta?: CompletionDelta }[];
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -31,18 +39,48 @@ interface CompletionChunk {
   error?: unknown;
 }
 
-export class HostedModelError extends Error {}
+export class HostedModelError extends Error {
+  constructor(
+    message: string,
+    readonly failure: HostedFailure = 'other'
+  ) {
+    super(message);
+  }
+}
 
-export const listHostedModels = async (baseUrl: string): Promise<string[]> => {
+const FAILURE_BY_STATUS: Record<number, HostedFailure> = {
+  401: 'keyRefused',
+  403: 'keyRefused',
+  402: 'outOfCredit',
+  404: 'modelGone',
+  429: 'busy',
+  503: 'busy',
+};
+
+const refusal = (status: number) =>
+  new HostedModelError(
+    `The server answered ${status}`,
+    FAILURE_BY_STATUS[status] ?? 'other'
+  );
+
+export const hostedFailureOf = (error: unknown): HostedFailure =>
+  error instanceof HostedModelError ? error.failure : 'unreachable';
+
+const authorization = (apiKey?: string | null): Record<string, string> =>
+  apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+
+export const listHostedModels = async (
+  baseUrl: string,
+  apiKey?: string | null
+): Promise<string[]> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HOSTED_CONNECT_TIMEOUT_MS);
   try {
     const response = await fetch(`${baseUrl}/models`, {
+      headers: authorization(apiKey),
       signal: controller.signal,
     });
-    if (!response.ok) {
-      throw new HostedModelError(`The server answered ${response.status}`);
-    }
+    if (!response.ok) throw refusal(response.status);
     const body = (await response.json()) as { data?: { id?: unknown }[] };
     return (body.data ?? [])
       .map((entry) => entry.id)
@@ -84,9 +122,12 @@ export class HostedLLMEngine implements LLMEngineSurface {
     source: HostedSource,
     onToken: (token: string) => void
   ): Promise<HostedLLMEngine> {
-    const available = await listHostedModels(source.baseUrl);
+    const available = await listHostedModels(source.baseUrl, source.apiKey);
     if (!available.includes(source.remoteModelId)) {
-      throw new HostedModelError('The server no longer offers this model');
+      throw new HostedModelError(
+        'The server no longer offers this model',
+        'modelGone'
+      );
     }
     return new HostedLLMEngine(source, onToken);
   }
@@ -123,20 +164,28 @@ export class HostedLLMEngine implements LLMEngineSurface {
       }, limitMs);
     };
     expectTokenWithin(HOSTED_FIRST_TOKEN_TIMEOUT_MS);
+    const stillWorking = () => expectTokenWithin(HOSTED_SILENCE_TIMEOUT_MS);
     try {
-      await this.streamCompletion(messages, maxNewTokens, request, (token) => {
-        expectTokenWithin(HOSTED_SILENCE_TIMEOUT_MS);
-        response += token;
-        this.generatedTokens += 1;
-        this.onToken(token);
-      });
+      await this.streamCompletion(
+        messages,
+        maxNewTokens,
+        request,
+        (token) => {
+          response += token;
+          this.generatedTokens += 1;
+          this.onToken(token);
+        },
+        stillWorking
+      );
     } catch (error) {
       if (!request.signal.aborted) throw error;
     } finally {
       clearTimeout(silenceTimer);
       if (this.activeRequest === request) this.activeRequest = null;
     }
-    if (wentSilent) throw new HostedModelError('The Mac stopped answering');
+    if (wentSilent) {
+      throw new HostedModelError('The server stopped answering', 'wentSilent');
+    }
     return response;
   }
 
@@ -144,13 +193,15 @@ export class HostedLLMEngine implements LLMEngineSurface {
     messages: LLMMessage[],
     maxNewTokens: number | undefined,
     request: AbortController,
-    onText: (text: string) => void
+    onText: (text: string) => void,
+    onActivity: () => void
   ): Promise<void> {
     const response = await fetch(`${this.source.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'text/event-stream',
+        ...authorization(this.source.apiKey),
       },
       signal: request.signal,
       body: JSON.stringify({
@@ -159,13 +210,13 @@ export class HostedLLMEngine implements LLMEngineSurface {
         stream: true,
         stream_options: { include_usage: true },
         max_tokens: maxNewTokens ?? HOSTED_DEFAULT_MAX_TOKENS,
-        chat_template_kwargs: this.templateFlags,
+        ...(Object.keys(this.templateFlags).length > 0 && {
+          chat_template_kwargs: this.templateFlags,
+        }),
         ...samplingFields(this.sampling),
       }),
     });
-    if (!response.ok || !response.body) {
-      throw new HostedModelError(`The server answered ${response.status}`);
-    }
+    if (!response.ok || !response.body) throw refusal(response.status);
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     const events = createSseDataReader();
@@ -177,15 +228,22 @@ export class HostedLLMEngine implements LLMEngineSurface {
       for (const data of events.push(decoder.decode(value, { stream: true }))) {
         if (request.signal.aborted) return;
         if (data === STREAM_END) return;
-        this.readChunk(JSON.parse(data) as CompletionChunk, onText);
+        this.readChunk(JSON.parse(data) as CompletionChunk, onText, onActivity);
       }
     }
   }
 
-  private readChunk(chunk: CompletionChunk, onText: (text: string) => void) {
+  private readChunk(
+    chunk: CompletionChunk,
+    onText: (text: string) => void,
+    onActivity: () => void
+  ) {
     if (chunk.error) throw new HostedModelError(JSON.stringify(chunk.error));
-    const text = chunk.choices?.[0]?.delta?.content;
-    if (text) onText(text);
+    const delta = chunk.choices?.[0]?.delta;
+    if (delta?.content || delta?.reasoning || delta?.reasoning_content) {
+      onActivity();
+    }
+    if (delta?.content) onText(delta.content);
     if (!chunk.usage) return;
     this.promptTokens = chunk.usage.prompt_tokens ?? 0;
     this.generatedTokens =

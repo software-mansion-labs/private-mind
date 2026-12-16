@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
-import { HOSTED_NOTE } from '../../constants/hosted-models';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
+import { hostedNote } from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -21,7 +21,8 @@ export const LEARN_MORE = 'Learn\u00a0more';
 
 export default function OnDeviceNote() {
   const { styles } = useThemedStyles(createStyles);
-  const note = useAnswersFromMac() ? HOSTED_NOTE : ON_DEVICE_NOTE;
+  const hostedPlace = useHostedPlace();
+  const note = hostedPlace ? hostedNote(hostedPlace) : ON_DEVICE_NOTE;
   const openPrivacySheet = usePrivacySheetStore(
     (state) => state.openPrivacySheet
   );

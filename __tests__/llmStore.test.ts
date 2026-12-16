@@ -9,7 +9,6 @@ import {
 import Toast from 'react-native-toast-message';
 import { LLMEngine } from '../utils/llmEngine';
 import { HostedLLMEngine } from '../utils/hostedLLMEngine';
-import { HOSTED_UNREACHABLE_ERROR } from '../constants/hosted-models';
 import * as chatRepository from '../database/chatRepository';
 import type { Message } from '../database/chatRepository';
 import type { Model } from '../database/modelRepository';
@@ -43,6 +42,7 @@ jest.mock('../database/chatRepository');
 jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
 jest.mock('../utils/hostedLLMEngine', () => ({
   HostedLLMEngine: { load: jest.fn(async () => mockInstance) },
+  hostedFailureOf: () => 'unreachable',
 }));
 jest.mock('../utils/Feedback', () => ({
   Feedback: { firstToken: jest.fn() },
@@ -1903,9 +1903,19 @@ describe('sendChatMessage', () => {
   });
 
   it.each([
-    ['asks a hosted model once', 'hosted:http://10.0.0.2:8080/v1', 1],
-    ['asks an on-device model again with less', baseModel.modelPath, 2],
-  ])('%s when the answer breaks', async (_rule, modelPath, attempts) => {
+    [
+      'asks a hosted model once and blames the connection',
+      'hosted:http://10.0.0.2:8080/v1',
+      1,
+      /^Can't reach your computer\./,
+    ],
+    [
+      'asks an on-device model again with less',
+      baseModel.modelPath,
+      2,
+      /^Failed to generate a response\.$/,
+    ],
+  ])('%s when the answer breaks', async (_rule, modelPath, attempts, error) => {
     await loadModel({ ...baseModel, modelPath });
     mockInstance.generate.mockReset().mockRejectedValue(new Error('gone'));
     useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
@@ -1915,12 +1925,10 @@ describe('sendChatMessage', () => {
       .sendChatMessage('ping', 1, noSources, settings);
 
     expect(mockInstance.generate).toHaveBeenCalledTimes(attempts);
-    expect(useLLMStore.getState().generationError?.message).toBe(
-      'Failed to generate a response.'
-    );
+    expect(useLLMStore.getState().generationError?.message).toMatch(error);
   });
 
-  it('keeps the question and names the Mac when a hosted model cannot be reached', async () => {
+  it('keeps the question and says the computer is out of reach when a hosted model cannot load', async () => {
     const hosted = {
       ...baseModel,
       modelPath: 'hosted:http://10.0.0.2:8080/v1',
@@ -1943,8 +1951,8 @@ describe('sendChatMessage', () => {
     expect(
       useLLMStore.getState().activeChatMessages.map((m) => m.content)
     ).toEqual(['ping']);
-    expect(useLLMStore.getState().generationError?.message).toBe(
-      HOSTED_UNREACHABLE_ERROR
+    expect(useLLMStore.getState().generationError?.message).toMatch(
+      /^Can't reach your computer\./
     );
   });
 

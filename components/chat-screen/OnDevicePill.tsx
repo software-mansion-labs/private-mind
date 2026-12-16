@@ -18,8 +18,8 @@ import {
 import { Glass } from '../Glass';
 import ShieldIcon from '../../assets/icons/shield-check.svg';
 import { pressedOpacity } from '../../styles/pressable';
-import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
-import { HOSTED_PILL } from '../../constants/hosted-models';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
+import { hostedPill } from '../../constants/hosted-models';
 import { usePrivacySheetStore } from '../../store/privacySheetStore';
 import { Feedback } from '../../utils/Feedback';
 
@@ -31,7 +31,8 @@ interface Props {
 
 export default function OnDevicePill({ reveal }: Props) {
   const { styles } = useThemedStyles(createStyles);
-  const label = useAnswersFromMac() ? HOSTED_PILL : ON_DEVICE_PILL;
+  const hostedPlace = useHostedPlace();
+  const label = hostedPlace ? hostedPill(hostedPlace) : ON_DEVICE_PILL;
   const openPrivacySheet = usePrivacySheetStore(
     (state) => state.openPrivacySheet
   );

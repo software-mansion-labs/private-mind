@@ -9,8 +9,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
-import { useAnswersFromMac } from '../../hooks/useAnswersFromMac';
-import { HOSTED_NOTE } from '../../constants/hosted-models';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
+import { hostedNote } from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import {
   radius,
@@ -75,7 +75,7 @@ const ChatMenuPopover = ({
   onClose,
 }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const answersFromMac = useAnswersFromMac();
+  const hostedPlace = useHostedPlace();
   const window = useWindowDimensions();
   const keyboardHeight = useKeyboardState((state) =>
     state.isVisible ? state.height : 0
@@ -211,7 +211,7 @@ const ChatMenuPopover = ({
               style={styles.privacyDetail}
               maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
             >
-              {answersFromMac ? HOSTED_NOTE : PRIVATE_CHAT_DETAIL}
+              {hostedPlace ? hostedNote(hostedPlace) : PRIVATE_CHAT_DETAIL}
             </Text>
             <Pressable
               onPress={onPrivacy}

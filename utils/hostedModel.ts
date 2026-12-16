@@ -1,52 +1,93 @@
 import type { Model } from '../database/modelRepository';
-import { HOSTED_MODEL_FAMILY } from '../constants/hosted-models';
+import {
+  HOSTED_MODEL_FAMILY,
+  HOSTED_PORTS_TRIED_WITHOUT_ONE,
+  type HostedPlace,
+} from '../constants/hosted-models';
 
 const HOSTED_PATH_PREFIX = 'hosted:';
-const DEFAULT_PORT = '8080';
-const API_PATH = '/v1';
+const DEFAULT_API_PATH = '/v1';
+const ENDS_WITH_API_VERSION = /\/v\d+$/;
 
 const PRIVATE_HOST =
   /^(localhost|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|169\.254(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d{1,3}){2}|[a-z0-9-]+\.local)$/i;
 
-const ADDRESS = /^(?:(https?):\/\/)?([a-z0-9.-]+)(?::(\d{1,5}))?(?:\/v1)?\/?$/i;
+const ADDRESS =
+  /^(?:(https?):\/\/)?([a-z0-9.-]+)(?::(\d{1,5}))?((?:\/[a-z0-9._~-]+)*)\/?$/i;
 
 export class HostedAddressError extends Error {}
 
-export const normalizeHostedAddress = (input: string): string => {
+const apiPathOf = (path: string) => {
+  if (!path) return DEFAULT_API_PATH;
+  return ENDS_WITH_API_VERSION.test(path) ? path : `${path}${DEFAULT_API_PATH}`;
+};
+
+export const hostedAddressCandidates = (input: string): string[] => {
   const match = ADDRESS.exec(input.trim());
   if (!match) {
-    throw new HostedAddressError('Enter an address like 192.168.1.20:8080.');
+    throw new HostedAddressError(
+      'Enter an address like 192.168.1.20 or openrouter.ai/api.'
+    );
   }
-  const [, scheme, host, port] = match;
-  const protocol = scheme?.toLowerCase() ?? 'http';
-  if (protocol === 'http' && !PRIVATE_HOST.test(host)) {
+  const [, scheme, rawHost, port, path] = match;
+  const host = rawHost.toLowerCase();
+  const onOwnNetwork = PRIVATE_HOST.test(host);
+  const protocol = scheme?.toLowerCase() ?? (onOwnNetwork ? 'http' : 'https');
+  if (protocol === 'http' && !onOwnNetwork) {
     throw new HostedAddressError(
       'Outside your own network the address must start with https://.'
     );
   }
-  const portPart = port ?? (scheme ? undefined : DEFAULT_PORT);
-  return `${protocol}://${host.toLowerCase()}${portPart ? `:${portPart}` : ''}${API_PATH}`;
+  const apiPath = apiPathOf(path);
+  const portIsOpen = !port && !scheme && onOwnNetwork;
+  const ports = portIsOpen ? HOSTED_PORTS_TRIED_WITHOUT_ONE : [port];
+  return ports.map(
+    (candidate) =>
+      `${protocol}://${host}${candidate ? `:${candidate}` : ''}${apiPath}`
+  );
 };
 
 export const isHostedModel = (
   model: Pick<Model, 'modelPath'> | null | undefined
 ): boolean => !!model?.modelPath?.startsWith(HOSTED_PATH_PREFIX);
 
+const baseUrlOf = (model: Pick<Model, 'modelPath'>) =>
+  model.modelPath.slice(HOSTED_PATH_PREFIX.length);
+
 export const hostedSourceOf = (
   model: Pick<Model, 'modelPath' | 'tokenizerPath'>
 ) => ({
-  baseUrl: model.modelPath.slice(HOSTED_PATH_PREFIX.length),
+  baseUrl: baseUrlOf(model),
   remoteModelId: model.tokenizerPath,
 });
 
-export const hostedModelName = (remoteModelId: string): string =>
-  `${remoteModelId.split('/').pop() || remoteModelId} (Mac)`;
+const hostOf = (baseUrl: string) =>
+  baseUrl.replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
+
+export const hostedPlaceAt = (baseUrl: string): HostedPlace => {
+  const host = hostOf(baseUrl);
+  return { host, onOwnNetwork: PRIVATE_HOST.test(host) };
+};
+
+export const hostedPlaceOf = (
+  model: Pick<Model, 'modelPath'> | null | undefined
+): HostedPlace | null =>
+  model && isHostedModel(model) ? hostedPlaceAt(baseUrlOf(model)) : null;
+
+export const hostedModelName = (
+  baseUrl: string,
+  remoteModelId: string
+): string => {
+  const place = hostedPlaceAt(baseUrl);
+  const shortId = remoteModelId.split('/').pop() || remoteModelId;
+  return `${shortId} (${place.onOwnNetwork ? 'your computer' : place.host})`;
+};
 
 export const hostedModelRecord = (
   baseUrl: string,
   remoteModelId: string
 ): Omit<Model, 'id'> => ({
-  modelName: hostedModelName(remoteModelId),
+  modelName: hostedModelName(baseUrl, remoteModelId),
   family: HOSTED_MODEL_FAMILY,
   source: 'local',
   isDownloaded: true,
