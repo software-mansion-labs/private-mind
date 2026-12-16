@@ -148,6 +148,7 @@ describe('sendChatMessage with tools', () => {
       'get_current_datetime',
       'calculate',
       'get_device_status',
+      'convert_time',
       'convert_units',
     ]);
     expect(firstRound[0][0].content).toContain('You can call the tools below.');

@@ -5,6 +5,7 @@ import {
   SEARCH_NOW,
   SEARCH_BLOCKED,
   COMPUTE_BEFORE_ANSWERING,
+  CONVERT_TIME_BEFORE_ANSWERING,
   asksToCompute,
   answeredWithoutReading,
   checkBeforeAnswering,
@@ -863,6 +864,31 @@ describe('checkBeforeAnswering', () => {
 
     expect(`${first} ${second}`).toContain(COMPUTE_BEFORE_ANSWERING);
     expect(second).toBe(OPEN_A_PAGE_FIRST);
+  });
+  it('asks for the time tool, not a search or the calculator, on a time-zone question', () => {
+    const check = checkBeforeAnswering(
+      'Która jest teraz godzina w Tokio, jeśli w Warszawie jest 15:00?'
+    );
+
+    expect(check([])).toBe(CONVERT_TIME_BEFORE_ANSWERING);
+    expect(check([{ name: 'convert_time', status: 'ok' }])).toBeNull();
+  });
+  it('asks for the time tool on a follow-up the turn marks as a time question', () => {
+    const check = checkBeforeAnswering('A w Nowym Jorku?', {
+      convertsTime: true,
+    });
+
+    expect(check([])).toBe(CONVERT_TIME_BEFORE_ANSWERING);
+  });
+  it('falls back to the arithmetic check when the time tool is not offered', () => {
+    const check = checkBeforeAnswering(
+      'If I leave London at 11:00, what local time do I land in New York?',
+      { convertsTime: false }
+    );
+
+    expect(check([{ name: 'open_page', status: 'ok' }])).toBe(
+      COMPUTE_BEFORE_ANSWERING
+    );
   });
   it('asks a second, sharper time when the model still answers without searching', () => {
     const check = checkBeforeAnswering('और वनडे टीम का कप्तान कौन है?');

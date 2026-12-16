@@ -91,8 +91,8 @@ describe('selectToolsForTurn', () => {
     ).toContain('open_link');
   });
 
-  it('knows all twelve tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(12);
+  it('knows all thirteen tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(13);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -155,6 +155,28 @@ describe('selectToolsForTurn', () => {
         'find_in_page',
       ])
     );
+  });
+
+  it('offers the time tool next to the browsing tools for a time-zone question', () => {
+    const offered = selectToolsForTurn(
+      'Która jest teraz godzina w Tokio, jeśli w Warszawie jest 15:00?',
+      { hasDocuments: false, webEnabled: true },
+      browsingAgentTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toEqual(
+      expect.arrayContaining(['convert_time', 'web_search', 'open_page'])
+    );
+  });
+
+  it('offers the time tool for a follow-up that only names another city', () => {
+    const offeredWhen = (continuesTimeQuestion: boolean) =>
+      selectToolsForTurn(
+        'A w Nowym Jorku?',
+        { hasDocuments: false, webEnabled: true, continuesTimeQuestion },
+        browsingAgentTools()
+      ).map((tool) => tool.schema.name);
+    expect(offeredWhen(true)).toContain('convert_time');
+    expect(offeredWhen(false)).not.toContain('convert_time');
   });
 
   it('never treats a tool without cues as named by the question', () => {

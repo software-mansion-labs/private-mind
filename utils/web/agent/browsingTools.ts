@@ -1,6 +1,7 @@
 import type { ChatTool } from '../../tools/chatTools';
 import { SIGN_IN_NEEDED_PREFIX } from '../../tools/runToolLoop';
 import { stringArgument } from '../../tools/toolArguments';
+import { needsTimeConversion } from '../../tools/timeZones';
 import { hostname } from '../hostname';
 import type { WebSearchResult } from '../types';
 import type { AgentPage, NumberedChoice, PageLoader } from './agentPage';
@@ -526,6 +527,9 @@ const ASKS_FOR_CONVERSION =
 const ASKS_FOR_CLOCK_TIME =
   /\d{1,2}[:.]\d{2}.*(?:what (?:local )?time|która (?:będzie )?godzin|o której|wie spät|um wie viel uhr|कितने बजे|کتنے بجے)|(?:what (?:local )?time|która (?:będzie )?godzin|o której|wie spät|um wie viel uhr|कितने बजे|کتنے بجے).*\d{1,2}[:.]\d{2}/iu;
 
+export const CONVERT_TIME_BEFORE_ANSWERING =
+  'The question is about the clock time in another place. Do not work out time zones yourself: call convert_time with the city to answer for, the city the time is given in, the time, and for a flight its length as duration, for example to Tokyo, from Warsaw, time 15:00. Then answer with its result.';
+
 const ASKS_WHEN_IT_PAYS_OFF =
   /lohnt (?:sie |es )?sich|break[- ]even|pays? (?:for )?itself|worth it|op[łl]aca si[eę]|zwraca si[eę]/iu;
 
@@ -551,16 +555,23 @@ export const asksToCompute = (question: string): boolean =>
 
 const readingChecksFor = (
   question: string,
-  uses: { name: string; status: string }[]
+  uses: { name: string; status: string }[],
+  convertsTime: boolean
 ): string[] => {
   if (uses.length > 0) {
     const reading = answeredWithoutReading(uses);
     return reading ? [reading] : [];
   }
+  if (convertsTime) return [];
   return asksForInformation(question) && !asksAboutSomethingNearby(question)
     ? [SEARCH_BEFORE_ANSWERING, SEARCH_NOW]
     : [];
 };
+
+const timeCheckFor = (uses: { name: string; status: string }[]) =>
+  uses.some((use) => use.name === 'convert_time')
+    ? null
+    : CONVERT_TIME_BEFORE_ANSWERING;
 
 const computeCheckFor = (
   question: string,
@@ -570,13 +581,24 @@ const computeCheckFor = (
     ? COMPUTE_BEFORE_ANSWERING
     : null;
 
-export const checkBeforeAnswering = (question: string) => {
+export interface AnswerCheckOptions {
+  convertsTime?: boolean;
+}
+
+export const checkBeforeAnswering = (
+  question: string,
+  options: AnswerCheckOptions = {}
+) => {
   const sent = new Set<string>();
+  const convertsTime = options.convertsTime ?? needsTimeConversion(question);
   return (uses: { name: string; status: string }[]): string | null => {
-    const reading = readingChecksFor(question, uses).find(
+    const reading = readingChecksFor(question, uses, convertsTime).find(
       (check) => !sent.has(check)
     );
-    const due = [reading ?? null, computeCheckFor(question, uses)].filter(
+    const working = convertsTime
+      ? timeCheckFor(uses)
+      : computeCheckFor(question, uses);
+    const due = [reading ?? null, working].filter(
       (check): check is string => check !== null && !sent.has(check)
     );
     if (due.length === 0) return null;

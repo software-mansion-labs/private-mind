@@ -1,0 +1,789 @@
+import { foldForMatching } from '../queryTerms';
+
+const PLACES_BY_ZONE: Record<string, string[]> = {
+  'UTC': ['utc', 'gmt', 'zulu'],
+  'Europe/Warsaw': [
+    'warsaw',
+    'warszawa',
+    'warszawie',
+    'warszawy',
+    'warschau',
+    'poland',
+    'polska',
+    'polsce',
+    'polen',
+    'krakow',
+    'krakowie',
+    'cracow',
+    'gdansk',
+    'wroclaw',
+    'poznan',
+    'lodz',
+    'वारसॉ',
+    'पोलैंड',
+    'وارسا',
+    'پولینڈ',
+  ],
+  'Europe/London': [
+    'london',
+    'londyn',
+    'londynie',
+    'londynu',
+    'uk',
+    'united kingdom',
+    'england',
+    'britain',
+    'great britain',
+    'anglia',
+    'anglii',
+    'wielka brytania',
+    'grossbritannien',
+    'manchester',
+    'edinburgh',
+    'birmingham',
+    'glasgow',
+    'bst',
+    'लंदन',
+    'ब्रिटेन',
+    'لندن',
+    'برطانیہ',
+  ],
+  'Europe/Dublin': ['dublin', 'ireland', 'irlandia'],
+  'Europe/Lisbon': ['lisbon', 'lizbona', 'lissabon', 'portugal', 'portugalia'],
+  'Europe/Madrid': [
+    'madrid',
+    'madryt',
+    'barcelona',
+    'spain',
+    'hiszpania',
+    'hiszpanii',
+    'spanien',
+  ],
+  'Europe/Paris': [
+    'paris',
+    'paryz',
+    'paryzu',
+    'france',
+    'francja',
+    'francji',
+    'frankreich',
+    'पेरिस',
+    'پیرس',
+  ],
+  'Europe/Brussels': ['brussels', 'bruksela', 'brussel', 'belgium', 'belgia'],
+  'Europe/Amsterdam': [
+    'amsterdam',
+    'netherlands',
+    'holland',
+    'holandia',
+    'niederlande',
+  ],
+  'Europe/Berlin': [
+    'berlin',
+    'berlinie',
+    'germany',
+    'niemcy',
+    'niemczech',
+    'deutschland',
+    'munich',
+    'munchen',
+    'monachium',
+    'frankfurt',
+    'hamburg',
+    'cologne',
+    'koln',
+    'stuttgart',
+    'dusseldorf',
+    'cet',
+    'cest',
+    'mez',
+    'mesz',
+    'बर्लिन',
+    'जर्मनी',
+    'برلن',
+    'جرمنی',
+  ],
+  'Europe/Zurich': [
+    'zurich',
+    'zurych',
+    'geneva',
+    'genf',
+    'bern',
+    'switzerland',
+    'szwajcaria',
+    'schweiz',
+  ],
+  'Europe/Vienna': ['vienna', 'wien', 'wieden', 'austria', 'osterreich'],
+  'Europe/Rome': [
+    'rome',
+    'rom',
+    'rzym',
+    'rzymie',
+    'milan',
+    'mediolan',
+    'mailand',
+    'italy',
+    'wlochy',
+    'wloszech',
+    'italien',
+  ],
+  'Europe/Prague': ['prague', 'praga', 'prag', 'czechia', 'czechy'],
+  'Europe/Budapest': ['budapest', 'budapeszt', 'hungary', 'wegry'],
+  'Europe/Stockholm': [
+    'stockholm',
+    'sztokholm',
+    'sweden',
+    'szwecja',
+    'schweden',
+  ],
+  'Europe/Oslo': ['oslo', 'norway', 'norwegia', 'norwegen'],
+  'Europe/Copenhagen': [
+    'copenhagen',
+    'kopenhaga',
+    'kopenhagen',
+    'denmark',
+    'dania',
+  ],
+  'Europe/Helsinki': ['helsinki', 'finland', 'finlandia'],
+  'Europe/Athens': ['athens', 'ateny', 'athen', 'greece', 'grecja', 'grecji'],
+  'Europe/Bucharest': ['bucharest', 'bukareszt', 'romania', 'rumunia'],
+  'Europe/Kyiv': [
+    'kyiv',
+    'kiev',
+    'kijow',
+    'kijowie',
+    'kiew',
+    'ukraine',
+    'ukraina',
+    'lviv',
+    'lwow',
+  ],
+  'Europe/Istanbul': [
+    'istanbul',
+    'stambul',
+    'ankara',
+    'turkey',
+    'turkiye',
+    'turcja',
+    'turcji',
+    'turkei',
+    'इस्तांबुल',
+    'استنبول',
+    'ترکی',
+  ],
+  'Europe/Moscow': [
+    'moscow',
+    'moskwa',
+    'moskwie',
+    'moskau',
+    'saint petersburg',
+    'st petersburg',
+    'मॉस्को',
+    'ماسکو',
+  ],
+  'Asia/Dubai': [
+    'dubai',
+    'dubaj',
+    'dubaju',
+    'abu dhabi',
+    'sharjah',
+    'uae',
+    'emirates',
+    'दुबई',
+    'यूएई',
+    'دبئی',
+    'امارات',
+  ],
+  'Asia/Riyadh': [
+    'riyadh',
+    'rijad',
+    'jeddah',
+    'mecca',
+    'makkah',
+    'medina',
+    'saudi arabia',
+    'saudi',
+    'रियाद',
+    'सऊदी',
+    'ریاض',
+    'جدہ',
+    'مکہ',
+    'سعودی',
+  ],
+  'Asia/Qatar': ['doha', 'qatar', 'katar', 'दोहा', 'कतर', 'دوحہ', 'قطر'],
+  'Asia/Kuwait': ['kuwait', 'kuwejt', 'कुवैत', 'کویت'],
+  'Asia/Tehran': ['tehran', 'teheran', 'iran', 'تہران', 'ایران'],
+  'Asia/Jerusalem': ['jerusalem', 'tel aviv', 'israel', 'izrael'],
+  'Africa/Cairo': ['cairo', 'kair', 'kairo', 'egypt', 'egipt', 'agypten'],
+  'Africa/Lagos': ['lagos', 'abuja', 'nigeria'],
+  'Africa/Nairobi': ['nairobi', 'kenya', 'kenia'],
+  'Africa/Johannesburg': [
+    'johannesburg',
+    'cape town',
+    'kapsztad',
+    'south africa',
+    'rpa',
+    'sudafrika',
+  ],
+  'Asia/Karachi': [
+    'karachi',
+    'lahore',
+    'islamabad',
+    'rawalpindi',
+    'peshawar',
+    'faisalabad',
+    'pakistan',
+    'pkt',
+    'कराची',
+    'लाहौर',
+    'इस्लामाबाद',
+    'पाकिस्तान',
+    'کراچی',
+    'لاہور',
+    'اسلام آباد',
+    'پاکستان',
+  ],
+  'Asia/Kolkata': [
+    'india',
+    'indie',
+    'indiach',
+    'indien',
+    'delhi',
+    'new delhi',
+    'mumbai',
+    'bombay',
+    'kolkata',
+    'calcutta',
+    'chennai',
+    'bangalore',
+    'bengaluru',
+    'hyderabad',
+    'pune',
+    'ahmedabad',
+    'jaipur',
+    'lucknow',
+    'ist',
+    'भारत',
+    'दिल्ली',
+    'नई दिल्ली',
+    'मुंबई',
+    'कोलकाता',
+    'चेन्नई',
+    'बेंगलुरु',
+    'हैदराबाद',
+    'पुणे',
+    'بھارت',
+    'انڈیا',
+    'دہلی',
+    'ممبئی',
+  ],
+  'Asia/Dhaka': ['dhaka', 'bangladesh', 'ढाका', 'बांग्लादेश', 'ڈھاکہ'],
+  'Asia/Kathmandu': ['kathmandu', 'nepal', 'काठमांडू', 'नेपाल'],
+  'Asia/Colombo': ['colombo', 'sri lanka'],
+  'Asia/Bangkok': ['bangkok', 'thailand', 'tajlandia', 'tajlandii'],
+  'Asia/Ho_Chi_Minh': ['ho chi minh', 'hanoi', 'vietnam', 'wietnam'],
+  'Asia/Jakarta': ['jakarta', 'dzakarta'],
+  'Asia/Singapore': ['singapore', 'singapur', 'सिंगापुर', 'سنگاپور'],
+  'Asia/Kuala_Lumpur': ['kuala lumpur', 'malaysia', 'malezja'],
+  'Asia/Manila': ['manila', 'philippines', 'filipiny'],
+  'Asia/Hong_Kong': ['hong kong', 'hongkong'],
+  'Asia/Shanghai': [
+    'beijing',
+    'pekin',
+    'pekinie',
+    'peking',
+    'shanghai',
+    'szanghaj',
+    'shenzhen',
+    'guangzhou',
+    'china',
+    'chiny',
+    'chinach',
+    'बीजिंग',
+    'चीन',
+    'بیجنگ',
+    'چین',
+  ],
+  'Asia/Taipei': ['taipei', 'taiwan', 'tajwan'],
+  'Asia/Seoul': [
+    'seoul',
+    'seul',
+    'seulu',
+    'south korea',
+    'korea',
+    'korei',
+    'kst',
+  ],
+  'Asia/Tokyo': [
+    'tokyo',
+    'tokio',
+    'osaka',
+    'kyoto',
+    'japan',
+    'japonia',
+    'japonii',
+    'jst',
+    'टोक्यो',
+    'जापान',
+    'ٹوکیو',
+    'جاپان',
+  ],
+  'Australia/Perth': ['perth'],
+  'Australia/Adelaide': ['adelaide'],
+  'Australia/Brisbane': ['brisbane'],
+  'Australia/Sydney': [
+    'sydney',
+    'melbourne',
+    'canberra',
+    'australia',
+    'australii',
+    'australien',
+    'सिडनी',
+    'ऑस्ट्रेलिया',
+    'سڈنی',
+    'آسٹریلیا',
+  ],
+  'Pacific/Auckland': [
+    'auckland',
+    'wellington',
+    'new zealand',
+    'nowa zelandia',
+    'nowej zelandii',
+    'neuseeland',
+  ],
+  'Pacific/Honolulu': ['honolulu', 'hawaii', 'hawaje', 'hawajach'],
+  'America/Anchorage': ['anchorage', 'alaska'],
+  'America/Los_Angeles': [
+    'los angeles',
+    'san francisco',
+    'seattle',
+    'san diego',
+    'las vegas',
+    'portland',
+    'california',
+    'kalifornia',
+    'kalifornii',
+    'kalifornien',
+    'vancouver',
+    'pacific time',
+    'pst',
+    'pdt',
+    'लॉस एंजिल्स',
+    'कैलिफोर्निया',
+    'لاس اینجلس',
+    'کیلیفورنیا',
+  ],
+  'America/Phoenix': ['phoenix', 'arizona'],
+  'America/Denver': [
+    'denver',
+    'salt lake city',
+    'colorado',
+    'mountain time',
+    'mst',
+    'mdt',
+  ],
+  'America/Chicago': [
+    'chicago',
+    'houston',
+    'dallas',
+    'austin',
+    'texas',
+    'teksas',
+    'minneapolis',
+    'new orleans',
+    'central time',
+    'cst',
+    'cdt',
+    'शिकागो',
+    'شکاگو',
+  ],
+  'America/New_York': [
+    'new york',
+    'nowy jork',
+    'nowym jorku',
+    'nowego jorku',
+    'nyc',
+    'washington',
+    'waszyngton',
+    'boston',
+    'miami',
+    'atlanta',
+    'philadelphia',
+    'detroit',
+    'florida',
+    'floryda',
+    'eastern time',
+    'est',
+    'edt',
+    'न्यूयॉर्क',
+    'न्यू यॉर्क',
+    'वाशिंगटन',
+    'نیویارک',
+    'نیو یارک',
+    'واشنگٹن',
+  ],
+  'America/Toronto': ['toronto', 'ottawa', 'montreal', 'टोरंटो', 'ٹورنٹو'],
+  'America/Mexico_City': [
+    'mexico city',
+    'mexico',
+    'meksyk',
+    'meksyku',
+    'mexiko',
+  ],
+  'America/Bogota': ['bogota', 'colombia', 'kolumbia'],
+  'America/Lima': ['lima', 'peru'],
+  'America/Santiago': ['santiago', 'chile'],
+  'America/Argentina/Buenos_Aires': [
+    'buenos aires',
+    'argentina',
+    'argentyna',
+    'argentinien',
+  ],
+  'America/Sao_Paulo': [
+    'sao paulo',
+    'rio de janeiro',
+    'rio',
+    'brasilia',
+    'brazil',
+    'brazylia',
+    'brazylii',
+    'brasilien',
+  ],
+};
+
+const ZONE_BY_PLACE = new Map<string, string>(
+  Object.entries(PLACES_BY_ZONE).flatMap(([zone, places]) =>
+    places.map((place) => [foldForMatching(place), zone] as [string, string])
+  )
+);
+
+const PLACES_LONGEST_FIRST = [...ZONE_BY_PLACE.keys()].sort(
+  (a, b) => b.length - a.length
+);
+
+const MIN_PLACE_LENGTH_INSIDE_A_PHRASE = 4;
+const LETTER = /[\p{L}\p{M}]/u;
+
+const standsAlone = (text: string, start: number, length: number): boolean =>
+  !LETTER.test(text[start - 1] ?? '') &&
+  !LETTER.test(text[start + length] ?? '');
+
+const placeInside = (folded: string): string | undefined =>
+  PLACES_LONGEST_FIRST.find((place) => {
+    if (place.length < MIN_PLACE_LENGTH_INSIDE_A_PHRASE) return false;
+    const start = folded.indexOf(place);
+    return start !== -1 && standsAlone(folded, start, place.length);
+  });
+
+const isKnownZone = (zone: string): boolean => {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en-US', { timeZone: zone }));
+  } catch {
+    return false;
+  }
+};
+
+const IANA_ZONE = /^[A-Za-z]+(?:\/[A-Za-z_+-]+){1,2}$/;
+
+export const zoneOfPlace = (place: string): string | null => {
+  const trimmed = place.trim();
+  if (IANA_ZONE.test(trimmed) && isKnownZone(trimmed)) return trimmed;
+  const folded = foldForMatching(trimmed)
+    .replace(/[.,;:!?()"']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const exact = ZONE_BY_PLACE.get(folded);
+  if (exact) return exact;
+  const inside = placeInside(folded);
+  return inside ? (ZONE_BY_PLACE.get(inside) ?? null) : null;
+};
+
+const MS_PER_MINUTE = 60_000;
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+const MS_PER_DAY = MINUTES_PER_DAY * MS_PER_MINUTE;
+
+interface WallClock {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+const wallClockIn = (instant: Date, zone: string | null): WallClock => {
+  if (zone === null) {
+    return {
+      year: instant.getFullYear(),
+      month: instant.getMonth() + 1,
+      day: instant.getDate(),
+      hour: instant.getHours(),
+      minute: instant.getMinutes(),
+    };
+  }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+  }).formatToParts(instant);
+  const read = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value ?? NaN);
+  return {
+    year: read('year'),
+    month: read('month'),
+    day: read('day'),
+    hour: read('hour') % 24,
+    minute: read('minute'),
+  };
+};
+
+const asUtcMs = (wall: WallClock): number =>
+  Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
+
+const offsetMinutesAt = (instant: Date, zone: string | null): number => {
+  const wholeMinute = new Date(
+    Math.floor(instant.getTime() / MS_PER_MINUTE) * MS_PER_MINUTE
+  );
+  return (
+    (asUtcMs(wallClockIn(wholeMinute, zone)) - wholeMinute.getTime()) /
+    MS_PER_MINUTE
+  );
+};
+
+const instantOfWallClock = (wall: WallClock, zone: string | null): Date => {
+  const naive = asUtcMs(wall);
+  const firstGuess =
+    naive - offsetMinutesAt(new Date(naive), zone) * MS_PER_MINUTE;
+  return new Date(
+    naive - offsetMinutesAt(new Date(firstGuess), zone) * MS_PER_MINUTE
+  );
+};
+
+const twoDigits = (value: number) => String(value).padStart(2, '0');
+
+const clockText = (wall: WallClock) =>
+  `${twoDigits(wall.hour)}:${twoDigits(wall.minute)}`;
+
+const offsetText = (minutes: number): string => {
+  const sign = minutes >= 0 ? '+' : '-';
+  const absolute = Math.abs(minutes);
+  return `UTC${sign}${twoDigits(Math.floor(absolute / MINUTES_PER_HOUR))}:${twoDigits(absolute % MINUTES_PER_HOUR)}`;
+};
+
+const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const dateText = (wall: WallClock): string => {
+  const weekday = new Date(
+    Date.UTC(wall.year, wall.month - 1, wall.day)
+  ).getUTCDay();
+  return `${WEEKDAYS[weekday]}, ${wall.day} ${MONTHS[wall.month - 1]} ${wall.year}`;
+};
+
+const dayNumber = (wall: WallClock): number =>
+  Math.round(Date.UTC(wall.year, wall.month - 1, wall.day) / MS_PER_DAY);
+
+const dayShiftText = (from: WallClock, to: WallClock): string => {
+  const shift = dayNumber(to) - dayNumber(from);
+  if (shift === 0) return 'the same day';
+  if (shift === 1) return 'the next day';
+  if (shift === -1) return 'the previous day';
+  return shift > 0 ? `${shift} days later` : `${-shift} days earlier`;
+};
+
+const durationText = (minutes: number): string => {
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const rest = minutes % MINUTES_PER_HOUR;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+};
+
+const differenceText = (
+  toName: string,
+  fromName: string,
+  minutes: number
+): string => {
+  if (minutes === 0) return `${toName} and ${fromName} have the same time.`;
+  const direction = minutes > 0 ? 'ahead of' : 'behind';
+  return `${toName} is ${durationText(Math.abs(minutes))} ${direction} ${fromName}.`;
+};
+
+const CLOCK_TIME =
+  /^(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?(?:\s*(?:uhr|h))?$/i;
+const NOON = 12;
+
+export const parseClockTime = (
+  text: string
+): { hour: number; minute: number } | null => {
+  const match = CLOCK_TIME.exec(text.trim());
+  if (!match) return null;
+  const meridiem = match[3]?.toLowerCase().replace(/\./g, '');
+  const rawHour = Number(match[1]);
+  const minute = Number(match[2] ?? 0);
+  if (meridiem && (rawHour < 1 || rawHour > NOON)) return null;
+  const hour = meridiem
+    ? (rawHour % NOON) + (meridiem === 'pm' ? NOON : 0)
+    : rawHour;
+  return hour < 24 && minute < MINUTES_PER_HOUR ? { hour, minute } : null;
+};
+
+const HOURS_PART =
+  /(\d+(?:[.,]\d+)?)\s*(?:h\b|hrs?\b|hours?\b|godz\p{L}*|std\b|stunden?\b|घंटे|घंटा|گھنٹے|گھنٹہ)/iu;
+const MINUTES_PART = /(\d+)\s*(?:m\b|min\p{L}*|मिनट|منٹ)/iu;
+const HOURS_COLON_MINUTES = /^(\d{1,2}):(\d{2})$/;
+const BARE_HOURS = /^\d+(?:[.,]\d+)?$/;
+
+export const parseDurationMinutes = (text: string): number | null => {
+  const trimmed = text.trim();
+  const colon = HOURS_COLON_MINUTES.exec(trimmed);
+  if (colon) return Number(colon[1]) * MINUTES_PER_HOUR + Number(colon[2]);
+  if (BARE_HOURS.test(trimmed)) {
+    return Math.round(Number(trimmed.replace(',', '.')) * MINUTES_PER_HOUR);
+  }
+  const hours = HOURS_PART.exec(trimmed);
+  const withoutHours = hours ? trimmed.replace(hours[0], ' ') : trimmed;
+  const minutes = MINUTES_PART.exec(withoutHours);
+  if (!hours && !minutes) return null;
+  return Math.round(
+    Number((hours?.[1] ?? '0').replace(',', '.')) * MINUTES_PER_HOUR +
+      Number(minutes?.[1] ?? 0)
+  );
+};
+
+export interface TimeConversionRequest {
+  to: string;
+  from?: string | null;
+  time?: string | null;
+  duration?: string | null;
+}
+
+const HERE = 'your local time';
+
+const unknownPlace = (place: string) =>
+  `Error: unknown place "${place}". Give a major city in English, such as Tokyo, or a zone such as Asia/Tokyo.`;
+
+export const convertTime = (
+  request: TimeConversionRequest,
+  now: Date
+): string => {
+  const toZone = zoneOfPlace(request.to);
+  if (!toZone) return unknownPlace(request.to);
+  const fromZone = request.from ? zoneOfPlace(request.from) : null;
+  if (request.from && !fromZone) return unknownPlace(request.from);
+  const fromName = request.from ?? HERE;
+
+  const clock = request.time ? parseClockTime(request.time) : null;
+  if (request.time && !clock) {
+    return `Error: could not read the time "${request.time}". Write it as 15:00.`;
+  }
+  const added = request.duration
+    ? parseDurationMinutes(request.duration)
+    : null;
+  if (request.duration && added === null) {
+    return `Error: could not read the duration "${request.duration}". Write it as 7h 30m.`;
+  }
+
+  const start = clock
+    ? instantOfWallClock({ ...wallClockIn(now, fromZone), ...clock }, fromZone)
+    : now;
+  const end = new Date(start.getTime() + (added ?? 0) * MS_PER_MINUTE);
+  const startWall = wallClockIn(start, fromZone);
+  const endWall = wallClockIn(end, toZone);
+  const fromOffset = offsetMinutesAt(start, fromZone);
+  const toOffset = offsetMinutesAt(end, toZone);
+  const difference = differenceText(
+    request.to,
+    fromName,
+    toOffset - offsetMinutesAt(end, fromZone)
+  );
+
+  if (added !== null) {
+    const endAtOrigin = wallClockIn(end, fromZone);
+    return (
+      `Leaving ${fromName} at ${clockText(startWall)} (${offsetText(fromOffset)}) and adding ${durationText(added)}, ` +
+      `the arrival is ${clockText(endWall)} ${request.to} time (${offsetText(toOffset)}), ` +
+      `${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ` +
+      `That moment is ${clockText(endAtOrigin)} in ${fromName}. ${difference}`
+    );
+  }
+  if (!clock) {
+    return (
+      `It is now ${clockText(endWall)} in ${request.to} (${offsetText(toOffset)}), ${dateText(endWall)}. ` +
+      (request.from || toOffset !== fromOffset
+        ? `In ${fromName} it is ${clockText(startWall)}. ${difference}`
+        : '')
+    ).trim();
+  }
+  return (
+    `${clockText(startWall)} in ${fromName} (${offsetText(fromOffset)}) is ${clockText(endWall)} in ${request.to} ` +
+    `(${offsetText(toOffset)}), ${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ${difference}`
+  );
+};
+
+const ANOTHER_PLACES_TIME =
+  /time zone|timezone|time difference|strefa czasow|strefie czasow|r[óo][żz]nica czasu|zeitzone|zeitverschiebung|ortszeit|समय क्षेत्र|टाइम ज़ोन|ٹائم زون/iu;
+const ASKS_THE_HOUR =
+  /what (?:local )?time|what(?:'s| is) the time|current time|kt[óo]r(?:a|ej) (?:b[eę]dzie |jest |teraz |jest teraz |tam )*godzin|o kt[óo]rej|wie sp[äa]t|wie viel uhr|wieviel uhr|um wie viel uhr|कितने बजे|क्या समय|समय क्या|کتنے بجے|کیا وقت|وقت کیا/iu;
+const LANDS_OR_ARRIVES =
+  /\bland(?:s|ing)?\b|\barriv\p{L}*|l[aą]duj\p{L}*|wyl[aą]duj\p{L}*|dolec\p{L}*|\blande\p{L}*|\bankomm\p{L}*|ankunft|पहुँच|पहुंच|उतर|پہنچ|اتر/iu;
+const ASKS_THE_HOUR_NOW =
+  /what time is it|what(?:'s| is) the time|current time|kt[óo]ra (?:jest |teraz |jest teraz |tam )*godzin|wie sp[äa]t ist|wie viel uhr ist|wieviel uhr ist|अभी कितने बजे|क्या समय|समय क्या|ابھی کتنے بجے|کیا وقت|وقت کیا/iu;
+const STATES_A_CLOCK_TIME =
+  /(?<!\d)\d{1,2}[:.]\d{2}(?!\d)|\b\d{1,2}\s*(?:am|pm)\b/iu;
+
+const namesAPlace = (question: string): boolean =>
+  zoneOfPlace(question.replace(/\d/g, ' ')) !== null;
+
+export const asksForTimeElsewhere = (question: string): boolean =>
+  ANOTHER_PLACES_TIME.test(question) ||
+  (ASKS_THE_HOUR.test(question) &&
+    (LANDS_OR_ARRIVES.test(question) || namesAPlace(question)));
+
+export const needsTimeConversion = (question: string): boolean => {
+  if (ANOTHER_PLACES_TIME.test(question)) return true;
+  if (!ASKS_THE_HOUR.test(question)) return false;
+  if (STATES_A_CLOCK_TIME.test(question)) {
+    return LANDS_OR_ARRIVES.test(question) || namesAPlace(question);
+  }
+  return ASKS_THE_HOUR_NOW.test(question) && namesAPlace(question);
+};
+
+const MAX_FOLLOW_UP_WORDS = 6;
+
+export const continuesTimeQuestion = (
+  question: string,
+  earlierUserMessages: string[] = []
+): boolean => {
+  const previous = earlierUserMessages[earlierUserMessages.length - 1];
+  return (
+    previous !== undefined &&
+    needsTimeConversion(previous) &&
+    question.trim().split(/\s+/).length <= MAX_FOLLOW_UP_WORDS &&
+    namesAPlace(question)
+  );
+};

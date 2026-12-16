@@ -2,6 +2,7 @@ import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import type { SourceDocument } from '../../database/chatRepository';
 import { calculate } from './calculator';
+import { convertTime } from './timeZones';
 import { stringArgument } from './toolArguments';
 import { createKnowledgeTools, type KnowledgeToolDeps } from './knowledgeTools';
 import { createActionTools, type ActionToolDeps } from './actionTools';
@@ -153,6 +154,38 @@ const dateTimeTool = (deps: ChatToolDeps): ChatTool => ({
   execute: async () => describeDateTime(deps.now()),
 });
 
+const timeConversionTool = (deps: ChatToolDeps): ChatTool => ({
+  label: 'Checked the time there',
+  kind: 'info',
+  schema: {
+    name: 'convert_time',
+    description: 'Time in another city, also after a flight.',
+    parameters: {
+      type: 'object',
+      properties: {
+        to: { type: 'string', description: 'target city' },
+        from: { type: 'string', description: 'city of the time' },
+        time: { type: 'string', description: '15:00' },
+        duration: { type: 'string', description: '7h' },
+      },
+      required: ['to'],
+    },
+  },
+  execute: async (args) => {
+    const to = stringArgument(args, 'to');
+    if (!to) return 'Error: convert_time needs a "to" argument.';
+    return convertTime(
+      {
+        to,
+        from: stringArgument(args, 'from'),
+        time: stringArgument(args, 'time'),
+        duration: stringArgument(args, 'duration'),
+      },
+      deps.now()
+    );
+  },
+});
+
 const calculatorTool: ChatTool = {
   label: 'Calculated',
   kind: 'info',
@@ -217,6 +250,7 @@ export const createChatTools = (deps: ChatToolDeps): ChatToolSet => ({
     dateTimeTool(deps),
     calculatorTool,
     deviceStatusTool(deps),
+    timeConversionTool(deps),
     ...(deps.browsing ??
       (deps.searchWeb ? [webSearchTool(deps.searchWeb)] : [])),
     ...createKnowledgeTools(deps),

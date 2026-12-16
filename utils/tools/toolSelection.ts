@@ -1,14 +1,17 @@
 import { MAX_TOOLS_PER_TURN } from '../../constants/tool-calling';
 import { foldForMatching } from '../queryTerms';
 import type { ChatTool } from './chatTools';
+import { asksForTimeElsewhere } from './timeZones';
 
 export interface ToolTurnState {
   hasDocuments: boolean;
   webEnabled: boolean;
+  continuesTimeQuestion?: boolean;
 }
 
 type ToolName =
   | 'get_current_datetime'
+  | 'convert_time'
   | 'calculate'
   | 'get_device_status'
   | 'web_search'
@@ -37,6 +40,7 @@ const TOOL_ORDER: ToolName[] = [
   'click_on_page',
   'search_conversations',
   'convert_units',
+  'convert_time',
   'get_device_status',
   'calculate',
   'get_current_datetime',
@@ -128,6 +132,7 @@ const CUES: Record<ToolName, string[]> = {
     'تاریخ',
     'وقت',
   ],
+  convert_time: [],
   calculate: [
     'plus',
     'minus',
@@ -473,6 +478,7 @@ export const cuedToolNames = (question: string): Set<string> => {
     TOOL_ORDER.filter((name) => CUE_PATTERNS[name].test(folded))
   );
   if (ARITHMETIC.test(folded)) cued.add('calculate');
+  if (asksForTimeElsewhere(question)) cued.add('convert_time');
   return cued;
 };
 
@@ -552,6 +558,7 @@ export const selectToolsForTurn = (
     cued.delete('open_link');
   }
   if (state.webEnabled) cued.delete('get_current_datetime');
+  if (state.continuesTimeQuestion) cued.add('convert_time');
   const isPreferred = (name: string) =>
     cued.has(name) || (state.webEnabled && AGENT_CORE_TOOLS.has(name));
   return available

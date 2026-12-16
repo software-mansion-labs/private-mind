@@ -19,6 +19,10 @@ import { deviceActions } from '../../../utils/tools/deviceActions';
 import { readDeviceStatus } from '../../../utils/tools/deviceStatus';
 import { selectToolsForTurn } from '../../../utils/tools/toolSelection';
 import {
+  continuesTimeQuestion,
+  needsTimeConversion,
+} from '../../../utils/tools/timeZones';
+import {
   COMPACT_WEB_AGENT_PROMPT_RESERVE_TOKENS,
   COMPACT_WEB_AGENT_ROUNDS,
   COMPACT_WEB_AGENT_TOOLS,
@@ -131,9 +135,17 @@ export const chatToolsForTurn = (
     convertCurrency: online ? convertCurrencyOnline : undefined,
     actions: deviceActions(),
   });
+  const timeFollowUp = continuesTimeQuestion(
+    params.question,
+    params.earlierUserMessages
+  );
   const tools = selectToolsForTurn(
     params.question,
-    { hasDocuments: !!params.searchDocuments, webEnabled: online },
+    {
+      hasDocuments: !!params.searchDocuments,
+      webEnabled: online,
+      continuesTimeQuestion: timeFollowUp,
+    },
     all.tools
   );
   if (tools.length === 0) return undefined;
@@ -146,12 +158,11 @@ export const chatToolsForTurn = (
       maxRounds: 0,
     };
   }
+  const offered = compact
+    ? tools.filter((tool) => COMPACT_WEB_AGENT_TOOLS.includes(tool.schema.name))
+    : tools;
   return {
-    tools: compact
-      ? tools.filter((tool) =>
-          COMPACT_WEB_AGENT_TOOLS.includes(tool.schema.name)
-        )
-      : tools,
+    tools: offered,
     guidance: [
       all.guidance,
       compact ? COMPACT_WEB_BROWSING_GUIDANCE : WEB_BROWSING_GUIDANCE,
@@ -163,7 +174,11 @@ export const chatToolsForTurn = (
     promptReserveTokens: compact
       ? COMPACT_WEB_AGENT_PROMPT_RESERVE_TOKENS
       : WEB_AGENT_PROMPT_RESERVE_TOKENS,
-    beforeAnswer: checkBeforeAnswering(params.question),
+    beforeAnswer: checkBeforeAnswering(params.question, {
+      convertsTime:
+        offered.some((tool) => tool.schema.name === 'convert_time') &&
+        (timeFollowUp || needsTimeConversion(params.question)),
+    }),
     readSources: (answer) => sourcesFromPages(pagesRead, answer),
   };
 };

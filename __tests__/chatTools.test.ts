@@ -30,6 +30,7 @@ describe('chat tools', () => {
       'get_current_datetime',
       'calculate',
       'get_device_status',
+      'convert_time',
       'convert_units',
     ]);
     expect(online).toContain('web_search');
