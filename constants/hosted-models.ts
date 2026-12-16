@@ -25,7 +25,7 @@ const nameOf = (place: HostedPlace) =>
   place.onOwnNetwork ? 'your computer' : place.host;
 
 export const hostedPill = (place: HostedPlace) =>
-  `Answers from ${nameOf(place)}`;
+  `${place.onOwnNetwork ? 'Your computer' : place.host} answers`;
 
 export const hostedNote = (place: HostedPlace) =>
   place.onOwnNetwork
@@ -55,7 +55,7 @@ export const hostedFailureCopy = (
 ): string => {
   switch (failure) {
     case 'keyRefused':
-      return `${place.host} refused the API key. Add the model again with a valid key.`;
+      return `${place.host} refused the API key. Check the key and add the model again.`;
     case 'keyMissing':
       return `${place.host} needs an API key.`;
     case 'outOfCredit':

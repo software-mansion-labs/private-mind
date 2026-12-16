@@ -140,6 +140,7 @@ export class HostedLLMEngine implements LLMEngineSurface {
   private generatedTokens = 0;
   private promptTokens = 0;
   private reusedPromptTokens = 0;
+  private reasonedBeforeAnswering = false;
   private activeRequest: AbortController | null = null;
 
   private constructor(
@@ -182,6 +183,7 @@ export class HostedLLMEngine implements LLMEngineSurface {
     this.generatedTokens = 0;
     this.promptTokens = 0;
     this.reusedPromptTokens = 0;
+    this.reasonedBeforeAnswering = false;
     const request = new AbortController();
     this.activeRequest = request;
     let response = '';
@@ -271,14 +273,19 @@ export class HostedLLMEngine implements LLMEngineSurface {
   ) {
     if (chunk.error) throw new HostedModelError(JSON.stringify(chunk.error));
     const delta = chunk.choices?.[0]?.delta;
+    if (delta?.reasoning || delta?.reasoning_content) {
+      this.reasonedBeforeAnswering = true;
+    }
     if (delta?.content || delta?.reasoning || delta?.reasoning_content) {
       onActivity();
     }
     if (delta?.content) onText(delta.content);
     if (!chunk.usage) return;
     this.promptTokens = chunk.usage.prompt_tokens ?? 0;
-    this.generatedTokens =
-      chunk.usage.completion_tokens ?? this.generatedTokens;
+    if (!this.reasonedBeforeAnswering) {
+      this.generatedTokens =
+        chunk.usage.completion_tokens ?? this.generatedTokens;
+    }
     this.reusedPromptTokens =
       chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
   }

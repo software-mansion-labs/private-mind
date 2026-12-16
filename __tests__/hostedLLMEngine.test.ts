@@ -237,3 +237,20 @@ it('lists only models that write text', async () => {
     'plain',
   ]);
 });
+
+it('does not count hidden reasoning tokens as the answer it streamed', async () => {
+  const chunk = (body: object) => `data: ${JSON.stringify(body)}\n\n`;
+  const engine = await loadEngine();
+  fetchMock.mockResolvedValueOnce(
+    streamOf([
+      bytes(chunk({ choices: [{ delta: { content: '', reasoning: 'hm' } }] })),
+      bytes(delta('366') + delta(' days')),
+      bytes(chunk({ choices: [], usage: { completion_tokens: 900 } })),
+      bytes('data: [DONE]\n\n'),
+    ])
+  );
+
+  await engine.generate(question);
+
+  expect(engine.getGeneratedTokenCount()).toBe(2);
+});

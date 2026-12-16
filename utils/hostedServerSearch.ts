@@ -17,8 +17,14 @@ export class HostedServerNotFound extends Error {
   }
 }
 
-const mostTellingOf = (failures: HostedFailure[]): HostedFailure =>
-  failures.find((failure) => failure !== 'unreachable') ?? 'unreachable';
+const mostTellingOf = (
+  failures: HostedFailure[],
+  apiKey: string | null
+): HostedFailure => {
+  const telling =
+    failures.find((failure) => failure !== 'unreachable') ?? 'unreachable';
+  return telling === 'keyRefused' && !apiKey ? 'keyMissing' : telling;
+};
 
 export const findHostedServer = async (
   address: string,
@@ -44,7 +50,8 @@ export const findHostedServer = async (
         outcome.status === 'rejected'
           ? hostedFailureOf(outcome.reason)
           : 'other'
-      )
+      ),
+      apiKey
     )
   );
 };

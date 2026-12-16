@@ -76,3 +76,15 @@ it('narrows a long model list by any part of the id', () => {
   expect(hostedModelsMatching(ids, ' GEMMA ')).toEqual(['google/gemma-3']);
   expect(hostedModelsMatching(ids, '')).toEqual(ids);
 });
+
+it('says a key is needed when a home server refuses a request without one', async () => {
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url.startsWith('http://10.0.0.2:8080/'))
+      return { ok: false, status: 401 };
+    throw new TypeError('Network request failed');
+  });
+
+  await expect(findHostedServer('10.0.0.2', null)).rejects.toMatchObject({
+    failure: 'keyMissing',
+  });
+});
