@@ -151,25 +151,43 @@ describe('convertTime', () => {
     ).toContain('15:00 in Warsaw');
   });
 
-  it('points to the duration when a landing time was asked for without one', () => {
+  it('refuses a landing time without the length of the trip', () => {
     const question =
       'If I leave London at 11:00, what local time do I land in New York?';
     expect(
       convertTime(
-        { to: 'New York', from: 'London', time: '11:00' },
+        { to: 'London', from: 'New York', time: '11:00' },
         WINTER,
         question
       )
-    ).toContain(
-      'call convert_time again with the length of the trip as duration'
-    );
+    ).toMatch(/^Error: a landing or arrival time needs the length of the trip/);
     expect(
       convertTime(
         { to: 'New York', from: 'London', time: '11:00', duration: '8h' },
         WINTER,
         question
       )
-    ).not.toContain('call convert_time again');
+    ).toContain('the arrival is 14:00 New York time');
+  });
+
+  it('takes the city from the question when the call misspells it', () => {
+    expect(
+      convertTime(
+        { to: 'London', from: 'Krakatai', time: '21:00' },
+        WINTER,
+        'اگر کراچی میں رات 9:00 بجے ہیں تو لندن میں کتنے بجے ہوں گے؟'
+      )
+    ).toContain('(UTC+05:00) is 16:00 in London');
+  });
+
+  it('does not guess between two other cities in the question', () => {
+    expect(
+      convertTime(
+        { to: 'London', from: 'Krakatai', time: '21:00' },
+        WINTER,
+        'Karachi 21:00 and Tokyo, what time in London?'
+      )
+    ).toMatch(/^Error: unknown place "Krakatai"/);
   });
 
   it('asks for another name instead of guessing an unknown place', () => {

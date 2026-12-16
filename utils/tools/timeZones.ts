@@ -479,6 +479,33 @@ const placeInside = (folded: string): string | undefined =>
     return start !== -1 && standsAlone(folded, start, place.length);
   });
 
+const cleaned = (text: string): string =>
+  foldForMatching(text)
+    .replace(/[.,;:!?؟()"']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+interface NamedPlace {
+  name: string;
+  zone: string;
+}
+
+export const placesNamedIn = (text: string): NamedPlace[] => {
+  const folded = cleaned(text.replace(/\d/g, ' '));
+  const found: (NamedPlace & { start: number; end: number })[] = [];
+  PLACES_LONGEST_FIRST.forEach((place) => {
+    if (isShortLatinName(place)) return;
+    const start = folded.indexOf(place);
+    const end = start + place.length;
+    if (start === -1 || !standsAlone(folded, start, place.length)) return;
+    if (found.some((other) => start < other.end && other.start < end)) return;
+    found.push({ name: place, zone: ZONE_BY_PLACE.get(place)!, start, end });
+  });
+  return found
+    .sort((a, b) => a.start - b.start)
+    .map(({ name, zone }) => ({ name, zone }));
+};
+
 const isKnownZone = (zone: string): boolean => {
   try {
     return Boolean(new Intl.DateTimeFormat('en-US', { timeZone: zone }));
@@ -728,7 +755,7 @@ export interface TimeConversionRequest {
 const HERE = 'your local time';
 
 const unknownPlace = (place: string) =>
-  `Error: unknown place "${place}". Give a major city in English, such as Tokyo, or a zone such as Asia/Tokyo.`;
+  `Error: unknown place "${place}". Write the city exactly as the user wrote it, or a major city in English such as Tokyo.`;
 
 const ANOTHER_PLACES_TIME =
   /time zone|timezone|time difference|strefa czasow|strefie czasow|r[óo][żz]nica czasu|zeitzone|zeitverschiebung|ortszeit|समय क्षेत्र|टाइम ज़ोन|ٹائم زون/iu;
@@ -737,18 +764,32 @@ const ASKS_THE_HOUR =
 const LANDS_OR_ARRIVES =
   /\bland(?:s|ing)?\b|\barriv\p{L}*|l[aą]duj\p{L}*|wyl[aą]duj\p{L}*|dolec\p{L}*|\blande\p{L}*|\bankomm\p{L}*|ankunft|पहुँच|पहुंच|उतर|پہنچ|اتر/iu;
 const ARRIVAL_NEEDS_DURATION =
-  'For a landing or arrival time, call convert_time again with the length of the trip as duration.';
+  'Error: a landing or arrival time needs the length of the trip. Call convert_time again with from = the city you leave, to = the city you arrive in, time = the departure time and duration = the flight length, for example 8h. If you do not know the length, search for it first.';
 
 export const convertTime = (
   request: TimeConversionRequest,
   now: Date,
   question = ''
 ): string => {
-  const toZone = zoneOfPlace(request.to);
+  const mentioned = placesNamedIn(question);
+  const fromQuestion = (otherZone: string | null): NamedPlace | null => {
+    const others = mentioned.filter((place) => place.zone !== otherZone);
+    return others.length === 1 ? others[0] : null;
+  };
+  const askedToZone = zoneOfPlace(request.to);
+  const askedFromZone = request.from ? zoneOfPlace(request.from) : null;
+  const toFallback = askedToZone ? null : fromQuestion(askedFromZone);
+  const toZone = askedToZone ?? toFallback?.zone ?? null;
   if (!toZone) return unknownPlace(request.to);
-  const fromZone = request.from ? zoneOfPlace(request.from) : null;
+  const fromFallback =
+    request.from && !askedFromZone ? fromQuestion(toZone) : null;
+  const fromZone = askedFromZone ?? fromFallback?.zone ?? null;
   if (request.from && !fromZone) return unknownPlace(request.from);
-  const fromName = request.from ?? HERE;
+  const toName = toFallback?.name ?? request.to;
+  const fromName = fromFallback?.name ?? request.from ?? HERE;
+  if (LANDS_OR_ARRIVES.test(question) && request.time && !request.duration) {
+    return ARRIVAL_NEEDS_DURATION;
+  }
 
   const given = request.time ? clockGivenIn(request.time, question) : 'now';
   if (given === null) {
@@ -771,7 +812,7 @@ export const convertTime = (
   const fromOffset = offsetMinutesAt(start, fromZone);
   const toOffset = offsetMinutesAt(end, toZone);
   const difference = differenceText(
-    request.to,
+    toName,
     fromName,
     toOffset - offsetMinutesAt(end, fromZone)
   );
@@ -780,23 +821,22 @@ export const convertTime = (
     const endAtOrigin = wallClockIn(end, fromZone);
     return (
       `Leaving ${fromName} at ${clockText(startWall)} (${offsetText(fromOffset)}) and adding ${durationText(added)}, ` +
-      `the arrival is ${clockText(endWall)} ${request.to} time (${offsetText(toOffset)}), ` +
+      `the arrival is ${clockText(endWall)} ${toName} time (${offsetText(toOffset)}), ` +
       `${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ` +
       `That moment is ${clockText(endAtOrigin)} in ${fromName}. ${difference}`
     );
   }
   if (!clock) {
     return (
-      `It is now ${clockText(endWall)} in ${request.to} (${offsetText(toOffset)}), ${dateText(endWall)}. ` +
+      `It is now ${clockText(endWall)} in ${toName} (${offsetText(toOffset)}), ${dateText(endWall)}. ` +
       (request.from || toOffset !== fromOffset
         ? `In ${fromName} it is ${clockText(startWall)}. ${difference}`
         : '')
     ).trim();
   }
   return (
-    `${clockText(startWall)} in ${fromName} (${offsetText(fromOffset)}) is ${clockText(endWall)} in ${request.to} ` +
-    `(${offsetText(toOffset)}), ${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ${difference}` +
-    (LANDS_OR_ARRIVES.test(question) ? ` ${ARRIVAL_NEEDS_DURATION}` : '')
+    `${clockText(startWall)} in ${fromName} (${offsetText(fromOffset)}) is ${clockText(endWall)} in ${toName} ` +
+    `(${offsetText(toOffset)}), ${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ${difference}`
   );
 };
 
