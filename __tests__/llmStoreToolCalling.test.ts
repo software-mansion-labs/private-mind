@@ -24,7 +24,6 @@ jest.mock('../utils/promptUtils', () => ({
     { role: 'system', content: 'You are helpful.' },
     { role: 'user', content: 'What is 17*23?' },
   ]),
-  answerLanguageAnchor: jest.fn(() => ''),
   focusedRetrySystemPrompt: jest.fn(() => ''),
   answerLanguageOf: jest.requireActual('../utils/promptUtils').answerLanguageOf,
 }));
@@ -153,7 +152,11 @@ describe('sendChatMessage with tools', () => {
     ]);
     expect(firstRound[0][0].content).toContain('You can call the tools below.');
     expect(secondRound[0].slice(-1)).toEqual([
-      { role: 'tool', content: '17*23 = 391', toolName: 'calculate' },
+      {
+        role: 'tool',
+        content: '17*23 = 391 (Answer in English.)',
+        toolName: 'calculate',
+      },
     ]);
     expect(persistedAnswer()).toMatchObject({
       content: '17 × 23 is 391.',
