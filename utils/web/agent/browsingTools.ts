@@ -555,6 +555,9 @@ export const CONVERT_TIME_BEFORE_ANSWERING =
 const ASKS_WHEN_IT_PAYS_OFF =
   /lohnt (?:sie |es )?sich|break[- ]even|pays? (?:for )?itself|worth it|op[łl]aca si[eę]|zwraca si[eę]/iu;
 
+const ASKS_FOR_INTEREST_OR_EARNINGS =
+  /how much (?:interest|money|tax)\b|\bwould\b[^?.]{0,40}\b(?:earn|yield|make|cost me)\b|ile (?:odsetek|zarobi\p{L}*|dostan\p{L}*)|wie viel zinsen|wieviel zinsen|zinsen (?:bekomme|erhalte)|कितना ब्याज|ब्याज कितना|کتنا سود|کتنا منافع|سود کتنا/iu;
+
 const ASKS_FOR_AGE = /ile (?:ma|mia[łl]\p{L}*) lat|how old|wie alt|उम्र|عمر/iu;
 
 const ASKS_PER_PERIOD =
@@ -571,6 +574,7 @@ export const asksToCompute = (question: string): boolean =>
     ASKS_FOR_CLOCK_TIME,
     ASKS_WHEN_IT_PAYS_OFF,
     ASKS_FOR_AGE,
+    ASKS_FOR_INTEREST_OR_EARNINGS,
     ASKS_PER_PERIOD,
     PRICED_QUANTITY,
   ].some((pattern) => pattern.test(question));

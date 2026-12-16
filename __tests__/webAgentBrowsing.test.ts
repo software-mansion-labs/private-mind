@@ -955,6 +955,9 @@ describe('asksToCompute', () => {
     'تو 3 تولے کتنے کے ہوں گے؟',
     'Ile procent więcej zarabia się w Niemczech?',
     'تو 250 ڈالر کتنے روپے ہوں گے؟',
+    'How much interest would £20,000 earn in a year at this rate, before tax?',
+    'Wie viel Zinsen bekomme ich für 10.000 € im Jahr?',
+    '5 लाख पर एक साल में कितना ब्याज मिलेगा?',
   ])('recognises a question that needs working out: %s', (question) => {
     expect(asksToCompute(question)).toBe(true);
   });
