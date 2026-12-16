@@ -8,6 +8,7 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { SETTINGS_ROW_HEIGHT } from './SettingsRow';
 import { ThemedSwitch } from '../ThemedSwitch';
 import { useCappedFontScale } from '../../hooks/useCappedFontScale';
+import { dimmedOpacity } from '../../styles/pressable';
 
 const TOGGLE_LABEL_MAX_LINES = 2;
 
@@ -17,6 +18,7 @@ interface Props {
   icon?: React.ReactNode;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  disabled?: boolean;
   testID?: string;
 }
 
@@ -26,6 +28,7 @@ export const SettingsToggleRow = ({
   icon,
   value,
   onValueChange,
+  disabled = false,
   testID,
 }: Props) => {
   const labelLineHeight = lineHeights.md * useCappedFontScale();
@@ -33,8 +36,12 @@ export const SettingsToggleRow = ({
 
   return (
     <View style={styles.row}>
-      {icon && <View style={styles.labelLineSlot}>{icon}</View>}
-      <View style={styles.texts}>
+      {icon && (
+        <View style={[styles.labelLineSlot, disabled && dimmedOpacity]}>
+          {icon}
+        </View>
+      )}
+      <View style={[styles.texts, disabled && dimmedOpacity]}>
         <Text
           numberOfLines={TOGGLE_LABEL_MAX_LINES}
           style={styles.label}
@@ -55,6 +62,7 @@ export const SettingsToggleRow = ({
         <ThemedSwitch
           value={value}
           onValueChange={onValueChange}
+          disabled={disabled}
           testID={testID}
         />
       </View>

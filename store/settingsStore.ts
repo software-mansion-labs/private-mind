@@ -74,6 +74,8 @@ export interface SettingsStore {
   setConversationMemory: (memory: ConversationMemory) => void;
   toolCallingEnabled: boolean;
   setToolCallingEnabled: (enabled: boolean) => void;
+  disabledToolGroups: string[];
+  setToolGroupEnabled: (group: string, enabled: boolean) => void;
   hasHydrated: boolean;
 }
 
@@ -182,6 +184,14 @@ export const useSettingsStore = create<SettingsStore>()(
       toolCallingEnabled: false,
       setToolCallingEnabled: (toolCallingEnabled) =>
         set({ toolCallingEnabled }),
+      disabledToolGroups: [],
+      setToolGroupEnabled: (group, enabled) =>
+        set((state) => {
+          const others = state.disabledToolGroups.filter(
+            (disabled) => disabled !== group
+          );
+          return { disabledToolGroups: enabled ? others : [...others, group] };
+        }),
       hasHydrated: false,
     }),
     {
@@ -204,6 +214,7 @@ export const useSettingsStore = create<SettingsStore>()(
         hapticsEnabled: state.hapticsEnabled,
         conversationMemory: state.conversationMemory,
         toolCallingEnabled: state.toolCallingEnabled,
+        disabledToolGroups: state.disabledToolGroups,
       }),
       merge: (persisted, current) => {
         const stored = withoutRetiredKeys(persisted);
