@@ -37,6 +37,7 @@ import type { AgentPage } from '../../../utils/web/agent/agentPage';
 import { createAppBrowsingTools } from '../../../utils/web/agent/appBrowsing';
 import {
   checkBeforeAnswering,
+  searchInsteadOfAnswering,
   COMPACT_BROWSING_LIMITS,
   FULL_BROWSING_LIMITS,
 } from '../../../utils/web/agent/browsingTools';
@@ -162,6 +163,9 @@ export const chatToolsForTurn = (
   const offered = compact
     ? tools.filter((tool) => COMPACT_WEB_AGENT_TOOLS.includes(tool.schema.name))
     : tools;
+  const convertsTime =
+    offered.some((tool) => tool.schema.name === 'convert_time') &&
+    (timeFollowUp || needsTimeConversion(params.question));
   return {
     tools: offered,
     guidance: [
@@ -175,11 +179,12 @@ export const chatToolsForTurn = (
     promptReserveTokens: compact
       ? COMPACT_WEB_AGENT_PROMPT_RESERVE_TOKENS
       : WEB_AGENT_PROMPT_RESERVE_TOKENS,
-    beforeAnswer: checkBeforeAnswering(params.question, {
-      convertsTime:
-        offered.some((tool) => tool.schema.name === 'convert_time') &&
-        (timeFollowUp || needsTimeConversion(params.question)),
-    }),
+    beforeAnswer: checkBeforeAnswering(params.question, { convertsTime }),
+    callInstead: searchInsteadOfAnswering(
+      params.question,
+      params.earlierUserMessages,
+      { convertsTime }
+    ),
     readSources: (answer) => sourcesFromPages(pagesRead, answer),
   };
 };

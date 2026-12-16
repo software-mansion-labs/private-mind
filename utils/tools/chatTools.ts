@@ -1,6 +1,7 @@
 import { TOOL_USE_GUIDANCE } from '../../constants/tool-calling';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import type { SourceDocument } from '../../database/chatRepository';
+import type { LLMToolCall } from '../../types/llmMessage';
 import { calculate } from './calculator';
 import { convertTime } from './timeZones';
 import { stringArgument } from './toolArguments';
@@ -47,6 +48,9 @@ export interface ChatToolSet {
   readSources?: (answer?: string) => SourceDocument[];
   promptReserveTokens?: number;
   beforeAnswer?: (uses: { name: string; status: string }[]) => string | null;
+  callInstead?: (
+    uses: { name: string; status: string }[]
+  ) => LLMToolCall | null;
 }
 
 export interface DeviceStatus {

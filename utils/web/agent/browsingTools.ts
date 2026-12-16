@@ -1,4 +1,6 @@
 import type { ChatTool } from '../../tools/chatTools';
+import type { LLMToolCall } from '../../../types/llmMessage';
+import { isSmallTalk } from '../buildSearchQuery';
 import { SIGN_IN_NEEDED_PREFIX } from '../../tools/runToolLoop';
 import { stringArgument } from '../../tools/toolArguments';
 import { needsTimeConversion } from '../../tools/timeZones';
@@ -626,3 +628,45 @@ export const checkBeforeAnswering = (
     return due.join(' ');
   };
 };
+
+const FOLLOW_UP_MAX_WORDS = 8;
+const FORCED_QUERY_MAX_CHARS = 140;
+
+export const searchQueryFor = (
+  question: string,
+  earlierUserMessages: string[] = []
+): string => {
+  const asked = question.trim();
+  const previous = [...earlierUserMessages]
+    .reverse()
+    .find((message) => message.trim() && message.trim() !== asked);
+  const standsAlone =
+    !previous || asked.split(/\s+/).length > FOLLOW_UP_MAX_WORDS;
+  return (standsAlone ? asked : `${previous.trim()} ${asked}`)
+    .replace(/[?？؟]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, FORCED_QUERY_MAX_CHARS);
+};
+
+export const searchInsteadOfAnswering =
+  (
+    question: string,
+    earlierUserMessages: string[] = [],
+    options: AnswerCheckOptions = {}
+  ) =>
+  (uses: { name: string; status: string }[]): LLMToolCall | null => {
+    const convertsTime = options.convertsTime ?? needsTimeConversion(question);
+    const shouldSearch =
+      uses.length === 0 &&
+      !convertsTime &&
+      asksForInformation(question) &&
+      !isSmallTalk(question) &&
+      !asksAboutSomethingNearby(question);
+    return shouldSearch
+      ? {
+          name: 'web_search',
+          arguments: { query: searchQueryFor(question, earlierUserMessages) },
+        }
+      : null;
+  };

@@ -7,7 +7,11 @@ import type { LLMMessage, LLMToolCall } from '../../types/llmMessage';
 import type { ToolConfirmationRequest } from '../../store/toolConfirmationStore';
 import type { ChatTool, ChatToolSet } from './chatTools';
 import { CANCELLED_PREFIX } from './actionTools';
-import { parseToolCalls, withoutToolCallMarkup } from './toolCallFormat';
+import {
+  parseToolCalls,
+  withoutToolCallMarkup,
+  type ParsedToolCalls,
+} from './toolCallFormat';
 
 export type ToolUse = ToolUseStat;
 
@@ -40,6 +44,7 @@ export interface RunToolLoopOptions<R extends ToolRoundResult> {
   fitsPrompt?: (messages: LLMMessage[]) => boolean;
   checkIn?: CheckIn;
   beforeAnswer?: (uses: ToolUse[]) => string | null;
+  callInstead?: (uses: ToolUse[]) => LLMToolCall | null;
 }
 
 export interface CheckIn {
@@ -251,8 +256,10 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   fitsPrompt = () => true,
   checkIn,
   beforeAnswer,
+  callInstead,
 }: RunToolLoopOptions<R>): Promise<ToolLoopResult<R>> => {
   const sentBack = new Set<string>();
+  let calledInstead = false;
   const loopStartedAt = now();
   let nextCheckAt = checkIn ? loopStartedAt + checkIn.everyMs : Infinity;
   let outcome: ToolLoopOutcome = 'round-cap';
@@ -302,17 +309,27 @@ export const runToolLoop = async <R extends ToolRoundResult>({
         outcome: 'stopped',
       };
     }
-    const parsed = parseToolCalls(result.writtenText ?? result.response ?? '');
+    const written = parseToolCalls(result.writtenText ?? result.response ?? '');
+    const sendBack =
+      written.kind === 'none' &&
+      sentBack.size < MAX_SEND_BACKS &&
+      round < maxRounds - 1
+        ? beforeAnswer?.(uses)
+        : null;
+    if (sendBack && !sentBack.has(sendBack)) {
+      sentBack.add(sendBack);
+      exchange.push({ role: 'user', content: sendBack });
+      continue;
+    }
+    const instead =
+      written.kind === 'none' && !calledInstead && round < maxRounds - 1
+        ? (callInstead?.(uses) ?? null)
+        : null;
+    if (instead) calledInstead = true;
+    const parsed: ParsedToolCalls = instead
+      ? { kind: 'calls', calls: [instead], text: '' }
+      : written;
     if (parsed.kind === 'none') {
-      const sendBack =
-        sentBack.size < MAX_SEND_BACKS && round < maxRounds - 1
-          ? beforeAnswer?.(uses)
-          : null;
-      if (sendBack && !sentBack.has(sendBack)) {
-        sentBack.add(sendBack);
-        exchange.push({ role: 'user', content: sendBack });
-        continue;
-      }
       return {
         result,
         exchange,

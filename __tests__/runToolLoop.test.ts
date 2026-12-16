@@ -626,4 +626,57 @@ describe('runToolLoop with actions', () => {
     expect(confirmAction).toHaveBeenCalledTimes(1);
     expect(setTimer).not.toHaveBeenCalled();
   });
+
+  describe("a call made in the model's place", () => {
+    const calculateInstead = () => ({
+      name: 'calculate',
+      arguments: { expression: '17*23' },
+    });
+
+    it('runs the tool when the model answers without calling it, then lets it answer', async () => {
+      const { generate, calls } = scripted([
+        'I will work it out.',
+        'It is 391.',
+      ]);
+      const result = await loop(generate, { callInstead: calculateInstead });
+
+      expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+      expect(calls[1].messages.at(-1)?.content).toBe('17*23 = 391');
+      expect(result.result.response).toBe('It is 391.');
+    });
+
+    it('waits until the send-backs have been tried', async () => {
+      const { generate } = scripted(['No.', 'Still no.', 'It is 391.']);
+      const result = await loop(generate, {
+        maxRounds: 4,
+        beforeAnswer: (uses) =>
+          uses.length === 0 ? 'Please calculate.' : null,
+        callInstead: (uses) => (uses.length === 0 ? calculateInstead() : null),
+      });
+
+      expect(result.exchange[0]).toEqual({
+        role: 'user',
+        content: 'Please calculate.',
+      });
+      expect(result.uses.map((use) => use.name)).toEqual(['calculate']);
+    });
+
+    it('steps in only once in a turn', async () => {
+      const { generate } = scripted(['First.', 'Second.']);
+      const callInstead = jest.fn(calculateInstead);
+      const result = await loop(generate, { callInstead });
+
+      expect(callInstead).toHaveBeenCalledTimes(1);
+      expect(result.result.response).toBe('Second.');
+    });
+
+    it('leaves a turn alone when the model called a tool itself', async () => {
+      const { generate } = scripted([CALCULATE_CALL, 'It is 391.']);
+      const callInstead = jest.fn(() => null);
+      const result = await loop(generate, { callInstead });
+
+      expect(result.uses).toHaveLength(1);
+      expect(result.result.response).toBe('It is 391.');
+    });
+  });
 });

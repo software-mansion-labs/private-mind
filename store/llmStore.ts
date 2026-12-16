@@ -2035,6 +2035,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
               ),
           signal: abortController.signal,
           beforeAnswer: activeToolSet.beforeAnswer,
+          callInstead: activeToolSet.callInstead,
           checkIn:
             activeToolSet.maxRounds !== undefined
               ? {

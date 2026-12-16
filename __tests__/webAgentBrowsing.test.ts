@@ -6,6 +6,8 @@ import {
   SEARCH_BLOCKED,
   COMPUTE_BEFORE_ANSWERING,
   CONVERT_TIME_BEFORE_ANSWERING,
+  searchInsteadOfAnswering,
+  searchQueryFor,
   asksToCompute,
   answeredWithoutReading,
   checkBeforeAnswering,
@@ -1252,5 +1254,59 @@ describe('open_page preview', () => {
       loader: { load: jest.fn() },
     });
     expect(tool(tools, 'open_page').preview?.({ target: '4' })).toBe('4');
+  });
+});
+
+describe("searching in the model's place", () => {
+  const FIRST = 'भारत के वर्तमान मुख्य न्यायाधीश कौन हैं?';
+  const FOLLOW_UP = 'उनका कार्यकाल कब तक है?';
+
+  it('searches with the earlier question in front of a short follow-up', () => {
+    expect(searchQueryFor(FOLLOW_UP, [FIRST])).toBe(
+      'भारत के वर्तमान मुख्य न्यायाधीश कौन हैं उनका कार्यकाल कब तक है'
+    );
+  });
+
+  it('searches with the question alone when it stands by itself', () => {
+    expect(
+      searchQueryFor(
+        'Who won the 2026 Formula 1 drivers championship and by how many points?',
+        ['What is the weather in Mumbai?']
+      )
+    ).toBe(
+      'Who won the 2026 Formula 1 drivers championship and by how many points'
+    );
+  });
+
+  it('does not repeat the follow-up when the history already ends with it', () => {
+    expect(searchQueryFor(FOLLOW_UP, [FIRST, FOLLOW_UP])).toBe(
+      'भारत के वर्तमान मुख्य न्यायाधीश कौन हैं उनका कार्यकाल कब तक है'
+    );
+  });
+
+  it('calls web_search for a question the model answered without any tool', () => {
+    expect(searchInsteadOfAnswering(FOLLOW_UP, [FIRST])([])).toEqual({
+      name: 'web_search',
+      arguments: {
+        query: 'भारत के वर्तमान मुख्य न्यायाधीश कौन हैं उनका कार्यकाल कब तक है',
+      },
+    });
+  });
+
+  it.each([
+    [
+      'a turn that already used a tool',
+      FOLLOW_UP,
+      [{ name: 'calculate', status: 'ok' }],
+    ],
+    ['small talk', 'Thanks, great', []],
+    ['a question about something nearby', 'Where is the nearest pharmacy?', []],
+    [
+      'a time-zone question',
+      'What time is it in Tokyo if it is 15:00 in Warsaw?',
+      [],
+    ],
+  ])('stays out of %s', (_case, question, uses) => {
+    expect(searchInsteadOfAnswering(question, [])(uses)).toBeNull();
   });
 });
