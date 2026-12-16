@@ -7,8 +7,15 @@ describe('calendarFacts', () => {
     expect(calendarFacts(undefined, TUESDAY)).toBe(
       'Today: Tuesday, 4 August 2026 (2026-08-04)\n' +
         'Tomorrow: Wednesday, 5 August 2026 (2026-08-05)\n' +
-        'This weekend: Saturday, 8 August 2026 (2026-08-08) to Sunday, 9 August 2026 (2026-08-09)'
+        'This weekend: Saturday, 8 August 2026 (2026-08-08) to Sunday, 9 August 2026 (2026-08-09)\n' +
+        'A year ago: Monday, 4 August 2025 (2025-08-04)'
     );
+  });
+
+  it('dates "a year ago" so a model does not reach back two years', () => {
+    expect(
+      calendarFacts(undefined, new Date(2026, 11, 16, 12, 0, 0))
+    ).toContain('A year ago: Tuesday, 16 December 2025 (2025-12-16)');
   });
 
   it('gives the weekend dates a model otherwise guesses as today', () => {
@@ -53,6 +60,11 @@ describe('calendarFacts', () => {
 });
 
 describe('mentionsTime', () => {
+  it('treats "a year ago" as a question about a date', () => {
+    expect(mentionsTime('A ile wynosiła rok temu?')).toBe(true);
+    expect(mentionsTime('What was it a year ago?')).toBe(true);
+  });
+
   it('recognises temporal questions across languages and diacritics', () => {
     expect(mentionsTime('What date is today?')).toBe(true);
     expect(mentionsTime('jaka pogoda jutro')).toBe(true);

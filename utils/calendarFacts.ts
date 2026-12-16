@@ -30,19 +30,19 @@ const format = (
 };
 
 const RAW_TEMPORAL_STEMS = (
-  'dzis jutr pojutrz wczoraj przedwczoraj teraz obecn aktualn kiedy dat dzien dnia dni tydzien tygodn weekend ' +
+  'dzis jutr pojutrz wczoraj przedwczoraj teraz obecn aktualn kiedy dat dzien dnia dni tydzien tygodn weekend rok temu ' +
   'poniedzial wtor srod czwart piat sobot niedziel ' +
-  'today tomorrow yesterday now current latest when day week tonight ' +
+  'today tomorrow yesterday now current latest when day week tonight year ago ' +
   'monday tuesday wednesday thursday friday saturday sunday ' +
-  'heute morgen gestern jetzt aktuell wann montag dienstag mittwoch donnerstag freitag samstag sonntag ' +
+  'heute morgen gestern jetzt aktuell wann jahr montag dienstag mittwoch donnerstag freitag samstag sonntag ' +
   'aujourd demain hier maintenant actuel quand ' +
   'hoy manana ayer ahora actualmente cuando fecha ' +
   'hoje amanha ontem agora atualmente ' +
   'oggi domani ieri adesso quando ' +
   'dnes zitra vcera kdy ' +
   'сегодня завтра вчера сейчас когда дата сьогодні вчора зараз коли ' +
-  'आज कल अभी कब तारीख सप्ताह ' +
-  'آج کل ابھی کب تاریخ ہفتہ ' +
+  'आज कल अभी कब तारीख सप्ताह साल वर्ष ' +
+  'آج کل ابھی کب تاریخ ہفتہ سال ' +
   'اليوم غدا أمس امس الآن الان متى تاريخ أسبوع اسبوع ' +
   'امروز فردا دیروز اکنون تاریخ هفته'
 ).split(' ');
@@ -141,6 +141,12 @@ const fullDate = (date: Date): string => {
 const dateLine = (label: string, date: Date): string =>
   `${label}: ${fullDate(date)}`;
 
+const yearEarlier = (date: Date): Date => {
+  const earlier = new Date(date);
+  earlier.setFullYear(date.getFullYear() - 1);
+  return earlier;
+};
+
 const thisWeekendSaturday = (now: Date): Date =>
   now.getDay() === SUNDAY
     ? addDays(now, -1)
@@ -160,6 +166,7 @@ export const calendarFacts = (
     dateLine('Today', now),
     dateLine('Tomorrow', addDays(now, 1)),
     weekendLine(now),
+    dateLine('A year ago', yearEarlier(now)),
   ];
 
   if (!sourceLanguage) return lines.join('\n');
