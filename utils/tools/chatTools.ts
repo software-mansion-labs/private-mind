@@ -67,6 +67,11 @@ export interface ChatTool {
   confirmation?: (
     args: Record<string, unknown>
   ) => ToolConfirmation | Promise<ToolConfirmation>;
+  readsPrivateData?: boolean;
+  keepsItsOwnDeadline?: boolean;
+  confirmationAfterPrivateReads?: (
+    args: Record<string, unknown>
+  ) => ToolConfirmation;
   execute: (
     args: Record<string, unknown>,
     signal?: AbortSignal
@@ -210,18 +215,39 @@ const webSearchConsent = (args: Record<string, unknown>): ToolConfirmation => {
   };
 };
 
+const WEB_SEARCH_KEPT_ON_PHONE =
+  'Cancelled: the user chose not to send this search off the phone. Answer from what you already have in one or two sentences; if that is not enough, say so.';
+
+const privateSearchConsent = (
+  args: Record<string, unknown>
+): ToolConfirmation => {
+  const query = stringArgument(args, 'query');
+  if (!query) return { error: missingArgument('web_search', 'query') };
+  return {
+    title: 'Search the web?',
+    detail: `${query}\nThis search leaves your phone.`,
+    confirmLabel: 'Search',
+  };
+};
+
 const webSearchTool = (
   searchWeb: NonNullable<ChatToolDeps['searchWeb']>,
   needsConsent: boolean
 ): ChatTool => ({
   label: 'Searched the web',
   kind: 'info',
+  keepsItsOwnDeadline: true,
   returnsPassages: true,
   maxResultChars: WEB_RESULT_MAX_CHARS,
-  ...(needsConsent && {
-    confirmation: webSearchConsent,
-    resultWhenCancelled: WEB_SEARCH_DECLINED,
-  }),
+  ...(needsConsent
+    ? {
+        confirmation: webSearchConsent,
+        resultWhenCancelled: WEB_SEARCH_DECLINED,
+      }
+    : {
+        confirmationAfterPrivateReads: privateSearchConsent,
+        resultWhenCancelled: WEB_SEARCH_KEPT_ON_PHONE,
+      }),
   schema: {
     name: 'web_search',
     description:

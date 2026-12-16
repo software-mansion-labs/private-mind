@@ -87,6 +87,7 @@ export const describeMessages = (
 const readMessagesTool = (deps: MessageToolDeps): ChatTool => ({
   label: 'Read your messages',
   kind: 'info',
+  readsPrivateData: true,
   maxResultChars: RESULT_MAX_CHARS,
   preview: (args) => stringArgument(args, 'from') ?? undefined,
   schema: {

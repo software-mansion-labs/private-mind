@@ -156,6 +156,7 @@ const contactLine = (card: ContactCard): string => {
 const findContactTool = (deps: ContactToolDeps): ChatTool => ({
   label: 'Looked up contacts',
   kind: 'info',
+  readsPrivateData: true,
   preview: (args) => stringArgument(args, 'name') ?? undefined,
   schema: {
     name: 'find_contact',

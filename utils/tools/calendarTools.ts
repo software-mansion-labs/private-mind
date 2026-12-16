@@ -247,6 +247,7 @@ const NO_CALENDAR_ACCESS_TO_ADD =
 const readCalendarTool = (deps: CalendarToolDeps): ChatTool => ({
   label: 'Checked the calendar',
   kind: 'info',
+  readsPrivateData: true,
   preview: (args) => stringArgument(args, 'date') ?? undefined,
   schema: {
     name: 'read_calendar',

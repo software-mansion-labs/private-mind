@@ -1,4 +1,5 @@
 import {
+  INFO_TOOL_TIMEOUT_MS,
   TOOL_ARGUMENT_PREVIEW_MAX_CHARS,
   TOOL_RESULT_MAX_CHARS,
   TURN_INSTRUCTIONS_OPEN,
@@ -186,13 +187,51 @@ const failedRun = (call: LLMToolCall, error: unknown): ToolRun => ({
   status: 'error',
 });
 
+const TIMED_OUT = Symbol('timed out');
+
+const mayRunOutOfTime = (tool: ChatTool) =>
+  tool.kind === 'info' && !tool.keepsItsOwnDeadline;
+
+const executeWithinDeadline = async (
+  tool: ChatTool,
+  call: LLMToolCall,
+  signal?: AbortSignal
+): Promise<Awaited<ReturnType<ChatTool['execute']>> | typeof TIMED_OUT> => {
+  if (!mayRunOutOfTime(tool)) return tool.execute(call.arguments, signal);
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  signal?.addEventListener('abort', stop, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<typeof TIMED_OUT>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(TIMED_OUT);
+      controller.abort();
+    }, INFO_TOOL_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([
+      tool.execute(call.arguments, controller.signal),
+      deadline,
+    ]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
+};
+
+const timedOutRun = (call: LLMToolCall): ToolRun => ({
+  content: `Error: ${call.name} took too long and was stopped. Tell the user it did not finish.`,
+  status: 'error',
+});
+
 const executeTool = async (
   tool: ChatTool,
   call: LLMToolCall,
   signal?: AbortSignal
 ): Promise<ToolRun> => {
   try {
-    const output = await tool.execute(call.arguments, signal);
+    const output = await executeWithinDeadline(tool, call, signal);
+    if (output === TIMED_OUT) return timedOutRun(call);
     const { content, access, handoff } =
       typeof output === 'string' ? { content: output } : output;
     return {
@@ -229,14 +268,18 @@ const runTool = async (
   call: LLMToolCall,
   confirmAction: RunToolLoopOptions<ToolRoundResult>['confirmAction'],
   userWords: string,
+  privateDataRead: boolean,
   signal?: AbortSignal
 ): Promise<ToolRun> => {
   let request: Awaited<ReturnType<NonNullable<ChatTool['confirmation']>>>;
   try {
     const unsaid = tool.saysWhatUserNeverSaid?.(call.arguments, userWords);
     if (unsaid) return { content: unsaid, status: 'error' };
-    if (!tool.confirmation) return executeTool(tool, call, signal);
-    request = await tool.confirmation(call.arguments);
+    const confirmation =
+      tool.confirmation ??
+      (privateDataRead ? tool.confirmationAfterPrivateReads : undefined);
+    if (!confirmation) return executeTool(tool, call, signal);
+    request = await confirmation(call.arguments);
   } catch (error) {
     return failedRun(call, error);
   }
@@ -275,6 +318,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   const publish = () => onToolUses?.(uses.map((use) => ({ ...use })));
   const madeCalls = new Set<string>();
   let nudgedAt = -1;
+  let privateDataRead = false;
 
   for (let round = 0; round < maxRounds; round += 1) {
     const result = await generate([...messages, ...exchange], true);
@@ -369,9 +413,11 @@ export const runToolLoop = async <R extends ToolRoundResult>({
             call,
             confirmAction,
             recentUserWords(messages),
+            privateDataRead,
             signal
           )
         : notForThisMessage(call.name);
+      if (status === 'ok' && tool.readsPrivateData) privateDataRead = true;
       use.status = status;
       use.ms = now() - startedAt;
       use.detail = toolResultForPeople(content, status);
