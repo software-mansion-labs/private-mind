@@ -2030,6 +2030,32 @@ describe('sendChatMessage', () => {
       expect(LLMEngine.load).toHaveBeenCalledTimes(onDeviceLoads);
     });
 
+    it('keeps the one bubble of a question shown before the route was known', async () => {
+      await loadModel();
+      mockInstance.generate.mockResolvedValue('The answer is 42.');
+      mockPersistMessage.mockResolvedValueOnce(41).mockResolvedValueOnce(42);
+      useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+
+      useLLMStore.getState().showQuestionAhead('ping', 1);
+      const [shownAhead] = useLLMStore.getState().activeChatMessages;
+      await useLLMStore
+        .getState()
+        .sendChatMessage('ping', 1, noSources, settings);
+
+      expect(
+        useLLMStore
+          .getState()
+          .activeChatMessages.map(({ id, role, localId }) => ({
+            id,
+            role,
+            sameBubble: localId === shownAhead.localId,
+          }))
+      ).toEqual([
+        { id: 41, role: 'user', sameBubble: true },
+        { id: 42, role: 'assistant', sameBubble: false },
+      ]);
+    });
+
     it('lets the phone answer a hard question when the bigger model cannot be reached', async () => {
       await loadModel();
       (HostedLLMEngine.load as jest.Mock).mockRejectedValueOnce(

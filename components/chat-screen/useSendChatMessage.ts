@@ -11,7 +11,11 @@ import { useWebSearchStore } from '../../store/webSearchStore';
 import { useModelStore } from '../../store/modelStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { biggerModelAmong, isHostedModel } from '../../utils/hostedModel';
-import { judgeHasDecided, routeHybridTurn } from '../../utils/hybridRouter';
+import {
+  judgeHasDecided,
+  mustStayOnPhone,
+  routeHybridTurn,
+} from '../../utils/hybridRouter';
 import type { MessagesHandle } from './Messages';
 import { dismissKeyboardAfterUiUpdates } from '../../utils/afterUiUpdates';
 import { createSourceBuilder } from './send/createSourceBuilder';
@@ -133,18 +137,21 @@ export const useSendChatMessage = ({
         enableSource,
       });
       const biggerModel = biggerModelFor(pinned.pinnedModel);
-      const route = biggerModel
-        ? await routeHybridTurn(
-            {
-              question: userInput,
-              hasAttachment: !!imagePath || !!attachments?.length,
-              usesSources: enabledSources.length > 0,
-              usesWeb: useWebSearchStore.getState().isEnabled(targetChatId),
-            },
-            (messages) =>
-              useLLMStore
-                .getState()
-                .generateUtility(messages, { isComplete: judgeHasDecided })
+      const hybridTurn = {
+        question: userInput,
+        hasAttachment: !!imagePath || !!attachments?.length,
+        usesSources: enabledSources.length > 0,
+        usesWeb: useWebSearchStore.getState().isEnabled(targetChatId),
+      };
+      const judgeIsAsked = !!biggerModel && !mustStayOnPhone(hybridTurn);
+      if (judgeIsAsked) {
+        useLLMStore.getState().showQuestionAhead(userInput, targetChatId);
+      }
+      const route = judgeIsAsked
+        ? await routeHybridTurn(hybridTurn, (messages) =>
+            useLLMStore
+              .getState()
+              .generateUtility(messages, { isComplete: judgeHasDecided })
           )
         : 'phone';
       const turn = [

@@ -187,6 +187,7 @@ export interface LLMStore {
   retryArmedForChatId: number | null;
   biggerModelOffer: BiggerModelOffer | null;
   askBiggerModel: (biggerModel: Model) => Promise<void>;
+  showQuestionAhead: (question: string, chatId: number) => void;
   sendThroughBiggerModel: (
     biggerModel: Model,
     ...turn: Parameters<LLMStore['sendChatMessage']>
@@ -466,6 +467,20 @@ let modelWarmup: Promise<void> = Promise.resolve();
 let sendAbortController: AbortController | null = null;
 let messageLocalIdSeq = 0;
 const nextMessageLocalId = () => (messageLocalIdSeq += 1);
+
+let questionShownAhead: Message | null = null;
+
+const takeQuestionShownAhead = (
+  chatId: number,
+  question: string
+): Message | null => {
+  const shown = questionShownAhead;
+  if (!shown || shown.chatId !== chatId || shown.content !== question) {
+    return null;
+  }
+  questionShownAhead = null;
+  return shown;
+};
 
 const buildAssistantPlaceholder = (
   chatId: number,
@@ -1651,8 +1666,18 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     isRetry = false
   ) => {
     const { db, model: selectedModel } = get();
+    const shownAhead = takeQuestionShownAhead(chatId, newMessage);
+    const dropQuestionShownAhead = () => {
+      if (!shownAhead) return;
+      set((state) => ({
+        activeChatMessages: state.activeChatMessages.filter(
+          (message) => message !== shownAhead
+        ),
+      }));
+    };
     if (!db || !selectedModel) {
       console.warn('LLM not ready or DB not set');
+      dropQuestionShownAhead();
       return false;
     }
     let currentModel = selectedModel;
@@ -1662,13 +1687,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       get().isBenchmarking
     ) {
       console.warn('A turn is already in flight, rejecting the send');
+      dropQuestionShownAhead();
       return false;
     }
     const turnStartedAt = performance.now();
     abandonBackgroundUtility();
-    const activeChatMessages = isRetry
-      ? withoutAbandonedAnswer(get().activeChatMessages, chatId)
-      : get().activeChatMessages;
+    const activeChatMessages = (
+      isRetry
+        ? withoutAbandonedAnswer(get().activeChatMessages, chatId)
+        : get().activeChatMessages
+    ).filter((message) => message !== shownAhead);
     appWasAwayDuringTurn = appIsAway;
     turnHeldUntilForeground = null;
 
@@ -1676,9 +1704,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     sendAbortController = abortController;
     const stillOurs = () => sendAbortController === abortController;
 
-    const tempUserId = -Date.now();
-    const userMessage: Message = {
-      id: tempUserId,
+    const userMessage: Message = shownAhead ?? {
+      id: -Date.now(),
       localId: nextMessageLocalId(),
       role: 'user',
       content: newMessage,
@@ -1687,6 +1714,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       imagePath,
       documentName,
     };
+    const tempUserId = userMessage.id;
     const assistantPlaceholder = buildAssistantPlaceholder(
       chatId,
       currentModel
@@ -2839,16 +2867,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     );
     if (!db || !replaced) return;
     requestBehindLastAnswer = null;
-    set((state) => ({
-      biggerModelOffer: null,
-      activeChatMessages: state.activeChatMessages.filter(
-        (message) => message.id !== offer.messageId
-      ),
-    }));
+    set({ biggerModelOffer: null });
     keepsOnDeviceModelForReturn = true;
     try {
       await get().loadModel(biggerModel);
       if (get().model?.id === biggerModel.id) {
+        set((state) => ({
+          activeChatMessages: state.activeChatMessages.filter(
+            (message) => message.id !== offer.messageId
+          ),
+        }));
         await get().sendChatMessage(
           request.newMessage,
           request.chatId,
@@ -2884,7 +2912,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
                   ...withoutAbandonedAnswer(
                     state.activeChatMessages,
                     request.chatId
-                  ),
+                  ).filter((message) => message.id !== replaced.id),
                   replaced,
                 ]
               : state.activeChatMessages,
@@ -2892,6 +2920,21 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       }
       await get().loadModel(onDeviceModel);
     }
+  },
+
+  showQuestionAhead: (question, chatId) => {
+    const shown: Message = {
+      id: -Date.now(),
+      localId: nextMessageLocalId(),
+      role: 'user',
+      content: question,
+      chatId,
+      timestamp: Date.now(),
+    };
+    questionShownAhead = shown;
+    set((state) => ({
+      activeChatMessages: [...state.activeChatMessages, shown],
+    }));
   },
 
   sendThroughBiggerModel: async (biggerModel, ...turn) => {
