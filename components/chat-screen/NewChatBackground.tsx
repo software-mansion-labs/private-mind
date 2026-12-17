@@ -92,14 +92,9 @@ export const NewChatBackground = React.memo(() => {
   const { styles } = useThemedStyles(createStyles);
   const { width: windowWidth } = useWindowDimensions();
   const reachBehindNotices = { top: -useHeaderHostShift() };
-  const {
-    available: besideSidebar,
-    paneShare,
-    paneWidth,
-    contentWidth,
-  } = useSidebar();
+  const { available: besideSidebar, paneShare, paneInset } = useSidebar();
   const reachPaneEdgeStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: contentWidth.get() - paneWidth.get() }],
+    transform: [{ translateX: -paneInset.get() }],
   }));
   const fitPaneStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: paneShare.get() }],
