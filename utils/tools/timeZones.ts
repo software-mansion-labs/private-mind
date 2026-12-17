@@ -878,9 +878,9 @@ export const convertTime = (
 
   if (added !== null) {
     return (
-      `Leaving ${fromName} at ${clockText(startWall)} (${offsetText(fromOffset)}) and adding ${durationText(added)}, ` +
-      `the arrival is ${clockText(endWall)} ${toName} time (${offsetText(toOffset)}), ` +
-      `${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ${difference}`
+      `Answer with this landing time: the arrival is ${clockText(endWall)} ${toName} time (${offsetText(toOffset)}), ` +
+      `${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ` +
+      `It already counts the ${durationText(added)} trip leaving ${fromName} at ${clockText(startWall)} (${offsetText(fromOffset)}) and the time zone change. ${difference}`
     );
   }
   if (!clock) {

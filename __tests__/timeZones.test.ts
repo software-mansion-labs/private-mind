@@ -113,6 +113,9 @@ describe('convertTime', () => {
     );
     expect(result).toContain('the arrival is 14:00 New York time (UTC-05:00)');
     expect(result).not.toContain('19:00');
+    expect(
+      result.startsWith('Answer with this landing time: the arrival is 14:00')
+    ).toBe(true);
   });
 
   it('gives the time there now when no time is passed', () => {
