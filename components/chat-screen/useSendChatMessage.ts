@@ -13,6 +13,7 @@ import { dismissKeyboardAfterUiUpdates } from '../../utils/afterUiUpdates';
 import { createSourceBuilder } from './send/createSourceBuilder';
 import { pinModelForSend } from './send/pinModelForSend';
 import { prepareChatForSend } from './send/prepareChatForSend';
+import { memoryRefusalForTurn } from './send/memoryRefusal';
 import type { SendRefusal } from './send/sendRefusal';
 
 interface UseSendChatMessageOptions {
@@ -69,6 +70,14 @@ export const useSendChatMessage = ({
     if (sendBeingPrepared) return 'busy';
     sendBeingPrepared = true;
     try {
+      const memoryRefusal = memoryRefusalForTurn({
+        hasImage: !!imagePath && !!model?.vision,
+        usesDocuments:
+          enabledSources.length > 0 || !!documentNamesOf(attachments),
+        usesWebSearch: useWebSearchStore.getState().isEnabled(chatId),
+      });
+      if (memoryRefusal) return memoryRefusal;
+
       const pinned = await pinModelForSend({
         chatId,
         model,

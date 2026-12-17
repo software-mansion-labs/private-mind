@@ -12,8 +12,36 @@ export const MODEL_MEMORY_OVERHEAD_GB = 0.3;
 
 export const WEB_SEARCH_MEMORY_GB = 0.3;
 
-export const DICTATION_MEMORY_IOS_GB = 0.8;
+// Measured costs and how to re-measure them: docs/MEMORY_HEADROOM.md
+export type MemoryHungryStep =
+  'dictation' | 'digest' | 'documents' | 'webSearch' | 'image';
 
-export const DICTATION_MEMORY_ANDROID_GB = 0.4;
+export const STEP_MEMORY_GB: Record<
+  'ios' | 'android',
+  Record<MemoryHungryStep, number>
+> = {
+  ios: {
+    dictation: 0.8,
+    digest: 0.8,
+    documents: 0.9,
+    webSearch: 1.0,
+    image: 0.8,
+  },
+  android: {
+    dictation: 0.3,
+    digest: 0.1,
+    documents: 0.2,
+    webSearch: 0.1,
+    image: 0.3,
+  },
+};
 
-export const DICTATION_SAFETY_MARGIN_GB = 0.2;
+export const MODEL_LOAD_SHARE_OF_SIZE: Record<'ios' | 'android', number> = {
+  ios: 1.0,
+  android: 0.7,
+};
+
+export const MEMORY_HEADROOM_MARGIN_GB = 0.2;
+
+export const NO_MEMORY_TO_START_MODEL_COPY =
+  'Not enough free memory to start this model. Close other apps or pick a smaller model.';

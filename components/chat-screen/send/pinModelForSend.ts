@@ -9,6 +9,7 @@ import {
   loadModelPinnedToChat,
 } from '../loadModelPinnedToChat';
 import type { SendRefusal } from './sendRefusal';
+import { hasHeadroomToLoad } from '../../../utils/memoryHeadroom';
 
 export interface PinModelForSendParams {
   chatId: number;
@@ -66,6 +67,7 @@ export const pinModelForSend = async ({
   holdNextTurnUntil(readAloudStopped);
   if (loadsAnotherModel(pinnedModel)) await readAloudStopped;
   if (!llm.model && !isModelLoading) {
+    if (!hasHeadroomToLoad(pinnedModel)) return 'no-memory-for-model';
     const started =
       !!pinnedModel && (await beginLoadingPinnedModel(pinnedModel));
     if (!started) return 'model-not-started';

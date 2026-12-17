@@ -127,6 +127,8 @@ import { countWords } from '../utils/usageStats';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
 import { useModelStore } from './modelStore';
 import { hasMemoryForDictation } from '../utils/modelCompatibility';
+import { hasHeadroomFor, hasHeadroomToLoad } from '../utils/memoryHeadroom';
+import { NO_MEMORY_TO_START_MODEL_COPY } from '../constants/device-memory';
 import {
   noteModelLoadSettled,
   noteModelLoadStarting,
@@ -1498,6 +1500,13 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         });
         return;
       }
+      if (!llmInstance && !hasHeadroomToLoad(model)) {
+        Toast.show({
+          type: 'defaultToast',
+          text1: NO_MEMORY_TO_START_MODEL_COPY,
+        });
+        return;
+      }
       await modelOffloadChain;
       await loadModelInstance(model, hardReload, set, get);
     });
@@ -2632,7 +2641,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           rememberToolPrefix(currentModel.modelName, turnPrefix);
           primeToolPrefixWhenIdle(llmInstance);
         }
-        if (!stoppedByUser && !openingWelcome && !keepsTheToolPrefixCached) {
+        if (
+          !stoppedByUser &&
+          !openingWelcome &&
+          !keepsTheToolPrefixCached &&
+          hasHeadroomFor('digest')
+        ) {
           const previousDigest = digestForChat(get, chatId);
           updateConversationDigest(
             (messages) =>
