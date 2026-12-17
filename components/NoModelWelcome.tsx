@@ -5,6 +5,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { Theme } from '../styles/colors';
 import { space, textStyles } from '../constants/design-system';
@@ -40,7 +41,8 @@ const NoModelWelcome = ({
   playSwarm,
   arrival,
 }: Props) => {
-  const { styles } = useThemedStyles(createStyles);
+  const { left: leadingInset, right: trailingInset } = useSafeAreaInsets();
+  const { styles } = useThemedStyles(createStyles, leadingInset, trailingInset);
   const [screenHeight, setScreenHeight] = useState(0);
   const containerRef = useRef<ViewInstance>(null);
   const heading = useHeadingAnchor(containerRef, screenHeight);
@@ -111,7 +113,7 @@ const NoModelWelcome = ({
           </Animated.Text>
         </>
       )}
-      <View style={styles.actions}>
+      <View style={styles.actions} testID="no-model-welcome-actions">
         <PrimaryButton
           text="Choose a model"
           onPress={onChooseModel}
@@ -131,15 +133,19 @@ const NoModelWelcome = ({
 
 export default NoModelWelcome;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (
+  theme: Theme,
+  leadingInset: number,
+  trailingInset: number
+) =>
   StyleSheet.create({
     container: {
       flex: 1,
     },
     hero: {
       position: 'absolute',
-      left: CONTENT_GUTTER,
-      right: CONTENT_GUTTER,
+      left: CONTENT_GUTTER + leadingInset,
+      right: CONTENT_GUTTER + trailingInset,
       alignItems: 'center',
       gap: space.four,
     },
@@ -150,8 +156,8 @@ const createStyles = (theme: Theme) =>
     },
     description: {
       position: 'absolute',
-      left: DESCRIPTION_GUTTER,
-      right: DESCRIPTION_GUTTER,
+      left: DESCRIPTION_GUTTER + leadingInset,
+      right: DESCRIPTION_GUTTER + trailingInset,
       ...textStyles.bodySecondaryRegular,
       fontSize: 16,
       lineHeight: 24,
@@ -160,8 +166,8 @@ const createStyles = (theme: Theme) =>
     },
     actions: {
       position: 'absolute',
-      left: space.four,
-      right: space.four,
+      left: space.four + leadingInset,
+      right: space.four + trailingInset,
       bottom: theme.insets.bottom + space.four,
       gap: ACTIONS_GAP,
     },

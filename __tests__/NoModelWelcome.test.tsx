@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Reanimated from 'react-native-reanimated';
+import * as SafeArea from 'react-native-safe-area-context';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
@@ -86,6 +87,25 @@ describe('the no-model screen', () => {
 
     expect(screen.getByText('Choose a model')).toBeTruthy();
     expect(screen.queryByText('Welcome!')).toBeNull();
+  });
+
+  describe('beside a rail on the trailing edge', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('keeps the description and the actions clear of it, as the composer does', () => {
+      jest
+        .spyOn(SafeArea, 'useSafeAreaInsets')
+        .mockReturnValue({ top: 0, bottom: 0, left: 0, right: 84 });
+      renderWelcome();
+
+      expect(
+        screen.getByText('Choose a model to get started with Private Mind')
+      ).toHaveStyle({ left: 48, right: 132 });
+      expect(screen.getByTestId('no-model-welcome-actions')).toHaveStyle({
+        left: 16,
+        right: 100,
+      });
+    });
   });
 
   describe('before the swarm has played', () => {
