@@ -32,6 +32,7 @@ import {
   widthMirroringRail,
 } from '../../constants/sidebar';
 import { useSidebarStore } from '../../store/sidebarStore';
+import { useWindowControlsInset } from '../../hooks/useWindowControlsInset';
 
 export interface Sidebar {
   available: boolean;
@@ -89,6 +90,7 @@ interface SidebarTarget {
   width: number;
   foldInset: number;
   leadingInset: number;
+  windowControlsInset: number;
   railMirrorWidth: number;
   windowWidth: number;
   onSettled: () => void;
@@ -100,6 +102,7 @@ const useSidebarMotion = ({
   width,
   foldInset,
   leadingInset,
+  windowControlsInset,
   railMirrorWidth,
   windowWidth,
   onSettled,
@@ -109,6 +112,7 @@ const useSidebarMotion = ({
   const liveWindowWidth = useSharedValue(windowWidth);
   const liveLeadingInset = useSharedValue(leadingInset);
   const liveRailMirrorWidth = useSharedValue(railMirrorWidth);
+  const liveWindowControlsInset = useSharedValue(windowControlsInset);
   const panelWidth = useSharedValue(width);
   const fold = useSharedValue(foldInset);
   const revealed = useSharedValue(reveal);
@@ -130,6 +134,7 @@ const useSidebarMotion = ({
       liveWindowWidth.set(windowWidth);
       liveLeadingInset.set(leadingInset);
       liveRailMirrorWidth.set(railMirrorWidth);
+      liveWindowControlsInset.set(windowControlsInset);
       if (!sameSidebarResized) {
         panelWidth.set(width);
         fold.set(foldInset);
@@ -171,6 +176,7 @@ const useSidebarMotion = ({
     leadingInset,
     liveLeadingInset,
     liveRailMirrorWidth,
+    liveWindowControlsInset,
     liveWindowWidth,
     onSettled,
     panelWidth,
@@ -178,6 +184,7 @@ const useSidebarMotion = ({
     reveal,
     revealed,
     width,
+    windowControlsInset,
     windowWidth,
   ]);
 
@@ -207,7 +214,9 @@ const useSidebarMotion = ({
   );
   const toggleLeft = useDerivedValue(() =>
     Math.max(
-      liveLeadingInset.get() + SIDEBAR_TOGGLE_MARGIN,
+      liveLeadingInset.get() +
+        liveWindowControlsInset.get() +
+        SIDEBAR_TOGGLE_MARGIN,
       edge.get() - fold.get() - SIDEBAR_TOGGLE_MARGIN - SIDEBAR_TOGGLE_SIZE
     )
   );
@@ -247,6 +256,7 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
   const regions = useReservedRegions();
   const hidden = useSidebarStore((state) => state.hidden);
   const toggle = useSidebarStore((state) => state.toggle);
+  const windowControlsInset = useWindowControlsInset();
   const layout = useMemo(() => {
     const divisions = regions
       .filter((region) => region.kind === 'division')
@@ -271,6 +281,7 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
     width: layout.width,
     foldInset: layout.foldInset,
     leadingInset: left,
+    windowControlsInset,
     railMirrorWidth,
     windowWidth,
     onSettled: tellSettled,
