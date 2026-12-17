@@ -27,6 +27,10 @@ export const radius = {
   full: 9999,
 } as const;
 
+export const BUTTON_MAX_WIDTH = 400;
+export const BUTTON_FILLS_COLUMN = { maxWidth: '100%' } as const;
+export const CONTENT_COLUMN_MAX_WIDTH = 600;
+
 const BOTTOM_BAR_GAP = Platform.OS === 'android' ? 12 : 0;
 const BOTTOM_BAR_MIN_PADDING = 16;
 
