@@ -13,7 +13,9 @@ and how to measure them again. The numbers live in `constants/device-memory.ts`;
 | Android | `ActivityManager.MemoryInfo.availMem − threshold` | about 0: lmkd killed the foreground app with `LOW_MEMORY` when this reached 0 to −0.2 GB on Galaxy A16 and Pixel 9a |
 
 Both readings come from `modules/memory-probe` (`getAvailableMemoryBytes`). When the native module is
-missing the reading is `null` and no gate blocks anything.
+missing the reading is `null` and no gate blocks anything. A negative Android reading is kept: it means the
+phone is already past the kill line. iOS reports 0 where no limit applies (the simulator), so 0 is `null`
+there.
 
 ## Thresholds
 
@@ -21,14 +23,17 @@ A step is allowed when `headroom ≥ cost + 0.2 GB` (`MEMORY_HEADROOM_MARGIN_GB`
 
 | Step | Gate | iOS cost | Android cost | What happens when it does not fit |
 | --- | --- | --- | --- | --- |
-| Load a model (nothing loaded yet) | `hasHeadroomToLoad` | 1.0 × model size | 0.7 × model size | Toast, model not loaded; a send keeps its text |
+| Load or switch a model | `hasHeadroomToLoad` | 1.0 × model size | 0.45 × model size + 0.5 GB | Toast, model not loaded (a switch keeps the old one); a send keeps its text |
 | Conversation digest after an answer | `hasHeadroomFor('digest')` | 0.8 GB | 0.1 GB | Digest skipped silently |
 | Send with documents (RAG) | `hasHeadroomFor('documents')` | 0.9 GB | 0.2 GB | Toast, message stays in the composer |
 | Send with web search on | `hasHeadroomFor('webSearch')` | 1.0 GB | 0.1 GB | Toast, message stays in the composer |
 | Send with a photo (vision model) | `hasHeadroomFor('image')` | 0.8 GB | 0.3 GB | Toast, message stays in the composer |
 | Start dictation | `hasHeadroomFor('dictation')` | 0.8 GB | 0.3 GB | Chat model released before Whisper loads |
 
-Example: LFM 3 1.7B (1.27 GB) needs 1.47 GB free to load on iOS and 1.09 GB on Android.
+A switch adds the cost of the model being replaced to the reading, since it is unloaded first.
+
+Examples on Android: LFM 2.5 VL 450M (0.65 GB) needs 0.99 GB free, LFM 3 1.7B (1.27 GB) 1.27 GB,
+LFM 3 VL 2B (2.03 GB) 1.61 GB. On iOS LFM 3 1.7B needs 1.47 GB.
 
 ## Where the costs come from (measured 2026-12-17)
 
@@ -52,10 +57,13 @@ All runs used LFM 3 1.7B unless stated, with the app's dark theme and haptics of
 | Galaxy A16 | 3.6 GB + 8 GB swap | 1.04 GB | 0.38 GB | Loaded; ballast killed it at headroom −0.06 GB |
 | Galaxy A16 | 3.6 GB | 0.64 GB | 0 | Killed during load (LOW_MEMORY) |
 | Galaxy A16 | 3.6 GB | 0.50 GB (1.2 GB at cold start, fell in 20 s) | 0 | Killed during load (LOW_MEMORY) |
+| Galaxy A16, LFM 2.5 VL 450M | 3.6 GB | 0.70 GB | −0.08 GB at the peak, then 0.1 GB | Survived, just past the kill line |
 | Galaxy S20 FE | 5.5 GB | 1.8 GB | 0.8 GB | All features fine, minimum 0.74 GB |
 | Pixel 9a, LFM 3 VL 2B | 7.6 GB | 3.3 GB | 1.9 GB | Photo turn, minimum 1.28 GB; ballast killed it at headroom −0.2 GB |
 
-- Model load costs 0.5–0.8 × model size in headroom (the system reclaims cache from other apps for the rest).
+- Model load cost in headroom at its peak: 0.78 GB for the 0.65 GB 450M, 0.98 GB for the 1.27 GB LFM 3 1.7B,
+  1.37 GB for the 2.03 GB VL 2B. A share of the size alone undercounts small models, so the cost is
+  0.45 × size + 0.5 GB, which covers all three.
 - No prefill spike: a plain answer, its digest, web search and a 450M vision photo each moved PSS by
   under 0.1 GB on the S20 FE. RAG unloads the chat model while it embeds, so its net cost is the
   resident embedding model.
@@ -74,8 +82,7 @@ the larger of the PSS growth and the headroom drop, rounded up to 0.1 GB.
 
 ## Not covered
 
-- Switching models: the load gate only runs when no model is loaded, because the reading still includes
-  the model being replaced.
+- A switch assumes the replaced model gives back what its load cost; this was not measured separately.
 - Read-aloud (Reverb) has no gate yet; on iOS it overlapped with the digest in every run.
 - A real iPhone 13 was not available; its limit is emulated, and the live reading adapts if the real
   limit is higher.

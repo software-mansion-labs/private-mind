@@ -36,9 +36,12 @@ export const STEP_MEMORY_GB: Record<
   },
 };
 
-export const MODEL_LOAD_SHARE_OF_SIZE: Record<'ios' | 'android', number> = {
-  ios: 1.0,
-  android: 0.7,
+export const MODEL_LOAD_COST_GB: Record<
+  'ios' | 'android',
+  { perSizeGB: number; baseGB: number }
+> = {
+  ios: { perSizeGB: 1.0, baseGB: 0 },
+  android: { perSizeGB: 0.45, baseGB: 0.5 },
 };
 
 export const MEMORY_HEADROOM_MARGIN_GB = 0.2;

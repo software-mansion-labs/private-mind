@@ -10,7 +10,7 @@ import {
 import { getAvailableMemoryBytes } from '../modules/memory-probe';
 import {
   MEMORY_HEADROOM_MARGIN_GB,
-  MODEL_LOAD_SHARE_OF_SIZE,
+  MODEL_LOAD_COST_GB,
   STEP_MEMORY_GB,
 } from '../constants/device-memory';
 
@@ -119,16 +119,24 @@ describe('the table row follows the platform', () => {
 describe('modelLoadMemoryGB', () => {
   it('counts the whole file size on iOS', () => {
     setPlatform('ios');
-    expect(modelLoadMemoryGB(2)).toBeCloseTo(2 * MODEL_LOAD_SHARE_OF_SIZE.ios);
+    expect(modelLoadMemoryGB(2)).toBeCloseTo(
+      2 * MODEL_LOAD_COST_GB.ios.perSizeGB + MODEL_LOAD_COST_GB.ios.baseGB
+    );
     expect(modelLoadMemoryGB(2)).toBeCloseTo(2);
   });
 
-  it('counts the Android share of the file size on Android', () => {
+  it('adds a fixed base to a share of the file size on Android', () => {
     setPlatform('android');
     expect(modelLoadMemoryGB(2)).toBeCloseTo(
-      2 * MODEL_LOAD_SHARE_OF_SIZE.android
+      2 * MODEL_LOAD_COST_GB.android.perSizeGB +
+        MODEL_LOAD_COST_GB.android.baseGB
     );
     expect(modelLoadMemoryGB(2)).toBeCloseTo(1.4);
+  });
+
+  it('charges a small Android model more than its file size, as measured on the A16', () => {
+    setPlatform('android');
+    expect(modelLoadMemoryGB(0.65)).toBeGreaterThan(0.75);
   });
 });
 
@@ -171,6 +179,26 @@ describe.each(['ios', 'android'])('hasHeadroomToLoad on %s', (os) => {
       throw new Error('probe failed');
     });
     expect(hasHeadroomToLoad(model)).toBe(true);
+  });
+
+  it('blocks when free memory is already below zero', () => {
+    mockAvailableBytes.mockReturnValue(-gb(0.1));
+    expect(hasHeadroomToLoad(model)).toBe(false);
+  });
+
+  it('counts the memory the replaced model gives back', () => {
+    const replaced = { modelSize: 2 };
+    const reading = required() - modelLoadMemoryGB(2);
+    mockAvailableBytes.mockReturnValue(gb(reading));
+    expect(hasHeadroomToLoad(model)).toBe(false);
+    expect(hasHeadroomToLoad(model, replaced)).toBe(true);
+  });
+
+  it('blocks a switch whose freed memory still falls short', () => {
+    const replaced = { modelSize: 2 };
+    const reading = required() - modelLoadMemoryGB(2) - 0.01;
+    mockAvailableBytes.mockReturnValue(gb(reading));
+    expect(hasHeadroomToLoad(model, replaced)).toBe(false);
   });
 });
 

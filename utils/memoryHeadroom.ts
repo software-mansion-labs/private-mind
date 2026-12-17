@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import {
   MEMORY_HEADROOM_MARGIN_GB,
-  MODEL_LOAD_SHARE_OF_SIZE,
+  MODEL_LOAD_COST_GB,
   STEP_MEMORY_GB,
   type MemoryHungryStep,
 } from '../constants/device-memory';
@@ -19,8 +19,10 @@ const platformRow = () => (Platform.OS === 'ios' ? 'ios' : 'android');
 export const stepMemoryGB = (step: MemoryHungryStep): number =>
   STEP_MEMORY_GB[platformRow()][step];
 
-export const modelLoadMemoryGB = (modelSizeGB: number): number =>
-  modelSizeGB * MODEL_LOAD_SHARE_OF_SIZE[platformRow()];
+export const modelLoadMemoryGB = (modelSizeGB: number): number => {
+  const { perSizeGB, baseGB } = MODEL_LOAD_COST_GB[platformRow()];
+  return modelSizeGB * perSizeGB + baseGB;
+};
 
 export const requiredHeadroomGB = (step: MemoryHungryStep): number =>
   stepMemoryGB(step) + MEMORY_HEADROOM_MARGIN_GB;
@@ -34,8 +36,14 @@ export const hasHeadroomFor = (step: MemoryHungryStep): boolean => {
   }
 };
 
+type SizedModel = { modelSize?: number | null } | null | undefined;
+
+const memoryFreedBy = (unloaded: SizedModel): number =>
+  unloaded?.modelSize ? modelLoadMemoryGB(unloaded.modelSize) : 0;
+
 export const hasHeadroomToLoad = (
-  model?: { modelSize?: number | null } | null
+  model: SizedModel,
+  replacing?: SizedModel
 ): boolean => {
   try {
     const size = model?.modelSize;
@@ -43,7 +51,8 @@ export const hasHeadroomToLoad = (
     const available = headroomGB();
     return (
       available === null ||
-      available >= modelLoadMemoryGB(size) + MEMORY_HEADROOM_MARGIN_GB
+      available + memoryFreedBy(replacing) >=
+        modelLoadMemoryGB(size) + MEMORY_HEADROOM_MARGIN_GB
     );
   } catch {
     return true;

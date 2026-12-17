@@ -1500,7 +1500,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         });
         return;
       }
-      if (!llmInstance && !hasHeadroomToLoad(model)) {
+      const replacing = llmInstance ? get().model : null;
+      if (replacing?.id !== model.id && !hasHeadroomToLoad(model, replacing)) {
         Toast.show({
           type: 'defaultToast',
           text1: NO_MEMORY_TO_START_MODEL_COPY,

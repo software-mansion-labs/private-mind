@@ -10,7 +10,7 @@ class MemoryProbeModule : Module() {
     Name("MemoryProbe")
 
     Function("getAvailableBytes") { ->
-      val info = readMemoryInfo() ?: return@Function -1.0
+      val info = readMemoryInfo() ?: return@Function null
       (info.availMem - info.threshold).toDouble()
     }
   }

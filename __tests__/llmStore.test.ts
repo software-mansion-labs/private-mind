@@ -243,7 +243,7 @@ describe('loadModel', () => {
 
     await useLLMStore.getState().loadModel(baseModel);
 
-    expect(gate).toHaveBeenCalledWith(baseModel);
+    expect(gate).toHaveBeenCalledWith(baseModel, null);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ text1: NO_MEMORY_TO_START_MODEL_COPY })
     );
@@ -265,24 +265,36 @@ describe('loadModel', () => {
     );
   });
 
-  it('does not apply the start gate when switching away from a loaded model', async () => {
+  it('weighs a switch against the memory the loaded model gives back', async () => {
+    await useLLMStore.getState().loadModel(baseModel);
+    mockLLMEngine.load.mockClear();
+    const gate = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
+      .mockReturnValue(true);
+    const other = { ...baseModel, id: 2, modelName: 'Other LLM' };
+
+    await useLLMStore.getState().loadModel(other);
+
+    expect(gate).toHaveBeenCalledWith(other, baseModel);
+    expect(mockLLMEngine.load).toHaveBeenCalledTimes(1);
+    expect(useLLMStore.getState().model?.id).toBe(2);
+  });
+
+  it('refuses a switch the freed memory cannot carry and keeps the loaded model', async () => {
     await useLLMStore.getState().loadModel(baseModel);
     mockLLMEngine.load.mockClear();
     const toast = jest.spyOn(Toast, 'show');
-    const gate = jest
-      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
-      .mockReturnValue(false);
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(false);
 
     await useLLMStore
       .getState()
       .loadModel({ ...baseModel, id: 2, modelName: 'Other LLM' });
 
-    expect(gate).not.toHaveBeenCalled();
-    expect(toast).not.toHaveBeenCalledWith(
+    expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ text1: NO_MEMORY_TO_START_MODEL_COPY })
     );
-    expect(mockLLMEngine.load).toHaveBeenCalledTimes(1);
-    expect(useLLMStore.getState().model?.id).toBe(2);
+    expect(mockLLMEngine.load).not.toHaveBeenCalled();
+    expect(useLLMStore.getState().model?.id).toBe(baseModel.id);
   });
 
   it('reloads a model whose files changed under it, after an update to a newer export', async () => {
