@@ -13,11 +13,11 @@ phone. The chat header says where they go.
 Open **Manage models → Add model → From a computer or service**, type the
 address, add a key if the server needs one, and tap **Find models**.
 
-| Server | Address to type | Key |
-| --- | --- | --- |
+| Server                                    | Address to type                                    | Key                                  |
+| ----------------------------------------- | -------------------------------------------------- | ------------------------------------ |
 | Ollama, LM Studio or MLX on your computer | the computer's address, for example `192.168.1.20` | only if you put one in front (below) |
-| OpenRouter | `openrouter.ai/api` | required |
-| Another service | its base URL, for example `api.example.com/v1` | usually required |
+| OpenRouter                                | `openrouter.ai/api`                                | required                             |
+| Another service                           | its base URL, for example `api.example.com/v1`     | usually required                     |
 
 For a home address without a port the app tries 11434 (Ollama), 1234
 (LM Studio) and 8080 (MLX). Outside the home network the address must be
@@ -61,3 +61,29 @@ OLLAMA_CONTEXT_LENGTH=16384 ollama serve
   asked for again when you return. iOS suspends the app at once. Samsung
   phones close a background app's connections after about five seconds, and
   only a foreground service would prevent that.
+
+## Hybrid: the phone and a bigger model in one chat
+
+Two ways to hand a question to a connected model while the chat stays on an
+on-device model:
+
+- **By hand.** The arrow under the phone's latest answer asks the connected
+  model the same question and replaces the answer once the new one arrives.
+- **Automatically** (Settings → "Send hard questions to a bigger model", off by
+  default). Turns with a file, sources, web search or recognisable personal
+  data stay on the phone. For the rest the on-device model answers one word,
+  PRIVATE, EASY or HARD, and only HARD goes out. If the connected model
+  cannot be reached, the phone answers.
+
+Once any answer in a chat came from a connected model, the header drops its
+privacy shield.
+
+Measured with LFM 3 1.7B on two labelled sets (220 and 150 questions, seven
+languages): no private message left the phone in either set (0 of 44, 0 of
+46), no easy one did, and 63 % and 48 % of the hard ones were sent on. The
+judge is brittle: a prompt that sends 77–79 % of hard questions lets one
+private message in ninety through, and adding a single example to it let six
+through. Urdu questions are almost never sent on. The prompts, sets and
+verdicts are kept outside the repository, in `~/pm-qa/hybrid/router-eval`.
+
+The connected model used is the one added most recently.
