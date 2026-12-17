@@ -672,6 +672,7 @@ const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
     .then(() =>
       withExclusiveRunner(async (isCancelled) => {
         if (llmInstance !== instance || isCancelled()) return;
+        if (!hasHeadroomFor('toolPrefix')) return;
         await instance.primeToolPrefix(prefix);
       })
     )
@@ -690,7 +691,9 @@ const warmUpModel = (
     if (llmInstance !== instance || isCancelled()) return;
     const prefix = await rememberedToolPrefixFor(modelName);
     if (prefix) {
-      await instance.primeToolPrefix(prefix).catch(() => 0);
+      if (hasHeadroomFor('toolPrefix')) {
+        await instance.primeToolPrefix(prefix).catch(() => 0);
+      }
       return;
     }
     warmingUp = instance;

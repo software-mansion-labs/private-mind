@@ -14,7 +14,13 @@ export const WEB_SEARCH_MEMORY_GB = 0.3;
 
 // Measured costs and how to re-measure them: docs/MEMORY_HEADROOM.md
 export type MemoryHungryStep =
-  'dictation' | 'digest' | 'documents' | 'webSearch' | 'image';
+  | 'dictation'
+  | 'digest'
+  | 'toolPrefix'
+  | 'documents'
+  | 'webSearch'
+  | 'image'
+  | 'readAloud';
 
 export const STEP_MEMORY_GB: Record<
   'ios' | 'android',
@@ -23,16 +29,20 @@ export const STEP_MEMORY_GB: Record<
   ios: {
     dictation: 0.8,
     digest: 0.8,
+    toolPrefix: 0.8,
     documents: 0.9,
     webSearch: 1.0,
     image: 0.8,
+    readAloud: 0.5,
   },
   android: {
     dictation: 0.3,
     digest: 0.1,
+    toolPrefix: 0.1,
     documents: 0.2,
     webSearch: 0.1,
     image: 0.3,
+    readAloud: 0.6,
   },
 };
 

@@ -13,6 +13,7 @@ import {
 import {
   READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_FAILED_MESSAGE,
+  READ_ALOUD_NO_MEMORY_MESSAGE,
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
 } from '../constants/copy/read-aloud';
 import { saveCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
@@ -28,6 +29,7 @@ import {
 import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
 import { loadVoiceReference } from '../utils/read-aloud/readAloudVoiceReference';
 import { tryEstimateChunkSeconds } from '../utils/read-aloud/estimateSpeechSeconds';
+import * as memoryHeadroom from '../utils/memoryHeadroom';
 import {
   refuseOnUnsupportedCpu,
   UnsupportedCpuError,
@@ -285,6 +287,19 @@ describe('reading with a custom voice', () => {
       expect.objectContaining({ text1: READ_ALOUD_FAILED_MESSAGE })
     );
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses to load the voice when free memory cannot carry it', async () => {
+    const headroom = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomFor')
+      .mockReturnValue(false);
+    await store().toggle(7, PLAN);
+    expect(headroom).toHaveBeenCalledWith('readAloud');
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_NO_MEMORY_MESSAGE })
+    );
+    headroom.mockRestore();
   });
 
   it('does not start while a voice is being created', async () => {

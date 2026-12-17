@@ -25,9 +25,11 @@ A step is allowed when `headroom ≥ cost + 0.2 GB` (`MEMORY_HEADROOM_MARGIN_GB`
 | --- | --- | --- | --- | --- |
 | Load or switch a model | `hasHeadroomToLoad` | 1.0 × model size | 0.45 × model size + 0.5 GB | Toast, model not loaded (a switch keeps the old one); a send keeps its text |
 | Conversation digest after an answer | `hasHeadroomFor('digest')` | 0.8 GB | 0.1 GB | Digest skipped silently |
+| Re-prime the tool instructions after an answer, or at warm-up (tools on; replaces the digest) | `hasHeadroomFor('toolPrefix')` | 0.8 GB | 0.1 GB | Priming skipped; the next answer processes the tool instructions itself |
 | Send with documents (RAG) | `hasHeadroomFor('documents')` | 0.9 GB | 0.2 GB | Toast, message stays in the composer |
 | Send with web search on | `hasHeadroomFor('webSearch')` | 1.0 GB | 0.1 GB | Toast, message stays in the composer |
 | Send with a photo (vision model) | `hasHeadroomFor('image')` | 0.8 GB | 0.3 GB | Toast, message stays in the composer |
+| Read an answer aloud (Reverb voice load), by hand or automatically | `hasHeadroomFor('readAloud')` | 0.5 GB | 0.6 GB | Toast, nothing played |
 | Start dictation | `hasHeadroomFor('dictation')` | 0.8 GB | 0.3 GB | Chat model released before Whisper loads |
 
 A switch adds the cost of the model being replaced to the reading, since it is unloaded first.
@@ -48,7 +50,13 @@ All runs used LFM 3 1.7B unless stated, with the app's dark theme and haptics of
 - RAG: prefill 2.17 GB, then digest 2.43 GB; the embedding model stays resident (+0.18 GB).
 - Web search: 2.48 GB peak. LFM 3 VL 2B with a photo: +0.76 GB over idle (3.26 GB).
 - Whisper (CoreML) dictation: +0.1 GB on load, then +22 MB per second of speech for about 30 s.
-- With 4 GB-phone ballast a plain answer was killed right after it finished (+0.51 GB in about 1 s).
+- With 4 GB-phone ballast a plain answer was killed right after it finished (+0.51 GB in about 1 s). With
+  tools on (1.4.5) the digest is not run; the same spike (+0.55 GB, killed 1 s after the answer) came from
+  re-priming the tool instructions, which now has its own gate. With that gated, the app was still killed
+  4–5 s after the answer: automatic read-aloud loading the Reverb voice, +0.45 GB. Gated, the answer
+  finished and the app stayed alive (568 MB minimum); without ballast read-aloud played normally.
+- Android read-aloud cost is taken from the Pixel 9a (voice +0.57 GB PSS next to Gemma 4 2B), not measured
+  against headroom.
 
 **Android (XNNPACK)**
 
@@ -83,7 +91,6 @@ the larger of the PSS growth and the headroom drop, rounded up to 0.1 GB.
 ## Not covered
 
 - A switch assumes the replaced model gives back what its load cost; this was not measured separately.
-- Read-aloud (Reverb) has no gate yet; on iOS it overlapped with the digest in every run.
 - A real iPhone 13 was not available; its limit is emulated, and the live reading adapts if the real
   limit is higher.
 - No Android phone with 6 GB other than the S20 FE (Android 13) was measured.

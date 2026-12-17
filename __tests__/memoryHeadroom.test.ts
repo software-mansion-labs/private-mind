@@ -100,6 +100,15 @@ describe('the table row follows the platform', () => {
     expect(stepMemoryGB('dictation')).toBe(STEP_MEMORY_GB.android.dictation);
   });
 
+  it('prices the tool prefix priming on both platforms', () => {
+    expect(STEP_MEMORY_GB.ios.toolPrefix).toBeGreaterThan(0);
+    expect(STEP_MEMORY_GB.android.toolPrefix).toBeGreaterThan(0);
+    setPlatform('ios');
+    expect(stepMemoryGB('toolPrefix')).toBe(STEP_MEMORY_GB.ios.toolPrefix);
+    setPlatform('android');
+    expect(stepMemoryGB('toolPrefix')).toBe(STEP_MEMORY_GB.android.toolPrefix);
+  });
+
   it('needs less for dictation on Android than on iOS', () => {
     setPlatform('ios');
     const ios = requiredHeadroomGB('dictation');
