@@ -24,7 +24,7 @@ import AppNotices from '../components/notices/AppNotices';
 import { useUnsupportedCpuNotice } from '../hooks/useUnsupportedCpuNotice';
 import { useAndroidSupportEndingNotice } from '../hooks/useAndroidSupportEndingNotice';
 import { useTurnResumesOnForeground } from '../hooks/useTurnResumesOnForeground';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import {
   SafeAreaProvider,
   useSafeAreaFrame,
@@ -41,6 +41,7 @@ import { removeBundledModelLeftovers } from '../utils/bundledModelCleanup';
 import { noteAppLaunch } from '../utils/reviewPrompt';
 import { useDownloadsSurviveBackground } from '../hooks/useDownloadsSurviveBackground';
 import {
+  isModalRoute,
   MODAL_ROUTES,
   MODAL_ROUTES_WITH_OWN_STACK,
 } from '../constants/modal-routes';
@@ -54,6 +55,8 @@ import { NativeHeaderScope } from '../components/GlassScreenHeader';
 import { useNativeModalHeaderOptions } from '../hooks/useNativeModalHeaderOptions';
 import { OnFoldSide } from '../components/fold/FoldSide';
 import { SYSTEM_MODAL_FOLD_SIDE } from '../constants/fold';
+import { modalFloatsAsCard } from '../constants/modal-card';
+import ModalCard from '../components/ModalCard';
 
 installGlobalErrorHandler();
 
@@ -70,14 +73,25 @@ const insetsItsOwnScreens = (routeName: string) =>
 
 function ModalContentFrame({
   routeName,
+  onDismiss,
   children,
 }: {
   routeName: string;
+  onDismiss: () => void;
   children: React.ReactNode;
 }) {
   const { styles } = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const frame = useSafeAreaFrame();
+  const floatsAsCard =
+    modalFloatsAsCard(useWindowDimensions()) && isModalRoute(routeName);
+  if (floatsAsCard) {
+    return (
+      <ModalCard onDismiss={onDismiss}>
+        <NativeHeaderScope>{children}</NativeHeaderScope>
+      </ModalCard>
+    );
+  }
   return (
     <SafeAreaProvider
       style={styles.modalFrame}
@@ -103,19 +117,24 @@ const FRAMED_ROUTES: readonly string[] = [
 
 const renderScreenLayout = ({
   route,
+  navigation,
   children,
 }: {
   route: { name: string };
+  navigation: { goBack: () => void };
   children: React.ReactElement;
 }) =>
   FRAMED_ROUTES.includes(route.name) ? (
-    <ModalContentFrame routeName={route.name}>{children}</ModalContentFrame>
+    <ModalContentFrame routeName={route.name} onDismiss={navigation.goBack}>
+      {children}
+    </ModalContentFrame>
   ) : (
     children
   );
 
 function RootNavigator() {
   const nativeHeaderOptions = useNativeModalHeaderOptions();
+  const modalsFloatAsCards = modalFloatsAsCard(useWindowDimensions());
   useTurnResumesOnForeground();
   useDownloadsSurviveBackground();
   useUnsupportedCpuNotice();
@@ -142,7 +161,8 @@ function RootNavigator() {
             ...nativeHeaderOptions,
             headerShown:
               nativeHeaderOptions.headerShown && !opensOwnStack(name),
-            presentation: 'modal',
+            presentation: modalsFloatAsCards ? 'transparentModal' : 'modal',
+            animation: modalsFloatAsCards ? 'fade' : undefined,
           }}
         />
       ))}
