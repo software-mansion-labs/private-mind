@@ -57,6 +57,8 @@ import {
   browsingAnswerNote,
   answerLanguageOf,
   focusedRetrySystemPrompt,
+  finalAnswerSystemPrompt,
+  finalAnswerPrompt,
   prepareMessagesForLLM,
 } from '../utils/promptUtils';
 import { type QuestionLanguage } from '../utils/questionLanguage';
@@ -92,6 +94,7 @@ import {
 } from '../utils/loopDetection';
 import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
 import { answerAfterNarration } from '../utils/web/agent/answerAfterNarration';
+import { draftTail, showsItsWorking } from '../utils/web/agent/workingShown';
 import { citePricesBySource } from '../utils/web/agent/agentSources';
 import {
   calculatorResultLeftOut,
@@ -2285,6 +2288,35 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         loopGuardTrimmed = retried !== retryGeneration.response;
       };
 
+      if (
+        !nudged &&
+        get().isGenerating &&
+        toolUses.length > 0 &&
+        finalResponse &&
+        showsItsWorking(finalResponse)
+      ) {
+        const draft = finalResponse;
+        await nudgeOnce(
+          'Answer shows its working, rewriting it as the final answer',
+          [
+            {
+              role: 'system',
+              content: finalAnswerSystemPrompt(answerLanguage),
+            },
+            {
+              role: 'user',
+              content:
+                finalAnswerPrompt(currentQuestion ?? '', draftTail(draft)) +
+                answerLanguageAnchor(answerLanguage),
+            },
+          ],
+          (retried) =>
+            showsItsWorking(retried) || retried.length >= draft.length,
+          false,
+          WRONG_LANGUAGE_TIME_BUDGET_MS
+        );
+        nudged = false;
+      }
       if (
         get().isGenerating &&
         finalResponse &&

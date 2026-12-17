@@ -25,6 +25,9 @@ jest.mock('../utils/promptUtils', () => ({
   ]),
   answerLanguageAnchor: jest.fn(() => ''),
   focusedRetrySystemPrompt: jest.fn(() => ''),
+  finalAnswerSystemPrompt: jest.fn(() => ''),
+  finalAnswerPrompt: jest.requireActual('../utils/promptUtils')
+    .finalAnswerPrompt,
   answerLanguageOf: jest.requireActual('../utils/promptUtils').answerLanguageOf,
 }));
 jest.mock('../utils/cpuSupport', () => ({
@@ -178,6 +181,29 @@ describe('sendChatMessage with tools', () => {
       content: string;
     }[];
     expect(retry.at(-1)?.content).toContain('calculate returned: 391');
+    expect(persistedAnswer()?.content).toBe('17 × 23 is 391.');
+  });
+
+  it('rewrites an answer that shows its working into the conclusion alone', async () => {
+    instance.generate
+      .mockImplementationOnce(streamed(CALCULATE_CALL))
+      .mockImplementationOnce(
+        streamed(
+          'We need to answer: what is 17*23? The tool result says 391, so 17 × 23 is 391.'
+        )
+      )
+      .mockImplementation(streamed('17 × 23 is 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is 17*23?', 1, sourcesWith(toolSet()), settings);
+
+    const rewrite = instance.generate.mock.calls[2]![0] as {
+      role: string;
+      content: string;
+    }[];
+    expect(rewrite).toHaveLength(2);
+    expect(rewrite[1]?.content).toContain('Draft:\nWe need to answer');
     expect(persistedAnswer()?.content).toBe('17 × 23 is 391.');
   });
 

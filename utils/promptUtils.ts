@@ -274,6 +274,17 @@ export const focusedRetrySystemPrompt = (
     languageInstruction(language),
   ].join('\n');
 
+export const finalAnswerSystemPrompt = (
+  language: QuestionLanguage | null
+): string =>
+  [
+    'The user message holds a question and a draft written while working it out. Reply with only the conclusion of the draft as the final answer: one or two sentences with the fact and its figure. Do not mention tools, steps, the question or the draft, and add nothing the draft does not say.',
+    languageInstruction(language),
+  ].join('\n');
+
+export const finalAnswerPrompt = (question: string, draft: string): string =>
+  `Question: ${question}\n\nDraft:\n${draft}`;
+
 export const answerLanguageAnchor = (
   language: QuestionLanguage | null
 ): string =>

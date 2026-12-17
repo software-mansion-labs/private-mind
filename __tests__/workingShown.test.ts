@@ -1,0 +1,34 @@
+import { draftTail, showsItsWorking } from '../utils/web/agent/workingShown';
+
+describe('showsItsWorking', () => {
+  it.each([
+    'We need to answer: "When was the previous time the Bank raised the rate?" From the page we saw rows.',
+    'Die Frage ist: „Wie spät ist es in New York?“ Ich habe `convert_time` mit den Argumenten aufgerufen.',
+    'Ich habe die Funktion `convert_time` mit den Parametern aufgerufen. Du landest um 17:55.',
+    'मैं `convert_units` tool का उपयोग करूँगा: value = 53500000000',
+    'न्यूयॉर्क में 6:00 बजे हैं। लेकिन मैंने पहले 7:30 कहा था। मैंने गलत किया हुआ होगा।',
+    'Es ist 12:00 Uhr in New York.\n\nAntwort auf Deutsch.',
+    'In Tokio jest 23:00. Odpowiedź w języku polskim: 23:00.',
+    'It is 14:00 (actually 18:00 - 10:30? Wait, the tool result says 07:30).',
+  ])('flags %s', (text) => {
+    expect(showsItsWorking(text)).toBe(true);
+  });
+
+  it.each([
+    'The Bank of England last raised Bank Rate on 3 August 2023, to 5.25%.',
+    'W Tokio jest 23:00, czyli 8 godzin później niż w Warszawie.',
+    'Du landest in Tokio um 17:55 Uhr Ortszeit, am Freitag, 18. Dezember.',
+    'दुबई में शाम 4:30 बजे होंगे।',
+    'You can calculate it yourself: 2,500 kWh × 0.373 € = 932.50 € a year.',
+  ])('leaves a plain answer alone: %s', (text) => {
+    expect(showsItsWorking(text)).toBe(false);
+  });
+});
+
+describe('draftTail', () => {
+  it('keeps the end of a long draft, where the conclusion sits', () => {
+    const draft = `${'x'.repeat(5000)} So the answer is 42.`;
+    expect(draftTail(draft).endsWith('So the answer is 42.')).toBe(true);
+    expect(draftTail(draft).length).toBeLessThan(draft.length);
+  });
+});
