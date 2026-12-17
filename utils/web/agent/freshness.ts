@@ -73,9 +73,21 @@ const AS_OF_PATTERNS = [
   new RegExp(`${YEAR_TEXT}[^۔.\\n]{0,24}?(?:کے مطابق|تک کی صورتحال)`, 'u'),
 ];
 
+const MONTH_NAME =
+  '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
+const DATELINE = new RegExp(
+  `(?:\\b\\d{1,2}[ -]${MONTH_NAME}[ ,-]+|\\b${MONTH_NAME} \\d{1,2},? )${YEAR_TEXT}\\b`,
+  'iu'
+);
+const DATELINE_HEAD_CHARS = 200;
+
 export const statedAsOfYear = (pageText: string): number | null => {
   const text = withAsciiDigits(pageText);
-  const years = AS_OF_PATTERNS.map((pattern) => pattern.exec(text)?.[1])
+  const dateline = DATELINE.exec(text.slice(0, DATELINE_HEAD_CHARS))?.[1];
+  const years = [
+    ...AS_OF_PATTERNS.map((pattern) => pattern.exec(text)?.[1]),
+    dateline,
+  ]
     .filter((year): year is string => year !== undefined)
     .map(Number);
   return years.length > 0 ? Math.max(...years) : null;

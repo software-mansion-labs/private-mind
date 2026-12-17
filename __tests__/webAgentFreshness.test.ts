@@ -119,12 +119,23 @@ describe('statedAsOfYear', () => {
     ['As of September 2026 the newest model is the iPhone 18 Pro', 2026],
     ['Stand: 3. März 2019', 2019],
     ['Stan na 1 stycznia 2021 r.', 2021],
+    ['भारत के मुख्य न्यायाधीश की नियुक्ति 12 Nov 2024,40 min read टैग्स', 2024],
+    ['Who leads the court now? Published March 3, 2023 by staff', 2023],
+    ['मुख्य न्यायाधीश (CJI) क्या होता है 21-Jun-2025 भारत में', 2025],
   ])('reads the year in "%s"', (text, year) => {
     expect(statedAsOfYear(text)).toBe(year);
   });
 
   it('finds no as-of year on a page that only mentions years in passing', () => {
     expect(statedAsOfYear('He was captain from 2014 to 2022.')).toBeNull();
+  });
+
+  it('ignores a date far down the page, where it dates an event and not the page', () => {
+    expect(
+      statedAsOfYear(
+        `${'The court has a long history. '.repeat(10)}On 12 Nov 2019 it ruled.`
+      )
+    ).toBeNull();
   });
 });
 
