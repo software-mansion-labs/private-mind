@@ -8,10 +8,10 @@ interface NativeMemoryProbe {
   getAvailableBytes?: () => number;
 }
 
-const nativeModule =
-  Platform.OS === 'ios'
-    ? requireOptionalNativeModule<NativeMemoryProbe>('MemoryProbe')
-    : null;
+const probeModule =
+  requireOptionalNativeModule<NativeMemoryProbe>('MemoryProbe');
+
+const nativeModule = Platform.OS === 'ios' ? probeModule : null;
 
 export const PHYS_FOOTPRINT_METRIC = 'phys_footprint';
 export const TOTAL_PSS_METRIC = 'total_pss';
@@ -65,6 +65,6 @@ export const releaseMlxCache = (): void => {
 };
 
 export const getAvailableMemoryBytes = (): number | null => {
-  const bytes = nativeModule?.getAvailableBytes?.();
+  const bytes = probeModule?.getAvailableBytes?.();
   return bytes && bytes > 0 ? bytes : null;
 };
