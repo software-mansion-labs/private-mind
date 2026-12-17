@@ -13,6 +13,8 @@ import { useBackToDismiss } from '../../hooks/useBackToDismiss';
 import { useHoldModal } from '../../hooks/useHoldModal';
 import { useFoldDivisions } from '../../hooks/useFoldDivisions';
 import { useOwnFoldSide } from '../fold/FoldSide';
+import { useModalCardSize } from '../ModalCard';
+import type { Frame } from '../../constants/fold';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { radius, space, stroke } from '../../constants/design-system';
@@ -25,6 +27,7 @@ import {
 } from '../../constants/bottom-sheet';
 
 const SHEET_TOP_GAP = space.four;
+const NO_DIVISIONS: readonly Frame[] = [];
 
 const AboveNativeChrome = ({ children }: { children?: React.ReactNode }) => (
   <FullWindowOverlay>
@@ -54,13 +57,16 @@ const BackDismissibleSheetModal = <T,>({
   ...props
 }: Props<T>) => {
   const { styles, theme } = useThemedStyles(createStyles);
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const window = useWindowDimensions();
+  const card = useModalCardSize();
+  const { width: hostWidth, height: hostHeight } = card ?? window;
   const { left, right } = useSafeAreaInsets();
-  const divisions = useFoldDivisions();
+  const windowDivisions = useFoldDivisions();
+  const divisions = card ? NO_DIVISIONS : windowDivisions;
   const side = useOwnFoldSide();
   const besideTheFold = useMemo(
-    () => sheetSideMargins(windowWidth, { left, right }, divisions, side),
-    [windowWidth, left, right, divisions, side]
+    () => sheetSideMargins(hostWidth, { left, right }, divisions, side),
+    [hostWidth, left, right, divisions, side]
   );
   const sheetRef = useRef<BottomSheetModal<T> | null>(null);
   const [open, setOpen] = useState(false);
@@ -96,7 +102,8 @@ const BackDismissibleSheetModal = <T,>({
       style={[besideTheFold, style]}
       containerComponent={props.containerComponent ?? SHEET_CONTAINER}
       maxDynamicContentSize={
-        maxDynamicContentSize ?? windowHeight - theme.insets.top - SHEET_TOP_GAP
+        maxDynamicContentSize ??
+        hostHeight - (card ? 0 : theme.insets.top) - SHEET_TOP_GAP
       }
       backdropComponent={backdropComponent ?? renderBackdrop}
       handleStyle={[styles.handle, handleStyle]}
