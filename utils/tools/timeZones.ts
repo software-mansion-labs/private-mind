@@ -839,8 +839,18 @@ export const convertTime = (
   const fromMisread = isNotNamedInQuestion(askedFromZone)
     ? onlyUnusedPlace
     : null;
+  const followUpPlace =
+    mentioned.length === 1 &&
+    askedToZone !== null &&
+    askedFromZone !== null &&
+    onlyUnusedPlace
+      ? onlyUnusedPlace
+      : null;
   const toMisread =
-    !fromMisread && isNotNamedInQuestion(askedToZone) ? onlyUnusedPlace : null;
+    followUpPlace ??
+    (!fromMisread && isNotNamedInQuestion(askedToZone)
+      ? onlyUnusedPlace
+      : null);
   const toFallback =
     toMisread ?? (askedToZone ? null : fromQuestion(askedFromZone));
   const toZone = toFallback?.zone ?? askedToZone ?? null;

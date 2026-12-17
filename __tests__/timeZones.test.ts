@@ -87,6 +87,15 @@ describe('convertTime', () => {
     expect(result).toContain('15:00 in Warszawa (UTC+01:00) is 09:00');
   });
 
+  it('answers a follow-up for its new city when the call repeats the earlier one', () => {
+    const result = convertTime(
+      { to: 'Tokio', from: 'Warszawa', time: '15:00' },
+      WINTER,
+      'A w Nowym Jorku?'
+    );
+    expect(result).toContain('15:00 in Warszawa (UTC+01:00) is 09:00');
+  });
+
   it('keeps an extra city the question does not contradict', () => {
     const result = convertTime(
       { to: 'Sydney', from: 'London' },
