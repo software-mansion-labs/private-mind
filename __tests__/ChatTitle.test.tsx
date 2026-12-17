@@ -8,7 +8,7 @@ jest.mock('../context/ThemeContext', () => ({
 }));
 
 import ChatTitle from '../components/chat-screen/ChatTitle';
-import { MIXED_CHAT_NOTE } from '../constants/hosted-models';
+import { MIXED_CHAT_LABEL } from '../constants/hosted-models';
 import type { Message } from '../database/chatRepository';
 import type { Model } from '../database/modelRepository';
 import { useLLMStore } from '../store/llmStore';
@@ -140,6 +140,6 @@ describe('the privacy shield', () => {
     const { queryByTestId, getByLabelText } = renderMeasured();
 
     expect(queryByTestId('chat-title-shield', HIDDEN)).toBeNull();
-    expect(getByLabelText(new RegExp(MIXED_CHAT_NOTE))).toBeTruthy();
+    expect(getByLabelText(new RegExp(MIXED_CHAT_LABEL))).toBeTruthy();
   });
 });

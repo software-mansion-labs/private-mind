@@ -261,6 +261,29 @@ describe('Remove from the app', () => {
     );
   });
 
+  it('says nothing about files on the device when the model runs elsewhere', async () => {
+    provideStore({ removeModel: jest.fn().mockResolvedValue(undefined) });
+    mockConfirm.mockResolvedValue(false);
+    renderSheet({
+      ...baseModel,
+      source: 'local',
+      modelPath: 'hosted:http://10.0.0.2:11434/v1',
+    });
+
+    expect(screen.getByText(/Runs outside this phone/)).toBeTruthy();
+    fireEvent.press(screen.getByText('Remove from the app'));
+
+    await waitFor(() =>
+      expect(mockConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining(
+            'Nothing changes on the computer or service'
+          ),
+        })
+      )
+    );
+  });
+
   it('keeps the model when the confirmation is cancelled', async () => {
     const removeModel = jest.fn();
     provideStore({ removeModel });

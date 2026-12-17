@@ -31,7 +31,10 @@ import {
   hostedSourceOf,
   isHostedModel,
 } from '../utils/hostedModel';
-import { hostedFailureCopy } from '../constants/hosted-models';
+import {
+  hostedFailureCopy,
+  PHONE_ANSWERS_INSTEAD,
+} from '../constants/hosted-models';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
 import { SQLiteDatabase } from 'expo-sqlite';
@@ -961,7 +964,9 @@ const loadModelInstance = async (
     Toast.show({
       type: 'defaultToast',
       text1: isHostedModel(model)
-        ? hostedFailureCopyFor(model, e)
+        ? phoneAnswersIfBiggerModelFails
+          ? PHONE_ANSWERS_INSTEAD
+          : hostedFailureCopyFor(model, e)
         : needsUpdate(model)
           ? modelNeedsUpdateCopy(model.modelName)
           : modelLoadFailedCopy(model.modelName),
@@ -969,6 +974,7 @@ const loadModelInstance = async (
   }
 };
 
+let phoneAnswersIfBiggerModelFails = false;
 let lastHostedLoadError: unknown = null;
 
 const showWhetherModelIsReasoning = (isReasoning: boolean) => {
@@ -2953,6 +2959,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     let biggerModelAnswered = false;
     let questionReachedTheChat = false;
     keepsOnDeviceModelForReturn = true;
+    phoneAnswersIfBiggerModelFails = true;
     try {
       await get().loadModel(biggerModel);
       if (get().model?.id === biggerModel.id) {
@@ -2961,6 +2968,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         biggerModelAnswered = !get().generationError;
       }
     } finally {
+      phoneAnswersIfBiggerModelFails = false;
       keepsOnDeviceModelForReturn = false;
       await get().loadModel(onDeviceModel);
     }

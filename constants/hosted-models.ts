@@ -45,6 +45,9 @@ export const MIXED_CHAT_NOTE =
 export const AUTO_HYBRID_LABEL = 'Send hard questions to a bigger model';
 export const AUTO_HYBRID_DESCRIPTION =
   'The model on this phone decides. Easy and personal questions stay here; hard ones go to your connected model. Chats with files, sources or web search always stay on the phone.';
+export const PHONE_ANSWERS_INSTEAD =
+  "The bigger model can't be reached, so this phone answers.";
+export const MIXED_CHAT_LABEL = 'Some answers came from outside this phone';
 export const ASK_BIGGER_MODEL_LABEL = 'Ask a bigger model';
 
 export const HOSTED_PRIVACY_WEB_NOTE =

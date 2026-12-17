@@ -60,13 +60,16 @@ interface Action {
   onPress: () => void;
 }
 
+const CONNECTED_MODEL_META = 'Runs outside this phone';
+
 const modelMeta = (model: Model) =>
   [
     model.source === 'built-in'
       ? FAMILY_PROVIDERS[getModelFamily(model)]
       : null,
     model.source === 'remote' ? 'From a link' : null,
-    model.source === 'local' ? 'From device' : null,
+    isHostedModel(model) ? CONNECTED_MODEL_META : null,
+    model.source === 'local' && !isHostedModel(model) ? 'From device' : null,
     ...modelSpecParts(model, 'B params'),
   ]
     .filter(Boolean)
@@ -199,8 +202,9 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
   const removeFromApp = async (model: Model) => {
     const confirmed = await confirm({
       title: 'Remove model from the app?',
-      message:
-        model.source === 'local'
+      message: isHostedModel(model)
+        ? `${model.modelName} will be removed from the app. Nothing changes on the computer or service it runs on.`
+        : model.source === 'local'
           ? `${model.modelName} will be removed from the app. The original files on your device will not be touched.`
           : `${model.modelName} and its stored external URLs will be removed. You can add it again manually.`,
       confirmLabel: 'Remove',

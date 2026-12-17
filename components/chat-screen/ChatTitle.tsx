@@ -10,7 +10,7 @@ import {
   type TextLayoutEvent,
 } from 'react-native';
 import { useHostedPlace } from '../../hooks/useHostedPlace';
-import { hostedPill, MIXED_CHAT_NOTE } from '../../constants/hosted-models';
+import { hostedPill, MIXED_CHAT_LABEL } from '../../constants/hosted-models';
 import { useAnswersLeftPhone } from '../../hooks/useAnswersLeftPhone';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -59,7 +59,7 @@ const ChatTitle = ({
   const privacyLabel = hostedPlace
     ? hostedPill(hostedPlace)
     : answersLeftPhone
-      ? MIXED_CHAT_NOTE
+      ? MIXED_CHAT_LABEL
       : ON_DEVICE_LABEL;
   const containerRef = useRef<ViewInstance>(null);
   const handleLayout = useCallback(() => {

@@ -7,6 +7,7 @@ import {
   modelNeedsUpdateCopy,
 } from '../store/llmStore';
 import Toast from 'react-native-toast-message';
+import { PHONE_ANSWERS_INSTEAD } from '../constants/hosted-models';
 import { LLMEngine } from '../utils/llmEngine';
 import { HostedLLMEngine } from '../utils/hostedLLMEngine';
 import * as chatRepository from '../database/chatRepository';
@@ -2076,6 +2077,9 @@ describe('sendChatMessage', () => {
           modelName: 'Test LLM',
         },
       ]);
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({ text1: PHONE_ANSWERS_INSTEAD })
+      );
       expect(useLLMStore.getState().generationError).toBeNull();
     });
 
