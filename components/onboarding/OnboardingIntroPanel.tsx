@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { BUTTON_FILLS_COLUMN } from '../../constants/design-system';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -140,7 +141,11 @@ function OnboardingIntroPanel({ onPressStart }: Props) {
             2 * INTRO_STAGGER_MS
           )}
         >
-          <PrimaryButton text="Get Started" onPress={onPressStart} />
+          <PrimaryButton
+            text="Get Started"
+            onPress={onPressStart}
+            style={BUTTON_FILLS_COLUMN}
+          />
         </Animated.View>
       </View>
     </View>
