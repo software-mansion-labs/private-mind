@@ -10,6 +10,7 @@ const WORKING_ANYWHERE = [
   /\b(?:das )?tool gibt\b/iu,
   /\bich habe (?:die |das |den )?(?:tool|werkzeug)\b/iu,
   /\bbut (?:we|i) need to\b/iu,
+  /(?:^|[.!?:]\s+|\n)(?:let's|let me) (?:provide|answer|check|search|compute|calculate|find|review|scroll|do|verify|look|open|convert)\b/iu,
   /\bhowever, the question asks\b/iu,
   /(?:^|\n)\s*(?:answer|antwort|odpowied[źz]) (?:in|auf|w) (?:języku )?\p{L}+\.?\s*(?:$|\n)/iu,
   /\bodpowied[źz] w języku\b/iu,

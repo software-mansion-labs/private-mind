@@ -10,6 +10,8 @@ describe('showsItsWorking', () => {
     'Es ist 12:00 Uhr in New York.\n\nAntwort auf Deutsch.',
     'In Tokio jest 23:00. Odpowiedź w języku polskim: 23:00.',
     'It is 14:00 (actually 18:00 - 10:30? Wait, the tool result says 07:30).',
+    "Borussia Dortmund last won the German championship in the 2011–12 season.  Let's provide that.",
+    'The rate was raised in August 2023. Let me check the newer rows first.',
   ])('flags %s', (text) => {
     expect(showsItsWorking(text)).toBe(true);
   });
@@ -19,6 +21,8 @@ describe('showsItsWorking', () => {
     'W Tokio jest 23:00, czyli 8 godzin później niż w Warszawie.',
     'Du landest in Tokio um 17:55 Uhr Ortszeit, am Freitag, 18. Dezember.',
     'दुबई में शाम 4:30 बजे होंगे।',
+    "David Bowie released Let's Dance in 1983.",
+    'The film "Let Me In" came out in 2010.',
     'You can calculate it yourself: 2,500 kWh × 0.373 € = 932.50 € a year.',
   ])('leaves a plain answer alone: %s', (text) => {
     expect(showsItsWorking(text)).toBe(false);
