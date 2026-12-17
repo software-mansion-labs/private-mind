@@ -3437,4 +3437,25 @@ describe('browsingAnswerNote', () => {
       ' (Answer in Hindi.)'
     );
   });
+
+  it.each([
+    'Why did the Eiffel Tower close permanently in 2025?',
+    'Dlaczego Polska przyjęła euro?',
+    'Warum hat Deutschland die D-Mark wieder eingeführt?',
+    'भारत ने राजधानी क्यों बदली?',
+    'پاکستان نے دارالحکومت کیوں بدلا؟',
+  ])('asks to check the premise of %s before explaining it', (question) => {
+    expect(
+      browsingAnswerNote({ code: 'en', name: 'English' }, question)
+    ).toContain('takes for granted that this happened');
+  });
+
+  it('adds no premise check to a question that assumes nothing', () => {
+    expect(
+      browsingAnswerNote(
+        { code: 'en', name: 'English' },
+        'When did Poland join Schengen?'
+      )
+    ).not.toContain('takes for granted');
+  });
 });

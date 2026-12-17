@@ -2008,7 +2008,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           remindStepsLeft: activeToolSet.maxRounds !== undefined,
           answerLanguageNote:
             activeToolSet.maxRounds !== undefined
-              ? browsingAnswerNote(answerLanguageOf(get().activeChatMessages))
+              ? browsingAnswerNote(
+                  answerLanguageOf(get().activeChatMessages),
+                  get().activeChatMessages.findLast(
+                    (message) => message.role === 'user'
+                  )?.content ?? ''
+                )
               : '',
           fitsPrompt: (messages) =>
             !currentModel ||

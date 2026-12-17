@@ -294,12 +294,23 @@ export const answerLanguageAnchor = (
 
 const BRIEF_ANSWER_LANGUAGES: ReadonlySet<string> = new Set(['ur']);
 
+const ASKS_WHY_IT_HAPPENED =
+  /^\s*(?:why\b|how come\b|since when\b)|\b(?:dlaczego|czemu|od kiedy|warum|wieso|weshalb|seit wann)\b|क्यों|کیوں/iu;
+
+export const asksWhyItHappened = (question: string): boolean =>
+  ASKS_WHY_IT_HAPPENED.test(question);
+
+const PREMISE_CHECK_NOTE =
+  ' (The question takes for granted that this happened. First say whether the pages you read show that it really did; if they do not, say so instead of explaining it.)';
+
 export const browsingAnswerNote = (
-  language: QuestionLanguage | null
+  language: QuestionLanguage | null,
+  question = ''
 ): string =>
-  language && BRIEF_ANSWER_LANGUAGES.has(language.code)
+  (asksWhyItHappened(question) ? PREMISE_CHECK_NOTE : '') +
+  (language && BRIEF_ANSWER_LANGUAGES.has(language.code)
     ? ` (Answer in ${language.name}, in one or two short sentences: the fact and its figure. Add no explanation and nothing in brackets.)`
-    : answerLanguageAnchor(language);
+    : answerLanguageAnchor(language));
 
 const getDateInstruction = (
   sources?: SourceDocument[],
