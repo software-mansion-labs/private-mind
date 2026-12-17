@@ -757,10 +757,16 @@ const saidForAfternoon = (
 const NOW_OR_A_DATE =
   /(?<!\d)(?:19|20)\d{2}(?!\d)|\b(?:now|current|today|teraz|dzi[sś]|jetzt|heute)\b|अभी|आज|ابھی|آج/iu;
 
+const ANY_DIGIT = /[\d\u0966-\u096f\u06f0-\u06f9\u0660-\u0669]/u;
+
+const asksForNowWithoutAClock = (question: string): boolean =>
+  NOW_OR_A_DATE.test(question) && !ANY_DIGIT.test(question);
+
 const clockGivenIn = (
   time: string,
   question: string
 ): { hour: number; minute: number } | 'now' | null => {
+  if (asksForNowWithoutAClock(question)) return 'now';
   const exact = parseClockTime(time);
   if (!exact && NOW_OR_A_DATE.test(time)) return 'now';
   const inside = exact ? null : CLOCK_TIME.exec(time);

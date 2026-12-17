@@ -96,6 +96,15 @@ describe('convertTime', () => {
     expect(result).toContain('15:00 in Warszawa (UTC+01:00) is 09:00');
   });
 
+  it('gives the time now when the question asks for now and the call invents a clock', () => {
+    const result = convertTime(
+      { to: 'Sydney', from: 'London', time: '13:45' },
+      WINTER,
+      'What time is it in Sydney right now?'
+    );
+    expect(result).toContain('It is now 23:00 in Sydney');
+  });
+
   it('keeps an extra city the question does not contradict', () => {
     const result = convertTime(
       { to: 'Sydney', from: 'London' },
