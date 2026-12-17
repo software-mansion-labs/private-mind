@@ -60,6 +60,14 @@ export const sidebarLayout = (
   };
 };
 
+export const widthMirroringRail = (
+  layout: SidebarLayout,
+  sides: { left: number; right: number }
+) =>
+  layout.available
+    ? Math.max(0, sides.left + SIDEBAR_RAIL_WIDTH - sides.right)
+    : 0;
+
 export const paneOffset = (
   layout: SidebarLayout,
   hidden: boolean,

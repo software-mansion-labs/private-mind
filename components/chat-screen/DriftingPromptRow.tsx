@@ -66,7 +66,12 @@ const DriftingPromptRow = ({
   const windowSides = useWindowSideInsets();
   const railSide = useVerticalBarSide();
   const { width: windowWidth } = useScreenWidth();
-  const { available: besideSidebarRail } = useSidebar();
+  const {
+    available: besideSidebarRail,
+    visible: sidebarShown,
+    railMirrorWidth,
+  } = useSidebar();
+  const besideRailMirror = !sidebarShown && railMirrorWidth > 0;
   const railWidth = railSide ? windowSides[railSide] : 0;
   const viewportWidth = windowWidth - railWidth;
   const viewportEdges = useMemo(
@@ -78,7 +83,7 @@ const DriftingPromptRow = ({
   );
   const railFadeMask = useMemo(() => {
     const fadesAtLeft = railSide === 'left' || besideSidebarRail;
-    const fadesAtRight = railSide === 'right';
+    const fadesAtRight = railSide === 'right' || besideRailMirror;
     if (!fadesAtLeft && !fadesAtRight) return null;
     return (
       <View style={[StyleSheet.absoluteFill, styles.maskRow]}>
@@ -101,7 +106,7 @@ const DriftingPromptRow = ({
         )}
       </View>
     );
-  }, [besideSidebarRail, railSide, styles]);
+  }, [besideRailMirror, besideSidebarRail, railSide, styles]);
   const reducedMotion = useReducedMotion();
   const [measuredCycle, setMeasuredCycle] = useState(0);
 

@@ -1,5 +1,6 @@
 import {
   paneOffset,
+  widthMirroringRail,
   SIDEBAR_MIN_CONTENT_WIDTH,
   SIDEBAR_RAIL_WIDTH,
   SIDEBAR_WIDTH,
@@ -72,5 +73,32 @@ describe('paneOffset', () => {
     expect(paneOffset(sidebarLayout(951, DUO_RAIL, [fold]), false, 0)).toBe(
       fold.x + fold.width
     );
+  });
+});
+
+describe('widthMirroringRail', () => {
+  it('pads the right of a tablet as much as the toggle rail pads its left', () => {
+    expect(
+      widthMirroringRail(sidebarLayout(1280, NO_INSETS, []), NO_INSETS)
+    ).toBe(SIDEBAR_RAIL_WIDTH);
+  });
+
+  it('adds nothing on the Duo, whose status rail already holds the right side', () => {
+    expect(widthMirroringRail(sidebarLayout(951, DUO_RAIL, []), DUO_RAIL)).toBe(
+      0
+    );
+  });
+
+  it('only tops up a right inset narrower than the rail', () => {
+    const sides = { left: 0, right: 24 };
+    expect(widthMirroringRail(sidebarLayout(1280, sides, []), sides)).toBe(
+      SIDEBAR_RAIL_WIDTH - 24
+    );
+  });
+
+  it('adds nothing where there is no sidebar, as on phones', () => {
+    expect(
+      widthMirroringRail(sidebarLayout(402, NO_INSETS, []), NO_INSETS)
+    ).toBe(0);
   });
 });

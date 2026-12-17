@@ -46,7 +46,12 @@ describe('toastTopOffset', () => {
 describe('toastSpan', () => {
   const DUO_RAIL = { left: 0, right: 84 };
   const DUO_FOLD = { x: 455.5, y: 0, width: 40, height: 669 };
-  const flat = { windowWidth: 951, sides: DUO_RAIL, divisions: [] };
+  const flat = {
+    windowWidth: 951,
+    sides: DUO_RAIL,
+    divisions: [],
+    paneRight: 0,
+  };
   const halfOpen = { ...flat, divisions: [DUO_FOLD] };
 
   it('spans a phone between its insets', () => {
@@ -57,6 +62,7 @@ describe('toastSpan', () => {
         divisions: [],
         side: 'right',
         paneLeft: 0,
+        paneRight: 0,
       })
     ).toEqual({ from: 0, to: 402 });
   });
@@ -66,6 +72,19 @@ describe('toastSpan', () => {
       from: 320,
       to: 951 - 84,
     });
+  });
+
+  it('keeps as clear of the right edge as the toggle rail keeps it of the left on a tablet', () => {
+    expect(
+      toastSpan({
+        windowWidth: 1280,
+        sides: { left: 0, right: 0 },
+        divisions: [],
+        side: 'right',
+        paneLeft: 76,
+        paneRight: 76,
+      })
+    ).toEqual({ from: 76, to: 1280 - 76 });
   });
 
   it('spans the window when a modal covers the chat', () => {
@@ -94,6 +113,7 @@ describe('toastSpan', () => {
         divisions: [],
         side: 'right',
         paneLeft: 0,
+        paneRight: 0,
       }).from
     ).toBe(84);
   });
