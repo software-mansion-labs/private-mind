@@ -37,8 +37,15 @@ import DominantSourceBadge from './DominantSourceBadge';
 import { WEB_TRACE_TRANSITION_MS } from './webSearchTraceConstants';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { useAnsweringModelStore } from '../../store/answeringModelStore';
+import { useLLMStore } from '../../store/llmStore';
+import { useModelStore } from '../../store/modelStore';
+import ArrowUpRightIcon from '../../assets/icons/arrow-up-right.svg';
+import { biggerModelAmong } from '../../utils/hostedModel';
 import { useHostedPlace } from '../../hooks/useHostedPlace';
-import { hostedStartingLabel } from '../../constants/hosted-models';
+import {
+  ASK_BIGGER_MODEL_LABEL,
+  hostedStartingLabel,
+} from '../../constants/hosted-models';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useWebSearchActivity } from '../../hooks/useWebSearchActivity';
 import { useMessageSources } from '../../hooks/useMessageSources';
@@ -198,6 +205,15 @@ const MessageItem = memo(
   }: MessageItemProps) => {
     const { styles } = useThemedStyles(createStyles);
     const hostedPlace = useHostedPlace();
+    const biggerModel = useModelStore((state) =>
+      biggerModelAmong(state.models)
+    );
+    const offersBiggerModel = useLLMStore(
+      (state) =>
+        state.biggerModelOffer?.messageId === message.id &&
+        state.biggerModelOffer.chatId === message.chatId
+    );
+    const askBiggerModel = useLLMStore((state) => state.askBiggerModel);
     const isReasoning = useAnsweringModelStore((state) => state.isReasoning);
     const modelStartingLabel = hostedPlace
       ? hostedStartingLabel(hostedPlace)
@@ -321,6 +337,14 @@ const MessageItem = memo(
               label="Copy"
               icon={CopyIcon}
               onPress={() => onCopy?.(message)}
+            />
+          )}
+          {showActions && offersBiggerModel && biggerModel && (
+            <MessageActionButton
+              label={ASK_BIGGER_MODEL_LABEL}
+              icon={ArrowUpRightIcon}
+              onPress={() => void askBiggerModel(biggerModel)}
+              testID="ask-bigger-model"
             />
           )}
           {showActions && showForkAction && (

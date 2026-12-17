@@ -1928,6 +1928,95 @@ describe('sendChatMessage', () => {
     expect(useLLMStore.getState().generationError?.message).toMatch(error);
   });
 
+  describe('asking a bigger model', () => {
+    const biggerModel = {
+      ...baseModel,
+      id: 9,
+      modelName: 'Big (your computer)',
+      modelPath: 'hosted:http://10.0.0.2:8080/v1',
+    };
+    const answersOf = () =>
+      useLLMStore
+        .getState()
+        .activeChatMessages.filter((message) => message.role === 'assistant')
+        .map(({ id, content, modelName }) => ({ id, content, modelName }));
+
+    const askThePhone = async () => {
+      await loadModel();
+      mockInstance.generate.mockResolvedValue('The answer is 42.');
+      mockPersistMessage.mockResolvedValueOnce(41).mockResolvedValueOnce(42);
+      useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+      await useLLMStore
+        .getState()
+        .sendChatMessage('ping', 1, noSources, settings);
+    };
+
+    it('replaces the phone answer and keeps the phone model loaded', async () => {
+      await askThePhone();
+      expect(useLLMStore.getState().biggerModelOffer).toEqual({
+        chatId: 1,
+        messageId: 42,
+      });
+      const biggerInstance = makeMockInstance();
+      biggerInstance.generate.mockResolvedValue('A longer, better answer.');
+      (HostedLLMEngine.load as jest.Mock).mockResolvedValueOnce(biggerInstance);
+      mockPersistMessage.mockResolvedValueOnce(43);
+      const onDeviceLoads = (LLMEngine.load as jest.Mock).mock.calls.length;
+
+      await useLLMStore.getState().askBiggerModel(biggerModel);
+
+      expect(answersOf()).toEqual([
+        {
+          id: 43,
+          content: 'A longer, better answer.',
+          modelName: 'Big (your computer)',
+        },
+      ]);
+      expect(chatRepository.deleteMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        42
+      );
+      expect(useLLMStore.getState().model?.id).toBe(baseModel.id);
+      expect(mockInstance.delete).not.toHaveBeenCalled();
+      expect(LLMEngine.load).toHaveBeenCalledTimes(onDeviceLoads);
+      expect(biggerInstance.delete).toHaveBeenCalled();
+      expect(useLLMStore.getState().biggerModelOffer).toBeNull();
+    });
+
+    it('puts the phone answer back when the bigger model cannot be reached', async () => {
+      await askThePhone();
+      (HostedLLMEngine.load as jest.Mock).mockRejectedValueOnce(
+        new Error('offline')
+      );
+
+      await useLLMStore.getState().askBiggerModel(biggerModel);
+
+      expect(answersOf()).toEqual([
+        { id: 42, content: 'The answer is 42.', modelName: 'Test LLM' },
+      ]);
+      expect(chatRepository.deleteMessage).not.toHaveBeenCalled();
+      expect(useLLMStore.getState().model?.id).toBe(baseModel.id);
+      expect(mockInstance.delete).not.toHaveBeenCalled();
+      expect(useLLMStore.getState().biggerModelOffer).toEqual({
+        chatId: 1,
+        messageId: 42,
+      });
+    });
+
+    it('makes no offer for an answer that already came from outside the phone', async () => {
+      await loadModel(biggerModel);
+      mockInstance.generate.mockResolvedValue('From the computer.');
+      mockPersistMessage.mockResolvedValueOnce(41).mockResolvedValueOnce(42);
+      useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+
+      await useLLMStore
+        .getState()
+        .sendChatMessage('ping', 1, noSources, settings);
+
+      expect(useLLMStore.getState().biggerModelOffer).toBeNull();
+    });
+  });
+
   it('keeps the question and says the computer is out of reach when a hosted model cannot load', async () => {
     const hosted = {
       ...baseModel,

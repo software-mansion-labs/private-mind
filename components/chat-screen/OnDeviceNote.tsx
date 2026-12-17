@@ -1,7 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useHostedPlace } from '../../hooks/useHostedPlace';
-import { hostedNote } from '../../constants/hosted-models';
+import { hostedNote, MIXED_CHAT_NOTE } from '../../constants/hosted-models';
+import { useAnswersLeftPhone } from '../../hooks/useAnswersLeftPhone';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -22,7 +23,12 @@ export const LEARN_MORE = 'Learn\u00a0more';
 export default function OnDeviceNote() {
   const { styles } = useThemedStyles(createStyles);
   const hostedPlace = useHostedPlace();
-  const note = hostedPlace ? hostedNote(hostedPlace) : ON_DEVICE_NOTE;
+  const answersLeftPhone = useAnswersLeftPhone();
+  const note = hostedPlace
+    ? hostedNote(hostedPlace)
+    : answersLeftPhone
+      ? MIXED_CHAT_NOTE
+      : ON_DEVICE_NOTE;
   const openPrivacySheet = usePrivacySheetStore(
     (state) => state.openPrivacySheet
   );

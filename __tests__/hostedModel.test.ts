@@ -5,6 +5,7 @@ import {
 } from '../constants/model-profiles';
 import type { Model } from '../database/modelRepository';
 import {
+  biggerModelAmong,
   HostedAddressError,
   hostedAddressCandidates,
   hostedModelRecord,
@@ -111,4 +112,13 @@ it('recognises the same model at the same server, so its key can be replaced', (
       hostedModelRecord('http://10.0.0.3:8080/v1', 'big')
     )
   ).toBe(false);
+});
+
+it('picks the most recently connected model as the bigger one', () => {
+  const onDevice = { id: 9, modelPath: 'file:///models/small.pte' };
+  const older = { id: 3, modelPath: 'hosted:http://10.0.0.2:11434/v1' };
+  const newer = { id: 5, modelPath: 'hosted:https://openrouter.ai/api/v1' };
+
+  expect(biggerModelAmong([older, onDevice, newer])).toBe(newer);
+  expect(biggerModelAmong([onDevice])).toBeNull();
 });

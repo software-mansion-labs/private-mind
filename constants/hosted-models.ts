@@ -40,6 +40,10 @@ export const hostedPrivacyIntro = (place: HostedPlace) =>
     ? 'This model runs on a computer on your network, not on this phone. What you write, and any sources added to it, are sent there.'
     : `This model runs at ${place.host}, not on this phone. What you write, and any sources added to it, are sent there over the internet and handled under that service's terms.`;
 
+export const MIXED_CHAT_NOTE =
+  'Some answers in this chat came from outside this phone.';
+export const ASK_BIGGER_MODEL_LABEL = 'Ask a bigger model';
+
 export const HOSTED_PRIVACY_WEB_NOTE =
   'Web search and links you share also send a short search query or the link to fetch results.';
 

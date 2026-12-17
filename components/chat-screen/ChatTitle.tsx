@@ -10,7 +10,8 @@ import {
   type TextLayoutEvent,
 } from 'react-native';
 import { useHostedPlace } from '../../hooks/useHostedPlace';
-import { hostedPill } from '../../constants/hosted-models';
+import { hostedPill, MIXED_CHAT_NOTE } from '../../constants/hosted-models';
+import { useAnswersLeftPhone } from '../../hooks/useAnswersLeftPhone';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
@@ -54,7 +55,12 @@ const ChatTitle = ({
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const hostedPlace = useHostedPlace();
-  const privacyLabel = hostedPlace ? hostedPill(hostedPlace) : ON_DEVICE_LABEL;
+  const answersLeftPhone = useAnswersLeftPhone();
+  const privacyLabel = hostedPlace
+    ? hostedPill(hostedPlace)
+    : answersLeftPhone
+      ? MIXED_CHAT_NOTE
+      : ON_DEVICE_LABEL;
   const containerRef = useRef<ViewInstance>(null);
   const handleLayout = useCallback(() => {
     containerRef.current?.measureInWindow((_x, y, _width, height) => {
@@ -158,12 +164,14 @@ const ChatTitle = ({
             ) : null}
           </View>
         ) : null}
-        <ShieldIcon
-          width={TITLE_SHIELD_WIDTH}
-          height={TITLE_SHIELD_HEIGHT}
-          style={styles.shield}
-          testID="chat-title-shield"
-        />
+        {!answersLeftPhone && (
+          <ShieldIcon
+            width={TITLE_SHIELD_WIDTH}
+            height={TITLE_SHIELD_HEIGHT}
+            style={styles.shield}
+            testID="chat-title-shield"
+          />
+        )}
         <Text
           numberOfLines={1}
           style={styles.titleText}

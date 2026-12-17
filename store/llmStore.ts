@@ -40,6 +40,7 @@ import {
   getChatDigest,
   getChatMessages,
   markMessageCutShort,
+  deleteMessage,
   markMessageStopped,
   MEMORY_CUT_SHORT,
   Message,
@@ -184,6 +185,8 @@ export interface LLMStore {
   activeChatDigestChatId: number | null;
   generationError: { chatId: number; message: string } | null;
   retryArmedForChatId: number | null;
+  biggerModelOffer: BiggerModelOffer | null;
+  askBiggerModel: (biggerModel: Model) => Promise<void>;
   memoryStalls: Record<number, number>;
 
   setDB: (db: SQLiteDatabase) => void;
@@ -309,6 +312,13 @@ const withoutAbandonedAnswer = (
         message.chatId === chatId
       )
   );
+
+export interface BiggerModelOffer {
+  chatId: number;
+  messageId: number;
+}
+
+let requestBehindLastAnswer: FailedGenerationRequest | null = null;
 
 const armRetry = (
   set: (partial: Partial<LLMStore>) => void,
@@ -591,6 +601,49 @@ const unloadLLMWhenIdle = (): Promise<void> => {
   });
 };
 
+interface ParkedModel {
+  instance: LLMEngineSurface;
+  files: Model;
+  runsOnMlx: boolean;
+}
+
+let parkedOnDeviceModel: ParkedModel | null = null;
+let keepsOnDeviceModelForReturn = false;
+
+const releaseParkedModel = () => {
+  const parked = parkedOnDeviceModel;
+  if (!parked) return;
+  parkedOnDeviceModel = null;
+  parked.instance.delete();
+  if (parked.runsOnMlx) releaseMlxCache();
+};
+
+const parkLoadedModelWhenIdle = (): Promise<void> => {
+  const target = llmInstance;
+  const files = instanceFiles;
+  if (!target || !files) return Promise.resolve();
+  interruptQuietly(target);
+  return withExclusiveRunner(async () => {
+    if (llmInstance !== target) return;
+    releaseParkedModel();
+    parkedOnDeviceModel = {
+      instance: target,
+      files,
+      runsOnMlx: instanceRunsOnMlx,
+    };
+    llmInstance = null;
+    instanceFiles = null;
+    instanceRunsOnMlx = false;
+    appliedGenerationConfig = null;
+  });
+};
+
+const shouldParkLoadedModelFor = (next: Model) =>
+  keepsOnDeviceModelForReturn &&
+  isHostedModel(next) &&
+  !!instanceFiles &&
+  !isHostedModel(instanceFiles);
+
 export const BACKGROUND_RELEASE_DELAY_MS = 5_000;
 
 const cancelBackgroundRelease = () => {
@@ -699,6 +752,7 @@ const releaseModelOnceIdleInBackground = (get: () => LLMStore) => {
       return;
     }
     void unloadLLMWhenIdle();
+    releaseParkedModel();
   }, BACKGROUND_RELEASE_DELAY_MS);
 };
 
@@ -731,7 +785,24 @@ const loadModelInstance = async (
   ) {
     return;
   }
-  await unloadLLMWhenIdle();
+  const parked = parkedOnDeviceModel;
+  if (parked && sameFiles(model, parked.files) && !hardReload) {
+    await unloadLLMWhenIdle();
+    parkedOnDeviceModel = null;
+    llmInstance = parked.instance;
+    instanceFiles = parked.files;
+    instanceRunsOnMlx = parked.runsOnMlx;
+    resetStreamState();
+    set({ isLoading: false, model });
+    applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
+    return;
+  }
+  if (shouldParkLoadedModelFor(model)) {
+    await parkLoadedModelWhenIdle();
+  } else {
+    await unloadLLMWhenIdle();
+    if (!isHostedModel(model)) releaseParkedModel();
+  }
 
   resetStreamState();
   set({ isLoading: true, model });
@@ -1421,6 +1492,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
   activeChatDigestChatId: null,
   generationError: null,
   retryArmedForChatId: null,
+  biggerModelOffer: null,
   memoryStalls: {},
 
   setDB: (db) => set({ db }),
@@ -1618,6 +1690,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
 
     set((state) => ({
       generationError: null,
+      biggerModelOffer: null,
       memoryStalls: withoutMemoryStall(state.memoryStalls, chatId),
     }));
     updateChatStateForGeneration(set, 'start', {
@@ -2615,7 +2688,25 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           updateChatStateForGeneration(set, 'complete');
         }
         armRetry(set, null);
-        set({ generationError: null });
+        const offersBiggerModel =
+          !stoppedByUser && !openingWelcome && !isHostedModel(currentModel);
+        requestBehindLastAnswer = offersBiggerModel
+          ? {
+              newMessage,
+              chatId,
+              buildSources,
+              settings,
+              imagePath,
+              documentName,
+              reusePersistedUser: true,
+            }
+          : null;
+        set({
+          generationError: null,
+          biggerModelOffer: offersBiggerModel
+            ? { chatId, messageId: assistantMessageId }
+            : null,
+        });
         promptReviewAfterAnswer(
           {
             stoppedByUser,
@@ -2721,6 +2812,82 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       request.documentName,
       request.reusePersistedUser
     );
+  },
+
+  askBiggerModel: async (biggerModel) => {
+    const request = requestBehindLastAnswer;
+    const offer = get().biggerModelOffer;
+    const onDeviceModel = get().model;
+    if (
+      !request ||
+      !offer ||
+      !onDeviceModel ||
+      !isHostedModel(biggerModel) ||
+      get().isGenerating ||
+      get().isProcessingPrompt ||
+      get().activeChatId !== request.chatId
+    ) {
+      return;
+    }
+    const { db } = get();
+    const replaced = get().activeChatMessages.find(
+      (message) => message.id === offer.messageId
+    );
+    if (!db || !replaced) return;
+    requestBehindLastAnswer = null;
+    set((state) => ({
+      biggerModelOffer: null,
+      activeChatMessages: state.activeChatMessages.filter(
+        (message) => message.id !== offer.messageId
+      ),
+    }));
+    keepsOnDeviceModelForReturn = true;
+    try {
+      await get().loadModel(biggerModel);
+      if (get().model?.id === biggerModel.id) {
+        await get().sendChatMessage(
+          request.newMessage,
+          request.chatId,
+          request.buildSources,
+          request.settings,
+          request.imagePath,
+          request.documentName,
+          true
+        );
+      }
+    } finally {
+      keepsOnDeviceModelForReturn = false;
+      const biggerModelAnswered = get().activeChatMessages.some(
+        (message) =>
+          message.role === 'assistant' &&
+          message.chatId === request.chatId &&
+          message.id > offer.messageId
+      );
+      if (biggerModelAnswered) {
+        try {
+          await deleteMessage(db, offer.messageId);
+        } catch (error) {
+          console.error('Failed to drop the replaced answer', error);
+        }
+      } else {
+        armRetry(set, null);
+        requestBehindLastAnswer = request;
+        set((state) => ({
+          biggerModelOffer: offer,
+          activeChatMessages:
+            state.activeChatId === request.chatId
+              ? [
+                  ...withoutAbandonedAnswer(
+                    state.activeChatMessages,
+                    request.chatId
+                  ),
+                  replaced,
+                ]
+              : state.activeChatMessages,
+        }));
+      }
+      await get().loadModel(onDeviceModel);
+    }
   },
 
   appLeftForeground: () => {

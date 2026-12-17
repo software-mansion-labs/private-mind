@@ -104,3 +104,13 @@ export const isSameHostedModel = (
   isHostedModel(one) &&
   one.modelPath === other.modelPath &&
   one.tokenizerPath === other.tokenizerPath;
+
+export const biggerModelAmong = <T extends Pick<Model, 'id' | 'modelPath'>>(
+  models: T[]
+): T | null =>
+  models
+    .filter(isHostedModel)
+    .reduce<T | null>(
+      (newest, model) => (!newest || model.id > newest.id ? model : newest),
+      null
+    );
