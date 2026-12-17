@@ -827,8 +827,23 @@ export const convertTime = (
   };
   const askedToZone = zoneOfPlace(request.to);
   const askedFromZone = request.from ? zoneOfPlace(request.from) : null;
-  const toFallback = askedToZone ? null : fromQuestion(askedFromZone);
-  const toZone = askedToZone ?? toFallback?.zone ?? null;
+  const unusedNamedPlaces = mentioned.filter(
+    (place) => place.zone !== askedToZone && place.zone !== askedFromZone
+  );
+  const isNotNamedInQuestion = (zone: string | null) =>
+    mentioned.length >= 2 &&
+    zone !== null &&
+    !mentioned.some((place) => place.zone === zone);
+  const onlyUnusedPlace =
+    unusedNamedPlaces.length === 1 ? unusedNamedPlaces[0] : null;
+  const fromMisread = isNotNamedInQuestion(askedFromZone)
+    ? onlyUnusedPlace
+    : null;
+  const toMisread =
+    !fromMisread && isNotNamedInQuestion(askedToZone) ? onlyUnusedPlace : null;
+  const toFallback =
+    toMisread ?? (askedToZone ? null : fromQuestion(askedFromZone));
+  const toZone = toFallback?.zone ?? askedToZone ?? null;
   if (!toZone) return unknownPlace(request.to);
   const fromFallback =
     request.from && !askedFromZone ? fromQuestion(toZone) : null;
@@ -838,14 +853,15 @@ export const convertTime = (
     !askedFromZone &&
     !fromFallback &&
     NOW_OR_A_DATE.test(request.from);
-  const fromZone = askedFromZone ?? fromFallback?.zone ?? null;
+  const fromZone =
+    fromMisread?.zone ?? askedFromZone ?? fromFallback?.zone ?? null;
   if (request.from && !fromZone && !fromIsNotAPlace) {
     return unknownPlace(request.from);
   }
   const toName = toFallback?.name ?? request.to;
   const fromName = fromIsNotAPlace
     ? HERE
-    : (fromFallback?.name ?? request.from ?? HERE);
+    : (fromMisread?.name ?? fromFallback?.name ?? request.from ?? HERE);
   if (LANDS_OR_ARRIVES.test(question) && request.time && !request.duration) {
     return ARRIVAL_NEEDS_DURATION;
   }

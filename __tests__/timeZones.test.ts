@@ -69,6 +69,33 @@ describe('parseDurationMinutes', () => {
 });
 
 describe('convertTime', () => {
+  it('answers for the city the question names when the call swaps in a different one', () => {
+    const result = convertTime(
+      { to: 'London', from: 'Kolkata', time: '9:00 PM' },
+      WINTER,
+      'اگر کراچی میں رات 9:00 بجے ہیں تو لندن میں کتنے بجے ہوں گے؟'
+    );
+    expect(result).toContain('is 16:00 in London');
+  });
+
+  it('keeps the earlier city of a follow-up that names only the new one', () => {
+    const result = convertTime(
+      { to: 'Nowy Jorku', from: 'Warszawa', time: '15:00' },
+      WINTER,
+      'A w Nowym Jorku?'
+    );
+    expect(result).toContain('15:00 in Warszawa (UTC+01:00) is 09:00');
+  });
+
+  it('keeps an extra city the question does not contradict', () => {
+    const result = convertTime(
+      { to: 'Sydney', from: 'London' },
+      WINTER,
+      'What time is it in Sydney right now?'
+    );
+    expect(result).toContain('In London it is 12:00.');
+  });
+
   it('moves a Warsaw afternoon eight hours ahead to Tokyo in winter', () => {
     const result = convertTime(
       { to: 'Tokyo', from: 'Warsaw', time: '15:00' },
