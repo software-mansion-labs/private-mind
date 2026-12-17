@@ -17,15 +17,22 @@ const layoutAt = (height: number) =>
 const renderWelcome = (playSwarm = false) => {
   const onChooseModel = jest.fn();
   const onImportChat = jest.fn();
-  render(
+  const welcome = (swarmMayPlay: boolean, arrival = 0) => (
     <NoModelWelcome
       onChooseModel={onChooseModel}
       onImportChat={onImportChat}
-      playSwarm={playSwarm}
+      playSwarm={swarmMayPlay}
+      arrival={arrival}
     />
   );
+  const { rerender } = render(welcome(playSwarm));
   layoutAt(844);
-  return { onChooseModel, onImportChat };
+  return {
+    onChooseModel,
+    onImportChat,
+    show: (swarmMayPlay: boolean, arrival = 0) =>
+      rerender(welcome(swarmMayPlay, arrival)),
+  };
 };
 
 beforeEach(() =>
@@ -73,6 +80,7 @@ describe('the no-model screen', () => {
         onChooseModel={jest.fn()}
         onImportChat={jest.fn()}
         playSwarm={false}
+        arrival={0}
       />
     );
 
@@ -98,6 +106,33 @@ describe('the no-model screen', () => {
       renderWelcome();
 
       expect(screen.getByText('Welcome!')).toHaveStyle({ opacity: 1 });
+    });
+  });
+
+  describe('once the swarm has started', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('does not play it again when a screen opened over the welcome closes', () => {
+      jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(false);
+      const { show } = renderWelcome(true);
+      expect(screen.getByTestId('new-chat-swarm')).toBeTruthy();
+
+      show(false);
+      show(true);
+
+      expect(screen.queryByTestId('new-chat-swarm')).toBeNull();
+      expect(screen.getByText('Welcome!')).toHaveStyle({ opacity: 1 });
+    });
+
+    it('plays it again on coming back from a chat', () => {
+      jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(false);
+      const { show } = renderWelcome(true);
+
+      show(false, 1);
+      expect(screen.getByText('Welcome!')).toHaveStyle({ opacity: 0 });
+      show(true, 1);
+
+      expect(screen.getByTestId('new-chat-swarm')).toBeTruthy();
     });
   });
 });

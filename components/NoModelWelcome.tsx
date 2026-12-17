@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -18,6 +18,8 @@ import { useHeadingAnchor } from './chat-screen/useHeadingAnchor';
 const WELCOME_HEADING = 'Welcome!';
 import NewChatSwarm, {
   SWARM_CLEARANCE_WITH_DESCRIPTION,
+  useNewChatStartedWhileAway,
+  useSwarmOncePerNewChat,
 } from './chat-screen/NewChatSwarm';
 
 const IMPORT_BUTTON_HEIGHT = 44;
@@ -29,16 +31,29 @@ interface Props {
   onChooseModel: () => void;
   onImportChat: () => void;
   playSwarm: boolean;
+  arrival: number;
 }
 
-const NoModelWelcome = ({ onChooseModel, onImportChat, playSwarm }: Props) => {
+const NoModelWelcome = ({
+  onChooseModel,
+  onImportChat,
+  playSwarm,
+  arrival,
+}: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const [screenHeight, setScreenHeight] = useState(0);
   const containerRef = useRef<ViewInstance>(null);
   const heading = useHeadingAnchor(containerRef, screenHeight);
+  const swarmStillToPlay = useSwarmOncePerNewChat(playSwarm, arrival);
   const opacityBeforeSwarm = useReducedMotion() ? 1 : 0;
   const headingReveal = useSharedValue(opacityBeforeSwarm);
   const badgeReveal = useSharedValue(opacityBeforeSwarm);
+  const swarmQueuedForReturn = useNewChatStartedWhileAway(playSwarm, arrival);
+  useLayoutEffect(() => {
+    if (!swarmQueuedForReturn) return;
+    headingReveal.set(opacityBeforeSwarm);
+    badgeReveal.set(opacityBeforeSwarm);
+  }, [badgeReveal, headingReveal, opacityBeforeSwarm, swarmQueuedForReturn]);
   const revealStyle = useAnimatedStyle(() => ({
     opacity: headingReveal.get(),
   }));
@@ -56,8 +71,9 @@ const NoModelWelcome = ({ onChooseModel, onImportChat, playSwarm }: Props) => {
     >
       {screenHeight > 0 && (
         <>
-          {playSwarm && (
+          {swarmStillToPlay && (
             <NewChatSwarm
+              key={arrival}
               screenHeight={screenHeight}
               headingClearance={SWARM_CLEARANCE_WITH_DESCRIPTION}
               heading={WELCOME_HEADING}
