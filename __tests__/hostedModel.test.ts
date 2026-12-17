@@ -9,6 +9,7 @@ import {
   HostedAddressError,
   hostedAddressCandidates,
   hostedModelRecord,
+  hostedModelRecordAmong,
   hostedSourceOf,
   isHostedModel,
   isSameHostedModel,
@@ -121,4 +122,17 @@ it('picks the most recently connected model as the bigger one', () => {
 
   expect(biggerModelAmong([older, onDevice, newer])).toBe(newer);
   expect(biggerModelAmong([onDevice])).toBeNull();
+});
+
+it('tells two computers with the same model apart by their address', () => {
+  const first = hostedModelRecord('http://10.0.0.2:11434/v1', 'gemma3:4b');
+
+  expect(
+    hostedModelRecordAmong([first], 'http://10.0.0.3:11434/v1', 'gemma3:4b')
+      .modelName
+  ).toBe('gemma3:4b (10.0.0.3:11434)');
+  expect(
+    hostedModelRecordAmong([first], 'http://10.0.0.2:11434/v1', 'gemma3:4b')
+      .modelName
+  ).toBe(first.modelName);
 });

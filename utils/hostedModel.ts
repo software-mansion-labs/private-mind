@@ -97,6 +97,24 @@ export const hostedModelRecord = (
   tokenizerConfigPath: '',
 });
 
+const addressIn = (baseUrl: string): string =>
+  baseUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+
+export const hostedModelRecordAmong = (
+  models: Pick<Model, 'modelName' | 'modelPath' | 'tokenizerPath'>[],
+  baseUrl: string,
+  remoteModelId: string
+): Omit<Model, 'id'> => {
+  const record = hostedModelRecord(baseUrl, remoteModelId);
+  const nameBelongsToAnotherModel = models.some(
+    (model) =>
+      model.modelName === record.modelName && !isSameHostedModel(model, record)
+  );
+  if (!nameBelongsToAnotherModel) return record;
+  const shortId = remoteModelId.split('/').pop() || remoteModelId;
+  return { ...record, modelName: `${shortId} (${addressIn(baseUrl)})` };
+};
+
 export const isSameHostedModel = (
   one: Pick<Model, 'modelPath' | 'tokenizerPath'>,
   other: Pick<Model, 'modelPath' | 'tokenizerPath'>

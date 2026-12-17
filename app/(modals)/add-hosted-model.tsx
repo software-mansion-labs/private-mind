@@ -26,7 +26,7 @@ import {
 import { saveHostedApiKey } from '../../utils/hostedCredentials';
 import {
   HostedAddressError,
-  hostedModelRecord,
+  hostedModelRecordAmong,
   hostedPlaceAt,
   isSameHostedModel,
 } from '../../utils/hostedModel';
@@ -110,10 +110,11 @@ export default function AddHostedModelScreen() {
   };
 
   const addModel = async (baseUrl: string, modelId: string) => {
-    const record = hostedModelRecord(baseUrl, modelId);
-    const sameName = useModelStore
-      .getState()
-      .models.find((model) => model.modelName === record.modelName);
+    const { models } = useModelStore.getState();
+    const record = hostedModelRecordAmong(models, baseUrl, modelId);
+    const sameName = models.find(
+      (model) => model.modelName === record.modelName
+    );
     if (sameName && !isSameHostedModel(sameName, record)) {
       setProblem(`${record.modelName} is already added. Remove it first.`);
       return;
