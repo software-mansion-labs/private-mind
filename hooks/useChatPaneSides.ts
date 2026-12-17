@@ -1,12 +1,18 @@
 import { useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { paneOffset, sidebarLayout } from '../constants/sidebar';
+import {
+  paneOffset,
+  widthMirroringRail,
+  sidebarLayout,
+} from '../constants/sidebar';
 import { useSidebarStore } from '../store/sidebarStore';
 import { useFoldDivisions } from './useFoldDivisions';
 import { useModalCoversTheChat } from './useModalCoversTheChat';
 
-export function useChatPaneLeft() {
+const WINDOW_WIDE = { left: 0, right: 0 };
+
+export function useChatPaneSides() {
   const { width: windowWidth } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
   const divisions = useFoldDivisions();
@@ -14,8 +20,12 @@ export function useChatPaneLeft() {
   const modalCoversTheChat = useModalCoversTheChat();
 
   return useMemo(() => {
-    if (modalCoversTheChat) return 0;
-    const layout = sidebarLayout(windowWidth, { left, right }, divisions);
-    return paneOffset(layout, sidebarHidden, left);
+    if (modalCoversTheChat) return WINDOW_WIDE;
+    const sides = { left, right };
+    const layout = sidebarLayout(windowWidth, sides, divisions);
+    return {
+      left: paneOffset(layout, sidebarHidden, left),
+      right: sidebarHidden ? widthMirroringRail(layout, sides) : 0,
+    };
   }, [modalCoversTheChat, divisions, windowWidth, left, right, sidebarHidden]);
 }
