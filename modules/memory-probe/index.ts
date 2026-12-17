@@ -5,6 +5,7 @@ import DeviceInfo from 'react-native-device-info';
 interface NativeMemoryProbe {
   getPhysFootprintBytes: () => number;
   releaseMlxCache?: () => void;
+  getAvailableBytes?: () => number;
 }
 
 const nativeModule =
@@ -61,4 +62,9 @@ export const getMemoryFootprintBytes = (): number | null => {
 
 export const releaseMlxCache = (): void => {
   nativeModule?.releaseMlxCache?.();
+};
+
+export const getAvailableMemoryBytes = (): number | null => {
+  const bytes = nativeModule?.getAvailableBytes?.();
+  return bytes && bytes > 0 ? bytes : null;
 };
