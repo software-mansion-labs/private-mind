@@ -7,6 +7,7 @@ export interface ToolTurnState {
   hasDocuments: boolean;
   webEnabled: boolean;
   continuesTimeQuestion?: boolean;
+  computes?: boolean;
 }
 
 type ToolName =
@@ -559,6 +560,7 @@ export const selectToolsForTurn = (
   }
   if (state.webEnabled) cued.delete('get_current_datetime');
   if (state.continuesTimeQuestion) cued.add('convert_time');
+  if (state.computes) cued.add('calculate');
   const isPreferred = (name: string) =>
     cued.has(name) || (state.webEnabled && AGENT_CORE_TOOLS.has(name));
   return available

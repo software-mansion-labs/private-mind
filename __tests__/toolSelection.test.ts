@@ -179,6 +179,19 @@ describe('selectToolsForTurn', () => {
     expect(offeredWhen(false)).not.toContain('convert_time');
   });
 
+  it('offers the calculator when the turn asks for a figure worked out from the pages', () => {
+    const offeredWhen = (computes: boolean) =>
+      selectToolsForTurn(
+        'How much interest would £20,000 earn in a year at this rate, before tax?',
+        { hasDocuments: false, webEnabled: true, computes },
+        browsingAgentTools()
+      ).map((tool) => tool.schema.name);
+    expect(offeredWhen(true)).toEqual(
+      expect.arrayContaining(['calculate', 'web_search', 'open_page'])
+    );
+    expect(offeredWhen(false)).not.toContain('calculate');
+  });
+
   it('never treats a tool without cues as named by the question', () => {
     const cued = cuedToolNames('Which costs more right now?');
     expect(cued).not.toContain('find_in_page');

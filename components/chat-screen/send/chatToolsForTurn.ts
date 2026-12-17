@@ -150,6 +150,7 @@ export const chatToolsForTurn = (
       hasDocuments: !!params.searchDocuments,
       webEnabled: online,
       continuesTimeQuestion: timeFollowUp,
+      computes: online && asksToCompute(params.question),
     },
     all.tools
   );
