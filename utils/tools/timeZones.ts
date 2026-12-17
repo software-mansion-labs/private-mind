@@ -772,7 +772,7 @@ const clockGivenIn = (
 };
 
 const HOURS_PART =
-  /(\d+(?:[.,]\d+)?)\s*(?:h\b|hrs?\b|hours?\b|godz\p{L}*|std\b|stunden?\b|घंटे|घंटा|گھنٹے|گھنٹہ)/iu;
+  /(\d+(?:[.,]\d+)?)\s*(?:(?:h|hrs?|hours?|std|stunden?)(?!\p{L})|godz\p{L}*|घंटे|घंटा|گھنٹے|گھنٹہ)/iu;
 const MINUTES_PART = /(\d+)\s*(?:m\b|min\p{L}*|मिनट|منٹ)/iu;
 const HOURS_COLON_MINUTES = /^(\d{1,2}):(\d{2})$/;
 const BARE_HOURS = /^\d+(?:[.,]\d+)?$/;
@@ -877,12 +877,10 @@ export const convertTime = (
   );
 
   if (added !== null) {
-    const endAtOrigin = wallClockIn(end, fromZone);
     return (
       `Leaving ${fromName} at ${clockText(startWall)} (${offsetText(fromOffset)}) and adding ${durationText(added)}, ` +
       `the arrival is ${clockText(endWall)} ${toName} time (${offsetText(toOffset)}), ` +
-      `${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ` +
-      `That moment is ${clockText(endAtOrigin)} in ${fromName}. ${difference}`
+      `${dayShiftText(startWall, endWall)}, ${dateText(endWall)}. ${difference}`
     );
   }
   if (!clock) {
