@@ -6,6 +6,7 @@ import NewChatSwarm, {
   swarmGeometry,
   SWARM_CLEARANCE_WITH_DESCRIPTION,
   SWARM_CLEARANCE_WITH_PROMPTS,
+  swarmCenterX,
   useNewChatStartedWhileAway,
   useSwarmOncePerNewChat,
 } from '../components/chat-screen/NewChatSwarm';
@@ -45,6 +46,16 @@ describe('swarmGeometry', () => {
     const { canvasTop, canvasHeight } = swarmGeometry(844, 25);
     expect(canvasTop).toBeGreaterThanOrEqual(0);
     expect(canvasTop + canvasHeight).toBeLessThanOrEqual(844);
+  });
+});
+
+describe('swarmCenterX', () => {
+  it('forms the logo over the heading, wherever the heading sits in the canvas', () => {
+    expect(swarmCenterX(382, { left: 166, width: 134 })).toBe(233);
+  });
+
+  it('stays in the middle of the canvas when no heading will be formed', () => {
+    expect(swarmCenterX(382, null)).toBe(191);
   });
 });
 

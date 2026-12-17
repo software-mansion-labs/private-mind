@@ -24,6 +24,7 @@ import NoModelWelcome from '../../components/NoModelWelcome';
 import NativeHeaderHost from '../../components/chat-screen/NativeHeaderHost';
 import { usesNativeHeader } from '../../constants/native-header';
 import { useHeaderBarItems } from '../../hooks/useHeaderBarItems';
+import { drawerShowsAnotherScreen } from '../../utils/drawerScreenShown';
 
 const WELCOME_BACKDROP = <NewChatBackground />;
 
@@ -33,6 +34,8 @@ const WelcomeBackdrop = () => {
 };
 
 let coldStartRedirectPending = true;
+
+const WELCOME_ROUTE = 'index';
 
 configureReanimatedLogger({
   strict: false,
@@ -91,14 +94,20 @@ export default function App() {
   onboardingRedirectRef.current = onboardingRedirect;
   const [isFocused, setIsFocused] = useState(false);
   const [returnedFromRedirect, setReturnedFromRedirect] = useState(false);
+  const [arrival, setArrival] = useState(0);
   useFocusEffect(
     useCallback(() => {
       setIsFocused(true);
       if (onboardingRedirectRef.current === 'redirected') {
         setReturnedFromRedirect(true);
       }
-      return () => setIsFocused(false);
-    }, [])
+      return () => {
+        setIsFocused(false);
+        if (drawerShowsAnotherScreen(WELCOME_ROUTE, navigation.getState())) {
+          setArrival((count) => count + 1);
+        }
+      };
+    }, [navigation])
   );
   const welcomeIsUncovered =
     onboardingRedirect === 'stayed' ||
@@ -127,6 +136,7 @@ export default function App() {
           onChooseModel={openModels}
           onImportChat={handleImport}
           playSwarm={isFocused && welcomeIsUncovered}
+          arrival={arrival}
         />
       )}
     </View>
