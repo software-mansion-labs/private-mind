@@ -7,7 +7,6 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import {
-  ImageSourcePropType,
   Platform,
   Pressable,
   StyleSheet,
@@ -20,7 +19,6 @@ import { useNavigation } from 'expo-router';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { usesNativeHeader } from '../constants/native-header';
 import { useThemedStyles } from '../hooks/useThemedStyles';
-import { useTheme } from '../context/ThemeContext';
 import { Theme } from '../styles/colors';
 import { pressedOpacity } from '../styles/pressable';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
@@ -33,6 +31,7 @@ import { space } from '../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 import { Feedback } from '../utils/Feedback';
 import { screenHeaderHeight } from '../constants/screen-header';
+import { useWindowSideInsets } from './safe-area/SideSafeArea';
 
 const LEADING_ICONS = {
   back: { Icon: ArrowLeftIcon, size: 20, label: 'Back' },
@@ -77,16 +76,6 @@ export const useGlassScreenHeaderHeight = (sheet = false) => {
     : screenHeaderHeight(window, sheet, topInset);
 };
 
-export interface NativeHeaderButton {
-  label: string;
-  accessibilityLabel: string;
-  icon: ImageSourcePropType;
-  onPress: () => void;
-  badge: number;
-  badgeStyle: { color: string; backgroundColor: string; fontFamily: string };
-  identifier: string;
-}
-
 interface Props {
   title: string;
   titleIcon?: React.ReactNode;
@@ -94,7 +83,6 @@ interface Props {
   sheet?: boolean;
   icon?: keyof typeof LEADING_ICONS;
   trailing?: React.ReactNode;
-  nativeTrailing?: NativeHeaderButton;
 }
 
 interface HeaderSlot {
@@ -159,31 +147,37 @@ const NativeScreenHeader = ({
   titleIcon,
   onBack,
   icon = 'back',
-  nativeTrailing,
+  trailing,
 }: Props) => {
   const navigation = useNavigation();
-  const { theme } = useTheme();
+  const { styles, theme } = useThemedStyles(createStyles);
+  const railReplacesTheSystemTrailingMargin = useWindowSideInsets().right > 0;
   const itemTint = theme.text.primary;
   const headerHeight = useContext(HeaderHeightContext);
   const [slots] = useState(() => {
     const iconSlot = createHeaderSlot();
-    return { icon: iconSlot, renderTitle: titleRendererFor(iconSlot) };
+    const trailingSlot = createHeaderSlot();
+    return {
+      icon: iconSlot,
+      trailing: trailingSlot,
+      trailingItem: <SlotContent slot={trailingSlot} />,
+      renderTitle: titleRendererFor(iconSlot),
+    };
   });
   const onBackRef = useRef(onBack);
-  const onTrailingPressRef = useRef(nativeTrailing?.onPress);
+  const hasTrailing = Boolean(trailing);
 
   useLayoutEffect(() => {
     onBackRef.current = onBack;
-    onTrailingPressRef.current = nativeTrailing?.onPress;
     slots.icon.set(titleIcon);
+    slots.trailing.set(
+      railReplacesTheSystemTrailingMargin ? (
+        <View style={styles.trailingBesideRail}>{trailing}</View>
+      ) : (
+        trailing
+      )
+    );
   });
-
-  const trailingLabel = nativeTrailing?.label;
-  const trailingAccessibilityLabel = nativeTrailing?.accessibilityLabel;
-  const trailingIcon = nativeTrailing?.icon;
-  const trailingBadge = nativeTrailing?.badge ?? 0;
-  const trailingBadgeStyle = nativeTrailing?.badgeStyle;
-  const trailingIdentifier = nativeTrailing?.identifier;
 
   useLayoutEffect(() => {
     const { label } = LEADING_ICONS[icon];
@@ -205,41 +199,17 @@ const NativeScreenHeader = ({
           tintColor: itemTint,
         },
       ],
-      unstable_headerRightItems:
-        trailingLabel && trailingIcon
-          ? () => [
-              {
-                type: 'button',
-                label: trailingLabel,
-                icon: { type: 'image', source: trailingIcon },
-                onPress: () => {
-                  Feedback.navigate();
-                  onTrailingPressRef.current?.();
-                },
-                accessibilityLabel: trailingAccessibilityLabel,
-                identifier: trailingIdentifier,
-                tintColor: itemTint,
-                badge:
-                  trailingBadge > 0
-                    ? { value: trailingBadge, style: trailingBadgeStyle }
-                    : undefined,
-              },
-            ]
-          : undefined,
+      unstable_headerRightItems: hasTrailing
+        ? () => [
+            {
+              type: 'custom',
+              element: slots.trailingItem,
+              hidesSharedBackground: true,
+            },
+          ]
+        : undefined,
     });
-  }, [
-    navigation,
-    title,
-    icon,
-    slots,
-    itemTint,
-    trailingLabel,
-    trailingAccessibilityLabel,
-    trailingIcon,
-    trailingBadge,
-    trailingBadgeStyle,
-    trailingIdentifier,
-  ]);
+  }, [navigation, title, icon, slots, itemTint, hasTrailing]);
 
   return <GlassScrollEdge anchor={headerHeight ?? 0} />;
 };
@@ -342,5 +312,9 @@ const createStyles = (theme: Theme) =>
     },
     trailing: {
       marginLeft: 'auto',
+      marginRight: HEADER_EDGE_PX,
+    },
+    trailingBesideRail: {
+      marginRight: HEADER_EDGE_PX,
     },
   });

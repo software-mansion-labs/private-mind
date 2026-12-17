@@ -1,23 +1,14 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import DownloadArrowIcon from '../../assets/icons/download-arrow.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
-import { useTheme } from '../../context/ThemeContext';
-import {
-  useActiveDownloadsStep,
-  useActiveDownloadsSummary,
-} from '../../hooks/useActiveDownloads';
-import { DOWNLOAD_PROGRESS_RINGS } from '../../assets/icons/header/download-progress';
-import type { NativeHeaderButton } from '../GlassScreenHeader';
+import { useActiveDownloadsSummary } from '../../hooks/useActiveDownloads';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { radius, space } from '../../constants/design-system';
-import {
-  GLASS_BUTTON_SIZE,
-  HEADER_EDGE_PX,
-} from '../../constants/header-actions';
+import { GLASS_BUTTON_SIZE } from '../../constants/header-actions';
 import HeaderGlassButton, { headerGlassButtonFill } from '../HeaderGlassButton';
 import { Feedback } from '../../utils/Feedback';
 
@@ -31,34 +22,8 @@ const RING_INSET = (GLASS_BUTTON_SIZE - RING_SIZE) / 2;
 const BADGE_SIZE = 16;
 const BADGE_BORDER = 1.5;
 
-const NATIVE_DOWNLOADS_ICON = require('../../assets/icons/header/download.png');
-const NATIVE_RING_STEPS = DOWNLOAD_PROGRESS_RINGS.length - 1;
-
 const downloadsLabel = (count: number) =>
   count > 0 ? `Downloads, ${count} in progress` : 'Downloads';
-
-export const useNativeDownloadsHeaderButton = (
-  onPress: () => void
-): NativeHeaderButton => {
-  const { count, step } = useActiveDownloadsStep(NATIVE_RING_STEPS);
-  const { theme } = useTheme();
-  return useMemo(
-    () => ({
-      label: 'Downloads',
-      accessibilityLabel: downloadsLabel(count),
-      icon: count > 0 ? DOWNLOAD_PROGRESS_RINGS[step] : NATIVE_DOWNLOADS_ICON,
-      onPress,
-      badge: count,
-      badgeStyle: {
-        color: theme.text.onBrand,
-        backgroundColor: theme.bg.main,
-        fontFamily: fontFamily.bold,
-      },
-      identifier: 'downloads-header-button',
-    }),
-    [count, step, onPress, theme]
-  );
-};
 
 interface Props {
   onPress: () => void;
@@ -76,7 +41,7 @@ const DownloadsHeaderButton = ({ onPress }: Props) => {
 
   return (
     <View>
-      <HeaderGlassButton edge="trailing">
+      <HeaderGlassButton>
         <Pressable
           onPress={handlePress}
           style={({ pressed }) => [
@@ -151,7 +116,7 @@ const createStyles = (theme: Theme) =>
     badge: {
       position: 'absolute',
       top: space.half,
-      right: HEADER_EDGE_PX + space.half,
+      right: space.half,
       minWidth: BADGE_SIZE,
       height: BADGE_SIZE,
       paddingHorizontal: space.one,

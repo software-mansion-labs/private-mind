@@ -37,17 +37,6 @@ const overallProgress = (downloads: ActiveDownload[]) => {
   );
 };
 
-export const useActiveDownloadsStep = (steps: number) =>
-  useModelStore(
-    useShallow((state) => {
-      const downloads = activeDownloadsOf(state.models, state.downloadStates);
-      return {
-        count: downloads.length,
-        step: Math.round(overallProgress(downloads) * steps),
-      };
-    })
-  );
-
 export const useActiveDownloadModels = (): Model[] =>
   useModelStore(
     useShallow((state) =>
