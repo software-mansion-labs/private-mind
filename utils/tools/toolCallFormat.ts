@@ -47,9 +47,11 @@ const jsonArguments = (value: unknown): Record<string, unknown> | null => {
 const parseJsonCall = (body: string): LLMToolCall | null => {
   try {
     const parsed: unknown = JSON.parse(body.trim());
-    if (!isPlainObject(parsed) || typeof parsed.name !== 'string') return null;
+    if (!isPlainObject(parsed)) return null;
+    const name = parsed.name ?? parsed.function;
+    if (typeof name !== 'string') return null;
     const args = jsonArguments(parsed.arguments ?? parsed.parameters);
-    return args ? { name: parsed.name.trim(), arguments: args } : null;
+    return args ? { name: name.trim(), arguments: args } : null;
   } catch {
     return null;
   }
@@ -72,11 +74,22 @@ const afterLastThought = (response: string): string => {
 };
 
 const ORPHANED_CALL_CLOSE = /<\/(?:tool_call|function|parameter)>/;
+const WHOLE_REPLY_JSON_CALL =
+  /^\s*(?:```(?:json)?\s*)?(\{[\s\S]*\})\s*(?:```)?\s*$/;
+
+const wholeReplyJsonCall = (response: string): LLMToolCall | null => {
+  const body = WHOLE_REPLY_JSON_CALL.exec(response)?.[1];
+  if (!body) return null;
+  const call = parseJsonCall(body);
+  return call && TOOL_NAME.test(call.name) ? call : null;
+};
 
 export const parseToolCalls = (written: string): ParsedToolCalls => {
   const response = afterLastThought(written);
   const start = response.indexOf(TOOL_CALL_OPEN);
   if (start === -1) {
+    const bare = wholeReplyJsonCall(response);
+    if (bare) return { kind: 'calls', calls: [bare], text: '' };
     const orphan = ORPHANED_CALL_CLOSE.exec(response);
     return orphan
       ? { kind: 'malformed', raw: response.slice(orphan.index) }

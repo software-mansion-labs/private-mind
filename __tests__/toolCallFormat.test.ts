@@ -98,6 +98,29 @@ describe('parseToolCalls', () => {
     expect(parseToolCalls('The answer is 391.')).toEqual({ kind: 'none' });
   });
 
+  it('reads a reply that is only a fenced JSON call without the call tags', () => {
+    const reply =
+      '```json\n{\n  "function": "convert_time",\n  "arguments": {\n    "to": "Dubai",\n    "from": "Delhi",\n    "time": "18:00"\n  }\n}\n```';
+    expect(parseToolCalls(reply)).toEqual({
+      kind: 'calls',
+      calls: [
+        {
+          name: 'convert_time',
+          arguments: { to: 'Dubai', from: 'Delhi', time: '18:00' },
+        },
+      ],
+      text: '',
+    });
+  });
+
+  it('leaves an answer that only quotes JSON among its words alone', () => {
+    expect(
+      parseToolCalls(
+        'Send this body: {"name": "Ada", "arguments": {}} to the API.'
+      )
+    ).toEqual({ kind: 'none' });
+  });
+
   it.each([
     [
       'broken JSON',
