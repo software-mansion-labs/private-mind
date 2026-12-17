@@ -57,11 +57,13 @@ export default function OnDevicePill({ reveal }: Props) {
           accessibilityHint="Shows how your chats stay private"
           testID="on-device-pill"
         >
-          <ShieldIcon
-            width={TITLE_SHIELD_WIDTH}
-            height={TITLE_SHIELD_HEIGHT}
-            style={styles.shield}
-          />
+          {!hostedPlace && (
+            <ShieldIcon
+              width={TITLE_SHIELD_WIDTH}
+              height={TITLE_SHIELD_HEIGHT}
+              style={styles.shield}
+            />
+          )}
           <Text
             style={styles.text}
             numberOfLines={1}

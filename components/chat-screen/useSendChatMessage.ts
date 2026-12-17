@@ -8,6 +8,10 @@ import { LFMEmbeddings } from '../../utils/lfmEmbeddings';
 import { useChatStore } from '../../store/chatStore';
 import { useLLMStore } from '../../store/llmStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
+import { useModelStore } from '../../store/modelStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import { biggerModelAmong, isHostedModel } from '../../utils/hostedModel';
+import { judgeHasDecided, routeHybridTurn } from '../../utils/hybridRouter';
 import type { MessagesHandle } from './Messages';
 import { dismissKeyboardAfterUiUpdates } from '../../utils/afterUiUpdates';
 import { createSourceBuilder } from './send/createSourceBuilder';
@@ -40,6 +44,13 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .map((attachment) => attachment.name)
     .filter(Boolean)
     .join(', ') || undefined;
+
+const biggerModelFor = (pinnedModel: Model | undefined): Model | null =>
+  useSettingsStore.getState().sendsHardQuestionsToBiggerModel &&
+  pinnedModel &&
+  !isHostedModel(pinnedModel)
+    ? biggerModelAmong(useModelStore.getState().models)
+    : null;
 
 let sendBeingPrepared = false;
 
@@ -121,14 +132,33 @@ export const useSendChatMessage = ({
         runWithModelOffloaded,
         enableSource,
       });
-      const generation = sendChatMessage(
+      const biggerModel = biggerModelFor(pinned.pinnedModel);
+      const route = biggerModel
+        ? await routeHybridTurn(
+            {
+              question: userInput,
+              hasAttachment: !!imagePath || !!attachments?.length,
+              usesSources: enabledSources.length > 0,
+              usesWeb: useWebSearchStore.getState().isEnabled(targetChatId),
+            },
+            (messages) =>
+              useLLMStore
+                .getState()
+                .generateUtility(messages, { isComplete: judgeHasDecided })
+          )
+        : 'phone';
+      const turn = [
         userInput,
         targetChatId,
         buildSources,
         settings,
         persistedImagePath,
-        documentNamesOf(attachments)
-      );
+        documentNamesOf(attachments),
+      ] as const;
+      const generation =
+        biggerModel && route === 'bigger'
+          ? useLLMStore.getState().sendThroughBiggerModel(biggerModel, ...turn)
+          : sendChatMessage(...turn);
       if (isNewChat && targetChatId !== chatId) {
         router.replace(`/chat/${targetChatId}`);
       }

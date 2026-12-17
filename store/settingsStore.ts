@@ -45,6 +45,8 @@ export interface SettingsStore {
   setCustomSystemPrompt: (prompt: string) => void;
   showPerformanceMetrics: boolean;
   setShowPerformanceMetrics: (show: boolean) => void;
+  sendsHardQuestionsToBiggerModel: boolean;
+  setSendsHardQuestionsToBiggerModel: (enabled: boolean) => void;
   dismissedWhatsNewVersion: string | null;
   dismissWhatsNew: (version: string) => void;
   themePreference: ThemePreference;
@@ -90,6 +92,9 @@ export const useSettingsStore = create<SettingsStore>()(
       showPerformanceMetrics: false,
       setShowPerformanceMetrics: (showPerformanceMetrics) =>
         set({ showPerformanceMetrics }),
+      sendsHardQuestionsToBiggerModel: false,
+      setSendsHardQuestionsToBiggerModel: (sendsHardQuestionsToBiggerModel) =>
+        set({ sendsHardQuestionsToBiggerModel }),
       dismissedWhatsNewVersion: null,
       dismissWhatsNew: (dismissedWhatsNewVersion) =>
         set({ dismissedWhatsNewVersion }),
@@ -190,6 +195,7 @@ export const useSettingsStore = create<SettingsStore>()(
       partialize: (state) => ({
         customSystemPrompt: state.customSystemPrompt,
         showPerformanceMetrics: state.showPerformanceMetrics,
+        sendsHardQuestionsToBiggerModel: state.sendsHardQuestionsToBiggerModel,
         dismissedWhatsNewVersion: state.dismissedWhatsNewVersion,
         themePreference: state.themePreference,
         readAloudSpeed: state.readAloudSpeed,

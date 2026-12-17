@@ -42,6 +42,9 @@ export const hostedPrivacyIntro = (place: HostedPlace) =>
 
 export const MIXED_CHAT_NOTE =
   'Some answers in this chat came from outside this phone.';
+export const AUTO_HYBRID_LABEL = 'Send hard questions to a bigger model';
+export const AUTO_HYBRID_DESCRIPTION =
+  'The model on this phone decides. Easy and personal questions stay here; hard ones go to your connected model. Chats with files, sources or web search always stay on the phone.';
 export const ASK_BIGGER_MODEL_LABEL = 'Ask a bigger model';
 
 export const HOSTED_PRIVACY_WEB_NOTE =

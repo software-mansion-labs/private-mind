@@ -2003,6 +2003,80 @@ describe('sendChatMessage', () => {
       });
     });
 
+    it('sends a hard question straight to the bigger model and comes back to the phone model', async () => {
+      await loadModel();
+      const biggerInstance = makeMockInstance();
+      biggerInstance.generate.mockResolvedValue('A thorough answer.');
+      (HostedLLMEngine.load as jest.Mock).mockResolvedValueOnce(biggerInstance);
+      mockPersistMessage.mockResolvedValueOnce(41).mockResolvedValueOnce(42);
+      useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+      const onDeviceLoads = (LLMEngine.load as jest.Mock).mock.calls.length;
+
+      await useLLMStore
+        .getState()
+        .sendThroughBiggerModel(biggerModel, 'ping', 1, noSources, settings);
+
+      expect(answersOf()).toEqual([
+        {
+          id: 42,
+          content: 'A thorough answer.',
+          modelName: 'Big (your computer)',
+        },
+      ]);
+      expect(mockInstance.generate).not.toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ content: 'ping' })])
+      );
+      expect(useLLMStore.getState().model?.id).toBe(baseModel.id);
+      expect(LLMEngine.load).toHaveBeenCalledTimes(onDeviceLoads);
+    });
+
+    it('lets the phone answer a hard question when the bigger model cannot be reached', async () => {
+      await loadModel();
+      (HostedLLMEngine.load as jest.Mock).mockRejectedValueOnce(
+        new Error('offline')
+      );
+      mockInstance.generate.mockResolvedValue('The best the phone can do.');
+      mockPersistMessage.mockResolvedValueOnce(41).mockResolvedValueOnce(42);
+      useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+
+      await useLLMStore
+        .getState()
+        .sendThroughBiggerModel(biggerModel, 'ping', 1, noSources, settings);
+
+      expect(answersOf()).toEqual([
+        {
+          id: 42,
+          content: 'The best the phone can do.',
+          modelName: 'Test LLM',
+        },
+      ]);
+      expect(useLLMStore.getState().generationError).toBeNull();
+    });
+
+    it('lets the phone answer when the bigger model fails halfway, asking the question once', async () => {
+      await loadModel();
+      const biggerInstance = makeMockInstance();
+      biggerInstance.generate.mockRejectedValue(new Error('went silent'));
+      (HostedLLMEngine.load as jest.Mock).mockResolvedValueOnce(biggerInstance);
+      mockInstance.generate.mockResolvedValue('The best the phone can do.');
+      mockPersistMessage.mockResolvedValueOnce(41).mockResolvedValueOnce(42);
+      useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+
+      await useLLMStore
+        .getState()
+        .sendThroughBiggerModel(biggerModel, 'ping', 1, noSources, settings);
+
+      expect(
+        useLLMStore
+          .getState()
+          .activeChatMessages.map(({ role, content }) => ({ role, content }))
+      ).toEqual([
+        { role: 'user', content: 'ping' },
+        { role: 'assistant', content: 'The best the phone can do.' },
+      ]);
+      expect(useLLMStore.getState().generationError).toBeNull();
+    });
+
     it('makes no offer for an answer that already came from outside the phone', async () => {
       await loadModel(biggerModel);
       mockInstance.generate.mockResolvedValue('From the computer.');

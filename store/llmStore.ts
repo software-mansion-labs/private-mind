@@ -187,6 +187,10 @@ export interface LLMStore {
   retryArmedForChatId: number | null;
   biggerModelOffer: BiggerModelOffer | null;
   askBiggerModel: (biggerModel: Model) => Promise<void>;
+  sendThroughBiggerModel: (
+    biggerModel: Model,
+    ...turn: Parameters<LLMStore['sendChatMessage']>
+  ) => Promise<boolean>;
   memoryStalls: Record<number, number>;
 
   setDB: (db: SQLiteDatabase) => void;
@@ -2888,6 +2892,46 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       }
       await get().loadModel(onDeviceModel);
     }
+  },
+
+  sendThroughBiggerModel: async (biggerModel, ...turn) => {
+    const onDeviceModel = get().model;
+    if (!onDeviceModel || !isHostedModel(biggerModel)) {
+      return get().sendChatMessage(...turn);
+    }
+    const [
+      newMessage,
+      chatId,
+      buildSources,
+      settings,
+      imagePath,
+      documentName,
+    ] = turn;
+    let biggerModelAnswered = false;
+    let questionReachedTheChat = false;
+    keepsOnDeviceModelForReturn = true;
+    try {
+      await get().loadModel(biggerModel);
+      if (get().model?.id === biggerModel.id) {
+        questionReachedTheChat = true;
+        await get().sendChatMessage(...turn);
+        biggerModelAnswered = !get().generationError;
+      }
+    } finally {
+      keepsOnDeviceModelForReturn = false;
+      await get().loadModel(onDeviceModel);
+    }
+    if (biggerModelAnswered) return true;
+    armRetry(set, null);
+    return get().sendChatMessage(
+      newMessage,
+      chatId,
+      buildSources,
+      settings,
+      imagePath,
+      documentName,
+      questionReachedTheChat
+    );
   },
 
   appLeftForeground: () => {
