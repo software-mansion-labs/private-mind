@@ -15,11 +15,15 @@ import {
   ANDROID_SYSTEM_RESERVE_GB,
   ANDROID_SYSTEM_RESERVE_SHARE,
   APP_RUNTIME_MEMORY_GB,
+  DICTATION_MEMORY_ANDROID_GB,
+  DICTATION_MEMORY_IOS_GB,
+  DICTATION_SAFETY_MARGIN_GB,
   IOS_JETSAM_SHARE,
   MEMORY_SAFETY_FACTOR,
   MODEL_MEMORY_OVERHEAD_GB,
   WEB_SEARCH_MEMORY_GB,
 } from '../constants/device-memory';
+import { getAvailableMemoryBytes } from '../modules/memory-probe';
 import {
   getWebSearchMinDeviceMemoryGB,
   type ProfileTarget,
@@ -198,6 +202,27 @@ export const hasMemoryForWebSearch = (
     const cost = getModelMemoryCostGB(model);
     if (cost === null) return true;
     return cost + WEB_SEARCH_MEMORY_GB <= getModelBudgetGB();
+  } catch {
+    return true;
+  }
+};
+
+const dictationMemoryGB = () =>
+  Platform.OS === 'ios' ? DICTATION_MEMORY_IOS_GB : DICTATION_MEMORY_ANDROID_GB;
+
+export const hasMemoryForDictation = (
+  model?: (Partial<Model> & { modelSize?: number }) | null
+): boolean => {
+  try {
+    const availableBytes = getAvailableMemoryBytes();
+    if (availableBytes !== null) {
+      const availableGB = availableBytes / 1024 / 1024 / 1024;
+      return availableGB >= dictationMemoryGB() + DICTATION_SAFETY_MARGIN_GB;
+    }
+
+    const cost = getModelMemoryCostGB(model);
+    if (cost === null) return true;
+    return cost + dictationMemoryGB() <= getModelBudgetGB();
   } catch {
     return true;
   }

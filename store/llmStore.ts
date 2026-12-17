@@ -126,6 +126,7 @@ import { countFinishedAnswer } from '../utils/answerUsage';
 import { countWords } from '../utils/usageStats';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
 import { useModelStore } from './modelStore';
+import { hasMemoryForDictation } from '../utils/modelCompatibility';
 import {
   noteModelLoadSettled,
   noteModelLoadStarting,
@@ -2909,3 +2910,16 @@ onModelFilesReplaced((updated) => {
     useLLMStore.setState({ model: updated });
   }
 });
+
+const userTurnInFlight = ({
+  isGenerating,
+  isProcessingPrompt,
+  isBenchmarking,
+}: LLMStore) => isGenerating || isProcessingPrompt || isBenchmarking;
+
+export const releaseLLMIfDictationWontFit = async () => {
+  const state = useLLMStore.getState();
+  if (!llmInstance || userTurnInFlight(state)) return;
+  if (hasMemoryForDictation(state.model)) return;
+  await unloadLLMWhenIdle();
+};

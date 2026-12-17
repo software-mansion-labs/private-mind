@@ -6,7 +6,9 @@ import {
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
   modelNeedsUpdateCopy,
+  releaseLLMIfDictationWontFit,
 } from '../store/llmStore';
+import * as modelCompatibility from '../utils/modelCompatibility';
 import Toast from 'react-native-toast-message';
 import { LLMEngine } from '../utils/llmEngine';
 import * as chatRepository from '../database/chatRepository';
@@ -4394,6 +4396,42 @@ describe('retrying a turn that failed part-way through its answer', () => {
         .activeChatMessages.filter((message) => message.role === 'assistant')
         .map((message) => message.content)
     ).toEqual(['Machine learning is a field.']);
+  });
+});
+
+describe('making room for dictation', () => {
+  let dictationFits: jest.SpyInstance;
+
+  beforeEach(async () => {
+    await loadModel();
+    mockInstance.delete.mockClear();
+    dictationFits = jest
+      .spyOn(modelCompatibility, 'hasMemoryForDictation')
+      .mockReturnValue(false);
+  });
+
+  afterEach(() => dictationFits.mockRestore());
+
+  it('releases the chat model when Whisper would not fit beside it, keeping it selected', async () => {
+    await releaseLLMIfDictationWontFit();
+
+    expect(mockInstance.delete).toHaveBeenCalledTimes(1);
+    expect(useLLMStore.getState().model).toEqual(baseModel);
+  });
+
+  it('keeps the chat model when there is room for both', async () => {
+    dictationFits.mockReturnValue(true);
+    await releaseLLMIfDictationWontFit();
+
+    expect(mockInstance.delete).not.toHaveBeenCalled();
+  });
+
+  it('never cuts off an answer that is being written', async () => {
+    useLLMStore.setState({ isGenerating: true });
+    await releaseLLMIfDictationWontFit();
+    useLLMStore.setState({ isGenerating: false });
+
+    expect(mockInstance.delete).not.toHaveBeenCalled();
   });
 });
 
