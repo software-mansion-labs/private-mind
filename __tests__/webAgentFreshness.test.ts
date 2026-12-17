@@ -70,6 +70,49 @@ describe('freshestFirst', () => {
   });
 });
 
+describe('freshestFirst by year', () => {
+  it('puts a result from last year ahead of one that names no recent year', () => {
+    const lastYear = result({
+      url: 'https://example.com/last-year',
+      snippet: 'Sworn in on 24 November 2025',
+    });
+    expect(freshestFirst([OLD_LIST, lastYear], 2026)).toEqual([
+      lastYear,
+      OLD_LIST,
+    ]);
+  });
+
+  it('keeps this year ahead of last year', () => {
+    const lastYear = result({
+      url: 'https://example.com/last-year',
+      snippet: 'in 2025',
+    });
+    expect(freshestFirst([lastYear, NEW_ARTICLE], 2026)).toEqual([
+      NEW_ARTICLE,
+      lastYear,
+    ]);
+  });
+});
+
+describe('asksForCurrentState for office holders', () => {
+  it.each([
+    'भारत के मुख्य न्यायाधीश (CJI) कौन हैं?',
+    'Who is the captain of the Indian ODI team?',
+    'پاکستان کا وزیراعظم کون ہے؟',
+    'Wer ist der Bundeskanzler?',
+    'Kto jest prezydentem Francji?',
+  ])('treats "%s" as asking who holds the office now', (question) => {
+    expect(asksForCurrentState(question)).toBe(true);
+  });
+
+  it.each(['Who was the first president of India?', 'Who is Marie Curie?'])(
+    'leaves "%s" alone',
+    (question) => {
+      expect(asksForCurrentState(question)).toBe(false);
+    }
+  );
+});
+
 describe('statedAsOfYear', () => {
   it.each([
     ['२२ अगस्त २०१६ के हिसाब से कप्तान रोहित शर्मा हैं', 2016],
