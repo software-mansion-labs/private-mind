@@ -48,6 +48,7 @@ import {
   showNotEnoughStorage,
 } from '../utils/storageSpace';
 import { useSettingsStore } from './settingsStore';
+import { hasHeadroomFor } from '../utils/memoryHeadroom';
 import {
   isUnsupportedCpuError,
   refuseOnUnsupportedCpu,
@@ -71,6 +72,7 @@ import {
 } from '../constants/read-aloud';
 import {
   READ_ALOUD_BUSY_MESSAGE,
+  READ_ALOUD_NO_MEMORY_MESSAGE,
   READ_ALOUD_DICTATING_MESSAGE,
   READ_ALOUD_FAILED_MESSAGE,
   READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE,
@@ -853,6 +855,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
       get().creatingVoice
     ) {
       Toast.show({ type: 'defaultToast', text1: READ_ALOUD_BUSY_MESSAGE });
+      return true;
+    }
+    if (!hasHeadroomFor('readAloud')) {
+      Toast.show({
+        type: 'defaultToast',
+        text1: READ_ALOUD_NO_MEMORY_MESSAGE,
+      });
       return true;
     }
     return false;

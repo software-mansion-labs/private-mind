@@ -126,6 +126,9 @@ import { countFinishedAnswer } from '../utils/answerUsage';
 import { countWords } from '../utils/usageStats';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
 import { useModelStore } from './modelStore';
+import { hasMemoryForDictation } from '../utils/modelCompatibility';
+import { hasHeadroomFor, hasHeadroomToLoad } from '../utils/memoryHeadroom';
+import { NO_MEMORY_TO_START_MODEL_COPY } from '../constants/device-memory';
 import {
   noteModelLoadSettled,
   noteModelLoadStarting,
@@ -669,6 +672,7 @@ const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
     .then(() =>
       withExclusiveRunner(async (isCancelled) => {
         if (llmInstance !== instance || isCancelled()) return;
+        if (!hasHeadroomFor('toolPrefix')) return;
         await instance.primeToolPrefix(prefix);
       })
     )
@@ -687,7 +691,9 @@ const warmUpModel = (
     if (llmInstance !== instance || isCancelled()) return;
     const prefix = await rememberedToolPrefixFor(modelName);
     if (prefix) {
-      await instance.primeToolPrefix(prefix).catch(() => 0);
+      if (hasHeadroomFor('toolPrefix')) {
+        await instance.primeToolPrefix(prefix).catch(() => 0);
+      }
       return;
     }
     warmingUp = instance;
@@ -1494,6 +1500,14 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         Toast.show({
           type: 'defaultToast',
           text1: 'Model cannot be loaded without internet connection.',
+        });
+        return;
+      }
+      const replacing = llmInstance ? get().model : null;
+      if (replacing?.id !== model.id && !hasHeadroomToLoad(model, replacing)) {
+        Toast.show({
+          type: 'defaultToast',
+          text1: NO_MEMORY_TO_START_MODEL_COPY,
         });
         return;
       }
@@ -2631,7 +2645,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           rememberToolPrefix(currentModel.modelName, turnPrefix);
           primeToolPrefixWhenIdle(llmInstance);
         }
-        if (!stoppedByUser && !openingWelcome && !keepsTheToolPrefixCached) {
+        if (
+          !stoppedByUser &&
+          !openingWelcome &&
+          !keepsTheToolPrefixCached &&
+          hasHeadroomFor('digest')
+        ) {
           const previousDigest = digestForChat(get, chatId);
           updateConversationDigest(
             (messages) =>
@@ -2909,3 +2928,16 @@ onModelFilesReplaced((updated) => {
     useLLMStore.setState({ model: updated });
   }
 });
+
+const userTurnInFlight = ({
+  isGenerating,
+  isProcessingPrompt,
+  isBenchmarking,
+}: LLMStore) => isGenerating || isProcessingPrompt || isBenchmarking;
+
+export const releaseLLMIfDictationWontFit = async () => {
+  const state = useLLMStore.getState();
+  if (!llmInstance || userTurnInFlight(state)) return;
+  if (hasMemoryForDictation(state.model)) return;
+  await unloadLLMWhenIdle();
+};

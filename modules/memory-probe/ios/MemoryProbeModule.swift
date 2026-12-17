@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import os
 
 @_silgen_name("pm_mlx_release_cache") private func pmMlxReleaseCache()
 
@@ -24,6 +25,10 @@ public class MemoryProbeModule: Module {
 
       guard status == KERN_SUCCESS else { return -1 }
       return Double(info.phys_footprint)
+    }
+
+    Function("getAvailableBytes") { () -> Double in
+      Double(os_proc_available_memory())
     }
   }
 }

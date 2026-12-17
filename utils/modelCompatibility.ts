@@ -20,6 +20,7 @@ import {
   MODEL_MEMORY_OVERHEAD_GB,
   WEB_SEARCH_MEMORY_GB,
 } from '../constants/device-memory';
+import { hasHeadroomFor, headroomGB, stepMemoryGB } from './memoryHeadroom';
 import {
   getWebSearchMinDeviceMemoryGB,
   type ProfileTarget,
@@ -198,6 +199,20 @@ export const hasMemoryForWebSearch = (
     const cost = getModelMemoryCostGB(model);
     if (cost === null) return true;
     return cost + WEB_SEARCH_MEMORY_GB <= getModelBudgetGB();
+  } catch {
+    return true;
+  }
+};
+
+export const hasMemoryForDictation = (
+  model?: (Partial<Model> & { modelSize?: number }) | null
+): boolean => {
+  try {
+    if (headroomGB() !== null) return hasHeadroomFor('dictation');
+
+    const cost = getModelMemoryCostGB(model);
+    if (cost === null) return true;
+    return cost + stepMemoryGB('dictation') <= getModelBudgetGB();
   } catch {
     return true;
   }
