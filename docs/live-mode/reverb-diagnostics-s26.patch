@@ -1,0 +1,101 @@
+--- a/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
++++ b/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
+@@ -225,26 +225,64 @@
+       const schedule = commitSchedule(steps);
+       const random = mulberry32(seed);
+ 
+-      // The chunk's session and tensors, released together when it ends
+       const local = createResourceScope();
+-      try {
+-        // 1. Prefill the prompt and the reference
++      const soundOf = a => {
++        let sum = 0;
++        let bad = 0;
++        for (let i = 0; i < a.length; i++) {
++          const v = a[i];
++          if (v !== v || v === Infinity || v === -Infinity) bad++;else sum += v * v;
++        }
++        return Math.sqrt(sum / Math.max(1, a.length)).toFixed(3) + '/' + bad;
++      };
++      const hashOf = (t, from, to) => {
++        let h = 0;
++        for (let i = from; i < to; i++) h = Math.imul(h, 31) + Number(t[i]) | 0;
++        return (h >>> 0).toString(16);
++      };
++      const strayIn = (t, from, to) => {
++        let stray = 0;
++        for (let i = from; i < to; i++) {
++          const v = Number(t[i]);
++          if (v < 0 || v >= CODES) stray++;
++        }
++        return stray;
++      };
++      const tokensOf = t => hashOf(t, 0, slots) + '/' + hashOf(t, slots, t.length) + '/' + strayIn(t, 0, slots) + '/' + strayIn(t, slots, t.length);
++      const writeTokens = (into, intoPass, rng) => {
+         const session = local.track(openBackbone(ids, voice.codes, frames));
+-
+-        // 2. Main passes over codebooks 0-1
+         for (let step = 0; step < steps; step++) {
+-          session.step(tokens, pass);
+-          samplePass(tokens, frames, pass, step, schedule, remaskRatio, random);
++          session.step(into, intoPass);
++          samplePass(into, frames, intoPass, step, schedule, remaskRatio, rng);
+         }
+-
+-        // 3. Polish codebooks 2-7
+-        session.polish(tokens);
+-
+-        // 4. Decode
+-        const tCodes = local.track(tensor('int64', [CODEBOOKS, frames], tokens));
++        session.polish(into);
++      };
++      const decode = t => {
++        const tCodes = local.track(tensor('int64', [CODEBOOKS, frames], t));
+         const tAudio = local.track(tensor('float32', [frames * FRAME_SAMPLES]));
+         decoder.execute('forward', [tCodes], [tAudio]);
+-        let audio = tAudio.getData(new Float32Array(frames * FRAME_SAMPLES));
++        return tAudio.getData(new Float32Array(frames * FRAME_SAMPLES));
++      };
++      try {
++        writeTokens(tokens, pass, random);
++        let audio = decode(tokens);
++        const firstSound = soundOf(audio);
++        let diag = 'f' + frames + ':p' + ids.length + ':v' + voice.codes.length + ':t=' + tokensOf(tokens) + ':s=' + firstSound;
++        const level = Number(firstSound.split('/')[0]);
++        if (firstSound.split('/')[1] !== '0' || level > 0.25) {
++          diag += ':REDECODE=' + soundOf(decode(tokens));
++          for (let again = 0; again < 2; again++) {
++            const tokens2 = new BigInt64Array(CODEBOOKS * frames).fill(MASK_CODE);
++            const pass2 = {
++              confidence: new Float32Array(slots),
++              prediction: new BigInt64Array(slots),
++              held: new Float32Array(slots)
++            };
++            writeTokens(tokens2, pass2, mulberry32(seed));
++            diag += ':REWRITE=' + tokensOf(tokens2) + ',' + soundOf(decode(tokens2)) + ',crossed=' + soundOf(decode(tokens));
++          }
++        }
++        globalThis.__reverbChunkDiag = diag;
+ 
+         // 5. Cut the end, then trim the silent edges
+         if (postprocess.enabled) {
+@@ -266,6 +304,11 @@
+       }
+     };
+     const synthesizeChunk = wrapAsync(synthesizeChunkWorklet, runtime);
++    const takeChunkDiag = wrapAsync(() => {
++      'worklet';
++
++      return String(globalThis.__reverbChunkDiag);
++    }, runtime);
+     const checkLanguage = (language, ctx) => {
+       if (!REVERB_LANGUAGES.includes(language)) {
+         throw RnExecuTorchError('INVALID_ARGUMENT', `${ctx}: Unsupported language: ${String(language)}.`);
+@@ -435,6 +478,7 @@
+             postprocess,
+             pause: pauseAfter(chunk)
+           });
++          globalThis.__reverbChunkDiag = await takeChunkDiag();
+           yield {
+             audio,
+             sampleRate: REVERB_SAMPLE_RATE,

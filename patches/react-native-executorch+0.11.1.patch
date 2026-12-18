@@ -1,0 +1,57 @@
+diff --git a/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js b/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
+index 31f010b..990ef4c 100644
+--- a/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
++++ b/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
+@@ -243,8 +243,30 @@ export async function createReverbTextToSpeech(config, runtime) {
+         // 4. Decode
+         const tCodes = local.track(tensor('int64', [CODEBOOKS, frames], tokens));
+         const tAudio = local.track(tensor('float32', [frames * FRAME_SAMPLES]));
+-        decoder.execute('forward', [tCodes], [tAudio]);
+-        let audio = tAudio.getData(new Float32Array(frames * FRAME_SAMPLES));
++        const decodeOnce = () => {
++          decoder.execute('forward', [tCodes], [tAudio]);
++          return tAudio.getData(new Float32Array(frames * FRAME_SAMPLES));
++        };
++        const furthestApart = (a, b) => {
++          let furthest = 0;
++          for (let i = 0; i < a.length; i++) {
++            const gap = Math.abs(a[i] - b[i]);
++            if (!(gap <= furthest)) furthest = gap === gap ? gap : Infinity;
++          }
++          return furthest;
++        };
++        const decodeStarted = Date.now();
++        let audio = decodeOnce();
++        const firstDecodeMs = Date.now() - decodeStarted;
++        let gaps = '';
++        for (let attempt = 0; attempt < 6; attempt++) {
++          const again = decodeOnce();
++          const gap = furthestApart(audio, again);
++          gaps += gap.toFixed(4) + ',';
++          audio = again;
++          if (gap < 0.001) break;
++        }
++        globalThis.__reverbChunkDiag = 'decodeMs=' + firstDecodeMs + ':gaps=' + gaps;
+ 
+         // 5. Cut the end, then trim the silent edges
+         if (postprocess.enabled) {
+@@ -266,6 +288,11 @@ export async function createReverbTextToSpeech(config, runtime) {
+       }
+     };
+     const synthesizeChunk = wrapAsync(synthesizeChunkWorklet, runtime);
++    const takeChunkDiag = wrapAsync(() => {
++      'worklet';
++
++      return String(globalThis.__reverbChunkDiag);
++    }, runtime);
+     const checkLanguage = (language, ctx) => {
+       if (!REVERB_LANGUAGES.includes(language)) {
+         throw RnExecuTorchError('INVALID_ARGUMENT', `${ctx}: Unsupported language: ${String(language)}.`);
+@@ -435,6 +462,7 @@ export async function createReverbTextToSpeech(config, runtime) {
+             postprocess,
+             pause: pauseAfter(chunk)
+           });
++          globalThis.__reverbChunkDiag = await takeChunkDiag();
+           yield {
+             audio,
+             sampleRate: REVERB_SAMPLE_RATE,
