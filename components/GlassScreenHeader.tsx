@@ -1,4 +1,11 @@
-import React from 'react';
+import React, {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   Platform,
   Pressable,
@@ -8,7 +15,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getDefaultHeaderHeight } from 'expo-router/react-navigation';
+import { useNavigation } from 'expo-router';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { usesNativeHeader } from '../constants/native-header';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { Theme } from '../styles/colors';
 import { pressedOpacity } from '../styles/pressable';
@@ -21,11 +30,33 @@ import { GLASS_BUTTON_SIZE, HEADER_EDGE_PX } from '../constants/header-actions';
 import { space } from '../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../constants/font-scale';
 import { Feedback } from '../utils/Feedback';
+import { screenHeaderHeight } from '../constants/screen-header';
+import { useWindowSideInsets } from './safe-area/SideSafeArea';
 
 const LEADING_ICONS = {
   back: { Icon: ArrowLeftIcon, size: 20, label: 'Back' },
   close: { Icon: CloseIcon, size: 16, label: 'Close' },
 };
+
+const NATIVE_LEADING_ICONS = {
+  back: require('../assets/icons/header/back.png'),
+  close: require('../assets/icons/header/close.png'),
+};
+
+const NativeHeaderScopeContext = createContext(false);
+
+export const NativeHeaderScope = ({
+  children,
+}: {
+  children: React.ReactNode;
+}) => (
+  <NativeHeaderScopeContext.Provider value={usesNativeHeader()}>
+    {children}
+  </NativeHeaderScopeContext.Provider>
+);
+
+export const useInNativeHeaderScope = () =>
+  useContext(NativeHeaderScopeContext);
 
 const TITLE_SIDE_SPACE = GLASS_BUTTON_SIZE + HEADER_EDGE_PX * 2;
 const SHEET_TOP_INSET = space.four;
@@ -36,9 +67,13 @@ const useHeaderTopInset = (sheet: boolean) => {
 };
 
 export const useGlassScreenHeaderHeight = (sheet = false) => {
-  const layout = useWindowDimensions();
+  const window = useWindowDimensions();
   const topInset = useHeaderTopInset(sheet);
-  return getDefaultHeaderHeight(layout, sheet, topInset);
+  const nativeHeaderHeight = useContext(HeaderHeightContext);
+  const native = useInNativeHeaderScope();
+  return native && nativeHeaderHeight !== undefined
+    ? nativeHeaderHeight
+    : screenHeaderHeight(window, sheet, topInset);
 };
 
 interface Props {
@@ -50,7 +85,143 @@ interface Props {
   trailing?: React.ReactNode;
 }
 
-const GlassScreenHeader = ({
+interface HeaderSlot {
+  get: () => React.ReactNode;
+  set: (node: React.ReactNode) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+const createHeaderSlot = (): HeaderSlot => {
+  let node: React.ReactNode = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => node,
+    set: (next) => {
+      if (next === node) return;
+      node = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+};
+
+const SlotContent = ({ slot }: { slot: HeaderSlot }) => (
+  <>{useSyncExternalStore(slot.subscribe, slot.get)}</>
+);
+
+const NativeHeaderTitle = ({
+  iconSlot,
+  children,
+}: {
+  iconSlot: HeaderSlot;
+  children: string;
+}) => {
+  const { styles } = useThemedStyles(createStyles);
+  return (
+    <View style={styles.nativeTitle}>
+      <SlotContent slot={iconSlot} />
+      <Text
+        numberOfLines={1}
+        style={styles.title}
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
+        {children}
+      </Text>
+    </View>
+  );
+};
+
+const titleRendererFor =
+  (iconSlot: HeaderSlot) =>
+  ({ children }: { children: string }) => (
+    <NativeHeaderTitle iconSlot={iconSlot}>{children}</NativeHeaderTitle>
+  );
+
+const NativeScreenHeader = ({
+  title,
+  titleIcon,
+  onBack,
+  icon = 'back',
+  trailing,
+}: Props) => {
+  const navigation = useNavigation();
+  const { styles, theme } = useThemedStyles(createStyles);
+  const railReplacesTheSystemTrailingMargin = useWindowSideInsets().right > 0;
+  const itemTint = theme.text.primary;
+  const headerHeight = useContext(HeaderHeightContext);
+  const [slots] = useState(() => {
+    const iconSlot = createHeaderSlot();
+    const trailingSlot = createHeaderSlot();
+    return {
+      icon: iconSlot,
+      trailing: trailingSlot,
+      trailingItem: <SlotContent slot={trailingSlot} />,
+      renderTitle: titleRendererFor(iconSlot),
+    };
+  });
+  const onBackRef = useRef(onBack);
+  const hasTrailing = Boolean(trailing);
+
+  useLayoutEffect(() => {
+    onBackRef.current = onBack;
+    slots.icon.set(titleIcon);
+    slots.trailing.set(
+      railReplacesTheSystemTrailingMargin ? (
+        <View style={styles.trailingBesideRail}>{trailing}</View>
+      ) : (
+        trailing
+      )
+    );
+  });
+
+  useLayoutEffect(() => {
+    const { label } = LEADING_ICONS[icon];
+    navigation.setOptions({
+      title,
+      headerTitle: slots.renderTitle,
+      headerBackVisible: false,
+      unstable_headerLeftItems: () => [
+        {
+          type: 'button',
+          label,
+          icon: { type: 'image', source: NATIVE_LEADING_ICONS[icon] },
+          onPress: () => {
+            Feedback.navigate();
+            onBackRef.current();
+          },
+          accessibilityLabel: label,
+          identifier: 'glass-header-back',
+          tintColor: itemTint,
+        },
+      ],
+      unstable_headerRightItems: hasTrailing
+        ? () => [
+            {
+              type: 'custom',
+              element: slots.trailingItem,
+              hidesSharedBackground: true,
+            },
+          ]
+        : undefined,
+    });
+  }, [navigation, title, icon, slots, itemTint, hasTrailing]);
+
+  return <GlassScrollEdge anchor={headerHeight ?? 0} />;
+};
+
+const GlassScreenHeader = (props: Props) =>
+  useInNativeHeaderScope() ? (
+    <NativeScreenHeader {...props} />
+  ) : (
+    <JsScreenHeader {...props} />
+  );
+
+const JsScreenHeader = ({
   title,
   titleIcon,
   onBack,
@@ -125,6 +296,11 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       paddingHorizontal: TITLE_SIDE_SPACE,
     },
+    nativeTitle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.two,
+    },
     title: {
       flexShrink: 1,
       fontFamily: fontFamily.medium,
@@ -136,5 +312,9 @@ const createStyles = (theme: Theme) =>
     },
     trailing: {
       marginLeft: 'auto',
+      marginRight: HEADER_EDGE_PX,
+    },
+    trailingBesideRail: {
+      marginRight: HEADER_EDGE_PX,
     },
   });

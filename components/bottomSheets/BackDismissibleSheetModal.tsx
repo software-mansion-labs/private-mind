@@ -6,6 +6,7 @@ import {
   BottomSheetModal,
   type BottomSheetModalProps,
 } from '@gorhom/bottom-sheet';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBackToDismiss } from '../../hooks/useBackToDismiss';
 import { useHoldModal } from '../../hooks/useHoldModal';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -34,10 +35,12 @@ const BackDismissibleSheetModal = <T,>({
   handleIndicatorStyle,
   backgroundStyle,
   maxDynamicContentSize,
+  style,
   ...props
 }: Props<T>) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const { height: windowHeight } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
   const sheetRef = useRef<BottomSheetModal<T> | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -69,6 +72,7 @@ const BackDismissibleSheetModal = <T,>({
     <BottomSheetModal<T>
       {...props}
       ref={attachRef}
+      style={[{ marginLeft: left, marginRight: right }, style]}
       maxDynamicContentSize={
         maxDynamicContentSize ?? windowHeight - theme.insets.top - SHEET_TOP_GAP
       }

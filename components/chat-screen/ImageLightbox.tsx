@@ -5,6 +5,7 @@ import CloseIcon from '../../assets/icons/close.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
+import { useWindowSideInsets } from '../safe-area/SideSafeArea';
 
 interface Props {
   uri: string;
@@ -12,8 +13,11 @@ interface Props {
   onClose: () => void;
 }
 
+const CLOSE_EDGE_GAP = 20;
+
 const ImageLightbox = ({ uri, visible, onClose }: Props) => {
   const insets = useSafeAreaInsets();
+  const sides = useWindowSideInsets();
   const { styles } = useThemedStyles(createStyles);
 
   return (
@@ -25,12 +29,18 @@ const ImageLightbox = ({ uri, visible, onClose }: Props) => {
       statusBarTranslucent
     >
       <StatusBar hidden />
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable
+        style={[
+          styles.backdrop,
+          { paddingLeft: sides.left, paddingRight: sides.right },
+        ]}
+        onPress={onClose}
+      >
         <Image source={{ uri }} style={styles.image} resizeMode="contain" />
         <Pressable
           style={({ pressed }) => [
             styles.closeButton,
-            { top: insets.top + 16 },
+            { top: insets.top + 16, right: CLOSE_EDGE_GAP + sides.right },
             pressed && pressedOpacity,
           ]}
           onPress={onClose}
@@ -59,7 +69,6 @@ const createStyles = (theme: Theme) =>
     },
     closeButton: {
       position: 'absolute',
-      right: 20,
       width: 36,
       height: 36,
       borderRadius: 18,

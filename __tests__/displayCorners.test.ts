@@ -31,3 +31,37 @@ describe('getDisplayCornerRadius', () => {
     warn.mockRestore();
   });
 });
+
+describe('getDisplayCornerRadii', () => {
+  it('keeps each corner the platform reports, as on the iPhone Duo cover display', async () => {
+    const coverDisplay = {
+      topLeft: 8,
+      topRight: 55,
+      bottomLeft: 8,
+      bottomRight: 55,
+    };
+    const { getDisplayCornerRadii } = loadWithNativeModule({
+      getCornerRadius: () => Promise.resolve(8),
+      getCornerRadii: () => Promise.resolve(coverDisplay),
+    });
+
+    await expect(getDisplayCornerRadii()).resolves.toEqual(coverDisplay);
+  });
+
+  it('spreads a single radius to every corner where only that is reported', async () => {
+    const { getDisplayCornerRadii, uniformCornerRadii } = loadWithNativeModule({
+      getCornerRadius: () => Promise.resolve(40),
+    });
+
+    await expect(getDisplayCornerRadii()).resolves.toEqual(
+      uniformCornerRadii(40)
+    );
+  });
+
+  it('keeps corners straight when the native module is missing', async () => {
+    const { getDisplayCornerRadii, STRAIGHT_CORNERS } =
+      loadWithNativeModule(null);
+
+    await expect(getDisplayCornerRadii()).resolves.toEqual(STRAIGHT_CORNERS);
+  });
+});
