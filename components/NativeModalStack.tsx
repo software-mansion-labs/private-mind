@@ -5,6 +5,8 @@ import { NativeHeaderScope } from './GlassScreenHeader';
 import SideSafeArea from './safe-area/SideSafeArea';
 import { usesNativeHeader } from '../constants/native-header';
 import { useNativeModalHeaderOptions } from '../hooks/useNativeModalHeaderOptions';
+import { useThemedStyles } from '../hooks/useThemedStyles';
+import { Theme } from '../styles/colors';
 
 const renderInsetScreen = ({ children }: { children: React.ReactElement }) => (
   <SideSafeArea style={styles.fill}>{children}</SideSafeArea>
@@ -12,12 +14,17 @@ const renderInsetScreen = ({ children }: { children: React.ReactElement }) => (
 
 const NativeModalStack = () => {
   const headerOptions = useNativeModalHeaderOptions();
+  const { styles: themedStyles } = useThemedStyles(createStyles);
 
   return (
     <NativeHeaderScope>
       <Stack
         screenLayout={usesNativeHeader() ? renderInsetScreen : undefined}
-        screenOptions={{ ...headerOptions, animation: 'ios_from_right' }}
+        screenOptions={{
+          ...headerOptions,
+          animation: 'ios_from_right',
+          contentStyle: themedStyles.screen,
+        }}
       />
     </NativeHeaderScope>
   );
@@ -30,3 +37,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    screen: {
+      backgroundColor: theme.bg.softPrimary,
+    },
+  });
