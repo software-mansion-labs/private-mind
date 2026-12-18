@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   StyleSheet,
   View,
@@ -17,8 +23,19 @@ import {
   ScreenStackItem,
   type HeaderBarButtonItem,
 } from 'react-native-screens';
-import { HeaderHeightContext } from 'expo-router/react-navigation';
+import {
+  HeaderHeightContext,
+  useNavigationState,
+  useRoute,
+} from 'expo-router/react-navigation';
 import { useSidebar } from '../drawer/SidebarContext';
+import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
+import { useVerticalBarSide } from '../../hooks/useVerticalBarSide';
+import {
+  BAR_SIDE_NOT_YET_KNOWN,
+  railBarItems,
+  type BarSide,
+} from './railBarItems';
 import ScreenSideInsets from '../safe-area/ScreenSideInsets';
 import LivePane from './LivePane';
 import { useNoticesPush } from '../notices/AppNotices';
@@ -40,11 +57,19 @@ interface BarItems {
 
 const NO_BAR_ITEMS: BarItems = { left: [], right: [] };
 
-// UIKit places rail items from where the header sits in the window on every layout pass, so a pass while the drawer has slid the chat aside strands them mid-screen.
-const useItemsOnlyAtRest = (latest: BarItems): BarItems => {
+const useShownInDrawer = () => {
+  const route = useRoute();
+  return useNavigationState(
+    (drawer) => drawer.routes[drawer.index]?.key === route.key
+  );
+};
+
+// UIKit picks rail or bar, and the rail spot, from where the header sits in the window when the screen is shown, so a screen shown mid-slide waits for rest.
+const useRestedSinceShown = (): boolean => {
   const drawerProgress = useDrawerProgress();
-  const sidebar = useSidebar();
+  const shown = useShownInDrawer();
   const [atRest, setAtRest] = useState(() => drawerProgress.get() === 0);
+  const [rested, setRested] = useState(atRest && shown);
 
   useAnimatedReaction(
     () => drawerProgress.get() === 0,
@@ -53,7 +78,15 @@ const useItemsOnlyAtRest = (latest: BarItems): BarItems => {
     }
   );
 
-  return atRest || sidebar.available ? latest : NO_BAR_ITEMS;
+  if (!shown && rested) setRested(false);
+  if (shown && atRest && !rested) setRested(true);
+  return rested;
+};
+
+const BarSideReport = ({ onChange }: { onChange: (side: BarSide) => void }) => {
+  const side = useVerticalBarSide();
+  useLayoutEffect(() => onChange(side), [onChange, side]);
+  return null;
 };
 
 interface Props {
@@ -80,15 +113,47 @@ const NativeHeaderHost = ({
     () => ({ shift: belowNotices, showBehindNotices }),
     [belowNotices]
   );
-  const { railInset } = useSidebar();
-  const overContentStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: railInset.get() / 2 }],
+  const { railInset, available: sidebarBesideChat } = useSidebar();
+  const drawerProgress = useDrawerProgress();
+  const { panelWidth: drawerWidth } = useDrawerGeometry();
+  const restedSinceShown = useRestedSinceShown();
+  const [barSide, setBarSide] = useState<
+    BarSide | typeof BAR_SIDE_NOT_YET_KNOWN
+  >(BAR_SIDE_NOT_YET_KNOWN);
+  const { shown: itemsShown, headerHeldInWindow } = railBarItems({
+    sidebarBesideChat,
+    barSide,
+    restedSinceShown,
+  });
+  const againstTheSlideStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: headerHeldInWindow
+          ? -drawerProgress.get() * drawerWidth
+          : 0,
+      },
+    ],
   }));
-  const latestItems = useMemo(
-    () => ({ left: leftItems, right: rightItems }),
-    [leftItems, rightItems]
+  const withTheSlideStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: headerHeldInWindow ? drawerProgress.get() * drawerWidth : 0,
+      },
+    ],
+  }));
+  const overContentStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX:
+          railInset.get() / 2 +
+          (headerHeldInWindow ? drawerProgress.get() * drawerWidth : 0),
+      },
+    ],
+  }));
+  const items = useMemo(
+    () => (itemsShown ? { left: leftItems, right: rightItems } : NO_BAR_ITEMS),
+    [itemsShown, leftItems, rightItems]
   );
-  const items = useItemsOnlyAtRest(latestItems);
   const handleHeaderHeightChange = useCallback(
     (event: NativeSyntheticEvent<{ headerHeight: number }>) =>
       setHeaderHeight(event.nativeEvent.headerHeight),
@@ -111,39 +176,46 @@ const NativeHeaderHost = ({
           </View>
         </Animated.View>
       )}
-      <ScreenStack style={styles.fill}>
-        <ScreenStackItem
-          screenId="native-header-host"
-          activityState={2}
-          style={styles.fill}
-          onHeaderHeightChange={handleHeaderHeightChange}
-          scrollEdgeEffects={NO_EDGE_EFFECTS}
-          headerConfig={{
-            translucent: true,
-            backgroundColor: 'transparent',
-            hideShadow: true,
-            minimizationBehavior: 'never',
-            hideBackButton: true,
-            title: '',
-            color: tintColor,
-            headerLeftBarButtonItems: items.left,
-            headerRightBarButtonItems: items.right,
-            children: (
-              <ScreenStackHeaderCenterView>
-                <Animated.View style={overContentStyle}>{title}</Animated.View>
-              </ScreenStackHeaderCenterView>
-            ),
-          }}
-        >
-          <HeaderHeightContext.Provider value={headerHeight}>
-            <HeaderHostContext.Provider value={headerHost}>
-              <ScreenSideInsets>
-                <LivePane>{children}</LivePane>
-              </ScreenSideInsets>
-            </HeaderHostContext.Provider>
-          </HeaderHeightContext.Provider>
-        </ScreenStackItem>
-      </ScreenStack>
+      <Animated.View style={[styles.fill, againstTheSlideStyle]}>
+        <ScreenStack style={styles.fill}>
+          <ScreenStackItem
+            screenId="native-header-host"
+            activityState={2}
+            style={styles.fill}
+            onHeaderHeightChange={handleHeaderHeightChange}
+            scrollEdgeEffects={NO_EDGE_EFFECTS}
+            headerConfig={{
+              translucent: true,
+              backgroundColor: 'transparent',
+              hideShadow: true,
+              minimizationBehavior: 'never',
+              hideBackButton: true,
+              title: '',
+              color: tintColor,
+              headerLeftBarButtonItems: items.left,
+              headerRightBarButtonItems: items.right,
+              children: (
+                <ScreenStackHeaderCenterView>
+                  <Animated.View style={overContentStyle}>
+                    {title}
+                  </Animated.View>
+                </ScreenStackHeaderCenterView>
+              ),
+            }}
+          >
+            <HeaderHeightContext.Provider value={headerHeight}>
+              <HeaderHostContext.Provider value={headerHost}>
+                <Animated.View style={[styles.fill, withTheSlideStyle]}>
+                  <ScreenSideInsets>
+                    <BarSideReport onChange={setBarSide} />
+                    <LivePane>{children}</LivePane>
+                  </ScreenSideInsets>
+                </Animated.View>
+              </HeaderHostContext.Provider>
+            </HeaderHeightContext.Provider>
+          </ScreenStackItem>
+        </ScreenStack>
+      </Animated.View>
     </View>
   );
 };
