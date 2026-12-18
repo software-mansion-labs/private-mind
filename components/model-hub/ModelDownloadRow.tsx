@@ -211,7 +211,11 @@ const ModelDownloadRow = ({
   );
 
   const checkbox = selection && (
-    <View style={styles.checkbox} testID="model-download-row-checkbox">
+    <View
+      style={styles.checkbox}
+      collapsable={false}
+      testID="model-download-row-checkbox"
+    >
       {selection.selected && (
         <CheckIcon
           width={CHECKBOX_ICON_SIZE}
