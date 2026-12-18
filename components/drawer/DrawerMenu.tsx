@@ -58,6 +58,7 @@ import {
   useTurnLooksInFlight,
 } from '../../hooks/useTurnInFlight';
 import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
+import { useOwnFoldSide } from '../fold/FoldSide';
 
 interface Props {
   searching: boolean;
@@ -126,6 +127,7 @@ const DrawerMenu = ({
   const interrupt = useLLMStore((state) => state.interrupt);
   const turnInFlight = useTurnInFlight();
   const switchingLooksLocked = useTurnLooksInFlight();
+  const foldSide = useOwnFoldSide();
 
   const { openMenu, openChatId, MenuElements } = useChatMenu({
     onActiveChange: onMenuActiveChange,
@@ -199,14 +201,14 @@ const DrawerMenu = ({
   const openChat = useCallback(
     (chatId: number) => {
       if (turnInFlight) {
-        if (chatId !== activeChat?.id) showTurnInFlightNotice();
+        if (chatId !== activeChat?.id) showTurnInFlightNotice(foldSide);
         return;
       }
       interrupt();
       router.replace(`/chat/${chatId}`);
       onNavigate?.();
     },
-    [turnInFlight, activeChat?.id, interrupt, router, onNavigate]
+    [turnInFlight, activeChat?.id, foldSide, interrupt, router, onNavigate]
   );
 
   const openChatMenu = useCallback(

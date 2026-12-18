@@ -55,6 +55,7 @@ import NewChatSwarm, {
 } from './NewChatSwarm';
 import { TopFade, topFadeHeight } from './TopFade';
 import { NewChatBackground } from './NewChatBackground';
+import { useBackdropBehindNotices } from './HeaderHost';
 import UserMessageActionMenu from './UserMessageActionMenu';
 import ModelUpdateBanner from './ModelUpdateBanner';
 import ReadAloudPlaybackControl from './ReadAloudPlaybackControl';
@@ -102,6 +103,8 @@ interface Props {
   heroReveal?: SharedValue<number>;
   headingOffset?: number;
 }
+
+const NEW_CHAT_BACKDROP = <NewChatBackground />;
 
 export default function ChatScreen({
   chatId,
@@ -188,6 +191,10 @@ export default function ChatScreen({
     headerTitleBottom,
     headerHeight,
   });
+  useBackdropBehindNotices(
+    showGradient ? NEW_CHAT_BACKDROP : null,
+    topFadeStyle
+  );
   const chatBarTopClearance = Math.max(
     headerHeight,
     topFadeHeight(topFadeAnchor)

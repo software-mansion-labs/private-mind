@@ -106,6 +106,7 @@ jest.mock('../database/exportImportRepository', () => ({
 }));
 
 import DrawerMenu from '../components/drawer/DrawerMenu';
+import { OnFoldSide } from '../components/fold/FoldSide';
 import { useModelUpdateSheetStore } from '../store/modelUpdateSheetStore';
 import { Feedback } from '../utils/Feedback';
 
@@ -393,6 +394,20 @@ describe('DrawerMenu — while a turn is in flight', () => {
 
     expect(onOpenSearch).toHaveBeenCalled();
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('says so on its own side of the fold, where the tap was', () => {
+    render(
+      <OnFoldSide side="left">
+        <DrawerMenu {...defaultProps} />
+      </OnFoldSide>
+    );
+
+    fireEvent.press(screen.getByTestId('drawer-chat-1'));
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ props: { foldSide: 'left' } })
+    );
   });
 
   it('refuses a chat found through search too', () => {

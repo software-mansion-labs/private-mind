@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
-import { toastTopOffset } from '../components/AppToast';
+import { toastSpan, toastTopOffset } from '../components/AppToast';
+
+jest.mock('expo-router', () => ({ useSegments: () => [] }));
 
 describe('toastTopOffset', () => {
   it('clears the navigation header, not just the status bar', () => {
@@ -16,5 +18,61 @@ describe('toastTopOffset', () => {
     const headerBottom = Platform.OS === 'ios' ? 20 + 44 : 20 + 56;
 
     expect(toastTopOffset(20)).toBe(headerBottom + 2);
+  });
+});
+
+describe('toastSpan', () => {
+  const DUO_RAIL = { left: 0, right: 84 };
+  const DUO_FOLD = { x: 455.5, y: 0, width: 40, height: 669 };
+  const flat = { windowWidth: 951, sides: DUO_RAIL, divisions: [] };
+  const halfOpen = { ...flat, divisions: [DUO_FOLD] };
+
+  it('spans a phone between its insets', () => {
+    expect(
+      toastSpan({
+        windowWidth: 402,
+        sides: { left: 0, right: 0 },
+        divisions: [],
+        side: 'right',
+        paneLeft: 0,
+      })
+    ).toEqual({ from: 0, to: 402 });
+  });
+
+  it('sits over the chat pane beside the sidebar, clear of the rail', () => {
+    expect(toastSpan({ ...flat, side: 'right', paneLeft: 320 })).toEqual({
+      from: 320,
+      to: 951 - 84,
+    });
+  });
+
+  it('spans the window when a modal covers the chat', () => {
+    expect(toastSpan({ ...flat, side: 'right', paneLeft: 0 })).toEqual({
+      from: 0,
+      to: 951 - 84,
+    });
+  });
+
+  it('lands in the half its trigger was in on the half-open Duo', () => {
+    expect(toastSpan({ ...halfOpen, side: 'left', paneLeft: 475.5 })).toEqual({
+      from: 0,
+      to: DUO_FOLD.x,
+    });
+    expect(toastSpan({ ...halfOpen, side: 'right', paneLeft: 0 })).toEqual({
+      from: DUO_FOLD.x + DUO_FOLD.width,
+      to: 951 - 84,
+    });
+  });
+
+  it('never reaches under a rail on the left', () => {
+    expect(
+      toastSpan({
+        windowWidth: 678,
+        sides: { left: 84, right: 0 },
+        divisions: [],
+        side: 'right',
+        paneLeft: 0,
+      }).from
+    ).toBe(84);
   });
 });

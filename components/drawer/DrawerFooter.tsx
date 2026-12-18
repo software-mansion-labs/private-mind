@@ -29,6 +29,7 @@ import HeaderGlassButton, { headerGlassButtonFill } from '../HeaderGlassButton';
 import CollapsibleLabel from '../CollapsibleLabel';
 import { Feedback } from '../../utils/Feedback';
 import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
+import { useOwnFoldSide } from '../fold/FoldSide';
 
 const NEW_CHAT_ICON_SIZE = 18;
 const NEW_CHAT_PADDING_LEFT = 14;
@@ -67,11 +68,12 @@ export const DrawerFooter = ({ onNavigate, newChatCollapse }: Props) => {
 
   const { startNewChat, turnInFlight } = useStartNewChat(onNavigate);
   const looksLocked = useTurnLooksInFlight();
+  const foldSide = useOwnFoldSide();
   const lockedDimStyle = useDimmedStyle(looksLocked);
 
   const openSettings = () => {
     if (turnInFlight) {
-      showTurnInFlightNotice();
+      showTurnInFlightNotice(foldSide);
       return;
     }
     Feedback.navigate();

@@ -92,12 +92,15 @@ const overlapsRow = (frame: Frame, rowTop: number, rowBottom: number) =>
 export const drawerTopRow = (
   safeTop: number,
   occlusions: readonly Frame[],
-  windowWidth: number
+  windowWidth: number,
+  noticesPush = 0
 ): DrawerTopRow => {
-  const source = topInsetSource(occlusions, windowWidth, safeTop);
-  const topPadding = source
+  const deviceTop = safeTop - noticesPush;
+  const source = topInsetSource(occlusions, windowWidth, deviceTop);
+  const topWithoutNotices = source
     ? source.y + (source.height - DRAWER_SEARCH_BAR_HEIGHT) / 2
-    : getDrawerTopPadding(safeTop);
+    : getDrawerTopPadding(deviceTop);
+  const topPadding = topWithoutNotices + noticesPush;
   const rowBottom = topPadding + DRAWER_SEARCH_BAR_HEIGHT;
   const trailingBlockers = occlusions.filter(
     (frame) =>
