@@ -220,3 +220,27 @@ describe('hasHeadroomToLoad across platforms', () => {
     expect(hasHeadroomToLoad({ modelSize: 2 })).toBe(true);
   });
 });
+
+describe('hasHeadroomToLoad for a model with a measured Android cost', () => {
+  const lfm25 = { modelName: 'LFM 2.5 - 1.2B', modelSize: 0.82 };
+  const sameSizeUnmeasured = { modelName: 'Other 1.2B', modelSize: 0.82 };
+
+  it('starts LFM 2.5 1.2B on a 4 GB phone that has about 0.9 GB free', () => {
+    setPlatform('android');
+    mockAvailableBytes.mockReturnValue(gb(0.9));
+    expect(hasHeadroomToLoad(lfm25)).toBe(true);
+    expect(hasHeadroomToLoad(sameSizeUnmeasured)).toBe(false);
+  });
+
+  it('still refuses LFM 2.5 1.2B below its measured cost plus the margin', () => {
+    setPlatform('android');
+    mockAvailableBytes.mockReturnValue(gb(0.8));
+    expect(hasHeadroomToLoad(lfm25)).toBe(false);
+  });
+
+  it('keeps the size formula on iOS', () => {
+    setPlatform('ios');
+    mockAvailableBytes.mockReturnValue(gb(0.9));
+    expect(hasHeadroomToLoad(lfm25)).toBe(false);
+  });
+});

@@ -54,6 +54,10 @@ export const MODEL_LOAD_COST_GB: Record<
   android: { perSizeGB: 0.45, baseGB: 0.5 },
 };
 
+export const MEASURED_ANDROID_LOAD_COST_GB: Readonly<Record<string, number>> = {
+  'LFM 2.5 - 1.2B': 0.65,
+};
+
 export const MEMORY_HEADROOM_MARGIN_GB = 0.2;
 
 export const NO_MEMORY_TO_START_MODEL_COPY =
