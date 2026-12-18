@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Reanimated from 'react-native-reanimated';
+import * as SafeArea from 'react-native-safe-area-context';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({ theme: require('./helpers/renderWithTheme').testTheme }),
@@ -17,15 +18,22 @@ const layoutAt = (height: number) =>
 const renderWelcome = (playSwarm = false) => {
   const onChooseModel = jest.fn();
   const onImportChat = jest.fn();
-  render(
+  const welcome = (swarmMayPlay: boolean, arrival = 0) => (
     <NoModelWelcome
       onChooseModel={onChooseModel}
       onImportChat={onImportChat}
-      playSwarm={playSwarm}
+      playSwarm={swarmMayPlay}
+      arrival={arrival}
     />
   );
+  const { rerender } = render(welcome(playSwarm));
   layoutAt(844);
-  return { onChooseModel, onImportChat };
+  return {
+    onChooseModel,
+    onImportChat,
+    show: (swarmMayPlay: boolean, arrival = 0) =>
+      rerender(welcome(swarmMayPlay, arrival)),
+  };
 };
 
 beforeEach(() =>
@@ -73,11 +81,31 @@ describe('the no-model screen', () => {
         onChooseModel={jest.fn()}
         onImportChat={jest.fn()}
         playSwarm={false}
+        arrival={0}
       />
     );
 
     expect(screen.getByText('Choose a model')).toBeTruthy();
     expect(screen.queryByText('Welcome!')).toBeNull();
+  });
+
+  describe('beside a rail on the trailing edge', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('keeps the description and the actions clear of it, as the composer does', () => {
+      jest
+        .spyOn(SafeArea, 'useSafeAreaInsets')
+        .mockReturnValue({ top: 0, bottom: 0, left: 0, right: 84 });
+      renderWelcome();
+
+      expect(
+        screen.getByText('Choose a model to get started with Private Mind')
+      ).toHaveStyle({ left: 48, right: 132 });
+      expect(screen.getByTestId('no-model-welcome-actions')).toHaveStyle({
+        left: 16,
+        right: 100,
+      });
+    });
   });
 
   describe('before the swarm has played', () => {
@@ -98,6 +126,33 @@ describe('the no-model screen', () => {
       renderWelcome();
 
       expect(screen.getByText('Welcome!')).toHaveStyle({ opacity: 1 });
+    });
+  });
+
+  describe('once the swarm has started', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('does not play it again when a screen opened over the welcome closes', () => {
+      jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(false);
+      const { show } = renderWelcome(true);
+      expect(screen.getByTestId('new-chat-swarm')).toBeTruthy();
+
+      show(false);
+      show(true);
+
+      expect(screen.queryByTestId('new-chat-swarm')).toBeNull();
+      expect(screen.getByText('Welcome!')).toHaveStyle({ opacity: 1 });
+    });
+
+    it('plays it again on coming back from a chat', () => {
+      jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(false);
+      const { show } = renderWelcome(true);
+
+      show(false, 1);
+      expect(screen.getByText('Welcome!')).toHaveStyle({ opacity: 0 });
+      show(true, 1);
+
+      expect(screen.getByTestId('new-chat-swarm')).toBeTruthy();
     });
   });
 });
