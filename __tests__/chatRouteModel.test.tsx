@@ -14,6 +14,10 @@ jest.mock('../hooks/useChatHeader', () => ({
   default: () => ({ MenuElements: null, titleBottom: 0 }),
 }));
 
+jest.mock('../hooks/useLeaveWhenNoModelsLeft', () => ({
+  useLeaveWhenNoModelsLeft: jest.fn(),
+}));
+
 jest.mock('../hooks/useChatBackGuard', () => ({
   useChatBackGuard: jest.fn(),
 }));
