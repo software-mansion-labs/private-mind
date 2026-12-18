@@ -2,7 +2,11 @@ import type { Model } from '../../../database/modelRepository';
 import type { Attachment } from '../../../hooks/useAttachment';
 import { requiresUpdate } from '../../../utils/modelUpdate';
 import { useCpuSupportStore } from '../../../store/cpuSupportStore';
-import { holdNextTurnUntil, useLLMStore } from '../../../store/llmStore';
+import {
+  holdNextTurnUntil,
+  isModelInMemory,
+  useLLMStore,
+} from '../../../store/llmStore';
 import { useReadAloudStore } from '../../../store/readAloudStore';
 import {
   beginLoadingPinnedModel,
@@ -66,8 +70,11 @@ export const pinModelForSend = async ({
   }
   holdNextTurnUntil(readAloudStopped);
   if (loadsAnotherModel(pinnedModel)) await readAloudStopped;
+  const needsLoad = !isModelInMemory() && !isModelLoading;
+  if (needsLoad && !hasHeadroomToLoad(pinnedModel)) {
+    return 'no-memory-for-model';
+  }
   if (!llm.model && !isModelLoading) {
-    if (!hasHeadroomToLoad(pinnedModel)) return 'no-memory-for-model';
     const started =
       !!pinnedModel && (await beginLoadingPinnedModel(pinnedModel));
     if (!started) return 'model-not-started';

@@ -2935,6 +2935,8 @@ const userTurnInFlight = ({
   isBenchmarking,
 }: LLMStore) => isGenerating || isProcessingPrompt || isBenchmarking;
 
+export const isModelInMemory = () => llmInstance !== null;
+
 export const releaseLLMIfDictationWontFit = async () => {
   const state = useLLMStore.getState();
   if (!llmInstance || userTurnInFlight(state)) return;

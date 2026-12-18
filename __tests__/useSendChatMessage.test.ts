@@ -99,6 +99,8 @@ jest.mock('react-native-toast-message', () => ({
 jest.mock('../store/embeddingModelStore', () => ({
   useEmbeddingModelStore: { getState: () => ({ status: 'idle' }) },
 }));
+const mockModelInMemory = { current: true };
+
 jest.mock('../store/llmStore', () => {
   const state = {
     isGenerating: false,
@@ -134,6 +136,7 @@ jest.mock('../store/llmStore', () => {
     useLLMStore: store,
     holdNextTurnUntil: (released: Promise<unknown>) =>
       mockHoldNextTurnUntil(released),
+    isModelInMemory: () => mockModelInMemory.current && state.model !== null,
   };
 });
 
@@ -1065,7 +1068,10 @@ describe('a send that the free memory cannot carry', () => {
 describe('a send that has no memory to start the pinned model', () => {
   const sizedModel = { id: 1, modelName: 'Test LLM', modelSize: 4 } as Model;
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockModelInMemory.current = true;
+  });
 
   it('refuses with no-memory-for-model and starts no load when nothing is loaded', async () => {
     const state = mockedState();
@@ -1079,6 +1085,17 @@ describe('a send that has no memory to start the pinned model', () => {
     );
     expect(gate).toHaveBeenCalledWith(sizedModel);
     expect(state.loadModel).not.toHaveBeenCalled();
+    expect(state.sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('refuses with no-memory-for-model when dictation released the selected model', async () => {
+    const state = mockedState();
+    mockModelInMemory.current = false;
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(false);
+
+    expect(await useSend(1, false, undefined, sizedModel)('hello')).toBe(
+      'no-memory-for-model'
+    );
     expect(state.sendChatMessage).not.toHaveBeenCalled();
   });
 
