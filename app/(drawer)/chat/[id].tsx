@@ -9,6 +9,7 @@ import { Model } from '../../../database/modelRepository';
 import { Message } from '../../../database/chatRepository';
 import { UNSET_CHAT_MODEL, useChatStore } from '../../../store/chatStore';
 import useChatHeader from '../../../hooks/useChatHeader';
+import { useLeaveWhenNoModelsLeft } from '../../../hooks/useLeaveWhenNoModelsLeft';
 import { useChatBackGuard } from '../../../hooks/useChatBackGuard';
 import {
   CHAT_ENTRY_ACTION,
@@ -110,6 +111,7 @@ function ChatScreenInner() {
   );
 
   useChatBackGuard(shouldExitOnBack);
+  useLeaveWhenNoModelsLeft(phantomModelId);
 
   const handleSetModel = async (newModel: Model) => {
     await setChatModel(chatId, newModel.id);

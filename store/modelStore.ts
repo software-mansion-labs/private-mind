@@ -56,7 +56,9 @@ import {
   wait,
 } from '../utils/cancelFetching';
 import { announceModelFilesReplaced } from '../utils/modelFilesReplaced';
-import { getLastUsedModelId } from '../utils/lastUsedModel';
+import { getLastUsedModelId, setLastUsedModelId } from '../utils/lastUsedModel';
+import { pickStartingModel } from '../utils/startingModel';
+import { useChatStore } from './chatStore';
 import {
   checkDownloadedModelFile,
   forgetVerifiedModelFile,
@@ -65,6 +67,20 @@ import {
   type ModelFileCheck,
 } from '../utils/modelFileIntegrity';
 import { DamagedDownloadError } from '../utils/damagedDownload';
+
+const movePhantomChatOffModel = async (
+  removedModelId: number,
+  downloadedModels: Model[]
+) => {
+  const { phantomChat, movePhantomChatToModel } = useChatStore.getState();
+  if (phantomChat?.modelId !== removedModelId) return;
+  const replacement = await pickStartingModel(
+    downloadedModels.filter((m) => m.id !== removedModelId)
+  );
+  if (!replacement) return;
+  await movePhantomChatToModel(replacement);
+  await setLastUsedModelId(replacement.id);
+};
 
 export enum ModelState {
   Downloaded = 'downloaded',
@@ -871,6 +887,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
       if (model.source === 'built-in') {
         await syncBuiltInModelPaths(db, modelId, model.modelName);
       }
+      await movePhantomChatOffModel(modelId, get().downloadedModels);
       await get().loadModels();
       set((state) => {
         const { [modelId]: _, ...rest } = state.downloadStates;

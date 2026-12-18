@@ -5,7 +5,8 @@ import { useChatStore } from '../store/chatStore';
 import { useLLMStore } from '../store/llmStore';
 import { useModelStore } from '../store/modelStore';
 import { getNextChatId } from '../database/chatRepository';
-import { getLastUsedModelId, setLastUsedModelId } from './lastUsedModel';
+import { setLastUsedModelId } from './lastUsedModel';
+import { pickStartingModel } from './startingModel';
 import type { ChatEntryAction } from '../constants/chat-route-params';
 
 type NavMode = 'push' | 'replace' | 'replace-immediately' | 'dismiss-to';
@@ -58,14 +59,11 @@ export const startPhantomChat = async (
     return;
   }
 
-  const [lastId, nextChatId] = await Promise.all([
-    explicitModel ? Promise.resolve(null) : getLastUsedModelId(),
+  const [startingModel, nextChatId] = await Promise.all([
+    explicitModel ?? pickStartingModel(downloadedModels),
     getNextChatId(db),
   ]);
-  const model =
-    explicitModel ??
-    downloadedModels.find((m) => m.id === lastId) ??
-    downloadedModels[0];
+  const model = startingModel ?? downloadedModels[0];
 
   await useChatStore.getState().initPhantomChat(nextChatId, model);
   // Must complete before navigating: otherwise the new phantom chat mounts
