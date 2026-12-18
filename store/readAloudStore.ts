@@ -10,6 +10,10 @@ import type {
 import { create } from 'zustand';
 import { useLLMStore } from './llmStore';
 import { pauseModelDownloadsWhile } from './modelStore';
+import { liveVoice } from '../utils/live-mode/liveVoice';
+import { saveLiveTestSound } from '../utils/live-mode/scriptedSource';
+import { chunkSoundShape, markLive } from '../utils/live-mode/liveTrace';
+import { liveModeIsOn } from '../utils/live-mode/spokenStyle';
 import { useSTTStore } from './sttStore';
 import { createPcmPlayer, type PcmPlayer } from '../utils/read-aloud/pcmPlayer';
 import { loadCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
@@ -256,6 +260,9 @@ const IDLE_STATE = {
 };
 
 const MS_PER_SECOND = 1000;
+const BROKEN_SEGMENT_RETRIES = 6;
+const SAME_SEED_RETRIES = 3;
+const SEED_RANGE = 0x100000000;
 let speechRuntime: WorkletRuntime | null = null;
 const readAloudRuntime = () => {
   speechRuntime ??= createWorkletRuntime({ name: 'ReadAloudRuntime' });
@@ -560,6 +567,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   ) => {
     const key = JSON.stringify(files);
     if (warmReverb?.key === key) return await warmReverb.module;
+    markLive(`release:key:${warmReverb ? 'changed' : 'none'}`);
     releaseWarmReverb();
     const module = createReverbTextToSpeech(files, readAloudRuntime());
     warmReverb = { key, module };
@@ -759,6 +767,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   } | null = null;
   const readyVoiceFor = async (session: Session, voice: string) => {
     if (readyVoice?.voice === voice) return readyVoice;
+    markLive(`voiceMiss:${readyVoice?.voice ?? 'none'}:${voice}`);
     const files = await fetchModelFiles(session);
     if (!files) return null;
     const speaker = await speakerFor(voice);
@@ -769,12 +778,17 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
   const speakLive = async (session: Session, live: LiveFeed) => {
     await refuseOnUnsupportedCpu();
     const awaitedVoice = session.plan.voice;
+    markLive('speakLive');
     let ready = await readyVoiceFor(session, awaitedVoice);
     if (!ready || session.cancelled) return;
+    markLive('voiceReady');
     session.module = await warmReverbFor(ready.files);
+    markLive('warm');
     if (!(await activateAudio(session))) return;
+    markLive('audioActive');
 
     let segment = await nextSegmentOf(session, live);
+    markLive(`segment:${segment?.length ?? -1}`);
     if (segment === null || session.cancelled) return;
     if (isCurrent(session)) set({ voice: session.plan.voice });
     if (session.plan.voice !== awaitedVoice) {
@@ -783,26 +797,41 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       session.module = await warmReverbFor(ready.files);
       if (session.cancelled) return;
     }
-    session.quality = liveQualityFor(
-      session.qualityChoice,
-      effectiveReadAloudQuality(
-        Platform.OS,
+    session.quality =
+      liveVoice().quality ??
+      liveQualityFor(
         session.qualityChoice,
-        useSettingsStore.getState().readAloudSpeedByConfig
-      ),
-      knownLiveFactor()
-    );
+        effectiveReadAloudQuality(
+          Platform.OS,
+          session.qualityChoice,
+          useSettingsStore.getState().readAloudSpeedByConfig
+        ),
+        knownLiveFactor()
+      );
     session.configKey = readAloudConfigKey(Platform.OS, session.quality);
     const { language } = session.plan;
     const liveFactors: number[] = [];
+    const brokenSegments: {
+      text: string;
+      seed: number;
+      maxChunkDuration: number;
+    }[] = [];
+    let isOpeningSegment = true;
     while (segment !== null && !session.cancelled) {
       let requestedAt = performance.now();
+      const maxChunkDuration =
+        (isOpeningSegment && liveModeIsOn()
+          ? liveVoice().openingChunkSeconds
+          : null) ?? REVERB_MAX_CHUNK_SECONDS;
+      isOpeningSegment = false;
+      const seed = Math.floor(Math.random() * SEED_RANGE);
+      markLive(`text:${seed}:${maxChunkDuration}:${segment}`);
       for await (const chunk of session.module.synthesize(segment, {
         voice: ready.speaker,
         language,
         speed: session.speed,
-        sampling: { steps: READ_ALOUD_QUALITY_STEPS[session.quality] },
-        maxChunkDuration: REVERB_MAX_CHUNK_SECONDS,
+        sampling: { steps: READ_ALOUD_QUALITY_STEPS[session.quality], seed },
+        maxChunkDuration,
       })) {
         if (session.cancelled) break;
         const computeSeconds =
@@ -811,6 +840,15 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         session.sampleRate = chunk.sampleRate;
         session.seconds += chunk.duration;
         if (!(await startPlayback(session))) return;
+        const sound = chunkSoundShape(chunk.audio);
+        markLive(
+          `chunk:${chunk.duration.toFixed(2)}:${computeSeconds.toFixed(2)}:${sound.shape}`
+        );
+          markLive(`diag:${String((globalThis as { __reverbChunkDiag?: string }).__reverbChunkDiag)}`);
+        if (sound.broken) saveLiveTestSound(`flag-${seed}-${chunk.chunkIndex}`, chunk.audio);
+        if (sound.broken && !brokenSegments.some((b) => b.text === segment)) {
+          brokenSegments.push({ text: segment, seed, maxChunkDuration });
+        }
         if (chunk.duration > 0 && !live.answerComplete) {
           liveFactors.push(computeSeconds / chunk.duration);
         }
@@ -820,6 +858,32 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         requestedAt = performance.now();
       }
       segment = await nextSegmentOf(session, live);
+      markLive(`segment:${segment?.length ?? -1}`);
+    }
+    if (liveVoice().probeBrokenSegments && !session.cancelled) {
+      for (const broken of brokenSegments) {
+        for (let attempt = 0; attempt < BROKEN_SEGMENT_RETRIES; attempt++) {
+          const sameSeed = attempt < SAME_SEED_RETRIES;
+          const shapes: string[] = [];
+          for await (const chunk of session.module.synthesize(broken.text, {
+            voice: ready.speaker,
+            language,
+            speed: session.speed,
+            sampling: {
+              steps: READ_ALOUD_QUALITY_STEPS[session.quality],
+              seed: sameSeed
+                ? broken.seed
+                : Math.floor(Math.random() * SEED_RANGE),
+            },
+            maxChunkDuration: broken.maxChunkDuration,
+          })) {
+            const sound = chunkSoundShape(chunk.audio);
+            if (sameSeed && shapes.length < 8) saveLiveTestSound(`again-${broken.seed}-${chunk.chunkIndex}`, chunk.audio);
+            shapes.push(`${sound.broken ? 'BROKEN' : 'ok'}/${sound.shape}`);
+          }
+          markLive(`again:${sameSeed ? 'same' : 'new'}:${shapes.join('|')}`);
+        }
+      }
     }
     const liveFactor = representativeFactor(liveFactors);
     lastLiveFactor = liveFactor ?? lastLiveFactor;
@@ -933,10 +997,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
           READ_ALOUD_WIND_DOWN_TIMEOUT_MS
         );
       }
-      if (!useSettingsStore.getState().readAloudAuto) releaseWarmReverb();
+      if (!useSettingsStore.getState().readAloudAuto && !liveModeIsOn()) {
+        markLive('release:sessionEnd');
+        releaseWarmReverb();
+      }
       const ownsSession =
         useSTTStore.getState().audioSessionOwner === session.audioClaim;
-      if (session.audioActive && ownsSession) {
+      if (session.audioActive && ownsSession && !liveModeIsOn()) {
         await waitAtMost(
           AudioManager.setAudioSessionActivity(false).catch(() => {}),
           READ_ALOUD_WIND_DOWN_TIMEOUT_MS
@@ -1166,10 +1233,12 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
 
     releaseLive: () => {
       if (current) return;
+      markLive('release:hook');
       releaseWarmReverb();
     },
 
     beginLive: async (stillWanted) => {
+      markLive('beginLive');
       liveStoppedBeforeAnswerEnded = false;
       if (useSTTStore.getState().isDictating) return false;
       const voiceIsReady = readyVoice !== null;
@@ -1182,13 +1251,15 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         spokenCharacters: 0,
         spokenText: '',
         wake: null,
-        opener: openerForSpeed(
-          knownLiveFactor() ??
-            useSettingsStore.getState().readAloudSpeedByConfig[
-              readAloudConfigKey(Platform.OS, 'balanced')
-            ] ??
-            null
-        ),
+        opener:
+          liveVoice().opener ??
+          openerForSpeed(
+            knownLiveFactor() ??
+              useSettingsStore.getState().readAloudSpeedByConfig[
+                readAloudConfigKey(Platform.OS, 'balanced')
+              ] ??
+              null
+          ),
       };
       const { readAloudVoices } = useSettingsStore.getState();
       const awaitedPlan: ReadAloudPlan = {

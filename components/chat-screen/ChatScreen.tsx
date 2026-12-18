@@ -64,6 +64,8 @@ import { WEB_SEARCH_ENABLED } from '../../constants/web';
 import { useLegacyChatNotice } from '../../hooks/useLegacyChatNotice';
 import { useStopReadAloudOnLeave } from '../../hooks/read-aloud/useStopReadAloudOnLeave';
 import { useAutoReadAloud } from '../../hooks/read-aloud/useAutoReadAloud';
+import { useLiveMode } from '../../hooks/useLiveMode';
+import LiveModeBar from './LiveModeBar';
 import useChatSettings from '../../hooks/useChatSettings';
 import { setLastUsedModelId } from '../../utils/lastUsedModel';
 import useChatBranching from '../../hooks/useChatBranching';
@@ -398,7 +400,13 @@ export default function ChatScreen({
     rootFrame.height > 0;
   const isFocused = useIsFocused();
   useStopReadAloudOnLeave(chatId);
-  useAutoReadAloud(chatId, !isFocused || speechInputOpen);
+  const live = useLiveMode({ onSend: handleSendMessage });
+  const liveModeOn = live.phase !== 'off';
+  const stopLiveMode = live.stop;
+  useEffect(() => {
+    if (!isFocused) stopLiveMode();
+  }, [isFocused, stopLiveMode]);
+  useAutoReadAloud(chatId, !isFocused || speechInputOpen, liveModeOn);
   const playSwarm = useSwarmOncePerNewChat(
     showHero && isFocused,
     phantomChatOpens
@@ -500,33 +508,49 @@ export default function ChatScreen({
           chatBarStickyStyle,
         ]}
       >
-        <ChatBar
-          chatId={chatId}
-          onSend={handleSendMessage}
-          onSelectModel={handlePresentModelSheet}
-          modelLocked={!isPhantomChat}
-          onSelectPrompt={handleSelectPrompt}
-          ref={inputRef}
-          model={model}
-          pendingModel={pendingModel}
-          isVisionModel={answeringModel?.vision === true}
-          extraContentPadding={extraContentPadding}
-          thinkingEnabled={thinkingEnabled}
-          onThinkingToggle={handleThinkingToggle}
-          webSearchEnabled={webSearchEnabled}
-          onWebSearchToggle={
-            WEB_SEARCH_ENABLED ? handleWebSearchToggle : undefined
-          }
-          hasMessages={hasMessages}
-          disabled={isModelLoading && !isSwitching}
-          modelSwitching={isSwitching}
-          onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
-          onHeightChange={handleChatBarHeightChange}
-          onBarGrow={handleBarGrow}
-          onSpeechInputChange={setSpeechInputOpen}
-          promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
-          promptsShown={emptyStateShown}
-        />
+        <View
+          style={liveModeOn && styles.chatBarUnderLiveMode}
+          pointerEvents={liveModeOn ? 'none' : 'auto'}
+        >
+          <ChatBar
+            chatId={chatId}
+            onSend={handleSendMessage}
+            onLiveMode={live.start}
+            onSelectModel={handlePresentModelSheet}
+            modelLocked={!isPhantomChat}
+            onSelectPrompt={handleSelectPrompt}
+            ref={inputRef}
+            model={model}
+            pendingModel={pendingModel}
+            isVisionModel={answeringModel?.vision === true}
+            extraContentPadding={extraContentPadding}
+            thinkingEnabled={thinkingEnabled}
+            onThinkingToggle={handleThinkingToggle}
+            webSearchEnabled={webSearchEnabled}
+            onWebSearchToggle={
+              WEB_SEARCH_ENABLED ? handleWebSearchToggle : undefined
+            }
+            hasMessages={hasMessages}
+            disabled={isModelLoading && !isSwitching}
+            modelSwitching={isSwitching}
+            onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
+            onHeightChange={handleChatBarHeightChange}
+            onBarGrow={handleBarGrow}
+            onSpeechInputChange={setSpeechInputOpen}
+            promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
+            promptsShown={emptyStateShown}
+          />
+        </View>
+        {liveModeOn && (
+          <View style={styles.liveModeBar}>
+            <LiveModeBar
+              phase={live.phase}
+              heard={live.heard}
+              onInterrupt={live.interrupt}
+              onEnd={live.stop}
+            />
+          </View>
+        )}
       </Animated.View>
 
       {showGradient && !showsEmptyState && (
@@ -562,10 +586,12 @@ export default function ChatScreen({
         </Animated.View>
       )}
 
-      <ReadAloudPlaybackControl
-        messageIds={messageIds}
-        offset={messagesTopInset + READ_ALOUD_GAP_BELOW_HEADER}
-      />
+      {!liveModeOn && (
+        <ReadAloudPlaybackControl
+          messageIds={messageIds}
+          offset={messagesTopInset + READ_ALOUD_GAP_BELOW_HEADER}
+        />
+      )}
 
       {userActionMenuPosition && (
         <View
@@ -627,5 +653,14 @@ const createStyles = (theme: Theme) =>
       right: 0,
       zIndex: 2,
       elevation: 2,
+    },
+    chatBarUnderLiveMode: {
+      opacity: 0,
+    },
+    liveModeBar: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
     },
   });

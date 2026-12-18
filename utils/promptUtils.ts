@@ -1,3 +1,4 @@
+import { spokenHistory } from './live-mode/spokenStyle';
 import {
   ChatSettings,
   type ConversationMemoryStats,
@@ -724,7 +725,8 @@ export const prepareMessagesForLLM = (
     conversationMemory = DEFAULT_CONVERSATION_MEMORY,
     onConversationMemory,
   } = options;
-  const activeChatMessages = chatMessages.map(withQuestionForImage);
+  const activeChatMessages =
+    spokenHistory(chatMessages).map(withQuestionForImage);
   const hasContext = context.some((chunk) => chunk.trim().length > 0);
   const question = activeChatMessages.findLast(
     (msg) => msg.role === 'user'

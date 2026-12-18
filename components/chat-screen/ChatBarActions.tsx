@@ -12,6 +12,7 @@ import ComposerActionButton, {
   type ComposerAction,
 } from './ComposerActionButton';
 import MicIcon from '../../assets/icons/mic.svg';
+import SoundwaveIcon from '../../assets/icons/soundwave.svg';
 import PlusIcon from '../../assets/icons/plus.svg';
 import LightBulbIcon from '../../assets/icons/light_bulb.svg';
 import WebIcon from '../../assets/icons/web.svg';
@@ -58,6 +59,7 @@ interface Props {
   isProcessingPrompt: boolean;
   onInterrupt: () => void;
   onSpeechInput: () => void;
+  onLiveMode?: () => void;
   plusOut: SharedValue<number>;
   model?: Model;
   pendingModel?: Model;
@@ -83,6 +85,7 @@ const ChatBarActions = ({
   isProcessingPrompt,
   onInterrupt,
   onSpeechInput,
+  onLiveMode,
   plusOut,
   model,
   pendingModel,
@@ -146,6 +149,15 @@ const ChatBarActions = ({
             onPress={onSpeechInput}
             {...composerControlColors(theme)}
             color={theme.text.onChatBar}
+          />
+        )}
+        {action === 'speech' && onLiveMode && (
+          <CircleButton
+            icon={SoundwaveIcon}
+            onPress={onLiveMode}
+            {...composerControlColors(theme)}
+            color={theme.text.onChatBar}
+            testID="live-mode-btn"
           />
         )}
         <ComposerActionButton

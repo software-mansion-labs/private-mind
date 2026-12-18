@@ -10,10 +10,17 @@ import { useLLMStore } from '../../store/llmStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
 import type { MessagesHandle } from './Messages';
 import { dismissKeyboardAfterUiUpdates } from '../../utils/afterUiUpdates';
-import { createSourceBuilder } from './send/createSourceBuilder';
+import {
+  createSourceBuilder,
+  type BuildSources,
+} from './send/createSourceBuilder';
 import { pinModelForSend } from './send/pinModelForSend';
 import { prepareChatForSend } from './send/prepareChatForSend';
 import type { SendRefusal } from './send/sendRefusal';
+import {
+  liveTurnForces,
+  liveTurnSkips,
+} from '../../utils/live-mode/spokenStyle';
 
 interface UseSendChatMessageOptions {
   chatId: number;
@@ -42,6 +49,11 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .join(', ') || undefined;
 
 let sendBeingPrepared = false;
+
+const answerWithoutSources: BuildSources = async () => ({ context: [] });
+
+const thinkingForTurn = (chosen: boolean): boolean =>
+  liveTurnForces('thinking') || (chosen && !liveTurnSkips('thinking'));
 
 export const useSendChatMessage = ({
   chatId,
@@ -103,24 +115,27 @@ export const useSendChatMessage = ({
       updateLastUsed(targetChatId);
       useWebSearchStore.getState().resetTrace();
 
+      const thinkingEnabled = thinkingForTurn(chatSettings.thinkingEnabled);
       const settings: ChatSettings = {
         systemPrompt: chatSettings.systemPrompt,
-        thinkingEnabled: chatSettings.thinkingEnabled,
+        thinkingEnabled,
       };
-      const buildSources = createSourceBuilder({
-        targetChatId,
-        userInput,
-        imagePath,
-        attachments,
-        history: messageHistory,
-        enabledSources,
-        systemPrompt: chatSettings.systemPrompt,
-        thinkingEnabled: chatSettings.thinkingEnabled,
-        vectorStore,
-        embeddings,
-        runWithModelOffloaded,
-        enableSource,
-      });
+      const buildSources = liveTurnSkips('sources')
+        ? answerWithoutSources
+        : createSourceBuilder({
+            targetChatId,
+            userInput,
+            imagePath,
+            attachments,
+            history: messageHistory,
+            enabledSources,
+            systemPrompt: chatSettings.systemPrompt,
+            thinkingEnabled,
+            vectorStore,
+            embeddings,
+            runWithModelOffloaded,
+            enableSource,
+          });
       const generation = sendChatMessage(
         userInput,
         targetChatId,

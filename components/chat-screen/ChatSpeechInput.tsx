@@ -60,8 +60,16 @@ interface Props {
 const CANCEL_ANIMATION_DURATION = 500;
 const CANCEL_FADE_MS = 150;
 const CANCELLED_TRANSCRIPT_OPACITY = 0.45;
-const LOADING_BORDER_ON_LIGHT = ['#3D61D6', '#8B5CF6', '#E0559B'] as const;
-const LOADING_BORDER_ON_DARK = ['#6FE7FF', '#B48CFF', '#FF7FCF'] as const;
+export const LOADING_BORDER_ON_LIGHT = [
+  '#3D61D6',
+  '#8B5CF6',
+  '#E0559B',
+] as const;
+export const LOADING_BORDER_ON_DARK = [
+  '#6FE7FF',
+  '#B48CFF',
+  '#FF7FCF',
+] as const;
 
 type Phase = Status | 'ended';
 

@@ -1,3 +1,5 @@
+import { liveTurnSkips, withSpokenStyle } from '../utils/live-mode/spokenStyle';
+import { markLive } from '../utils/live-mode/liveTrace';
 import { ongoingSpeechSynthesis } from '../utils/read-aloud/speechSynthesisGate';
 import {
   type ConversationMemory,
@@ -1644,11 +1646,14 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     };
 
     try {
+      markLive('turnTry');
       if (!isRetry && !userMessagePersisted) {
         await persistUserMessage();
       }
+      markLive('userSaved');
 
       const openingWelcome = await openingWelcomeOfThisTurn();
+      markLive('welcomeChecked');
 
       const built = openingWelcome
         ? NOTHING_GATHERED
@@ -1724,13 +1729,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
 
       await waitForSettingsHydration();
 
+      markLive('beforePrepare');
       const messagesWithSystemPrompt = prepareMessagesForLLM(
         get().activeChatMessages,
         context,
         settings,
         currentModel,
         {
-          customSystemPrompt: useSettingsStore.getState().customSystemPrompt,
+          customSystemPrompt: withSpokenStyle(
+            useSettingsStore.getState().customSystemPrompt
+          ),
           preferredSourceDocuments: preferredSourceDocuments,
           sourceDocuments: sourceDocuments,
           budgetScale: 1,
@@ -1782,8 +1790,10 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         turnCarriesSources
       );
 
+      markLive('prepared');
       // Set generation state and generate response
       updateChatStateForGeneration(set, 'generating');
+      markLive('generating');
       const generationStartedAt = performance.now();
       let generation: Awaited<ReturnType<typeof generateLLMResponse>>;
       let effectivePrepared = messagesWithSystemPrompt;
@@ -1816,7 +1826,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           settings,
           currentModel,
           {
-            customSystemPrompt: useSettingsStore.getState().customSystemPrompt,
+            customSystemPrompt: withSpokenStyle(
+              useSettingsStore.getState().customSystemPrompt
+            ),
             preferredSourceDocuments: preferredSourceDocuments,
             sourceDocuments: sourceDocuments,
             budgetScale: 0.5,
@@ -2289,7 +2301,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           });
         }
 
-        if (!stoppedByUser && !openingWelcome) {
+        if (!stoppedByUser && !openingWelcome && !liveTurnSkips('digest')) {
           const previousDigest = digestForChat(get, chatId);
           updateConversationDigest(
             (messages) =>

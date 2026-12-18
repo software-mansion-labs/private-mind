@@ -1,3 +1,4 @@
+import { liveModeIsOn } from '../../utils/live-mode/spokenStyle';
 import React, {
   memo,
   ReactNode,
@@ -220,6 +221,8 @@ const OPENED_CHAT_FOLLOWS_END_MS = 2500;
 const MESSAGE_WINDOW_INITIAL = 40;
 const MESSAGE_WINDOW_STEP = 40;
 const MESSAGE_WINDOW_TOP_TRIGGER = 600;
+const LIVE_MESSAGE_WINDOW_LIMIT = 24;
+const LIVE_MESSAGE_WINDOW_KEPT = 12;
 const KEEP_VISIBLE_ROW_ON_PREPEND = { minIndexForVisible: 0 };
 
 const initialWindowStart = (length: number) =>
@@ -280,6 +283,12 @@ const Messages = ({
   if (windowOwnerId !== firstMessageId) {
     setWindowOwnerId(firstMessageId);
     setWindowStart(initialWindowStart(chatHistory.length));
+  }
+  if (
+    liveModeIsOn() &&
+    chatHistory.length - windowStart > LIVE_MESSAGE_WINDOW_LIMIT
+  ) {
+    setWindowStart(chatHistory.length - LIVE_MESSAGE_WINDOW_KEPT);
   }
   const firstRenderedIndex = Math.min(windowStart, chatHistory.length);
   const firstRenderedIndexRef = useRef(firstRenderedIndex);

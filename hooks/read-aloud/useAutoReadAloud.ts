@@ -16,19 +16,28 @@ import { readAloudPlanFor } from '../../utils/read-aloud/readAloudPlan';
 import { isReadAloudSupported } from '../../utils/read-aloud/readAloudSupport';
 import { liveSpeechKeepsUp } from '../../utils/read-aloud/liveSpeech';
 import { liveSpeedConfigKey } from '../../utils/read-aloud/readAloudDelivery';
+import { liveVoice } from '../../utils/live-mode/liveVoice';
+import { liveModeIsOn } from '../../utils/live-mode/spokenStyle';
 
 const liveVoiceKeepsUp = () =>
-  liveSpeechKeepsUp(
-    useSettingsStore.getState().readAloudSpeedByConfig[
-      liveSpeedConfigKey(Platform.OS)
-    ]
-  );
+  !(liveModeIsOn() && liveVoice().afterWritten) &&
+  ((liveModeIsOn() && liveVoice().alwaysWhileWriting) ||
+    liveSpeechKeepsUp(
+      useSettingsStore.getState().readAloudSpeedByConfig[
+        liveSpeedConfigKey(Platform.OS)
+      ]
+    ));
 
 const readsWhileWriting = () =>
   LIVE_SPEECH && isReadAloudSupported() && liveVoiceKeepsUp();
 
-export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
-  const enabled = useSettingsStore((state) => state.readAloudAuto);
+export const useAutoReadAloud = (
+  chatId: number,
+  suspended: boolean,
+  forced = false
+) => {
+  const autoplay = useSettingsStore((state) => state.readAloudAuto);
+  const enabled = autoplay || forced;
 
   useEffect(() => {
     if (!enabled || suspended) return;

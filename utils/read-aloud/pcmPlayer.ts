@@ -1,4 +1,5 @@
 import { AudioContext } from 'react-native-audio-api';
+import { liveModeIsOn } from '../live-mode/spokenStyle';
 
 export interface PcmPlayer {
   enqueue: (samples: Float32Array<ArrayBuffer>) => void;
@@ -17,11 +18,34 @@ export interface PcmPlayerListeners {
 const START_NOW = 0;
 const FROM_FIRST_SAMPLE = 0;
 
+let contextKeptAcrossLiveTurns: AudioContext | null = null;
+let keptSampleRate = 0;
+
+export const closeContextKeptAcrossLiveTurns = () => {
+  const kept = contextKeptAcrossLiveTurns;
+  contextKeptAcrossLiveTurns = null;
+  kept?.close().catch((error) => {
+    console.warn('Could not close the live read-aloud audio context', error);
+  });
+};
+
+const contextKeptForLiveTurns = (sampleRate: number) => {
+  if (!contextKeptAcrossLiveTurns || keptSampleRate !== sampleRate) {
+    closeContextKeptAcrossLiveTurns();
+    contextKeptAcrossLiveTurns = new AudioContext({ sampleRate });
+    keptSampleRate = sampleRate;
+  }
+  return contextKeptAcrossLiveTurns;
+};
+
 export const createPcmPlayer = (
   sampleRate: number,
   { onStarved, onFed }: PcmPlayerListeners = {}
 ): PcmPlayer => {
-  const context = new AudioContext({ sampleRate });
+  const outlivesPlayer = liveModeIsOn();
+  const context = outlivesPlayer
+    ? contextKeptForLiveTurns(sampleRate)
+    : new AudioContext({ sampleRate });
   const queue = context.createBufferQueueSource();
   queue.connect(context.destination);
 
@@ -34,6 +58,7 @@ export const createPcmPlayer = (
   let starved = false;
   let starvedAt = 0;
   let starvedSeconds = 0;
+  let startedAt = 0;
 
   let settle!: () => void;
   const settled = new Promise<void>((resolve) => {
@@ -66,6 +91,7 @@ export const createPcmPlayer = (
     }
     if (started) return;
     started = true;
+    startedAt = context.currentTime;
     queue.start(START_NOW, FROM_FIRST_SAMPLE);
   };
 
@@ -109,7 +135,11 @@ export const createPcmPlayer = (
       console.warn('Could not stop the read-aloud playback', error);
     }
     try {
-      await context.close();
+      if (!outlivesPlayer) await context.close();
+      else {
+        queue.disconnect();
+        if (paused) await context.resume();
+      }
     } catch (error) {
       console.warn('Could not close the read-aloud audio context', error);
     }
@@ -123,7 +153,7 @@ export const createPcmPlayer = (
   const elapsedSeconds = () => {
     if (!started) return 0;
     const clock = starved ? starvedAt : context.currentTime;
-    return Math.max(0, clock - starvedSeconds);
+    return Math.max(0, clock - startedAt - starvedSeconds);
   };
 
   return { enqueue, finish, pause, resume, stop, elapsedSeconds };

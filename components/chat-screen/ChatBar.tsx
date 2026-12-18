@@ -137,6 +137,7 @@ interface Props {
   onHeightChange?: (height: number) => void;
   onBarGrow?: () => void;
   onSpeechInputChange?: (open: boolean) => void;
+  onLiveMode?: () => void;
   promptsPaused?: boolean;
   promptsShown?: SharedValue<number>;
   thinkingEnabled: boolean;
@@ -163,6 +164,7 @@ const ChatBar = ({
   onHeightChange,
   onBarGrow,
   onSpeechInputChange,
+  onLiveMode,
   promptsPaused = false,
   promptsShown,
   thinkingEnabled,
@@ -934,6 +936,7 @@ const ChatBar = ({
                   isProcessingPrompt={isProcessingPromptHere}
                   onInterrupt={stopResponse}
                   onSpeechInput={openSpeechInput}
+                  onLiveMode={onLiveMode}
                   model={model}
                   pendingModel={pendingModel}
                   onSelectModel={onSelectModel}
