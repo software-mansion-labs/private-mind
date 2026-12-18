@@ -26,6 +26,7 @@ interface UseChatScreenLayoutOptions {
 }
 
 const GRADIENT_UNMOUNT_SLACK_MS = 100;
+const SIDEWAYS_SETTLE_MS = 150;
 const GRADIENT_DRIFT_PX = 28;
 const GRADIENT_ENTER_SCALE = 1.05;
 
@@ -42,13 +43,29 @@ export const useChatScreenLayout = ({
     useState<UserMessageActionMenuState>({ isOpen: false });
   const { width: windowWidth } = useWindowDimensions();
 
+  const sidewaysSettle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (sidewaysSettle.current) clearTimeout(sidewaysSettle.current);
+    },
+    []
+  );
+
   const handleRootLayout = useCallback(() => {
     rootRef.current?.measureInWindow((x, y, _width, height) => {
       lastRootFrame = { x, y, height };
+      if (sidewaysSettle.current) clearTimeout(sidewaysSettle.current);
       setRootFrame((current) =>
-        current.x === x && current.y === y && current.height === height
+        current.y === y && current.height === height
           ? current
           : { x, y, height }
+      );
+      sidewaysSettle.current = setTimeout(
+        () =>
+          setRootFrame((current) =>
+            current.x === x ? current : { ...current, x }
+          ),
+        SIDEWAYS_SETTLE_MS
       );
     });
   }, []);

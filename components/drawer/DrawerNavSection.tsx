@@ -19,6 +19,11 @@ import {
   SECTION_GAP,
 } from '../../constants/drawer-layout';
 import { EMPHASIZED_STANDARD } from '../../constants/motion';
+import {
+  useTurnInFlight,
+  useTurnLooksInFlight,
+} from '../../hooks/useTurnInFlight';
+import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
 
 const NAV_EASING = Easing.bezier(...EMPHASIZED_STANDARD);
 
@@ -32,6 +37,8 @@ export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
   const router = useRouter();
+  const turnInFlight = useTurnInFlight();
+  const looksLocked = useTurnLooksInFlight();
 
   const [rendered, setRendered] = useState(!collapsed);
   const progress = useSharedValue(collapsed ? 0 : 1);
@@ -81,6 +88,10 @@ export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
   };
 
   const openModelHub = () => {
+    if (turnInFlight) {
+      showTurnInFlightNotice();
+      return;
+    }
     Feedback.navigate();
     router.push('/model-hub');
   };
@@ -99,6 +110,8 @@ export const DrawerNavSection = ({ collapsed, height, onMeasured }: Props) => {
         <DrawerItem
           icon={<CubeIcon width={20} height={20} style={styles.icon} />}
           label="Manage models"
+          testID="drawer-manage-models"
+          dimmed={looksLocked}
           onPress={openModelHub}
         />
       </View>

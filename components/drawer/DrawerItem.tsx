@@ -1,6 +1,7 @@
 import React, { memo, useRef } from 'react';
 import { View, Text, StyleSheet, type ViewInstance } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
@@ -8,12 +9,13 @@ import {
   DRAWER_CHAT_ROW_MIN_HEIGHT,
   DRAWER_ITEM_INSET,
 } from '../../constants/drawer-layout';
-import { dimmedOpacity } from '../../styles/pressable';
+import { useDimmedStyle } from '../../hooks/useDimmedStyle';
 import { radius, space } from '../../constants/design-system';
 import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const CHAT_LABEL_FONT_SIZE = 15;
 const LABEL_MAX_LINES = { nav: 2, chat: 1 } as const;
+const LOOKS_DISABLED = { disabled: true } as const;
 
 export interface WindowRect {
   x: number;
@@ -45,10 +47,11 @@ export const DrawerItem = memo(
     icon,
     testID,
     hugContent,
-    dimmed,
+    dimmed = false,
     variant = 'nav',
   }: Props) => {
     const { styles } = useThemedStyles(createStyles);
+    const dimmedStyle = useDimmedStyle(dimmed);
     const rowRef = useRef<ViewInstance>(null);
 
     const handleLongPress = onLongPress
@@ -64,12 +67,13 @@ export const DrawerItem = memo(
           onPress={onPress}
           onLongPress={handleLongPress}
           testID={testID}
+          accessibilityState={dimmed ? LOOKS_DISABLED : undefined}
           style={({ pressed }) => [
             styles.item,
             (active || highlighted || pressed) && styles.activeBackground,
           ]}
         >
-          <View style={[styles.content, dimmed && dimmedOpacity]}>
+          <Animated.View style={[styles.content, dimmedStyle]}>
             {icon}
             <Text
               numberOfLines={LABEL_MAX_LINES[variant]}
@@ -83,7 +87,7 @@ export const DrawerItem = memo(
             >
               {label}
             </Text>
-          </View>
+          </Animated.View>
         </Pressable>
       </View>
     );

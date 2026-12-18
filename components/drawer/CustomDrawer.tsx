@@ -20,6 +20,7 @@ import { useCollapseOnScroll } from '../../hooks/useCollapseOnScroll';
 import { useSearchExpansion } from './useSearchExpansion';
 import { Feedback } from '../../utils/Feedback';
 import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
+import { useSidebar } from './SidebarContext';
 import {
   ANDROID_KEYBOARD_RESHOW_DELAY,
   SEARCH_COLLAPSE_DURATION,
@@ -42,7 +43,9 @@ const CustomDrawer = ({
 }: Props) => {
   const isFirstRender = useRef(true);
   const { styles } = useThemedStyles(createStyles);
-  const status = useDrawerStatus();
+  const drawerStatus = useDrawerStatus();
+  const sidebar = useSidebar();
+  const status = sidebar.visible ? 'open' : drawerStatus;
   const { contentWidth, listWidth, leadingInset } = useDrawerGeometry();
 
   const [searching, setSearching] = useState(false);

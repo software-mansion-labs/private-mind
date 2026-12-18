@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useThemedStyles } from '../../../hooks/useThemedStyles';
 import { useBackToDismiss } from '../../../hooks/useBackToDismiss';
+import { useScreenWidth } from '../../drawer/SidebarContext';
 import { Theme } from '../../../styles/colors';
 import { Feedback } from '../../../utils/Feedback';
 import AttachmentFlight, { type Flight } from './AttachmentFlight';
@@ -98,6 +99,7 @@ const AttachmentOverlay = ({
 }: Props) => {
   const menuWidth = useAttachmentMenuWidth(gridWidth);
   const { styles } = useThemedStyles(createStyles);
+  const { offsetX: paneLeft } = useScreenWidth();
   const barTop = sheetBottom - BOTTOM_BAR.inset - BOTTOM_BAR.controlSize;
   const gridRef = useRef<PhotoGridHandle>(null);
   const cameraRef = useRef<CameraSheetHandle>(null);
@@ -318,110 +320,120 @@ const AttachmentOverlay = ({
             disabled={panel.closing}
             style={StyleSheet.absoluteFill}
           />
-          <AnimatedPressable
-            accessible={false}
-            testID="attachment-plus-target"
-            onPressIn={() => {
-              openedOnPressIn.current = panel.openFromPlusTarget();
-            }}
-            onPress={() => {
-              if (!openedOnPressIn.current) panel.onPlusPress();
-            }}
-            hitSlop={PLUS_TARGET_SLOP}
-            style={[styles.plusTarget, plusTargetStyle]}
-          />
-          <AttachmentPanel
-            gridWidth={gridWidth}
-            gridHeight={gridHeight}
-            menuMaxBottom={menuMaxBottom}
-            menuWidth={menuWidth}
-            menuHeight={attachmentMenuHeight(tools)}
-            sheetTop={sheetTop}
-            sheetHeight={gridHeight}
-            interactive={
-              isFlying || panel.closing ? 'none' : showsSheet ? 'grid' : 'menu'
-            }
-            glass={!panel.closing}
-            open={panel.open}
-            morph={panel.morph}
-            menuOpacity={panel.menuOpacity}
-            gridOpacity={panel.gridOpacity}
-            blur={panel.blur}
-            composerBottom={composerBottom}
-            menu={
-              <AttachmentMenu
-                width={menuWidth}
-                onSelect={panel.onMenuAction}
-                imagesEnabled={imagesEnabled}
-                attachmentsBlocked={attachmentsBlocked}
-                busy={busyAction}
-                {...tools}
-              />
-            }
-            grid={
-              !enteredSheet && !holdCamera ? null : panel.sheet === 'camera' ? (
-                <CameraSheet
-                  ref={cameraRef}
-                  width={gridWidth}
-                  height={gridHeight}
-                  facing={facing}
-                  flash={flash}
-                  preview={
-                    holdCamera ||
-                    (panel.mode === 'camera' && !panel.closing && !isFlying)
-                  }
-                  lifting={isFlying}
+          <View
+            pointerEvents="box-none"
+            style={[styles.overChatPane, { left: paneLeft }]}
+          >
+            <AnimatedPressable
+              accessible={false}
+              testID="attachment-plus-target"
+              onPressIn={() => {
+                openedOnPressIn.current = panel.openFromPlusTarget();
+              }}
+              onPress={() => {
+                if (!openedOnPressIn.current) panel.onPlusPress();
+              }}
+              hitSlop={PLUS_TARGET_SLOP}
+              style={[styles.plusTarget, plusTargetStyle]}
+            />
+            <AttachmentPanel
+              gridWidth={gridWidth}
+              gridHeight={gridHeight}
+              menuMaxBottom={menuMaxBottom}
+              menuWidth={menuWidth}
+              menuHeight={attachmentMenuHeight(tools)}
+              sheetTop={sheetTop}
+              sheetHeight={gridHeight}
+              interactive={
+                isFlying || panel.closing
+                  ? 'none'
+                  : showsSheet
+                    ? 'grid'
+                    : 'menu'
+              }
+              glass={!panel.closing}
+              open={panel.open}
+              morph={panel.morph}
+              menuOpacity={panel.menuOpacity}
+              gridOpacity={panel.gridOpacity}
+              blur={panel.blur}
+              composerBottom={composerBottom}
+              menu={
+                <AttachmentMenu
+                  width={menuWidth}
+                  onSelect={panel.onMenuAction}
+                  imagesEnabled={imagesEnabled}
+                  attachmentsBlocked={attachmentsBlocked}
+                  busy={busyAction}
+                  {...tools}
                 />
-              ) : (
-                <PhotoGrid
-                  ref={gridRef}
-                  width={gridWidth}
-                  height={gridHeight}
-                  photos={photos}
-                  status={status}
-                  selected={selected}
-                  lifting={isFlying}
-                  onTogglePhoto={togglePhoto}
-                />
-              )
-            }
-          />
+              }
+              grid={
+                !enteredSheet && !holdCamera ? null : panel.sheet ===
+                  'camera' ? (
+                  <CameraSheet
+                    ref={cameraRef}
+                    width={gridWidth}
+                    height={gridHeight}
+                    facing={facing}
+                    flash={flash}
+                    preview={
+                      holdCamera ||
+                      (panel.mode === 'camera' && !panel.closing && !isFlying)
+                    }
+                    lifting={isFlying}
+                  />
+                ) : (
+                  <PhotoGrid
+                    ref={gridRef}
+                    width={gridWidth}
+                    height={gridHeight}
+                    photos={photos}
+                    status={status}
+                    selected={selected}
+                    lifting={isFlying}
+                    onTogglePhoto={togglePhoto}
+                  />
+                )
+              }
+            />
 
-          {/* Outside the panel on purpose: glass under the panel's animated
+            {/* Outside the panel on purpose: glass under the panel's animated
               opacity renders flat. */}
-          {panel.sheet === 'camera' ? (
-            <CameraBar
-              width={gridWidth}
-              top={barTop}
-              active={panel.mode === 'camera' && !panel.closing && !isFlying}
-              fade={panel.gridOpacity}
-              flash={flash}
-              onBack={panel.backToMenu}
-              onCapture={capturePhoto}
-              onFlip={flipCamera}
-              onToggleFlash={toggleFlash}
-            />
-          ) : (
-            <PhotoGridBar
-              width={gridWidth}
-              top={barTop}
-              selected={selected}
-              active={panel.mode === 'photos' && !panel.closing && !isFlying}
-              fade={panel.gridOpacity}
-              onBack={panel.backToMenu}
-              onConfirm={confirmSelection}
-            />
-          )}
+            {panel.sheet === 'camera' ? (
+              <CameraBar
+                width={gridWidth}
+                top={barTop}
+                active={panel.mode === 'camera' && !panel.closing && !isFlying}
+                fade={panel.gridOpacity}
+                flash={flash}
+                onBack={panel.backToMenu}
+                onCapture={capturePhoto}
+                onFlip={flipCamera}
+                onToggleFlash={toggleFlash}
+              />
+            ) : (
+              <PhotoGridBar
+                width={gridWidth}
+                top={barTop}
+                selected={selected}
+                active={panel.mode === 'photos' && !panel.closing && !isFlying}
+                fade={panel.gridOpacity}
+                onBack={panel.backToMenu}
+                onConfirm={confirmSelection}
+              />
+            )}
 
-          <AttachmentFlight
-            flights={flights}
-            screenWidth={width}
-            attach={attach}
-            strip={strip}
-            composerBottom={composerBottom}
-            rowsBelowStrip={rowsBelowStrip}
-            onShown={launchFlights}
-          />
+            <AttachmentFlight
+              flights={flights}
+              screenWidth={width}
+              attach={attach}
+              strip={strip}
+              composerBottom={composerBottom}
+              rowsBelowStrip={rowsBelowStrip}
+              onShown={launchFlights}
+            />
+          </View>
         </View>
       ) : null}
     </RetainedOverKeyboardView>
@@ -443,6 +455,12 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     backdrop: {
       backgroundColor: panelPalette(theme).backdrop,
+    },
+    overChatPane: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      right: 0,
     },
     plusTarget: {
       position: 'absolute',
