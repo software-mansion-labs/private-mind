@@ -2,6 +2,7 @@ import { getDefaultHeaderHeight } from 'expo-router/react-navigation';
 import { bottomBarPadding } from './design-system';
 
 export const DRAWER_EDGE_INSET = 56;
+export const DRAWER_MAX_WIDTH = 400;
 export const DRAWER_ENTRANCE_DRIFT_RATIO = 0.5;
 export const DRAWER_ENTRANCE_SCALE = 0.8;
 
@@ -40,8 +41,13 @@ export const DRAWER_FOOTER_BUTTON_HEIGHT = 44;
 
 export const DRAWER_FOOTER_TOP_PADDING = 12;
 
-export const getDrawerWidth = (screenWidth: number) =>
-  Math.max(screenWidth - DRAWER_EDGE_INSET, 0);
+export const getDrawerWidth = (
+  screenWidth: number,
+  besideStatusRail = false
+) => {
+  const phoneWidth = Math.max(screenWidth - DRAWER_EDGE_INSET, 0);
+  return besideStatusRail ? phoneWidth : Math.min(phoneWidth, DRAWER_MAX_WIDTH);
+};
 
 const getScreenHeaderButtonCenter = (topInset: number) =>
   (topInset + getDefaultHeaderHeight(PORTRAIT_LAYOUT, false, topInset)) / 2;
