@@ -46,6 +46,11 @@ describe('the context size sheet', () => {
     expect(useSettingsStore.getState().conversationMemory).toBe('auto');
   });
 
+  it('adds no chat note above the sizes', () => {
+    render(<ContextSizeSheet bottomSheetModalRef={makeRef() as never} />);
+    expect(screen.queryByTestId('context-size-chat-note')).toBeNull();
+  });
+
   it('has no back button', () => {
     render(<ContextSizeSheet bottomSheetModalRef={makeRef() as never} />);
     expect(screen.queryByTestId('context-size-back')).toBeNull();

@@ -1,10 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import InfoIcon from '../../assets/icons/info-circle.svg';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { type GroundingCaveatKind } from '../../database/chatRepository';
 import { GROUNDING_CAVEAT_COPY } from '../../constants/web-copy';
+import { radius, space } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 const CAVEAT_PRIORITY: GroundingCaveatKind[] = [
   'conversion',
@@ -28,8 +31,11 @@ const GroundingCaveatBadges = ({ caveats }: Props) => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.badge}>
-        <Text style={styles.text}>{GROUNDING_CAVEAT_COPY[kind]}</Text>
+      <View style={styles.note}>
+        <InfoIcon width={12} height={12} style={styles.icon} />
+        <Text style={styles.text} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}>
+          {GROUNDING_CAVEAT_COPY[kind]}
+        </Text>
       </View>
     </View>
   );
@@ -45,18 +51,25 @@ const createStyles = (theme: Theme) =>
       gap: 6,
       marginTop: 6,
     },
-    badge: {
-      paddingVertical: 4,
-      paddingHorizontal: 10,
-      borderRadius: 9999,
-      backgroundColor: theme.bg.softSecondary,
-      borderWidth: 1,
-      borderColor: theme.border.soft,
+    note: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.two,
+      flexShrink: 1,
+      paddingVertical: space.one,
+      paddingLeft: space.two,
+      paddingRight: space.twoHalf,
+      borderRadius: radius.full,
+      backgroundColor: theme.bg.softTertiary,
+    },
+    icon: {
+      color: theme.text.defaultTertiary,
     },
     text: {
+      flexShrink: 1,
       fontSize: fontSizes.xs,
       lineHeight: lineHeights.xs,
       fontFamily: fontFamily.regular,
-      color: theme.text.defaultSecondary,
+      color: theme.text.defaultTertiary,
     },
   });

@@ -65,6 +65,7 @@ jest.mock('../store/embeddingModelStore', () => ({
 
 import { VectorStoreProvider } from '../context/VectorStoreContext';
 import { migrateEmbeddingModelIfNeeded } from '../utils/embeddingModelMigration';
+import { markSplashFinished } from '../utils/splashState';
 
 const mockMigrate = migrateEmbeddingModelIfNeeded as jest.Mock;
 
@@ -79,12 +80,19 @@ const createDeferred = <T,>() => {
 const flush = async () => {
   await act(async () => {
     await new Promise((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve())
+    );
     await new Promise((resolve) => setImmediate(resolve));
   });
 };
 
 const renderProvider = () =>
   render(<VectorStoreProvider>{null}</VectorStoreProvider>);
+
+beforeAll(() => {
+  markSplashFinished();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

@@ -1,7 +1,4 @@
-import {
-  createWhisperSpeechToText,
-  type WhisperSpeechToText,
-} from 'react-native-executorch';
+import type { WhisperSpeechToText } from 'react-native-executorch';
 import { create } from 'zustand';
 import { pauseModelDownloadsWhile } from './modelStore';
 import {
@@ -20,6 +17,8 @@ import {
   shortfallBehind,
   showNotEnoughStorage,
 } from '../utils/storageSpace';
+import { refuseOnUnsupportedCpu } from '../utils/cpuSupport';
+import { createWhisperSpeechToText } from '../utils/gatedExecutorch';
 
 const FILES_PROGRESS_INTERVAL_MS = 250;
 
@@ -41,6 +40,8 @@ export interface STTStore {
   onDisk: SttModelsOnDisk;
   streamEnd: Promise<void> | null;
   audioSessionOwner: number;
+  isDictating: boolean;
+  setDictating: (isDictating: boolean) => void;
   ensureLoaded: (kind?: SttModelKind) => Promise<void>;
   fetchFiles: (kind?: SttModelKind) => Promise<boolean>;
   cancelFetchFiles: () => Promise<void>;
@@ -93,6 +94,8 @@ export const useSTTStore = create<STTStore>((set, get) => {
     onDisk: NOTHING_ON_DISK,
     streamEnd: null,
     audioSessionOwner: 0,
+    isDictating: false,
+    setDictating: (isDictating) => set({ isDictating }),
 
     trackStream: (end) => {
       set({ streamEnd: end });
@@ -148,9 +151,11 @@ export const useSTTStore = create<STTStore>((set, get) => {
         );
 
       const pendingFetch = filesFetch?.kind === kind ? filesFetch : null;
-      const whisperOnDisk = pendingFetch
-        ? pendingFetch.result.then(() => isWhisperDownloaded(kind))
-        : isWhisperDownloaded(kind);
+      const whisperOnDisk = refuseOnUnsupportedCpu().then(() =>
+        pendingFetch
+          ? pendingFetch.result.then(() => isWhisperDownloaded(kind))
+          : isWhisperDownloaded(kind)
+      );
 
       const load: ModelLoad = {
         kind,
@@ -216,7 +221,14 @@ export const useSTTStore = create<STTStore>((set, get) => {
       const run = async () => {
         if (attempt.cancelled) return false;
         attempt.fetching = true;
-        const fetched = await fetchWhisperFiles(kind, publishProgress)
+        const fetchFiles = async () => {
+          if (attempt.cancelled) return false;
+          return fetchWhisperFiles(kind, publishProgress);
+        };
+        const fetched = await isWhisperDownloaded(kind)
+          .then((onDisk) =>
+            onDisk ? fetchFiles() : pauseModelDownloadsWhile(fetchFiles)
+          )
           .catch((error) => {
             if (isOutOfSpaceError(error)) {
               showNotEnoughStorage(

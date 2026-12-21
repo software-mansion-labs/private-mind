@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image, type ImageRef } from 'expo-image';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
@@ -24,6 +24,7 @@ export interface Flight {
   from: Frame;
   slot: number;
   fromRadius?: number;
+  decoded?: ImageRef;
 }
 
 interface FlyingPhotoProps {
@@ -33,10 +34,12 @@ interface FlyingPhotoProps {
   strip: SharedValue<number>;
   composerBottom: SharedValue<number>;
   rowsBelowStrip: SharedValue<number>;
+  onShown?: () => void;
 }
 
 const FlyingPhoto = ({
   flight,
+  onShown,
   screenWidth,
   attach,
   strip,
@@ -75,9 +78,13 @@ const FlyingPhoto = ({
   });
 
   return (
-    <Animated.View pointerEvents="none" style={[styles.photo, style]}>
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.photo, style]}
+      onLayout={onShown}
+    >
       <Image
-        source={flight.photo.uri}
+        source={flight.decoded ?? flight.photo.uri}
         recyclingKey={flight.photo.id}
         contentFit="cover"
         cachePolicy="memory-disk"
@@ -93,13 +100,18 @@ interface Props extends Omit<FlyingPhotoProps, 'flight'> {
   flights: Flight[];
 }
 
-const AttachmentFlight = ({ flights, ...drivers }: Props) => {
+const AttachmentFlight = ({ flights, onShown, ...drivers }: Props) => {
   if (!flights.length) return null;
 
   return (
     <>
-      {flights.map((flight) => (
-        <FlyingPhoto key={flight.photo.id} flight={flight} {...drivers} />
+      {flights.map((flight, index) => (
+        <FlyingPhoto
+          key={flight.photo.id}
+          flight={flight}
+          onShown={index === 0 ? onShown : undefined}
+          {...drivers}
+        />
       ))}
     </>
   );

@@ -3,6 +3,7 @@ export type DownloadPhase =
   | 'queued'
   | 'started'
   | 'waiting-for-shared-file'
+  | 'waiting-for-priority'
   | 'completed'
   | 'failed'
   | 'abandoned'
@@ -17,7 +18,8 @@ export type DownloadPhase =
   | 'resumed-in-foreground'
   | 'resume-failed'
   | 'waiting-for-network'
-  | 'reconnected';
+  | 'reconnected'
+  | 'refetching-damaged';
 
 interface DownloadEvent {
   at: number;

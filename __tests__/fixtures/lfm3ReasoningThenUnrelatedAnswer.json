@@ -1,0 +1,22 @@
+[
+  {
+    "question": "calendar tomorrow (Polish)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, plain chat",
+    "raw": "Pytanie: \"Co mam jutro w kalendarzu?\" (What do I have on the calendar tomorrow?)\n\nZ podanego kontekstu:\n- Dzisiaj: niedziela, 6 grudnia 2026 (2026-12-06)\n- Jutro: poniedziałek, 7 grudnia 2026 (2026-12-07)\n\nOdpowiedź: Jutro to poniedziałek, 7 grudnia 2026.</think>**Jutro to poniedziałek, 7 grudnia 2026 (2026-12-07).**"
+  },
+  {
+    "question": "current time (Polish)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, after a tool result",
+    "raw": "Niejzednie: system podaje datę i godzinę jako \"Sunday, 6 December 2026 (2026-12-06) ... local time 16:35, UTC+01:00\". Zatem aktualna godzina to 16:35.</think>Obecna godzina to **16:35** (16:35 w formacie 24‑godzinny, na czas lokalnym UTC+1)."
+  },
+  {
+    "question": "message to a missing contact (Hindi)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, after a tool result",
+    "raw": "I need to ask the user for the phone number of \"अनिया\" to send the message. However, the user didn't provide it. The tool `send_message` requires the `to` field to be a name or number, and it seems it needs a contact's phone number. Since I don't have that info, I should inform the user or maybe I can infer? But the tool error says no contact named \"अनिया\" has a phone number. So I need to ask the user for the phone number. But the user asked to write the whole answer in Hindi, Devanagari script, and I must not switch language or script. I need to respond in Hindi (Devanagari) and mention that I need the phone number.\n\nThus, I will reply: \"मैसेज भेजने के लिए, कृपया अनिया का फोन नंबर दें।\" or something like that. But also, I should note that I attempted to send but missing number. I'll ask.</think>मैसेज भेजने के लिए, कृपया अनिया का फोन नंबर प्रदान करें। (मैंने \"अनिया\" को सेंड करने का प्रयास किया, परम कि उसे कोई संपर्क नंबर नहीं है।)"
+  },
+  {
+    "question": "minutes to midnight (Polish)",
+    "source": "Galaxy S26 Ultra raw generation, thinking off, plain chat",
+    "raw": "Aby odpowiedzieć na pytanie \"Ile minut zostało do północy?\", muszę wiedzieć, o jakiej godzinie mowa. Użytkownik nie podał bieżącego czasu ani daty. Przez to nie mogę obliczyć liczby minut do północy.\n\nJeśli jest mi informacja, że jest teraz np. 20:30, to do północy (00:00) w następnym dobę są 3h30 = 210 minut. Ale bez tego danych nie ma jak odpowiedzieć.\n\nPonieważ nie ma żadnych danych w pytaniu, muszę to jasno zaznaczyć.\n\nOdpowiedź: Nie mam wystarczających informacji, aby obliczyć liczbę minut do północy. Proszę o podanie bieżącej godziny lub daty i czasu.\n\nJednakże, może to być test z pytania, w którym oczekuje się ogólnej odpowiedzi? Użytkownik może wcześniej podać kontekst. Nie ma.\n\nZatem:\n\n- Nie znam aktualnego czasu.\n- Nie mogę podać liczby minut.\n\nOdpowiedź w polskim:\n\n\"Nie mogę odpowiedzieć, ponieważ nie podano aktualnego czasu ani daty. Proszę o podanie godziny obecnie.\"\n\nAle mógłbym też założyć typowe pytanie z przykładu: np. \"O 14:30 minuty do północy\" = 105 minut. To zgadywanie nie jest uzasadnione.\n\nDlatego odpowiem wprost:\n\n\"Nie mam danych, aby obliczyć, ile minut zostało do północy. Proszę o podanie bieżącej godziny.\"\n\nW polskim:\n\n\"Nie mam wystarczających informacji, aby określić liczbę minut do północy. Proszę o podanie godziny obecnie.\"\n\nZatem:\n\n---\n\nNie znam aktualnego czasu ani daty. Aby obliczyć, ile minut zostało do północy, muszę wiedzieć, o jakiej godzinie jest teraz lub jaka jest bieżąca godzina. Proszę o podanie tej informacji.\n\n---</think>Nie znam aktualnego czasu ani daty. Aby obliczyć, ile minut zostało do północy, muszę wiedzieć, o jakiej godzinie jest teraz lub jaka jest bieżąca godzina. Proszę o podanie tej informacji."
+  }
+]

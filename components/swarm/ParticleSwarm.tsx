@@ -7,7 +7,7 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 import { Canvas, installWebGPU, type CanvasRef } from 'react-native-webgpu';
-import { getGpuRoot } from './gpuRoot';
+import { getGpuRoot, useWebGpu } from './gpuRoot';
 import {
   prepareSwarm,
   SWARM_CLOCK_FLOATS,
@@ -36,7 +36,7 @@ interface Props {
   progress?: SharedValue<number>;
 }
 
-const ParticleSwarm = ({
+const GpuParticleSwarm = ({
   look,
   durationSeconds,
   playing,
@@ -156,6 +156,21 @@ const ParticleSwarm = ({
   }, [built, finished, playing, setActive]);
 
   return <Canvas ref={canvasRef} style={StyleSheet.absoluteFill} />;
+};
+
+const SkippedSwarm = ({ onFinished }: Pick<Props, 'onFinished'>) => {
+  const finishRef = useRef(onFinished);
+  useEffect(() => {
+    finishRef.current();
+  }, []);
+  return null;
+};
+
+const ParticleSwarm = (props: Props) => {
+  const webGpu = useWebGpu();
+  if (webGpu === 'on') return <GpuParticleSwarm {...props} />;
+  if (webGpu === 'off') return <SkippedSwarm onFinished={props.onFinished} />;
+  return null;
 };
 
 export default memo(ParticleSwarm);

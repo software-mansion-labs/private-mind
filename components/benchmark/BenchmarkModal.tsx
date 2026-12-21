@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, View, Text, StyleSheet } from 'react-native';
+import { Modal, ScrollView, View, Text, StyleSheet } from 'react-native';
 import ModelFamilyTile from '../model-hub/ModelFamilyTile';
 import ModelRow from '../model-hub/ModelRow';
 import ModelRowText from '../model-hub/ModelRowText';
@@ -11,6 +11,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { Model } from '../../database/modelRepository';
 import { radius, space, stroke } from '../../constants/design-system';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { getModelFamily } from '../../utils/modelFamily';
 import { formatModelMeta } from '../../utils/modelMeta';
 import CheckIcon from '../../assets/icons/check.svg';
@@ -43,11 +44,23 @@ export const BenchmarkModal = ({
     >
       <View style={styles.modalOverlay}>
         {!showSuccess ? (
-          <View style={styles.benchmarkCard}>
+          <ScrollView
+            style={styles.cardScroll}
+            contentContainerStyle={styles.benchmarkCard}
+            bounces={false}
+          >
             <SpinningCircleTimer size={100} time={timer} />
             <View style={styles.textWrapper}>
-              <Text style={styles.statusText}>Running a benchmark</Text>
-              <Text style={styles.subText}>
+              <Text
+                style={styles.statusText}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              >
+                Running a benchmark
+              </Text>
+              <Text
+                style={styles.subText}
+                maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+              >
                 It may take around 1–3 minutes…
               </Text>
             </View>
@@ -73,7 +86,7 @@ export const BenchmarkModal = ({
               )}
               <SecondaryButton text="Cancel benchmark" onPress={handleCancel} />
             </View>
-          </View>
+          </ScrollView>
         ) : (
           <View style={styles.benchmarkCardSuccess}>
             <View style={styles.successSpacer} />
@@ -86,7 +99,12 @@ export const BenchmarkModal = ({
                 />
               </View>
               <View style={styles.textWrapper}>
-                <Text style={styles.statusText}>Your benchmark is ready!</Text>
+                <Text
+                  style={styles.statusText}
+                  maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+                >
+                  Your benchmark is ready!
+                </Text>
               </View>
             </View>
             <View style={styles.successSpacer} />
@@ -103,14 +121,19 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       justifyContent: 'center',
       alignItems: 'center',
+      paddingTop: theme.insets.top,
+      paddingBottom: theme.insets.bottom,
       backgroundColor: theme.bg.overlay,
     },
-    benchmarkCard: {
+    cardScroll: {
+      flexGrow: 0,
       width: '90%',
       borderRadius: radius.eighteen,
+      backgroundColor: theme.bg.softPrimary,
+    },
+    benchmarkCard: {
       paddingVertical: space.four,
       paddingHorizontal: space.six,
-      backgroundColor: theme.bg.softPrimary,
       alignItems: 'center',
       gap: space.six,
       minHeight: 368,
@@ -127,11 +150,13 @@ const createStyles = (theme: Theme) =>
       minHeight: 368,
     },
     statusText: {
+      textAlign: 'center',
       fontSize: fontSizes.lg,
       fontFamily: fontFamily.medium,
       color: theme.text.primary,
     },
     subText: {
+      textAlign: 'center',
       fontSize: fontSizes.xs,
       fontFamily: fontFamily.regular,
       color: theme.text.defaultTertiary,

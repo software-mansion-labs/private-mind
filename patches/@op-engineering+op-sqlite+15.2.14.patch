@@ -1,0 +1,30 @@
+diff --git a/node_modules/@op-engineering/op-sqlite/ios/OPSQLite.mm b/node_modules/@op-engineering/op-sqlite/ios/OPSQLite.mm
+index e4e65e0..525c432 100644
+--- a/node_modules/@op-engineering/op-sqlite/ios/OPSQLite.mm
++++ b/node_modules/@op-engineering/op-sqlite/ios/OPSQLite.mm
+@@ -6,6 +6,10 @@
+ #import <ReactCommon/RCTTurboModule.h>
+ #import <jsi/jsi.h>
+ 
++@interface RCTBridge (OPSQLiteJSIRuntime)
++- (void *)runtime;
++@end
++
+ @implementation OPSQLite
+ 
+ @synthesize bridge = _bridge;
+@@ -33,12 +37,11 @@ RCT_EXPORT_MODULE()
+ }
+ 
+ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
+-  RCTCxxBridge *cxxBridge = (RCTCxxBridge *)_bridge;
+-  if (cxxBridge == nil) {
++  if (_bridge == nil) {
+     return @false;
+   }
+ 
+-  auto jsiRuntime = (facebook::jsi::Runtime *)cxxBridge.runtime;
++  auto jsiRuntime = (facebook::jsi::Runtime *)_bridge.runtime;
+   if (jsiRuntime == nil) {
+     return @false;
+   }

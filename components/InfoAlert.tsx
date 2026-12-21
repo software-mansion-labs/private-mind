@@ -4,6 +4,7 @@ import InfoCircleIcon from '../assets/icons/info-circle.svg';
 import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { Theme } from '../styles/colors';
+import { EXTENDED_TEXT_MAX_SCALE } from '../constants/font-scale';
 
 interface Props {
   text: string;
@@ -21,7 +22,12 @@ export const InfoAlert = ({ text }: Props) => {
         style={styles.icon}
       />
       <View style={styles.textWrapper}>
-        <Text style={styles.alertText}>{text}</Text>
+        <Text
+          style={styles.alertText}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          {text}
+        </Text>
       </View>
     </View>
   );

@@ -293,6 +293,9 @@ const loopSpans = (text: string): LoopSpan[] => {
 const closesOpenCodeBlock = (text: string): string =>
   (text.match(/```/g)?.length ?? 0) % 2 === 1 ? `${text}\n\`\`\`` : text;
 
+export const hasRepetitionLoop = (text: string): boolean =>
+  loopSpans(text).length > 0;
+
 export const isRepetitionFromTheStart = (text: string): boolean => {
   const earliest = earliestSpan(loopSpans(text));
   return earliest !== null && earliest.first === 0;
@@ -304,4 +307,46 @@ export const truncateAtRepeatedClause = (text: string): string => {
   const kept = text.slice(0, Math.min(...spans.map((s) => s.repeat))).trimEnd();
   if (kept.trim()) return closesOpenCodeBlock(kept);
   return text.trim() ? salvageFirstUnit(text) : kept;
+};
+
+const LOOP_MAX_PERIOD = 60;
+const LOOP_MIN_SPAN_CHARS = 120;
+const LOOP_MIN_REPEATS = 6;
+
+const trailingRepeatsOf = (text: string, period: number): number => {
+  const unit = text.slice(-period);
+  let repeats = 0;
+  let end = text.length;
+  while (end - period >= 0 && text.slice(end - period, end) === unit) {
+    repeats += 1;
+    end -= period;
+  }
+  return repeats;
+};
+
+const trailingLoopOf = (
+  text: string
+): { period: number; repeats: number } | null => {
+  for (let period = 1; period <= LOOP_MAX_PERIOD; period++) {
+    if (!ALPHANUMERIC.test(text.slice(-period))) continue;
+    const repeats = trailingRepeatsOf(text, period);
+    if (
+      repeats >= LOOP_MIN_REPEATS &&
+      repeats * period >= LOOP_MIN_SPAN_CHARS
+    ) {
+      return { period, repeats };
+    }
+  }
+  return null;
+};
+
+export const endsInRepetitionLoop = (text: string): boolean =>
+  trailingLoopOf(text) !== null;
+
+export const withoutTrailingLoop = (text: string): string => {
+  const loop = trailingLoopOf(text);
+  if (!loop) return text;
+  return text
+    .slice(0, text.length - (loop.repeats - 1) * loop.period)
+    .trimEnd();
 };

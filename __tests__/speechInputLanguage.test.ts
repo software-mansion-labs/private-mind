@@ -44,13 +44,11 @@ const filesOnPhone = (...kinds: SttModelKind[]) =>
 const answerDownloadPrompt = (buttonText: string) =>
   jest
     .spyOn(Alert, 'alert')
-    .mockImplementation(
-      (_title: string, _message?: string, buttons?: AlertButton[]) => {
-        buttons
-          ?.find((button) => button.text?.startsWith(buttonText))
-          ?.onPress?.();
-      }
-    );
+    .mockImplementation((_title, _message, buttons?: AlertButton[]) => {
+      buttons
+        ?.find((button) => button.text?.startsWith(buttonText))
+        ?.onPress?.();
+    });
 
 const startDictation = async () => {
   const { result } = renderHook(() => useSpeechInput());

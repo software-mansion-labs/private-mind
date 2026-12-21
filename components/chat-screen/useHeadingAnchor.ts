@@ -5,13 +5,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import type {
-  NativeSyntheticEvent,
-  Text,
-  TextLayoutEventData,
-  TextLayoutLine,
-  View,
-} from 'react-native';
+import type { HostInstance, TextLayoutEvent, ViewInstance } from 'react-native';
+
+type TextLayoutLine = TextLayoutEvent['nativeEvent']['lines'][number];
 
 export interface HeadingAnchor {
   left: number;
@@ -30,10 +26,10 @@ const sameAnchor = (a: MeasuredAnchor, b: MeasuredAnchor) =>
     a.width === b.width);
 
 export const useHeadingAnchor = (
-  container: RefObject<View | null>,
+  container: RefObject<ViewInstance | null>,
   containerHeight: number
 ) => {
-  const textRef = useRef<Text>(null);
+  const textRef = useRef<HostInstance>(null);
   const singleLine = useRef<TextLayoutLine | null | undefined>(undefined);
   const [anchor, setAnchor] = useState<MeasuredAnchor>(undefined);
 
@@ -65,7 +61,7 @@ export const useHeadingAnchor = (
   }, [container, settle]);
 
   const onTextLayout = useCallback(
-    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+    (event: TextLayoutEvent) => {
       const { lines } = event.nativeEvent;
       singleLine.current = lines.length === 1 ? lines[0] : null;
       measure();

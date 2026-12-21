@@ -11,7 +11,10 @@ import { useThemedStyles } from '../hooks/useThemedStyles';
 interface TextInputBorderProps {
   active: boolean;
   error?: boolean;
+  borderRadius?: number;
 }
+
+const INPUT_BORDER_RADIUS = 12;
 
 /**
  * Place inside a view wrapping a text input - it'll match dimensions of its parent.
@@ -19,8 +22,9 @@ interface TextInputBorderProps {
 const TextInputBorder: React.FC<TextInputBorderProps> = ({
   active,
   error = false,
+  borderRadius = INPUT_BORDER_RADIUS,
 }) => {
-  const { styles } = useThemedStyles(createStyles);
+  const { styles } = useThemedStyles(createStyles, borderRadius);
 
   const showActive = active && !error;
   const activeOpacity = useSharedValue(showActive ? 1 : 0);
@@ -52,10 +56,10 @@ const TextInputBorder: React.FC<TextInputBorderProps> = ({
 
 export default TextInputBorder;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, borderRadius: number) =>
   StyleSheet.create({
     common: {
-      borderRadius: 12,
+      borderRadius,
       pointerEvents: 'none',
       ...StyleSheet.absoluteFill,
     },

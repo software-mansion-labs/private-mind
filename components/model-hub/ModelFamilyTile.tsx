@@ -10,6 +10,7 @@ import {
 import { radius, space } from '../../constants/design-system';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
+import { useCappedFontScale } from '../../hooks/useCappedFontScale';
 
 const FAMILY_TILE = {
   badge: { tile: 20, icon: 12, radius: radius.six, initial: 'xxs' },
@@ -23,6 +24,15 @@ export type ModelFamilyTileSize = keyof typeof FAMILY_TILE;
 
 export const familyTileSize = (size: ModelFamilyTileSize): number =>
   FAMILY_TILE[size].tile;
+
+export const useFamilyTileTopOffset = (
+  size: ModelFamilyTileSize,
+  defaultOffset: number
+): number => {
+  const scale = useCappedFontScale();
+  const halfTile = FAMILY_TILE[size].tile / 2;
+  return (defaultOffset + halfTile) * scale - halfTile;
+};
 
 interface Props {
   family: string;

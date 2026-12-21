@@ -2,7 +2,8 @@ import type { Model } from '../../../database/modelRepository';
 import type { Attachment } from '../../../hooks/useAttachment';
 import { requiresUpdate } from '../../../utils/modelUpdate';
 import { useCpuSupportStore } from '../../../store/cpuSupportStore';
-import { useLLMStore } from '../../../store/llmStore';
+import { holdNextTurnUntil, useLLMStore } from '../../../store/llmStore';
+import { useReadAloudStore } from '../../../store/readAloudStore';
 import {
   beginLoadingPinnedModel,
   loadModelPinnedToChat,
@@ -24,6 +25,9 @@ export interface PinModelForSendParams {
 export interface PinnedModel {
   pinnedModel: Model | undefined;
 }
+
+const loadsAnotherModel = (pinnedModel: Model | undefined): boolean =>
+  !!pinnedModel && useLLMStore.getState().model?.id !== pinnedModel.id;
 
 export const pinModelForSend = async ({
   chatId,
@@ -51,6 +55,7 @@ export const pinModelForSend = async ({
   if (pinnedModel && requiresUpdate(pinnedModel)) {
     return 'model-needs-update';
   }
+  const readAloudStopped = useReadAloudStore.getState().stop();
   const llm = useLLMStore.getState();
   const busy = llm.isGenerating || llm.isProcessingPrompt;
   if (busy && llm.generatingForChatId !== chatId) {
@@ -58,6 +63,8 @@ export const pinModelForSend = async ({
   } else if (busy || isGenerating) {
     return 'busy';
   }
+  holdNextTurnUntil(readAloudStopped);
+  if (loadsAnotherModel(pinnedModel)) await readAloudStopped;
   if (!llm.model && !isModelLoading) {
     const started =
       !!pinnedModel && (await beginLoadingPinnedModel(pinnedModel));

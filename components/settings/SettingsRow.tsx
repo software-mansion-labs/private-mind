@@ -19,7 +19,10 @@ interface Props {
   value?: string;
   valueTestID?: string;
   showChevron?: boolean;
+  detail?: string;
   disabled?: boolean;
+  selected?: boolean;
+  expanded?: boolean;
   accessory?: React.ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -36,7 +39,10 @@ export const SettingsRow = ({
   value,
   valueTestID,
   showChevron = false,
+  detail,
   disabled = false,
+  selected,
+  expanded,
   accessory,
   accessibilityLabel,
   accessibilityHint,
@@ -53,7 +59,12 @@ export const SettingsRow = ({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled, ...accessibilityState }}
+      accessibilityState={{
+        disabled,
+        selected,
+        expanded,
+        ...accessibilityState,
+      }}
       testID={testID}
       style={({ pressed }) => [
         styles.row,
@@ -77,6 +88,14 @@ export const SettingsRow = ({
           {value}
         </Text>
       ) : null}
+      {!!detail && (
+        <Text
+          style={styles.detail}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
+          {detail}
+        </Text>
+      )}
       {showChevron ? (
         <View style={styles.chevronSlot}>
           <ChevronRightIcon
@@ -120,6 +139,11 @@ const createStyles = (theme: Theme) =>
     },
     chevronSlot: {
       marginLeft: -space.one,
+    },
+    detail: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.xs,
+      color: theme.text.defaultTertiary,
     },
     chevron: {
       color: theme.text.defaultTertiary,

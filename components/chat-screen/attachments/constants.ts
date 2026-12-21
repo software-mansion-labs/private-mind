@@ -1,6 +1,7 @@
 import type { ViewStyle } from 'react-native';
 import { Easing } from 'react-native-reanimated';
 import { type Theme } from '../../../styles/colors';
+import { space } from '../../../constants/design-system';
 import { MENU_ROW } from '../../menu/MenuRow';
 
 export const GUTTER = 16;
@@ -40,10 +41,7 @@ export const MENU = {
   itemHeight: MENU_ROW.regular.height,
   paddingVertical: 8,
   paddingHorizontal: MENU_PADDING_HORIZONTAL,
-  radius:
-    MENU_ROW.regular.well / 2 +
-    MENU_ROW.regular.paddingHorizontal +
-    MENU_PADDING_HORIZONTAL,
+  radius: space.eight,
   centerOffset: 7,
   dividerThickness: 1,
   dividerMarginVertical: 4,
@@ -110,6 +108,7 @@ export const DURATION = {
   panel: SPRING.panel.duration,
   attach: 340,
   crossfade: 150,
+  close: 220,
   blur: 160,
   pill: 160,
   plusLead: 30,

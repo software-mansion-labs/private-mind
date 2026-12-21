@@ -21,3 +21,13 @@ jest.mock('./components/swarm/ParticleSwarm', () => ({
   __esModule: true,
   default: () => null,
 }));
+
+jest.mock(
+  'react-native-gesture-handler/lib/module/GestureHandlerRootViewContext',
+  () => require('react').createContext(true)
+);
+
+jest.mock(
+  'react-native-gesture-handler/lib/module/handlers/gestures/reanimatedWrapper',
+  () => ({ Reanimated: undefined, Worklets: undefined })
+);

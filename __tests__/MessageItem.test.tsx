@@ -1,7 +1,7 @@
 import React from 'react';
 import { PixelRatio, StyleSheet } from 'react-native';
 import type { ViewProps } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 type MockLLMState = {
   isGenerating: boolean;
@@ -23,8 +23,8 @@ type MockWebSearchSelector<T = MockWebSearchState> = (
 ) => T;
 
 type ThinkingBlockMockProps = {
-  content: string;
-  isComplete: boolean;
+  id: number;
+  localId?: number;
   inProgress: boolean;
 };
 
@@ -70,12 +70,12 @@ jest.mock('../components/chat-screen/MarkdownComponent', () => {
 
 jest.mock('../components/chat-screen/ThinkingBlock', () => {
   const { Text } = require('react-native');
-  return ({ content, isComplete, inProgress }: ThinkingBlockMockProps) => (
+  return ({ id, localId, inProgress }: ThinkingBlockMockProps) => (
     <Text
       testID="thinking-block"
-      accessibilityLabel={`complete:${isComplete} inProgress:${inProgress}`}
+      accessibilityLabel={`inProgress:${inProgress}`}
     >
-      {content}
+      {`message:${id}/${localId}`}
     </Text>
   );
 });
@@ -132,6 +132,7 @@ import MessageItem, {
 import { useLLMStore } from '../store/llmStore';
 import { useWebSearchStore } from '../store/webSearchStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useToolConfirmationStore } from '../store/toolConfirmationStore';
 
 const mockUseLLMStore = useLLMStore as unknown as jest.Mock;
 const mockUseWebSearchStore = useWebSearchStore as unknown as jest.Mock;
@@ -258,6 +259,26 @@ describe('assistant messages', () => {
     expect(screen.getByTestId('chat-loading').props.children).toBe(
       'Generating…'
     );
+  });
+
+  it('drops the thinking label while an action waits for the user to confirm it', () => {
+    setLLMState({ isGenerating: false, isProcessingPrompt: true });
+    act(() => {
+      useToolConfirmationStore.getState().ask(9, {
+        title: 'Copy to clipboard?',
+        detail: 'ZIMA2026',
+        confirmLabel: 'Copy',
+      });
+    });
+    renderItem({
+      message: { ...baseMessage, localId: 9 },
+      content: '',
+      isLastMessage: true,
+    });
+
+    expect(screen.getByTestId('tool-confirmation-card')).toBeTruthy();
+    expect(screen.queryByTestId('chat-loading')).toBeNull();
+    act(() => useToolConfirmationStore.getState().respond(false));
   });
 
   it('renders the model name', () => {
@@ -592,18 +613,22 @@ describe('thinking block parsing', () => {
     expect(screen.queryByTestId('thinking-block')).toBeNull();
   });
 
-  it('renders ThinkingBlock with complete=true for closed <think> tag', () => {
+  it('renders ThinkingBlock for a closed <think> tag', () => {
     renderItem({ content: '<think>some reasoning</think>Final answer' });
-    const block = screen.getByTestId('thinking-block');
-    expect(block).toBeTruthy();
-    expect(block.props.accessibilityLabel).toContain('complete:true');
-    expect(screen.getByText('some reasoning')).toBeTruthy();
+    expect(screen.getByTestId('thinking-block')).toBeTruthy();
   });
 
-  it('renders ThinkingBlock with complete=false for unclosed <think> tag (streaming)', () => {
+  it('points ThinkingBlock at the message it belongs to', () => {
+    renderItem({
+      message: { ...baseMessage, id: -4, localId: 9 },
+      content: '<think>some reasoning',
+    });
+    expect(screen.getByText('message:-4/9')).toBeTruthy();
+  });
+
+  it('renders ThinkingBlock for an unclosed <think> tag (streaming)', () => {
     renderItem({ content: '<think>still thinking...', isLastMessage: true });
-    const block = screen.getByTestId('thinking-block');
-    expect(block.props.accessibilityLabel).toContain('complete:false');
+    expect(screen.getByTestId('thinking-block')).toBeTruthy();
   });
 
   it('renders normal content after </think> via MarkdownComponent', () => {

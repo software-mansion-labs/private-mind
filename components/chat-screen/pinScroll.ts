@@ -160,6 +160,7 @@ export interface StoppedTurnSettling {
   isGenerating: boolean;
   floorStillReserved: boolean;
   atBottom: boolean;
+  chatStillOpening: boolean;
 }
 
 export const stoppedTurnLandsShort = ({
@@ -167,5 +168,10 @@ export const stoppedTurnLandsShort = ({
   isGenerating,
   floorStillReserved,
   atBottom,
+  chatStillOpening,
 }: StoppedTurnSettling): boolean =>
-  turnWasStopped && !isGenerating && !floorStillReserved && atBottom;
+  turnWasStopped &&
+  !isGenerating &&
+  !floorStillReserved &&
+  atBottom &&
+  !chatStillOpening;

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -10,6 +10,9 @@ import Animated, {
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
+import ActivityAnimation from './activity/ActivityAnimation';
+
+const BUILD_SIZE = 20;
 
 const AnimatedChatLoading = ({ label = 'Generating…' }: { label?: string }) => {
   const { styles } = useThemedStyles(createStyles);
@@ -31,7 +34,16 @@ const AnimatedChatLoading = ({ label = 'Generating…' }: { label?: string }) =>
   }));
 
   return (
-    <Animated.Text style={[styles.label, animatedStyle]}>{label}</Animated.Text>
+    <View style={styles.row}>
+      <ActivityAnimation
+        kind="build"
+        size={BUILD_SIZE}
+        testID="generating-indicator"
+      />
+      <Animated.Text style={[styles.label, animatedStyle]}>
+        {label}
+      </Animated.Text>
+    </View>
   );
 };
 
@@ -39,6 +51,11 @@ export default AnimatedChatLoading;
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
     label: {
       fontSize: fontSizes.xs,
       fontFamily: fontFamily.medium,

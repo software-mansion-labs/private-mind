@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { models, type WhisperSttModel } from 'react-native-executorch';
 import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { cancelFetchingSources } from './cancelFetching';
+import { fetchRefetchingDamaged } from './damagedDownload';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
 import { huggingFaceRepoUrl } from './huggingFaceRepoUrl';
@@ -21,7 +22,7 @@ const WHISPER_TINY_EN_TOKENIZER_BYTES = 2_405_679;
 const WHISPER_BASE_COREML_BYTES = 146_289_018;
 const WHISPER_BASE_XNNPACK_INT8_BYTES = 266_797_312;
 const WHISPER_MULTILINGUAL_TOKENIZER_BYTES = 2_480_466;
-const FSMN_VAD_BYTES = 1_827_808;
+export const FSMN_VAD_BYTES = 1_827_808;
 const BYTES_PER_MB = 1_000_000;
 
 const isIOS = () => Platform.OS === 'ios';
@@ -93,6 +94,16 @@ export const isWhisperDownloaded = async (
   }
 };
 
+const fetchIntactWhisperFiles = async (
+  kind: SttModelKind,
+  onProgress: (progress: number) => void
+) => {
+  const fetchFiles = () =>
+    ResourceFetcher.fetch(onProgress, ...whisperSources(kind));
+  if (await isWhisperDownloaded(kind)) return fetchFiles();
+  return fetchRefetchingDamaged(fetchFiles, whisperModel(kind).modelPath);
+};
+
 export const fetchWhisperFiles = async (
   kind: SttModelKind,
   onProgress: (progress: number) => void
@@ -100,10 +111,7 @@ export const fetchWhisperFiles = async (
   if (!(await isWhisperDownloaded(kind))) {
     ensureStorageFor(whisperDownloadSizeBytes(kind));
   }
-  const paths = await ResourceFetcher.fetch(
-    onProgress,
-    ...whisperSources(kind)
-  );
+  const paths = await fetchIntactWhisperFiles(kind, onProgress);
   return paths !== null;
 };
 
@@ -112,10 +120,7 @@ export const localWhisperModel = async (
   onProgress: (progress: number) => void
 ): Promise<WhisperSttModel> => {
   const model = whisperModel(kind);
-  const paths = await ResourceFetcher.fetch(
-    onProgress,
-    ...whisperSources(kind)
-  );
+  const paths = await fetchIntactWhisperFiles(kind, onProgress);
   if (!paths || paths.length < 3) {
     throw new Error('The dictation model download did not finish.');
   }

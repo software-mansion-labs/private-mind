@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Theme, isDarkTheme } from '../../styles/colors';
 import LoadingBorder from './LoadingBorder';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -42,6 +48,9 @@ import { dimmedOpacity } from '../../styles/pressable';
 import { space } from '../../constants/design-system';
 import { withoutNonSpeechNotes } from '../../utils/whisperTranscript';
 import { COMPOSER_CARD_RADIUS } from './attachments/constants';
+import { isUnsupportedCpuError } from '../../utils/cpuSupport';
+import { UNSUPPORTED_CPU_REFUSAL } from '../../constants/cpu-support';
+import { EXTENDED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
   onSubmit: (text: string) => void;
@@ -65,6 +74,7 @@ const ACTION_NOTES: Record<Exclude<Phase, 'listening'>, string> = {
 };
 
 const DOME_HEIGHT = 80;
+const TRANSCRIPT_VISIBLE_LINES = 3;
 const DOME_MAX_RISE = 28;
 
 const shownTranscript = (committed: string, nonCommitted: string) =>
@@ -165,6 +175,8 @@ const ChatSpeechInput: React.FC<Props> = ({
               whisperDownloadSizeBytes(useSTTStore.getState().requestedKind)
             )
           );
+        } else if (isUnsupportedCpuError(error)) {
+          Toast.show({ type: 'defaultToast', text1: UNSUPPORTED_CPU_REFUSAL });
         } else {
           Toast.show({
             type: 'defaultToast',
@@ -274,14 +286,24 @@ const ChatSpeechInput: React.FC<Props> = ({
 
     if (status === 'listening') {
       return (
-        <Text style={styles.secondaryNote}>
+        <Text
+          style={styles.secondaryNote}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           Start talking to see the live transcript...
         </Text>
       );
     }
 
     if (status === 'processing') {
-      return <Text style={styles.secondaryNote}>Processing...</Text>;
+      return (
+        <Text
+          style={styles.secondaryNote}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
+          Processing...
+        </Text>
+      );
     }
 
     if (phase === 'ended') return null;
@@ -289,13 +311,19 @@ const ChatSpeechInput: React.FC<Props> = ({
     const progressPercentage = Math.round(loadProgress * 100);
     if (status === 'loading' && isDownloading) {
       return (
-        <Text style={styles.secondaryNote}>
+        <Text
+          style={styles.secondaryNote}
+          maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+        >
           Downloading the dictation model ({progressPercentage}%)
         </Text>
       );
     }
     return (
-      <Text style={styles.secondaryNote}>
+      <Text
+        style={styles.secondaryNote}
+        maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+      >
         Loading...{status === 'loading' ? ` (${progressPercentage}%)` : ''}
       </Text>
     );
@@ -344,13 +372,21 @@ const ChatSpeechInput: React.FC<Props> = ({
           />
           <View style={styles.actionNote}>
             {cancelling ? (
-              <Text style={[styles.secondaryNote, styles.cancelledNote]}>
+              <Text
+                style={[styles.secondaryNote, styles.cancelledNote]}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+              >
                 Cancelled
               </Text>
             ) : phase === 'listening' ? (
               <RecordingInfo duration={recordingDuration} />
             ) : (
-              <Text style={styles.secondaryNote}>{ACTION_NOTES[phase]}</Text>
+              <Text
+                style={styles.secondaryNote}
+                maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+              >
+                {ACTION_NOTES[phase]}
+              </Text>
             )}
           </View>
           <View
@@ -386,7 +422,7 @@ const RecordingInfo: React.FC<{
   return (
     <View style={styles.recordingInfo}>
       <View style={styles.recordingDot} />
-      <Text style={styles.note}>
+      <Text style={styles.note} maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}>
         {minutes}:{seconds.toString().padStart(2, '0')}
       </Text>
     </View>
@@ -395,9 +431,15 @@ const RecordingInfo: React.FC<{
 
 const ScrollableTranscript: React.FC<{ text: string }> = ({ text }) => {
   const { styles } = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
 
   return (
-    <ScrollView style={styles.transcriptWrapper}>
+    <ScrollView
+      style={[
+        styles.transcriptWrapper,
+        { maxHeight: TRANSCRIPT_VISIBLE_LINES * lineHeights.xs * fontScale },
+      ]}
+    >
       <View style={styles.transcriptContent}>
         <Text style={styles.note}>{text}</Text>
       </View>
@@ -462,7 +504,6 @@ const createStyles = (theme: Theme) =>
     },
 
     transcriptWrapper: {
-      maxHeight: lineHeights.xs * 3,
       transform: [{ scaleY: -1 }],
     },
     transcriptContent: {

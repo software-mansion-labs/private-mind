@@ -1,5 +1,9 @@
 import { type Model } from '../database/modelRepository';
-import { getModelProfile, scaledGenerationReserve } from './model-profiles';
+import {
+  DEFAULT_PROFILE,
+  getModelProfile,
+  scaledGenerationReserve,
+} from './model-profiles';
 
 const TOKENS_PER_CHAR = {
   cjk: 1.0,
@@ -99,6 +103,7 @@ const charBudgetForTokens = (promptTokens: number, sample?: string): number => {
 export const getPromptCharBudget = (model: Model, sample?: string): number =>
   charBudgetForTokens(getPromptTokenBudget(model), sample);
 
+export const BASE_CONTEXT_WINDOW_TOKENS = DEFAULT_PROFILE.contextWindowTokens;
 export const EXTENDED_CONTEXT_WINDOW_TOKENS = 4096;
 export const EXTENDED_WINDOW_MIN_DEVICE_RAM_GB = 6;
 export const AUTO_EXTENDED_WINDOW_MIN_DEVICE_RAM_GB = 8;
@@ -133,6 +138,7 @@ export interface ConversationWindowInput {
   carriesSources?: boolean;
   ceilingTokens?: number;
   modelFitsDevice?: boolean;
+  reservedPromptTokens?: number;
 }
 
 const isLargeWindowAvailable = (deviceRamGB: number): boolean =>
@@ -158,6 +164,19 @@ const extendedCeilingFor = (input: ConversationWindowInput): number => {
 
 export const isExtendedWindowAvailable = (deviceRamGB: number): boolean =>
   Math.ceil(deviceRamGB) >= EXTENDED_WINDOW_MIN_DEVICE_RAM_GB;
+
+export const deviceWindowTokensFor = (
+  memory: ConversationMemory,
+  deviceRamGB: number
+): number | null => {
+  if (memory === 'auto') return null;
+  if (memory === 'low') return BASE_CONTEXT_WINDOW_TOKENS;
+  if (!isExtendedWindowAvailable(deviceRamGB)) return null;
+  if (memory === 'high' && isLargeWindowAvailable(deviceRamGB)) {
+    return LARGE_CONTEXT_WINDOW_TOKENS;
+  }
+  return EXTENDED_CONTEXT_WINDOW_TOKENS;
+};
 
 const autoExtendsWindow = (deviceRamGB: number): boolean =>
   Math.ceil(deviceRamGB) >= AUTO_EXTENDED_WINDOW_MIN_DEVICE_RAM_GB;
@@ -193,10 +212,11 @@ export const getConversationTokenBudget = (
   input: ConversationWindowInput
 ): number => {
   const window = getConversationWindowTokens(model, input);
-  if (window === getContextWindowTokens(model)) {
-    return getPromptTokenBudget(model);
-  }
-  return Math.max(0, window - scaledGenerationReserve(window));
+  const budget =
+    window === getContextWindowTokens(model)
+      ? getPromptTokenBudget(model)
+      : window - scaledGenerationReserve(window);
+  return Math.max(0, budget - (input.reservedPromptTokens ?? 0));
 };
 
 export const GROUNDED_ANSWER_TOKEN_LIMIT = 1024;

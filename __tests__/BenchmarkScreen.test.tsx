@@ -33,9 +33,11 @@ const mockModels = [
 ];
 
 jest.mock('../store/modelStore', () => ({
-  useModelStore: () => ({
-    getModelById: (id: number) => mockModels.find((m) => m.id === id),
-  }),
+  useModelStore: (selector: (state: object) => unknown) =>
+    selector({
+      models: mockModels,
+      getModelById: (id: number) => mockModels.find((m) => m.id === id),
+    }),
 }));
 
 jest.mock('../database/benchmarkRepository', () => ({
@@ -56,7 +58,12 @@ jest.mock('../components/benchmark/BenchmarkModal', () => ({
   BenchmarkModal: () => null,
 }));
 jest.mock('../components/bottomSheets/BenchmarkResultSheet', () => () => null);
-jest.mock('../components/benchmark/BenchmarkHistory', () => () => null);
+jest.mock(
+  '../components/benchmark/BenchmarkHistory',
+  () =>
+    ({ header }: { header?: React.ReactElement }) =>
+      header ?? null
+);
 
 jest.mock('../components/benchmark/ModelSelector', () => {
   const { Pressable, Text } = require('react-native');

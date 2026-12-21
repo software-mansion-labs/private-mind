@@ -9,6 +9,7 @@ import {
 import {
   MODEL_BLOCKED_DEVICE_IDS,
   MODEL_MIN_RAM_GB,
+  MODEL_RUNTIME_FOOTPRINT_GB,
 } from '../constants/model-memory';
 import {
   ANDROID_SYSTEM_RESERVE_GB,
@@ -64,6 +65,9 @@ const getModelMemoryCostGB = (
   model: (Partial<Model> & { modelSize?: number }) | null | undefined
 ): number | null => {
   if (!model) return null;
+  const measuredFootprint =
+    model.modelName && MODEL_RUNTIME_FOOTPRINT_GB[model.modelName];
+  if (measuredFootprint) return measuredFootprint;
   if (model.modelSize) return model.modelSize + MODEL_MEMORY_OVERHEAD_GB;
   return getModelMemoryRequirement(model as CompatibilityCheckedModel);
 };

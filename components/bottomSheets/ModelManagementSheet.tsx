@@ -1,5 +1,5 @@
 import React, { RefObject } from 'react';
-import { BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import BackDismissibleSheetModal from './BackDismissibleSheetModal';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -119,7 +119,7 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const db = useSQLiteContext();
 
-  const { removeModel } = useModelStore();
+  const removeModel = useModelStore((state) => state.removeModel);
   const { deleteModelFiles, ConfirmElement: DeleteFilesConfirm } =
     useDeleteModelFiles();
   const { confirm, ConfirmElement: RemoveModelConfirm } = useConfirm();
@@ -264,9 +264,9 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
       >
         {(props) =>
           props.data ? (
-            <BottomSheetView style={styles.container}>
+            <BottomSheetScrollView contentContainerStyle={styles.container}>
               {renderContent(props.data)}
-            </BottomSheetView>
+            </BottomSheetScrollView>
           ) : null
         }
       </BackDismissibleSheetModal>

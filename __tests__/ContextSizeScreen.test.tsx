@@ -1,10 +1,15 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import DeviceInfo from 'react-native-device-info';
 import ContextSizeScreen from '../app/(modals)/settings/context-size';
 import { useSettingsStore } from '../store/settingsStore';
 import { useLLMStore } from '../store/llmStore';
 import { useModelStore } from '../store/modelStore';
 import type { Model } from '../database/modelRepository';
+import {
+  forgetModelContextCapacities,
+  rememberModelContextCapacity,
+} from '../utils/modelContextCapacity';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -38,16 +43,23 @@ jest.mock('../components/GlassScreenHeader', () => {
   };
 });
 
+const mockLastUsedModel: { current: Model | null } = { current: null };
 jest.mock('../hooks/useLastUsedModel', () => ({
-  useLastUsedModel: () => null,
+  useLastUsedModel: () => mockLastUsedModel.current,
 }));
 
 jest.mock('../utils/Feedback', () => ({
   Feedback: { toggleOn: jest.fn(), toggleOff: jest.fn() },
 }));
 
+const GB = 1024 * 1024 * 1024;
+const mockTotalMemory = DeviceInfo.getTotalMemorySync as jest.Mock;
+
 beforeEach(() => {
   jest.clearAllMocks();
+  mockTotalMemory.mockReturnValue(12 * GB);
+  mockLastUsedModel.current = null;
+  forgetModelContextCapacities();
   useSettingsStore.setState({ conversationMemory: 'auto' });
   useLLMStore.setState({
     model: null,
@@ -66,6 +78,23 @@ const downloaded = {
   tokenizerPath: '/models/tokenizer.json',
   tokenizerConfigPath: '/models/tokenizer_config.json',
 } as Model;
+
+const smallVision = {
+  id: 23,
+  modelName: 'LFM 2.5 VL - 450M',
+  source: 'remote',
+  isDownloaded: true,
+  modelPath: '/models/lfm-vl-450m.pte',
+  tokenizerPath: '/models/tokenizer.json',
+  tokenizerConfigPath: '/models/tokenizer_config.json',
+  vision: true,
+} as Model;
+
+const expectDeviceSizes = () => {
+  expect(screen.getByTestId('context-size-low')).toHaveTextContent(/2k/);
+  expect(screen.getByTestId('context-size-medium')).toHaveTextContent(/4k/);
+  expect(screen.getByTestId('context-size-high')).toHaveTextContent(/8k/);
+};
 
 describe('the Context size page', () => {
   it('lists the four sizes under the Context size title', () => {
@@ -100,14 +129,59 @@ describe('the Context size page', () => {
     expect(useSettingsStore.getState().conversationMemory).toBe('auto');
   });
 
-  it('shows sizes for a downloaded model when no chat has used one yet', () => {
-    useModelStore.setState({ downloadedModels: [downloaded] });
+  it("shows the device's sizes whatever model is selected", () => {
+    rememberModelContextCapacity(smallVision.id, 2048);
+    useModelStore.setState({ downloadedModels: [smallVision, downloaded] });
+    useLLMStore.setState({ model: smallVision });
+    mockLastUsedModel.current = smallVision;
     render(<ContextSizeScreen />);
-    expect(screen.getByTestId('context-size-low')).toHaveTextContent(/2k/);
+    expectDeviceSizes();
   });
 
-  it('shows no sizes when there is no model at all', () => {
+  it('shows the same sizes before any model is downloaded', () => {
     render(<ContextSizeScreen />);
-    expect(screen.getByTestId('context-size-low')).not.toHaveTextContent(/2k/);
+    expectDeviceSizes();
+  });
+
+  it('shows the same sizes before the selected model has ever loaded', () => {
+    useModelStore.setState({ downloadedModels: [smallVision] });
+    render(<ContextSizeScreen />);
+    expectDeviceSizes();
+  });
+
+  it('does not change when a model with a smaller limit loads', () => {
+    useLLMStore.setState({ model: downloaded });
+    rememberModelContextCapacity(downloaded.id, 8192);
+    render(<ContextSizeScreen />);
+    act(() => {
+      rememberModelContextCapacity(smallVision.id, 2048);
+      useLLMStore.setState({ model: smallVision });
+    });
+    expectDeviceSizes();
+  });
+
+  it('carries no per-model note on any row', () => {
+    rememberModelContextCapacity(smallVision.id, 2048);
+    useLLMStore.setState({ model: smallVision });
+    render(<ContextSizeScreen />);
+    for (const level of ['auto', 'low', 'medium', 'high']) {
+      expect(screen.queryByTestId(`context-size-${level}-note`)).toBeNull();
+    }
+  });
+
+  it('carries no footer about models with a smaller limit', () => {
+    render(<ContextSizeScreen />);
+    expect(screen.queryByTestId('context-size-model-limit-help')).toBeNull();
+  });
+
+  it('still says which sizes the phone itself cannot offer', () => {
+    mockTotalMemory.mockReturnValue(4 * GB);
+    render(<ContextSizeScreen />);
+    expect(screen.getByTestId('context-size-high-note')).toHaveTextContent(
+      /^High is not available on /
+    );
+    expect(
+      screen.getByTestId('context-size-high').props.accessibilityState.disabled
+    ).toBe(true);
   });
 });

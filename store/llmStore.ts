@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   type ConversationMemory,
   estimatePromptTokens,
@@ -17,7 +18,7 @@ import {
   withTemplateThinkOpener,
 } from '../utils/thinking';
 import { create } from 'zustand';
-import { LLMEngine } from '../utils/llmEngine';
+import { LLMEngine, type ToolPrefix } from '../utils/llmEngine';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
 import { SQLiteDatabase } from 'expo-sqlite';
@@ -52,12 +53,19 @@ import { needsUpdate, requiresUpdate } from '../utils/modelUpdate';
 import { onModelFilesReplaced } from '../utils/modelFilesReplaced';
 import { Feedback } from '../utils/Feedback';
 import {
-  answerLanguageAnchor,
   answerLanguageOf,
   focusedRetrySystemPrompt,
   prepareMessagesForLLM,
 } from '../utils/promptUtils';
-import { type QuestionLanguage } from '../utils/questionLanguage';
+import {
+  questionTurnOf,
+  withAnswerLanguageTurn,
+  withoutAnswerLanguageTurn,
+} from '../utils/answerLanguageTurn';
+import {
+  isRequestedLanguage,
+  type QuestionLanguage,
+} from '../utils/questionLanguage';
 import {
   detectGroundingCaveats,
   claimsMissingEvidenceItHas,
@@ -85,8 +93,10 @@ import { sourcesPresentInContext } from '../utils/contextUtils';
 import { normalizeModelText } from '../utils/normalizeModelText';
 import { stripSpecialTokens } from '../utils/specialTokens';
 import {
+  endsInRepetitionLoop,
   isRepetitionFromTheStart,
   truncateAtRepeatedClause,
+  withoutTrailingLoop,
 } from '../utils/loopDetection';
 import { recordAnswerTrace, type AnswerRetry } from '../utils/answerTrace';
 import {
@@ -112,9 +122,37 @@ import {
   usesTemplateThinkingSwitch,
 } from '../constants/model-profiles';
 import { promptReviewAfterAnswer } from '../utils/reviewPrompt';
+import { countFinishedAnswer } from '../utils/answerUsage';
+import { countWords } from '../utils/usageStats';
 import { cpuLacksLseAtomics } from '../utils/cpuSupport';
+import { useModelStore } from './modelStore';
+import {
+  noteModelLoadSettled,
+  noteModelLoadStarting,
+} from '../utils/modelFileIntegrity';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
 import { rememberModelContextCapacity } from '../utils/modelContextCapacity';
+import {
+  toolSchemasOf,
+  type ChatToolSet,
+  type ToolSchema,
+} from '../utils/tools/chatTools';
+import {
+  createToolCallGate,
+  type ToolCallGate,
+} from '../utils/tools/toolCallFormat';
+import {
+  passagesFromToolResults,
+  runToolLoop,
+  separateStrayReasoning,
+  type ToolUse,
+} from '../utils/tools/runToolLoop';
+import { declinedReplyIn } from '../utils/tools/declinedReply';
+import { handoffReplyIn } from '../utils/tools/handoffReply';
+import { withAnswerLanguageAfterToolResults } from '../utils/tools/toolResultLanguage';
+import { deviceLanguage } from '../utils/deviceLanguage';
+import { MAX_TOOL_ROUNDS, toolPromptLayout } from '../constants/tool-calling';
+import { useToolConfirmationStore } from './toolConfirmationStore';
 
 export interface LLMStore {
   isLoading: boolean;
@@ -122,6 +160,7 @@ export interface LLMStore {
   isProcessingPrompt: boolean;
   isRefining: boolean;
   isBenchmarking: boolean;
+  isUtilityGenerating: boolean;
   db: SQLiteDatabase | null;
   model: Model | null;
   performance: {
@@ -165,6 +204,7 @@ export interface LLMStore {
       answersFromDocument?: boolean;
       ceilingTokens?: number;
       conversationMemory?: ConversationMemory;
+      toolSet?: ChatToolSet;
     }>,
     settings: ChatSettings,
     imagePath?: string,
@@ -189,6 +229,40 @@ let llmInstance: LLMEngine | null = null;
 let instanceRunsOnMlx = false;
 let modelOffloadChain: Promise<void> = Promise.resolve();
 let modelLoadChain: Promise<void> = Promise.resolve();
+let nextTurnHeldUntil: Promise<unknown> = Promise.resolve();
+
+export const holdNextTurnUntil = (released: Promise<unknown>): void => {
+  nextTurnHeldUntil = released.catch(() => undefined);
+};
+
+const BACKGROUND_UTILITY_HOLD_LIMIT_MS = 15_000;
+let backgroundUtilityHold: Promise<void> | null = null;
+
+export const holdBackgroundUtilityUntil = (
+  released: Promise<unknown>
+): void => {
+  const hold: Promise<void> = released.then(
+    () => undefined,
+    () => undefined
+  );
+  backgroundUtilityHold = hold;
+  void hold.then(() => {
+    if (backgroundUtilityHold === hold) backgroundUtilityHold = null;
+  });
+};
+
+const awaitBackgroundUtilityRelease = async (
+  hold: Promise<void>
+): Promise<void> => {
+  let expire: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    hold,
+    new Promise((resolve) => {
+      expire = setTimeout(resolve, BACKGROUND_UTILITY_HOLD_LIMIT_MS);
+    }),
+  ]);
+  clearTimeout(expire);
+};
 let runnerChain: Promise<unknown> = Promise.resolve();
 let runnerEpoch = 0;
 
@@ -276,8 +350,60 @@ let thinkClosedByTemplate = false;
 let generationSawToken = false;
 let thinkingOffFilter = createThinkingOffFilter();
 let flushStreamNow = () => {};
+let toolCallGate: ToolCallGate | null = null;
+let loopTail = '';
+let loopCheckCountdown = 0;
+const LOOP_TAIL_CHARS = 600;
+const LOOP_CHECK_EVERY_TOKENS = 8;
+
+const stopsARepetitionLoop = (token: string): boolean => {
+  loopTail = (loopTail + token).slice(-LOOP_TAIL_CHARS);
+  loopCheckCountdown += 1;
+  if (loopCheckCountdown < LOOP_CHECK_EVERY_TOKENS) return false;
+  loopCheckCountdown = 0;
+  if (!endsInRepetitionLoop(loopTail)) return false;
+  console.error('Repetition loop stopped the answer', {
+    tail: loopTail.slice(-200),
+  });
+  streamStopRequested = true;
+  llmInstance?.interrupt();
+  return true;
+};
+
+const TOOL_TURN_STREAM_AFTER_CHARS = 800;
+let toolTurnHeld = '';
+let toolTurnStreaming = false;
+
+const startToolTurnHold = () => {
+  toolTurnHeld = '';
+  toolTurnStreaming = false;
+};
+
+const releasedToolTurnText = (visible: string): string => {
+  if (toolCallGate?.sawToolCall()) return '';
+  if (toolTurnStreaming) return visible;
+  toolTurnHeld += visible;
+  if (toolTurnHeld.length < TOOL_TURN_STREAM_AFTER_CHARS) return '';
+  toolTurnStreaming = true;
+  const out = toolTurnHeld;
+  toolTurnHeld = '';
+  return out;
+};
+
+const gatedText = (text: string): string => {
+  if (!toolCallGate) return text;
+  return releasedToolTurnText(toolCallGate.push(text));
+};
+
+const gateTail = (): string => {
+  if (!toolCallGate) return '';
+  const tail = toolCallGate.finish();
+  return toolTurnStreaming ? tail : '';
+};
 
 const resetStreamState = () => {
+  loopTail = '';
+  loopCheckCountdown = 0;
   streamBuffer = '';
   streamTokenCount = 0;
   streamFirstTokenTime = 0;
@@ -298,7 +424,6 @@ const streamedTextOf = (token: string): string => {
 
 let benchmarkTokenBudget: number | null = null;
 let suppressUtilityStreaming = false;
-let utilityGenerating = false;
 let utilityChain: Promise<void> = Promise.resolve();
 
 export interface UtilityOptions {
@@ -361,11 +486,16 @@ const buildAssistantPlaceholder = (
   localId: nextMessageLocalId(),
 });
 
+const noThinkTurnIndex = (messages: ExecutorchMessage[]): number => {
+  const lastUser = messages.findLastIndex((message) => message.role === 'user');
+  return lastUser === -1 ? messages.length - 1 : lastUser;
+};
+
 const withNoThink = (messages: ExecutorchMessage[]): ExecutorchMessage[] => {
   if (messages.length === 0) return messages;
-  const last = messages.length - 1;
+  const target = noThinkTurnIndex(messages);
   return messages.map((message, index) =>
-    index === last
+    index === target
       ? { ...message, content: `${message.content} /no_think` }
       : message
   );
@@ -426,7 +556,7 @@ const waitForSettingsHydration = async (): Promise<void> => {
 const MODEL_IDLE_WAIT_LIMIT_MS = 60_000;
 
 const modelIsBusy = (get: () => LLMStore) =>
-  get().isLoading || get().isGenerating || utilityGenerating;
+  get().isLoading || get().isGenerating || get().isUtilityGenerating;
 
 const waitForModelToBecomeIdle = async (get: () => LLMStore) => {
   while (modelIsBusy(get)) {
@@ -499,7 +629,7 @@ const modelIsInUse = (get: () => LLMStore) =>
   get().isGenerating ||
   get().isProcessingPrompt ||
   get().isBenchmarking ||
-  utilityGenerating;
+  get().isUtilityGenerating;
 
 export const MODEL_WARMUP_TIMEOUT_MS = 3_000;
 
@@ -508,10 +638,58 @@ const WARMUP_MESSAGES: ExecutorchMessage[] = [
   { role: 'user', content: 'hi' },
 ];
 
-const warmUpModel = (instance: LLMEngine): Promise<void> => {
+const TOOL_PREFIX_STORAGE_KEY = 'llm.toolPrefix.v1';
+
+type RememberedToolPrefix = ToolPrefix & { modelName: string };
+
+const rememberToolPrefix = (modelName: string, prefix: ToolPrefix) => {
+  void AsyncStorage.setItem(
+    TOOL_PREFIX_STORAGE_KEY,
+    JSON.stringify({ ...prefix, modelName })
+  ).catch(() => undefined);
+};
+
+const rememberedToolPrefixFor = async (
+  modelName: string | undefined
+): Promise<ToolPrefix | null> => {
+  if (!toolPromptLayout.stablePrefix || !modelName) return null;
+  try {
+    const stored = await AsyncStorage.getItem(TOOL_PREFIX_STORAGE_KEY);
+    const prefix = stored ? (JSON.parse(stored) as RememberedToolPrefix) : null;
+    return prefix?.modelName === modelName ? prefix : null;
+  } catch {
+    return null;
+  }
+};
+
+const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
+  const prefix = instance.toolPrefix();
+  if (!toolPromptLayout.stablePrefix || !prefix) return;
+  utilityChain = utilityChain
+    .then(() =>
+      withExclusiveRunner(async (isCancelled) => {
+        if (llmInstance !== instance || isCancelled()) return;
+        await instance.primeToolPrefix(prefix);
+      })
+    )
+    .then(
+      () => undefined,
+      () => undefined
+    );
+};
+
+const warmUpModel = (
+  instance: LLMEngine,
+  modelName?: string
+): Promise<void> => {
   if (appIsInBackground) return Promise.resolve();
   const generation = withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled()) return;
+    const prefix = await rememberedToolPrefixFor(modelName);
+    if (prefix) {
+      await instance.primeToolPrefix(prefix).catch(() => 0);
+      return;
+    }
     warmingUp = instance;
     warmupStopRequested = false;
     try {
@@ -583,6 +761,11 @@ const loadModelInstance = async (
   resetStreamState();
   set({ isLoading: true, model });
 
+  if (!(await useModelStore.getState().verifyModelFile(model))) {
+    set({ isLoading: false, model: null });
+    return;
+  }
+
   const flushStream = () => {
     streamFlushScheduled = false;
     if (benchmarkTokenBudget !== null) {
@@ -624,9 +807,12 @@ const loadModelInstance = async (
   const fromDisk = (path: string) =>
     model.isDownloaded ? preferDownloadedCopy(path) : path;
 
+  const downloadedWeights = model.isDownloaded && model.source !== 'local';
+
   try {
     instanceRunsOnMlx = runsOnMlxDelegate(model);
     instanceFiles = model;
+    if (downloadedWeights) await noteModelLoadStarting(model.modelPath);
     llmInstance = await LLMEngine.load(
       {
         modelSource: fromDisk(model.modelPath),
@@ -678,23 +864,32 @@ const loadModelInstance = async (
         ) {
           llmInstance?.interrupt();
         }
-        streamBuffer += streamedTextOf(token);
+        if (benchmarkTokenBudget === null && stopsARepetitionLoop(token)) {
+          return;
+        }
+        streamBuffer += gatedText(streamedTextOf(token));
         if (!streamFlushScheduled) {
           streamFlushScheduled = true;
           requestAnimationFrame(flushStream);
         }
       }
     );
+    await noteModelLoadSettled();
 
     applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
     rememberContextCapacityOf(model, llmInstance);
-    await warmUpModel(llmInstance);
+    await warmUpModel(llmInstance, model.modelName);
 
     set({ isLoading: false });
   } catch (e) {
     console.error('Error loading model:', e);
     unloadLLM();
     set({ isLoading: false, model: null });
+    if (!downloadedWeights) await noteModelLoadSettled();
+    const fileStillUsable =
+      !downloadedWeights ||
+      (await useModelStore.getState().verifyModelFile(model));
+    if (!fileStillUsable) return;
     Toast.show({
       type: 'defaultToast',
       text1: needsUpdate(model)
@@ -896,19 +1091,22 @@ const carriesAnswer = (response: string): boolean => {
 
 const tidyVisibleAnswer = (response: string): string =>
   mapOutsideThink(stripSpecialTokens(response), (segment) =>
-    truncateAtRepeatedClause(normalizeModelText(segment))
+    truncateAtRepeatedClause(withoutTrailingLoop(normalizeModelText(segment)))
   );
 
-const runUtilityGeneration = (
+const runUtilityGeneration = async (
+  set: StoreSet,
   instance: LLMEngine,
   messages: ExecutorchMessage[],
   model: Model | null,
   run: UtilityRun
 ): Promise<string> => {
-  utilityGenerating = true;
+  set({ isUtilityGenerating: true });
+  const hold = run.background ? backgroundUtilityHold : null;
+  if (hold) await awaitBackgroundUtilityRelease(hold);
   return withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled() || run.abandoned) {
-      utilityGenerating = false;
+      set({ isUtilityGenerating: false });
       run.settled = true;
       return '';
     }
@@ -939,7 +1137,7 @@ const runUtilityGeneration = (
       }
       streamingUtilityRun = null;
       suppressUtilityStreaming = false;
-      utilityGenerating = false;
+      set({ isUtilityGenerating: false });
       run.settled = true;
     }
   });
@@ -981,16 +1179,20 @@ interface TurnWindowChoice {
   ceilingTokens?: number;
 }
 
+const toolSchemaTextOf = (tools: ToolSchema[] | undefined): string =>
+  tools?.length ? ` ${JSON.stringify(tools)}` : '';
+
 const answerTokenLimitFor = (
   model: Model | null,
   messages: ExecutorchMessage[],
-  window: TurnWindowChoice
+  window: TurnWindowChoice,
+  tools?: ToolSchema[]
 ): number | undefined =>
   model
     ? getAnswerTokenLimit(
         model,
         conversationWindowFor(model, window),
-        estimatePromptTokens(promptTextOf(messages))
+        estimatePromptTokens(promptTextOf(messages) + toolSchemaTextOf(tools))
       )
     : undefined;
 
@@ -1020,7 +1222,13 @@ const reportPromptEstimateAccuracy = (
 
 type LLMGenerationResult = {
   response: string | null;
-  performance: { timeToFirstToken: number; tokensPerSecond: number };
+  writtenText?: string | null;
+  reachedTokenLimit?: boolean;
+  performance: {
+    timeToFirstToken: number;
+    tokensPerSecond: number;
+    tokenCount: number;
+  };
   stalled: boolean;
 };
 
@@ -1036,16 +1244,21 @@ const cannotWriteWelcome = (model: Model): boolean =>
 
 const NO_LLM_RESPONSE: LLMGenerationResult = {
   response: null,
-  performance: { timeToFirstToken: 0, tokensPerSecond: 0 },
+  performance: { timeToFirstToken: 0, tokensPerSecond: 0, tokenCount: 0 },
   stalled: false,
 };
+
+interface ToolGeneration {
+  tools?: ToolSchema[];
+}
 
 const generateLLMResponse = (
   messages: ExecutorchMessage[],
   get: () => LLMStore,
   generationConfig?: LLMGenerationConfig,
   chatTemplateFlags: Record<string, unknown> = {},
-  answerTokenLimit?: number
+  answerTokenLimit?: number,
+  toolGeneration?: ToolGeneration
 ): Promise<LLMGenerationResult> => {
   const instance = llmInstance;
   if (!instance) return Promise.resolve(NO_LLM_RESPONSE);
@@ -1069,16 +1282,26 @@ const generateLLMResponse = (
       instance.interrupt();
     }, FIRST_TOKEN_TIMEOUT_MS);
     const startTime = performance.now();
+    toolCallGate = toolGeneration ? createToolCallGate() : null;
+    startToolTurnHold();
     let finalResponse: Awaited<ReturnType<typeof instance.generate>>;
     try {
       finalResponse = await instance.generate(messages, {
         maxNewTokens: answerTokenLimit,
+        tools: toolGeneration?.tools,
       });
+    } catch (error) {
+      toolCallGate = null;
+      throw error;
     } finally {
       clearTimeout(firstTokenWatchdog);
     }
     if (thinkingOffFilter === generationFilter) {
-      streamBuffer += generationFilter.finish();
+      streamBuffer += gatedText(generationFilter.finish());
+    }
+    streamBuffer += gateTail();
+    toolCallGate = null;
+    if (thinkingOffFilter === generationFilter) {
       flushStreamNow();
     }
     if (firstTokenTimedOut) return NO_LLM_RESPONSE;
@@ -1088,26 +1311,58 @@ const generateLLMResponse = (
     reportPromptEstimateAccuracy(messages, instance);
 
     if (finalResponse) {
+      const tokenCount = instance.getGeneratedTokenCount();
       const { timeToFirstToken, tokensPerSecond } = calculatePerformanceMetrics(
         startTime,
         endTime,
         get().performance.firstTokenTime,
-        instance.getGeneratedTokenCount()
+        tokenCount
       );
 
+      const response = thinkOpenedByTemplate
+        ? withTemplateThinkOpener(finalResponse)
+        : thinkClosedByTemplate
+          ? cutThinkingOffAnswer(finalResponse).text
+          : finalResponse;
       return {
-        response: thinkOpenedByTemplate
-          ? withTemplateThinkOpener(finalResponse)
-          : thinkClosedByTemplate
-            ? cutThinkingOffAnswer(finalResponse).text
-            : finalResponse,
-        performance: { timeToFirstToken, tokensPerSecond },
+        response,
+        writtenText: thinkClosedByTemplate ? finalResponse : response,
+        reachedTokenLimit:
+          answerTokenLimit !== undefined && tokenCount >= answerTokenLimit,
+        performance: { timeToFirstToken, tokensPerSecond, tokenCount },
         stalled,
       };
     }
 
     return { ...NO_LLM_RESPONSE, stalled };
   });
+};
+
+const followsAToolResult = (messages: ExecutorchMessage[]): boolean =>
+  messages.some((message) => message.role === 'tool');
+
+const withToolUses = (
+  stats: RetrievalStats | undefined,
+  uses: ToolUse[],
+  answerReasoning?: string
+): RetrievalStats | undefined =>
+  uses.length > 0
+    ? {
+        ...stats,
+        tools: uses,
+        ...(answerReasoning && { toolAnswerReasoning: answerReasoning }),
+      }
+    : stats;
+
+const withToolGuidance = (
+  messages: ExecutorchMessage[],
+  guidance: string
+): ExecutorchMessage[] => {
+  if (messages[0]?.role !== 'system') {
+    return [{ role: 'system', content: guidance }, ...messages];
+  }
+  const [system, ...rest] = messages;
+  return [{ ...system, content: `${system.content}\n\n${guidance}` }, ...rest];
 };
 
 const generateRefinement = (
@@ -1140,6 +1395,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
   isProcessingPrompt: false,
   isRefining: false,
   isBenchmarking: false,
+  isUtilityGenerating: false,
   db: null,
   generatingForChatId: null,
   generatingMessageLocalId: null,
@@ -1551,7 +1807,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     if (isRetry) await clearTurnStopMark();
 
     await endsWhenStopped(
-      Promise.all([modelLoadChain, utilityChain]),
+      Promise.all([modelLoadChain, utilityChain, nextTurnHeldUntil]),
       abortController.signal
     ).catch(() => undefined);
     const modelBecameIdle = await endsWhenStopped(
@@ -1634,15 +1890,34 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         answersFromDocument,
         ceilingTokens,
         conversationMemory = chosenConversationMemory(),
+        toolSet,
       } = built;
       let memoryStats: ConversationMemoryStats | undefined;
+      let toolUses: ToolUse[] = [];
+      let toolAnswerReasoning: string | undefined;
+      let toolPassages: string | null = null;
       const recordMemoryStats = (stats: ConversationMemoryStats) => {
         memoryStats = stats;
       };
       const turnRetrievalStats = (): RetrievalStats | undefined =>
-        memoryStats
-          ? { ...gatheredRetrievalStats, memory: memoryStats }
-          : gatheredRetrievalStats;
+        withToolUses(
+          memoryStats
+            ? { ...gatheredRetrievalStats, memory: memoryStats }
+            : gatheredRetrievalStats,
+          toolUses,
+          toolAnswerReasoning
+        );
+      const showToolUses = (uses: ToolUse[]) => {
+        toolUses = uses;
+        if (get().activeChatId !== chatId) return;
+        set((state) => ({
+          activeChatMessages: state.activeChatMessages.map((msg) =>
+            msg.localId === assistantPlaceholder.localId
+              ? { ...msg, content: '', retrievalStats: turnRetrievalStats() }
+              : msg
+          ),
+        }));
+      };
 
       if (!get().isProcessingPrompt) {
         updateChatStateForGeneration(set, 'failed', {
@@ -1710,10 +1985,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           ceilingTokens,
           conversationMemory,
           onConversationMemory: recordMemoryStats,
+          stableSystemPrefix: !!toolSet?.allowed,
+          reservedPromptTokens: toolSet?.allowed
+            ? estimatePromptTokens(
+                toolSchemaTextOf(toolSchemasOf(toolSet)) + toolSet.guidance
+              )
+            : undefined,
         }
       );
 
-      const lastPreparedMessage = messagesWithSystemPrompt.at(-1);
+      const lastPreparedMessage = questionTurnOf(messagesWithSystemPrompt);
       const lastPreparedContent =
         typeof lastPreparedMessage?.content === 'string'
           ? lastPreparedMessage.content
@@ -1751,21 +2032,107 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       const generationStartedAt = performance.now();
       let generation: Awaited<ReturnType<typeof generateLLMResponse>>;
       let effectivePrepared = messagesWithSystemPrompt;
+      const generateTurnAnswer = (
+        messages: ExecutorchMessage[],
+        toolGeneration?: ToolGeneration
+      ) => {
+        const thinking =
+          !!settings.thinkingEnabled ||
+          (toolPromptLayout.thinkAfterToolResult &&
+            !!toolGeneration &&
+            followsAToolResult(messages));
+        return generateLLMResponse(
+          messages,
+          get,
+          turnGenerationConfig,
+          chatTemplateFlagsFor(currentModel, thinking),
+          answerTokenLimitFor(
+            currentModel,
+            messages,
+            {
+              memory: conversationMemory,
+              thinkingEnabled: thinking,
+              carriesSources: turnCarriesSources,
+              ceilingTokens,
+            },
+            toolGeneration?.tools
+          ),
+          toolGeneration
+        );
+      };
+      const replyLanguageCode = () => {
+        const chatLanguage = answerLanguageOf(get().activeChatMessages);
+        return (
+          isRequestedLanguage(chatLanguage)
+            ? deviceLanguage()
+            : (chatLanguage ?? deviceLanguage())
+        )?.code;
+      };
+      const generateWithTools = async (activeToolSet: ChatToolSet) => {
+        const guided = withToolGuidance(
+          messagesWithSystemPrompt,
+          activeToolSet.guidance
+        );
+        const schemas = toolSchemasOf(activeToolSet);
+        const loop = await runToolLoop({
+          messages: guided,
+          toolSet: activeToolSet,
+          maxRounds: MAX_TOOL_ROUNDS,
+          generate: (messages, withTools) =>
+            generateTurnAnswer(
+              withAnswerLanguageAfterToolResults(
+                messages,
+                answerLanguageOf(get().activeChatMessages)
+              ),
+              { tools: withTools ? schemas : undefined }
+            ),
+          isStopped: () => abortController.signal.aborted,
+          onToolUses: showToolUses,
+          confirmAction: (request) =>
+            useToolConfirmationStore
+              .getState()
+              .ask(
+                assistantPlaceholder.localId ?? -1,
+                request,
+                abortController.signal
+              ),
+          answerDeclined: () => {
+            const reply = declinedReplyIn(replyLanguageCode());
+            return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
+          },
+          answerHandedOff: (handoffs) => {
+            const reply = handoffReplyIn(replyLanguageCode(), handoffs);
+            return reply ? { ...NO_LLM_RESPONSE, response: reply } : undefined;
+          },
+          signal: abortController.signal,
+        });
+        if (loop.outcome === 'malformed') {
+          console.warn('Malformed tool call, answered without tools', {
+            call: loop.malformedCall?.slice(0, 200),
+          });
+        }
+        effectivePrepared = [...guided, ...loop.exchange];
+        toolUses = loop.uses;
+        const answer =
+          loop.uses.length > 0
+            ? separateStrayReasoning(loop.result)
+            : { result: loop.result };
+        toolAnswerReasoning = answer.reasoning;
+        toolPassages =
+          loop.uses.length > 0
+            ? passagesFromToolResults(loop.exchange, activeToolSet)
+            : null;
+        if (answer.result.response) streamFirstTokenTime = performance.now();
+        return answer.result;
+      };
       try {
-        generation = preparedWelcomeOnly
-          ? { ...NO_LLM_RESPONSE, response: openingWelcome }
-          : await generateLLMResponse(
-              messagesWithSystemPrompt,
-              get,
-              turnGenerationConfig,
-              chatTemplateFlagsFor(currentModel, !!settings.thinkingEnabled),
-              answerTokenLimitFor(currentModel, messagesWithSystemPrompt, {
-                memory: conversationMemory,
-                thinkingEnabled: settings.thinkingEnabled,
-                carriesSources: turnCarriesSources,
-                ceilingTokens,
-              })
-            );
+        if (preparedWelcomeOnly) {
+          generation = { ...NO_LLM_RESPONSE, response: openingWelcome };
+        } else if (toolSet) {
+          generation = await generateWithTools(toolSet);
+        } else {
+          generation = await generateTurnAnswer(messagesWithSystemPrompt);
+        }
       } catch (error) {
         if (abortController.signal.aborted || !stillOurs()) throw error;
         if (appWasAwayDuringTurn) throw error;
@@ -1831,6 +2198,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
 
       const { response: rawResponse } = generation;
       let responsePerformance = generation.performance;
+      let answerTokenCount = generation.performance.tokenCount;
       let finalResponse = rawResponse
         ? tidyVisibleAnswer(rawResponse)
         : rawResponse;
@@ -1857,38 +2225,47 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       const priorAnswerText = get()
         .activeChatMessages.slice(0, -1)
         .findLast((msg) => msg.role === 'assistant')?.content;
-      const promptContext = sourcesBlockOf(
-        ((last) =>
-          typeof last?.content === 'string'
-            ? last.content
-            : JSON.stringify(last?.content ?? ''))(effectivePrepared.at(-1))
-      );
+      const promptContext =
+        toolPassages ??
+        sourcesBlockOf(
+          ((last) =>
+            typeof last?.content === 'string'
+              ? last.content
+              : JSON.stringify(last?.content ?? ''))(
+            questionTurnOf(effectivePrepared)
+          )
+        );
 
       const welcomeTakesNoNudge = openingWelcome !== null;
-      let nudged = welcomeTakesNoNudge;
+      const answeredFromToolsWithoutPassages =
+        toolUses.length > 0 && !toolPassages;
+      let nudged = welcomeTakesNoNudge || answeredFromToolsWithoutPassages;
       const answerRetries: AnswerRetry[] = [];
 
       const answerLanguage = answerLanguageOf(get().activeChatMessages);
-      const continuedRetry = (prompt: string): ExecutorchMessage[] => [
-        ...effectivePrepared,
-        { role: 'assistant', content: finalResponse as string },
-        {
-          role: 'user',
-          content: prompt + answerLanguageAnchor(answerLanguage),
-        },
-      ];
-      const focusedRetry = (lines: string[]): ExecutorchMessage[] => [
-        {
-          role: 'system',
-          content: focusedRetrySystemPrompt(answerLanguage),
-        },
-        {
-          role: 'user',
-          content:
-            focusedEvidencePrompt(currentQuestion ?? '', lines) +
-            answerLanguageAnchor(answerLanguage),
-        },
-      ];
+      const continuedRetry = (prompt: string): ExecutorchMessage[] =>
+        withAnswerLanguageTurn(
+          [
+            ...withoutAnswerLanguageTurn(effectivePrepared),
+            { role: 'assistant', content: finalResponse as string },
+            { role: 'user', content: prompt },
+          ],
+          answerLanguage
+        );
+      const focusedRetry = (lines: string[]): ExecutorchMessage[] =>
+        withAnswerLanguageTurn(
+          [
+            {
+              role: 'system',
+              content: focusedRetrySystemPrompt(answerLanguage),
+            },
+            {
+              role: 'user',
+              content: focusedEvidencePrompt(currentQuestion ?? '', lines),
+            },
+          ],
+          answerLanguage
+        );
       const evidenceRetry = (prompt: string): ExecutorchMessage[] => {
         const lines = evidenceLinesFor(currentQuestion, promptContext);
         return lines.length > 0 ? focusedRetry(lines) : continuedRetry(prompt);
@@ -1950,10 +2327,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           accepted: true,
         });
         finalResponse = retried;
+        answerTokenCount = retryGeneration.performance.tokenCount;
         loopGuardTrimmed = retried !== retryGeneration.response;
       };
 
       if (
+        !answeredFromToolsWithoutPassages &&
         get().isGenerating &&
         finalResponse &&
         isAnswerInOtherLanguage(finalResponse, answerLanguage)
@@ -2090,15 +2469,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           'Dangling list answer, retrying once with a continuation nudge'
         );
         updateChatStateForGeneration(set, 'generating');
-        const continuationPrompt =
-          DANGLING_LIST_CONTINUATION_PROMPT +
-          answerLanguageAnchor(answerLanguage);
         const continuationGeneration = await generateRefinement(
-          [
-            ...effectivePrepared,
-            { role: 'assistant', content: finalResponse },
-            { role: 'user', content: continuationPrompt },
-          ],
+          continuedRetry(DANGLING_LIST_CONTINUATION_PROMPT),
           get,
           {
             memory: conversationMemory,
@@ -2121,6 +2493,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
             finalResponse,
             continuationResponse.trim()
           );
+          answerTokenCount += continuationGeneration.performance.tokenCount;
           responsePerformance = {
             ...continuationGeneration.performance,
             timeToFirstToken: responsePerformance.timeToFirstToken,
@@ -2155,7 +2528,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           ),
           sourceDocuments ?? []
         );
-        const effectiveLast = effectivePrepared.at(-1);
+        const effectiveLast = questionTurnOf(effectivePrepared);
         const effectiveContent =
           typeof effectiveLast?.content === 'string'
             ? effectiveLast.content
@@ -2227,6 +2600,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           },
           () => !get().isGenerating && !get().isLoading
         );
+        if (!openingWelcome) {
+          countFinishedAnswer(db, {
+            chatId,
+            messageId: assistantMessageId,
+            modelName: assistantPlaceholder.modelName ?? '',
+            tokens: answerTokenCount,
+            words: countWords(humanizedResponse),
+            tokensPerSecond: responsePerformance.tokensPerSecond,
+          });
+        }
 
         if (stoppedByUser) {
           armRetry(set, {
@@ -2240,7 +2623,15 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           });
         }
 
-        if (!stoppedByUser && !openingWelcome) {
+        const keepsTheToolPrefixCached =
+          !!toolSet?.allowed && !memoryStats?.turnsDropped;
+        const turnPrefix =
+          keepsTheToolPrefixCached && llmInstance?.toolPrefix();
+        if (turnPrefix && llmInstance) {
+          rememberToolPrefix(currentModel.modelName, turnPrefix);
+          primeToolPrefixWhenIdle(llmInstance);
+        }
+        if (!stoppedByUser && !openingWelcome && !keepsTheToolPrefixCached) {
           const previousDigest = digestForChat(get, chatId);
           updateConversationDigest(
             (messages) =>
@@ -2363,7 +2754,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       get().isGenerating ||
       get().isProcessingPrompt ||
       get().isBenchmarking ||
-      utilityGenerating
+      get().isUtilityGenerating
     ) {
       return;
     }
@@ -2452,12 +2843,13 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       get().isLoading ||
       get().isGenerating ||
       get().isBenchmarking ||
-      utilityGenerating
+      get().isUtilityGenerating
     ) {
       return Promise.resolve('');
     }
     latestUtilityRun = startUtilityRun(options);
     const run = runUtilityGeneration(
+      set,
       llmInstance,
       messages,
       get().model,
@@ -2474,7 +2866,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     sendAbortController?.abort();
     cancelQueuedRunnerWork();
     const state = get();
-    if ((state.isGenerating || utilityGenerating) && llmInstance) {
+    if ((state.isGenerating || state.isUtilityGenerating) && llmInstance) {
       llmInstance.interrupt();
     }
 

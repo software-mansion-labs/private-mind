@@ -40,9 +40,13 @@ const BenchmarkItem = ({ entry, model, onPress }: Props) => {
         title={entry.modelName}
         subtitle={formatBenchmarkDate(entry.timestamp)}
         subtitleTone="tertiary"
+        titleLines={0}
       />
       <View style={styles.speed}>
-        <Text style={styles.speedValue}>
+        <Text
+          style={styles.speedValue}
+          maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+        >
           {entry.tokensPerSecond.toFixed(1)}
         </Text>
         <Text

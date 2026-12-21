@@ -109,6 +109,21 @@ describe('SwmAttributionCard', () => {
     expect(screen.getByText('Original model by Google')).toBeTruthy();
   });
 
+  it('names a model Software Mansion AI Labs made without a role line', () => {
+    render(
+      <SwmAttributionCard
+        role="original"
+        provider="Software Mansion AI Labs"
+        subtitle="Reverb TTS"
+        onPress={jest.fn()}
+      />
+    );
+    expect(screen.queryByText('Original model by')).toBeNull();
+    expect(screen.getByText('Software Mansion AI Labs')).toBeTruthy();
+    expect(screen.getByText('Reverb TTS')).toBeTruthy();
+    expect(screen.queryByText('Optimized by')).toBeNull();
+  });
+
   it('says "Prepared for mobile" for the prepared role', () => {
     render(
       <SwmAttributionCard role="prepared" provider="Meta" onPress={jest.fn()} />
@@ -174,18 +189,32 @@ describe('SwmAttributionContent', () => {
     );
   });
 
+  it('has no optimized row for a model Software Mansion AI Labs made', () => {
+    renderContent({
+      family: 'Reverb TTS',
+      provider: 'Software Mansion AI Labs',
+      role: 'original',
+    });
+    expect(
+      screen.getByTestId('swm-attribution-row-original').props
+        .accessibilityLabel
+    ).toBe('Original model: Reverb TTS by Software Mansion AI Labs');
+    expect(screen.queryByTestId('swm-attribution-row-swm')).toBeNull();
+    expect(screen.queryByText('Optimized by')).toBeNull();
+  });
+
   it('names the prepared role in the second row', () => {
     renderContent({ ...gemma, role: 'prepared' });
     expect(screen.getByText('Prepared for mobile by')).toBeTruthy();
     expect(screen.queryByText('Optimized by')).toBeNull();
   });
 
-  it('keeps the Software Mansion AI Labs name on one line under its role', () => {
+  it('lets the Software Mansion AI Labs name wrap under its role', () => {
     renderContent(gemma);
     expect(screen.getByText('Optimized by')).toBeTruthy();
     expect(
       screen.getByText('Software Mansion AI Labs').props.numberOfLines
-    ).toBe(1);
+    ).toBeUndefined();
   });
 
   it('opens the model page and the UTM-tagged Software Mansion page as links', () => {

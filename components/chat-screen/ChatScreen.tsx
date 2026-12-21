@@ -2,11 +2,13 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import {
   Keyboard,
+  Platform,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -50,6 +52,8 @@ import { TopFade, topFadeHeight } from './TopFade';
 import { NewChatBackground } from './NewChatBackground';
 import UserMessageActionMenu from './UserMessageActionMenu';
 import ModelUpdateBanner from './ModelUpdateBanner';
+import ReadAloudPlaybackControl from './ReadAloudPlaybackControl';
+import ReadAloudDownloadSheet from '../bottomSheets/ReadAloudDownloadSheet';
 import { needsUpdate, requiresUpdate } from '../../utils/modelUpdate';
 import { space } from '../../constants/design-system';
 import ModelSelectSheet from '../bottomSheets/ModelSelectSheet';
@@ -58,6 +62,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useVectorStore } from '../../context/VectorStoreContext';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
 import { useLegacyChatNotice } from '../../hooks/useLegacyChatNotice';
+import { useStopReadAloudOnLeave } from '../../hooks/read-aloud/useStopReadAloudOnLeave';
+import { useAutoReadAloud } from '../../hooks/read-aloud/useAutoReadAloud';
 import useChatSettings from '../../hooks/useChatSettings';
 import { setLastUsedModelId } from '../../utils/lastUsedModel';
 import useChatBranching from '../../hooks/useChatBranching';
@@ -71,6 +77,12 @@ import { retryWithPinnedModel } from './loadModelPinnedToChat';
 import { useMemoryStallCard } from './useMemoryStallCard';
 import { startPhantomChat } from '../../utils/startPhantomChat';
 import { CHAT_ENTRY_ACTION } from '../../constants/chat-route-params';
+
+const ANDROID_HEADER_SLACK_BELOW_BUTTONS = 10;
+const READ_ALOUD_GAP_BELOW_HEADER =
+  Platform.OS === 'android'
+    ? space.four - ANDROID_HEADER_SLACK_BELOW_BUTTONS
+    : space.four;
 
 interface Props {
   chatId: number;
@@ -134,6 +146,10 @@ export default function ChatScreen({
   // Shared values for KeyboardChatScrollView
   const extraContentPadding = useSharedValue(0);
   const [chatBarHeight, setChatBarHeight] = useState(0);
+  const messageIds = useMemo(
+    () => messageHistory.map((message) => message.id),
+    [messageHistory]
+  );
 
   useEffect(() => {
     extraContentPadding.set(0);
@@ -197,13 +213,16 @@ export default function ChatScreen({
   // attachment sheet) is presented so keyboard dismiss → sheet open doesn't
   // cause an intermediate content jump.
   const [modelSheetOpen, setModelSheetOpen] = useState(false);
-  const [attachmentSheetOpen, setAttachmentSheetOpen] = useState(false);
-  const overlayOpen = modelSheetOpen || attachmentSheetOpen;
+  const attachmentSheetOpen = useSharedValue(false);
+  const handleAttachmentSheetStateChange = useCallback(
+    (open: boolean) => attachmentSheetOpen.set(open),
+    [attachmentSheetOpen]
+  );
 
   useEffect(() => {
     setModelSheetOpen(false);
-    setAttachmentSheetOpen(false);
-  }, [model?.id]);
+    attachmentSheetOpen.set(false);
+  }, [model?.id, attachmentSheetOpen]);
 
   const handlePresentModelSheet = useCallback(() => {
     Keyboard.dismiss();
@@ -378,6 +397,8 @@ export default function ChatScreen({
     !speechInputOpen &&
     rootFrame.height > 0;
   const isFocused = useIsFocused();
+  useStopReadAloudOnLeave(chatId);
+  useAutoReadAloud(chatId, !isFocused || speechInputOpen);
   const playSwarm = useSwarmOncePerNewChat(
     showHero && isFocused,
     phantomChatOpens
@@ -442,7 +463,8 @@ export default function ChatScreen({
           turnFooter={memoryStallCard}
           bottomOffset={scrollBottomOffset}
           barHeight={barHeight}
-          freeze={overlayOpen}
+          freeze={modelSheetOpen}
+          frozenWhile={attachmentSheetOpen}
           revealFromTop={revealFromTop}
           branchMarkers={branchMarkers}
           onForkMessage={handleForkMessage}
@@ -457,6 +479,7 @@ export default function ChatScreen({
       {showHero && (
         <NewChatHero
           screenHeight={rootFrame.height}
+          headerBottom={headerHeight}
           barHeight={barHeight}
           keyboardLift={keyboardLift}
           onWhatsNewOpenChange={setWhatsNewOpen}
@@ -497,11 +520,11 @@ export default function ChatScreen({
           hasMessages={hasMessages}
           disabled={isModelLoading && !isSwitching}
           modelSwitching={isSwitching}
-          onAttachmentSheetStateChange={setAttachmentSheetOpen}
+          onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
           onHeightChange={handleChatBarHeightChange}
           onBarGrow={handleBarGrow}
           onSpeechInputChange={setSpeechInputOpen}
-          promptsPaused={overlayOpen || whatsNewOpen || !isPhantomChat}
+          promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
           promptsShown={emptyStateShown}
         />
       </Animated.View>
@@ -533,10 +556,16 @@ export default function ChatScreen({
           ]}
           pointerEvents="box-none"
           onLayout={handleUpdateBannerLayout}
+          testID="update-banner-overlay"
         >
           <ModelUpdateBanner model={model} floating />
         </Animated.View>
       )}
+
+      <ReadAloudPlaybackControl
+        messageIds={messageIds}
+        offset={messagesTopInset + READ_ALOUD_GAP_BELOW_HEADER}
+      />
 
       {userActionMenuPosition && (
         <View
@@ -553,6 +582,7 @@ export default function ChatScreen({
         onSheetStateChange={handleModelSheetStateChange}
         currentModelId={model?.id}
       />
+      <ReadAloudDownloadSheet />
     </View>
   );
 }

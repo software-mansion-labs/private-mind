@@ -62,6 +62,7 @@ export const useModelDownload = (
     status,
     progress,
     rate: tracked?.rate,
+    verifying: tracked?.verifying ?? false,
     startDownload,
     stopDownload,
   };

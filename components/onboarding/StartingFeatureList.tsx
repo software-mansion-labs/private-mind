@@ -30,8 +30,10 @@ import DownloadProgressBar from '../model-hub/DownloadProgressBar';
 import DownloadProgressDetails from '../model-hub/DownloadProgressDetails';
 import ModelRow from '../model-hub/ModelRow';
 import ModelRowText from '../model-hub/ModelRowText';
+import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import SourceIcon from '../../assets/icons/source.svg';
 import SoundwaveIcon from '../../assets/icons/soundwave.svg';
+import VolumeIcon from '../../assets/icons/volume.svg';
 import PuzzleIcon from '../../assets/icons/puzzle.svg';
 import CheckIcon from '../../assets/icons/check.svg';
 import CloseIcon from '../../assets/icons/close.svg';
@@ -54,6 +56,7 @@ const SECTION_TITLE = 'Additional features';
 const FEATURE_ICONS: Record<StartingFeatureKey, SvgComponent> = {
   documents: SourceIcon,
   dictation: SoundwaveIcon,
+  readAloud: VolumeIcon,
 };
 
 type CheckState = 'checked' | 'mixed' | 'unchecked';
@@ -104,6 +107,7 @@ const Checkbox = ({ state }: { state: CheckState }) => {
   return (
     <View
       style={[styles.checkbox, state !== 'unchecked' && styles.checkboxFilled]}
+      collapsable={false}
     >
       {state === 'checked' && (
         <CheckIcon
@@ -141,9 +145,11 @@ const StartingFeatureRow = ({
   const downloaded = status === 'downloaded';
   const disabled = locked || status !== 'available';
 
-  const accessibilityActions: AccessibilityActionInfo[] = downloading
-    ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
-    : [];
+  const accessibilityActions: AccessibilityActionInfo[] = [
+    ...(downloading
+      ? [{ name: 'cancelDownload', label: `Cancel ${name} download` }]
+      : []),
+  ];
 
   const handleAccessibilityAction = ({
     nativeEvent,
@@ -197,7 +203,16 @@ const StartingFeatureRow = ({
         subtitle={downloaded ? 'Ready' : description}
         style={styles.text}
       >
-        {!downloaded && <Text style={styles.size}>{formatSize(sizeGb)}</Text>}
+        {!downloaded && (
+          <View style={styles.meta}>
+            <Text
+              style={styles.size}
+              maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+            >
+              {formatSize(sizeGb)}
+            </Text>
+          </View>
+        )}
         {downloading && (
           <View style={styles.progress}>
             <DownloadProgressBar
@@ -270,7 +285,11 @@ const SectionHeaderRow = ({
     }
     if (allDownloaded || selectable.length === 0) return null;
     return (
-      <Text style={styles.size} testID="starting-features-size">
+      <Text
+        style={styles.size}
+        testID="starting-features-size"
+        maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
+      >
         {sectionSizeLabel(selectable, ticked)}
       </Text>
     );
@@ -334,7 +353,6 @@ const SectionHeaderRow = ({
               color={theme.text.defaultSecondary}
             />
           }
-          subtitle={summary}
           style={styles.text}
         >
           {renderDetail()}
@@ -456,6 +474,12 @@ const createStyles = (theme: Theme) =>
       fontVariant: ['tabular-nums'],
       color: theme.text.defaultSecondary,
     },
+    meta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: space.two,
+    },
     progress: {
       marginTop: space.two,
       gap: space.two,
@@ -475,7 +499,7 @@ const createStyles = (theme: Theme) =>
     },
     checkboxFilled: {
       borderWidth: 0,
-      backgroundColor: theme.bg.strongPrimary,
+      backgroundColor: theme.text.accent,
     },
     mixedMark: {
       width: MIXED_MARK_WIDTH,
