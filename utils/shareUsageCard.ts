@@ -1,4 +1,3 @@
-import { milestoneHeadlineCopy } from '../constants/copy/milestone';
 import { Platform, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
@@ -26,6 +25,7 @@ import {
   tokensPerSecond,
   usageShareMessage,
 } from '../constants/copy/share';
+import { milestoneHeadlineCopy } from '../constants/copy/milestone';
 import { APP_STORE_URL, GOOGLE_PLAY_URL } from '../constants/store-links';
 import { type UsageSummary, formatCount, formatPages } from './usageStats';
 
