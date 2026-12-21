@@ -433,6 +433,24 @@ export const isAnswerInOtherLanguage = (
   return (actual.evidence ?? 0) >= MIN_LANGUAGE_EVIDENCE;
 };
 
+const EAST_ASIAN_LANGUAGES: ReadonlySet<string> = new Set(['zh', 'ja', 'ko']);
+const EAST_ASIAN_LETTER =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const ASKS_ABOUT_EAST_ASIA =
+  /chin|japan|japo|korea|kanji|hanzi|hangul|mandarin|cantonese|taiwan|hong ?kong|tokio|tokyo|pekin|beijing|seoul|seul|चीन|जापान|कोरिया|چین|جاپان|کوریا/iu;
+
+export const slipsIntoEastAsianScript = (
+  answer: string,
+  expected: QuestionLanguage | null,
+  question: string
+): boolean => {
+  if (!expected || EAST_ASIAN_LANGUAGES.has(expected.code)) return false;
+  if (EAST_ASIAN_LETTER.test(question) || ASKS_ABOUT_EAST_ASIA.test(question)) {
+    return false;
+  }
+  return EAST_ASIAN_LETTER.test(stripThinkBlocks(answer));
+};
+
 export const isWrongLanguageAnswer = (
   answer: string,
   question: string | undefined

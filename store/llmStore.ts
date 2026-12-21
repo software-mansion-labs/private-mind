@@ -77,6 +77,7 @@ import {
   joinContinuation,
   isQuestionEchoAnswer,
   isAnswerInOtherLanguage,
+  slipsIntoEastAsianScript,
   strayedFromWelcome,
   retryDropsGroundedDetail,
   stripEchoedQuestionPrefix,
@@ -2331,15 +2332,21 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         );
         nudged = false;
       }
+      const strayScript = (text: string) =>
+        toolUses.length > 0 &&
+        slipsIntoEastAsianScript(text, answerLanguage, currentQuestion ?? '');
       if (
         get().isGenerating &&
         finalResponse &&
-        isAnswerInOtherLanguage(finalResponse, answerLanguage)
+        (isAnswerInOtherLanguage(finalResponse, answerLanguage) ||
+          strayScript(finalResponse))
       ) {
         await nudgeOnce(
           'Answer in the wrong language, retrying once with a nudge',
           continuedRetry(WRONG_LANGUAGE_RETRY_PROMPT),
-          (retried) => isAnswerInOtherLanguage(retried, answerLanguage),
+          (retried) =>
+            isAnswerInOtherLanguage(retried, answerLanguage) ||
+            strayScript(retried),
           false,
           WRONG_LANGUAGE_TIME_BUDGET_MS
         );

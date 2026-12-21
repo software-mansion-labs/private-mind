@@ -513,4 +513,22 @@ describe('sendChatMessage with tools', () => {
     expect(saved).toContain('₹1,200');
     expect(saved.split('रुपता').length - 1).toBeLessThan(3);
   });
+
+  it('rewrites an answer from a tool turn that slips into Chinese characters', async () => {
+    instance.generate
+      .mockImplementationOnce(streamed(CALCULATE_CALL))
+      .mockImplementationOnce(streamed('17 × 23 ergibt 391平均.'))
+      .mockImplementation(streamed('17 × 23 ergibt 391.'));
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'Wie viel ist 17*23?',
+        1,
+        sourcesWith(toolSet()),
+        settings
+      );
+
+    expect(persistedAnswer()?.content).toBe('17 × 23 ergibt 391.');
+  });
 });

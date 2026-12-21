@@ -14,6 +14,7 @@ import {
   isQuestionEchoAnswer,
   isAnswerInOtherLanguage,
   isWrongLanguageAnswer,
+  slipsIntoEastAsianScript,
   strayedFromWelcome,
   retryDropsGroundedDetail,
   answeredNothing,
@@ -1943,5 +1944,38 @@ describe('joinContinuation', () => {
     expect(joinContinuation('Lista:\n1. Pierwsza.', '1. Pierwsza.')).toBe(
       'Lista:\n1. Pierwsza.'
     );
+  });
+});
+
+describe('slipsIntoEastAsianScript', () => {
+  const de = { code: 'de', name: 'German' } as const;
+  const ur = { code: 'ur', name: 'Urdu' } as const;
+  const ja = { code: 'ja', name: 'Japanese' } as const;
+
+  it.each([
+    [
+      de,
+      'Wie schnell ist der ICE?',
+      'Das ergibt eine平均geschwindigkeit von 159 km/h.',
+    ],
+    [
+      ur,
+      'مینار پاکستان کتنا اونچا ہے؟',
+      'اس کی اونچائی **196 فٹ** (约 63 متر) ہے۔',
+    ],
+  ])(
+    'flags an answer with a stray Chinese or Korean word',
+    (language, question, answer) => {
+      expect(slipsIntoEastAsianScript(answer, language, question)).toBe(true);
+    }
+  );
+
+  it.each([
+    [de, 'Wie schnell ist der ICE?', 'Der ICE fährt im Schnitt 159 km/h.'],
+    [de, 'Wie heißt Tokio auf Japanisch?', 'Tokio heißt auf Japanisch 東京.'],
+    [de, 'Was bedeutet 你好?', '你好 bedeutet „Hallo“.'],
+    [ja, '東京の人口は?', '東京の人口は約1400万人です。'],
+  ])('leaves %s alone', (language, question, answer) => {
+    expect(slipsIntoEastAsianScript(answer, language, question)).toBe(false);
   });
 });
