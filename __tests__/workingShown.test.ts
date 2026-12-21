@@ -16,6 +16,8 @@ describe('showsItsWorking', () => {
     'Obecnie prezydentem jest Emmanuel Macron. Odpowiadam: **Emmanuel Macron.**',
     'In Tokio landest du um 17:55. Dies ergibt sich aus dem Tool\u2011Antwort: „17:55“.',
     'Laut Tool-Ergebnis ist es 14:00 Uhr.',
+    'Ich habe die Seite zur Tagesschau (Ergebnis 1) geöffnet. Dort steht: „Das Deutschlandticket kostet 63 €.“',
+    'I opened the first result and it says the tower is 330 m tall.',
   ])('flags %s', (text) => {
     expect(showsItsWorking(text)).toBe(true);
   });
@@ -32,6 +34,10 @@ describe('showsItsWorking', () => {
     'Wynik meczu to 2:1, a bramkę na wagę zwycięstwa strzelił Lewandowski.',
     'Za bezpieczeństwo odpowiadam ja – mówi kierownik budowy.',
     'Das Werkzeug kostet 20 € im Baumarkt.',
+    'Ich habe die Seite nicht gefunden, die du meinst – nenn mir bitte die Adresse.',
+    'The museum opened its new wing in 2019, and the result was a record year.',
+    'Der Eintritt kostet 12 € (ermäßigt 6 €).',
+    'According to the Wikipedia page (result 1), Atlanta is the capital of Georgia.',
   ])('leaves a plain answer alone: %s', (text) => {
     expect(showsItsWorking(text)).toBe(false);
   });
