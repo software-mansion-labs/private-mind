@@ -5,6 +5,7 @@ import {
   SEARCH_NOW,
   SEARCH_BLOCKED,
   COMPUTE_BEFORE_ANSWERING,
+  COMPUTE_NOW,
   CONVERT_TIME_BEFORE_ANSWERING,
   convertTimeForPlace,
   searchInsteadOfAnswering,
@@ -923,6 +924,29 @@ describe('checkBeforeAnswering', () => {
     expect(check([])).toBe(SEARCH_BEFORE_ANSWERING);
     expect(check([])).toBe(SEARCH_NOW);
     expect(check([])).toBeNull();
+  });
+  it('asks again, more firmly, when the model read the rate and still did not calculate', () => {
+    const check = checkBeforeAnswering('How much is that in euros?');
+
+    expect(check([])).toContain(COMPUTE_BEFORE_ANSWERING);
+    expect(
+      check([
+        { name: 'web_search', status: 'ok' },
+        { name: 'open_page', status: 'ok' },
+      ])
+    ).toBe(COMPUTE_NOW);
+    expect(
+      check([
+        { name: 'web_search', status: 'ok' },
+        { name: 'open_page', status: 'ok' },
+      ])
+    ).toBeNull();
+  });
+  it('does not push for the arithmetic again before anything was read', () => {
+    const check = checkBeforeAnswering('How much is that in euros?');
+    check([]);
+
+    expect(check([{ name: 'web_search', status: 'ok' }])).not.toBe(COMPUTE_NOW);
   });
   it('stops asking for the arithmetic once calculate has run', () => {
     expect(

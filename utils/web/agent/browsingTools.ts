@@ -532,6 +532,9 @@ export const answeredWithoutReading = (
 export const COMPUTE_BEFORE_ANSWERING =
   'The question asks for a figure you have to work out: a total, a difference, a saving or a conversion. Before answering, call calculate (or convert_units) with the numbers from the results or the conversation above, for example 3*95 or (66.80-63)*12, and give its result. Take both numbers in the same unit, for example metres and metres, not metres and feet. If a number you need, such as an exchange rate, is not above yet, search for it first.';
 
+export const COMPUTE_NOW =
+  'You have now read the numbers this needs. Do not answer that the page gives no ready figure: call calculate with the numbers above, for example 1199*0.9345, and answer with its result.';
+
 const ASKS_TO_COMPUTE =
   /ile (?:za)?p[łl]ac|ile zaoszcz[eę]dz|ile wyjdzie|przelicz|policz|oblicz|o ile (?:wi[eę]cej|mniej|dro[żz]|ta[ńn]|punkt|procent|wzr|spad|si[eę] zmieni)|r[óo][żz]nic|[łl][aą]cznie|how much (?:will|would|do|did) i (?:pay|save|spend)|how much (?:more|less|cheaper)|by (?:roughly |about |approximately )?how much|how many times|difference|\bconvert|\bcalculate|in total|altogether|wie viel (?:spare|zahle|kostet)|umrechn|berechn|differenz|insgesamt|um wie viel|कितना (?:बच|देना)|अंतर|कुल कितना|गणना|کتنا بچ|فرق|کل کتنا/iu;
 
@@ -623,13 +626,24 @@ const timeCheckFor = (question: string, uses: CheckedUse[]) => {
   return missing ? convertTimeForPlace(missing) : null;
 };
 
+const readSomething = (uses: { name: string; status: string }[]): boolean =>
+  uses.some(
+    (use) =>
+      (use.name === 'open_page' || use.name === 'find_in_page') &&
+      use.status === 'ok'
+  );
+
 const computeCheckFor = (
   question: string,
-  uses: { name: string; status: string }[]
-): string | null =>
-  asksToCompute(question) && !uses.some((use) => COMPUTING_TOOLS.has(use.name))
-    ? COMPUTE_BEFORE_ANSWERING
-    : null;
+  uses: { name: string; status: string }[],
+  alreadyAsked: boolean
+): string | null => {
+  if (!asksToCompute(question)) return null;
+  if (uses.some((use) => COMPUTING_TOOLS.has(use.name))) return null;
+  return alreadyAsked && readSomething(uses)
+    ? COMPUTE_NOW
+    : COMPUTE_BEFORE_ANSWERING;
+};
 
 export interface AnswerCheckOptions {
   convertsTime?: boolean;
@@ -647,7 +661,7 @@ export const checkBeforeAnswering = (
     );
     const working = convertsTime
       ? timeCheckFor(question, uses)
-      : computeCheckFor(question, uses);
+      : computeCheckFor(question, uses, sent.has(COMPUTE_BEFORE_ANSWERING));
     const due = [reading ?? null, working].filter(
       (check): check is string => check !== null && !sent.has(check)
     );
