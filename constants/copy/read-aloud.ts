@@ -114,7 +114,7 @@ export const READ_ALOUD_DICTATING_MESSAGE =
 export const READ_ALOUD_BUSY_MESSAGE =
   'Wait until the model has finished, then try again.';
 export const READ_ALOUD_NO_MEMORY_MESSAGE =
-  'Not enough free memory to read this answer aloud. Close other apps or switch to a smaller model.';
+  'Not enough free RAM to read this answer aloud. Close other apps or switch to a smaller model.';
 export const READ_ALOUD_SLOW_NOTICE_MESSAGE =
   'Listening starts after a short wait on this phone.';
 export const READ_ALOUD_TOO_SLOW_NOTICE_MESSAGE =

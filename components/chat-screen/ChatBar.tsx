@@ -118,11 +118,11 @@ const REFUSAL_COPY: Record<SendRefusal, string | null> = {
   'model-needs-update': 'This model needs a one-time update first. Tap Update.',
   'no-memory-for-model': NO_MEMORY_TO_START_MODEL_COPY,
   'no-memory-for-image':
-    'Not enough free memory to read this image right now. Close other apps and try again.',
+    'Not enough free RAM to read this image right now. Close other apps and try again.',
   'no-memory-for-documents':
-    'Not enough free memory to search your documents right now. Close other apps or switch to a smaller model.',
+    'Not enough free RAM to search your documents right now. Close other apps or switch to a smaller model.',
   'no-memory-for-web-search':
-    'Not enough free memory for web search right now. Turn it off, close other apps, or switch to a smaller model.',
+    'Not enough free RAM for web search right now. Turn it off, close other apps, or switch to a smaller model.',
 };
 
 interface Props {

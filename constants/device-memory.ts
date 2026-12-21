@@ -60,4 +60,4 @@ export const MEASURED_ANDROID_LOAD_COST_GB: Readonly<Record<string, number>> = {
 export const MEMORY_HEADROOM_MARGIN_GB = 0.2;
 
 export const NO_MEMORY_TO_START_MODEL_COPY =
-  'Not enough free memory to start this model. Close other apps or pick a smaller model.';
+  'Not enough free RAM to start this model. Close other apps or pick a smaller model.';

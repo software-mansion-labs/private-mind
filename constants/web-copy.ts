@@ -15,5 +15,5 @@ export const WEB_SKIP_COPY: Record<WebSkipReason, string> = {
     'Reading the attached image — web search is off while an image is attached.',
   model: 'Web search is off for this model — answering without it.',
   memory:
-    'Not enough memory to search alongside this model — answering without it.',
+    'Not enough free RAM to search alongside this model — answering without it. Close other apps to search.',
 };
