@@ -27,6 +27,7 @@ import { useWindowSideInsets } from './safe-area/SideSafeArea';
 import { useFoldDivisions } from '../hooks/useFoldDivisions';
 import { useModalCoversTheChat } from '../hooks/useModalCoversTheChat';
 import { useChatPaneLeft } from '../hooks/useChatPaneLeft';
+import { useChatHeaderStore } from '../store/chatHeaderStore';
 import {
   columnFold,
   DEFAULT_FOLD_SIDE,
@@ -38,11 +39,17 @@ import {
 } from '../constants/fold';
 
 const NAV_HEADER_HEIGHT = Platform.OS === 'ios' ? 44 : 56;
+const NAV_BAR_SPACE_BELOW_ITEMS = 10;
 const TOAST_HEADER_GAP = 2;
 const CLOSE_HIT_SLOP = 12;
 
-export const toastTopOffset = (safeAreaTop: number) =>
-  safeAreaTop + NAV_HEADER_HEIGHT + TOAST_HEADER_GAP;
+export const toastTopOffset = (
+  safeAreaTop: number,
+  headerBottom: number | null = null
+) =>
+  headerBottom === null
+    ? safeAreaTop + NAV_HEADER_HEIGHT + TOAST_HEADER_GAP
+    : headerBottom - NAV_BAR_SPACE_BELOW_ITEMS + TOAST_HEADER_GAP;
 
 const TOAST_MAX_WIDTH = 440;
 
@@ -109,6 +116,7 @@ const AppToast: React.FC = () => {
   const paneLeft = useChatPaneLeft();
   const divisions = useFoldDivisions();
   const modalCoversTheChat = useModalCoversTheChat();
+  const chatHeaderBottom = useChatHeaderStore((state) => state.bottom);
   const [askedSide, setAskedSide] = useState<FoldSide | null>(null);
   const placeAsAsked = useCallback(
     (shown: ToastShowParams) => setAskedSide(shown.props?.foldSide ?? null),
@@ -180,7 +188,10 @@ const AppToast: React.FC = () => {
       >
         <Toast
           config={toastConfig}
-          topOffset={toastTopOffset(insets.top)}
+          topOffset={toastTopOffset(
+            insets.top,
+            modalCoversTheChat ? null : chatHeaderBottom
+          )}
           onShow={placeAsAsked}
         />
       </View>
