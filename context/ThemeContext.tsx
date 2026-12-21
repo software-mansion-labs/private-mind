@@ -5,7 +5,7 @@ import React, {
   useContext,
   useMemo,
 } from 'react';
-import { Appearance } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import { darkTheme, lightTheme, Theme } from '../styles/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemePreference, useSettingsStore } from '../store/settingsStore';
@@ -45,6 +45,13 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     }),
     [isDark, insets]
   );
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    Appearance.setColorScheme(
+      preference === 'system' ? 'unspecified' : preference
+    );
+  }, [preference]);
 
   useEffect(() => {
     const subscription = Appearance.addChangeListener(({ colorScheme }) => {
