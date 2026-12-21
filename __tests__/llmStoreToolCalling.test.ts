@@ -484,4 +484,33 @@ describe('sendChatMessage with tools', () => {
       expect(useLLMStore.getState().isGenerating).toBe(false);
     });
   });
+
+  it('stops a reply that runs away repeating one word and keeps the answer before it', async () => {
+    const answer = 'दिल्ली से मुंबई का किराया ₹1,200 है।';
+    const runaway = `${answer} ${'रुपता '.repeat(300)}`;
+    let sent = '';
+    instance.generate.mockImplementation(async () => {
+      for (const token of runaway.match(/.{1,4}/gs) ?? []) {
+        if (instance.interrupt.mock.calls.length > 0) break;
+        onToken(token);
+        sent += token;
+      }
+      await flushFrame();
+      return sent;
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'दिल्ली से मुंबई का किराया?',
+        1,
+        sourcesWith(),
+        settings
+      );
+
+    expect(sent.length).toBeLessThan(runaway.length / 4);
+    const saved = persistedAnswer()?.content ?? '';
+    expect(saved).toContain('₹1,200');
+    expect(saved.split('रुपता').length - 1).toBeLessThan(3);
+  });
 });

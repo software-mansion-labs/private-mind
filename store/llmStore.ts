@@ -89,6 +89,7 @@ import { sourcesPresentInContext } from '../utils/contextUtils';
 import { normalizeModelText } from '../utils/normalizeModelText';
 import { stripSpecialTokens } from '../utils/specialTokens';
 import {
+  endsInRunawayRepeat,
   isRepetitionFromTheStart,
   truncateAtRepeatedClause,
 } from '../utils/loopDetection';
@@ -330,6 +331,7 @@ let streamFirstTokenTime = 0;
 let streamStopRequested = false;
 let streamFlushScheduled = false;
 let streamedSoFar = '';
+const RUNAWAY_CHECK_EVERY_TOKENS = 16;
 let thinkOpenedByTemplate = false;
 let thinkClosedByTemplate = false;
 let generationSawToken = false;
@@ -761,6 +763,13 @@ const loadModelInstance = async (
           llmInstance?.interrupt();
         }
         streamBuffer += gatedText(streamedTextOf(token));
+        if (
+          streamTokenCount % RUNAWAY_CHECK_EVERY_TOKENS === 0 &&
+          llmInstance &&
+          endsInRunawayRepeat(streamedSoFar + streamBuffer)
+        ) {
+          interruptQuietly(llmInstance);
+        }
         if (!streamFlushScheduled) {
           streamFlushScheduled = true;
           requestAnimationFrame(flushStream);

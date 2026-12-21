@@ -293,6 +293,16 @@ const loopSpans = (text: string): LoopSpan[] => {
 const closesOpenCodeBlock = (text: string): string =>
   (text.match(/```/g)?.length ?? 0) % 2 === 1 ? `${text}\n\`\`\`` : text;
 
+const RUNAWAY_TAIL_CHARS = 600;
+const RUNAWAY_REPEATS = 8;
+const RUNAWAY_RUN = new RegExp(
+  `(?:^|\\s)((?:[\\p{L}\\p{N}]\\S*)(?:\\s+\\S+){0,3}?)(?:\\s+\\1){${RUNAWAY_REPEATS - 1},}\\s*$`,
+  'u'
+);
+
+export const endsInRunawayRepeat = (text: string): boolean =>
+  RUNAWAY_RUN.test(text.slice(-RUNAWAY_TAIL_CHARS));
+
 export const hasRepetitionLoop = (text: string): boolean =>
   loopSpans(text).length > 0;
 

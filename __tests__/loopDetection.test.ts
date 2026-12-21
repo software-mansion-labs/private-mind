@@ -1,4 +1,5 @@
 import {
+  endsInRunawayRepeat,
   isRepetitionFromTheStart,
   truncateAtRepeatedClause,
 } from '../utils/loopDetection';
@@ -413,5 +414,35 @@ describe('truncateAtRepeatedClause on answers with code', () => {
     ].join('\n');
     const out = truncateAtRepeatedClause(answer);
     expect(out.split('server is running').length - 1).toBe(1);
+  });
+});
+
+describe('endsInRunawayRepeat', () => {
+  it.each([
+    ['one Hindi word', 'किराया ₹1,200 है। ' + 'रुपता '.repeat(12)],
+    ['a three-word phrase', 'The answer is 42. ' + 'thank you so '.repeat(9)],
+    ['a run with no trailing space', 'Ok. ' + Array(10).fill('la').join(' ')],
+  ])('stops a stream that ends in %s repeated over and over', (_, text) => {
+    expect(endsInRunawayRepeat(text)).toBe(true);
+  });
+
+  it.each([
+    ['a Hindi sentence with a short repeat', 'पे पे पे लिखा है।'],
+    ['an emphatic adverb', 'It was very very very very good.'],
+    ['a table', '| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |'],
+    ['a numbered list', '- 10\n- 10\n- 10\n- 20'],
+    [
+      'a run that ended earlier in the text',
+      'la '.repeat(10) + 'and then the real answer follows here.',
+    ],
+  ])('lets %s through', (_, text) => {
+    expect(endsInRunawayRepeat(text)).toBe(false);
+  });
+
+  it('decides on a long stream in well under a frame', () => {
+    const text = 'Lorem ipsum dolor sit amet, '.repeat(400);
+    const started = performance.now();
+    endsInRunawayRepeat(text);
+    expect(performance.now() - started).toBeLessThan(16);
   });
 });
