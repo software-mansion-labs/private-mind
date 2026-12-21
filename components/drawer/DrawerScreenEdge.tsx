@@ -15,14 +15,21 @@ const RAISED_SCREEN_EDGE_WIDTH = 0.5;
 
 interface Props {
   progress: SharedValue<number>;
+  searchExpansion: SharedValue<number>;
   drawerWidth: number;
   cornerRadii: CornerRadii;
 }
 
-const DrawerScreenEdge = ({ progress, drawerWidth, cornerRadii }: Props) => {
+const DrawerScreenEdge = ({
+  progress,
+  searchExpansion,
+  drawerWidth,
+  cornerRadii,
+}: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
   const animatedStyle = useAnimatedStyle(() => ({
+    opacity: 1 - searchExpansion.get(),
     transform: [{ translateX: progress.get() * drawerWidth }],
   }));
 

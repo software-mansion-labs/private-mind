@@ -240,6 +240,7 @@ const DrawerWithSidebar = () => {
       {raisedScreen && isDarkTheme(theme) && (
         <DrawerScreenEdge
           progress={drawerProgress}
+          searchExpansion={searchExpansion}
           drawerWidth={drawerWidth}
           cornerRadii={cornerRadii}
         />
