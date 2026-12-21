@@ -15,6 +15,7 @@ import {
 } from 'react-native-safe-area-context';
 import {
   insetsMoved,
+  sideInsetsStillReturning,
   sideOnlyTheScreenInsets,
   withWiderSideInsets,
 } from './insets';
@@ -30,14 +31,32 @@ const useInsetsUntilTheyMove = (measured: EdgeInsets) => {
   return measured;
 };
 
+const useInsetsHeldThroughGap = (measured: EdgeInsets, holding: boolean) => {
+  const [held, setHeld] = useState<EdgeInsets | null>(null);
+  if (holding && held === null) {
+    setHeld(measured);
+    return measured;
+  }
+  if (held && !holding && !sideInsetsStillReturning(held, measured)) {
+    setHeld(null);
+    return measured;
+  }
+  return held ?? measured;
+};
+
 const WithScreenSideInsets = ({
   windowInsets,
+  holdSideInsets,
   children,
 }: {
   windowInsets: EdgeInsets;
+  holdSideInsets: boolean;
   children: ReactNode;
 }) => {
-  const screenInsets = useSafeAreaInsets();
+  const screenInsets = useInsetsHeldThroughGap(
+    useSafeAreaInsets(),
+    holdSideInsets
+  );
   const merged = useInsetsUntilTheyMove(
     useMemo(
       () => withWiderSideInsets(windowInsets, screenInsets),
@@ -54,13 +73,22 @@ const WithScreenSideInsets = ({
   );
 };
 
-const ScreenSideInsets = ({ children }: { children: ReactNode }) => {
+const ScreenSideInsets = ({
+  holdSideInsets = false,
+  children,
+}: {
+  holdSideInsets?: boolean;
+  children: ReactNode;
+}) => {
   const windowInsets = useSafeAreaInsets();
   const frame = useSafeAreaFrame();
   const [initialMetrics] = useState(() => ({ insets: windowInsets, frame }));
   return (
     <SafeAreaProvider style={styles.fill} initialMetrics={initialMetrics}>
-      <WithScreenSideInsets windowInsets={windowInsets}>
+      <WithScreenSideInsets
+        windowInsets={windowInsets}
+        holdSideInsets={holdSideInsets}
+      >
         {children}
       </WithScreenSideInsets>
     </SafeAreaProvider>
