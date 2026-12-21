@@ -11,7 +11,8 @@ import {
   WEB_RECOVERY_SUBJECT_MAX_TERMS,
 } from '../../constants/web';
 
-export type RecoveryKind = 'primary-source' | 'alternate-page' | 'restate';
+export type RecoveryKind =
+  'primary-source' | 'alternate-page' | 'restate' | 'refine';
 
 export interface RecoveryStrategy {
   kind: RecoveryKind;
@@ -31,6 +32,7 @@ export interface FetchRecoveryInput {
   failures: FetchFailure[];
   triedQueries: string[];
   needsMore: boolean;
+  refinedQuery?: string;
 }
 
 const MIN_SUBJECT_TERM_CHARS = 3;
@@ -93,6 +95,7 @@ export const planFetchRecovery = ({
   failures,
   triedQueries,
   needsMore,
+  refinedQuery,
 }: FetchRecoveryInput): FetchRecoveryPlan => {
   const subject = subjectOfQuery(query);
   const recoverable = failures.filter((failure) =>
@@ -115,15 +118,18 @@ export const planFetchRecovery = ({
         .map((failure) => failure.host)
     ),
   ];
-  if (!needsMore || recoverable.length === 0) {
-    return { strategies: [], deadHosts, subject };
-  }
-
   const seen = new Set(triedQueries.map(normalizeQuery));
   const usable = (strategy: RecoveryStrategy): RecoveryStrategy | null => {
     const key = normalizeQuery(strategy.query);
     return key && !seen.has(key) ? strategy : null;
   };
+  const refine = refinedQuery?.trim()
+    ? usable({ kind: 'refine', query: refinedQuery.trim() })
+    : null;
+  if (!needsMore) return { strategies: [], deadHosts, subject };
+  if (recoverable.length === 0) {
+    return { strategies: refine ? [refine] : [], deadHosts, subject };
+  }
 
   const base = subject.trim() || query.trim();
   const exclusions = deadHosts
@@ -157,9 +163,13 @@ export const planFetchRecovery = ({
     : null;
 
   const preferred = deadHosts.length > 0 ? primarySource : alternatePage;
-  const chosen = [preferred, primarySource, alternatePage, restate].find(
-    (strategy): strategy is RecoveryStrategy => strategy !== null
-  );
+  const chosen = [
+    preferred,
+    primarySource,
+    alternatePage,
+    restate,
+    refine,
+  ].find((strategy): strategy is RecoveryStrategy => strategy !== null);
 
   return {
     strategies: chosen ? [chosen].slice(0, WEB_RECOVERY_MAX_QUERIES) : [],
