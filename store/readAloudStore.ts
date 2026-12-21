@@ -8,7 +8,7 @@ import type {
   ReverbTtsModel,
 } from 'react-native-executorch';
 import { create } from 'zustand';
-import { useLLMStore } from './llmStore';
+import { holdBackgroundUtilityUntil, useLLMStore } from './llmStore';
 import { pauseModelDownloadsWhile } from './modelStore';
 import { useSTTStore } from './sttStore';
 import { createPcmPlayer, type PcmPlayer } from '../utils/read-aloud/pcmPlayer';
@@ -145,6 +145,7 @@ export interface ReadAloudStore {
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   listen: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   closeDownloadPrompt: () => void;
+  forgetVoiceFiles: () => void;
   replay: () => Promise<void>;
   getPlaybackFraction: () => number;
   pause: () => Promise<void>;
@@ -168,6 +169,15 @@ type DownloadPriority =
   'ahead-of-model-downloads' | 'alongside-model-downloads';
 
 const ignoreProgress = () => {};
+
+const PHASES_BEFORE_SOUND: readonly ReadAloudPhase[] = [
+  'downloading',
+  'preparing',
+  'synthesizing',
+];
+
+const isBeforeSound = (phase: ReadAloudPhase) =>
+  PHASES_BEFORE_SOUND.includes(phase);
 
 const abandonment = () => {
   let abandon!: () => void;
@@ -247,7 +257,7 @@ const isRecordingFresh = (recording: ReadAloudRecording): boolean => {
   );
 };
 
-export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
+export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
   let current: Session | null = null;
   let windingDown: Promise<void> = Promise.resolve();
   let recording: ReadAloudRecording | null = null;
@@ -641,13 +651,33 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     session.playedToEnd = !session.cancelled && session.chunks.length > 0;
   };
 
+  let readyVoice: {
+    voice: string;
+    files: NonNullable<Awaited<ReturnType<typeof fetchModelFiles>>>;
+    speaker: Awaited<ReturnType<typeof speakerFor>>;
+  } | null = null;
+
+  const readyVoiceFor = async (session: Session) => {
+    const { voice } = session.plan;
+    if (readyVoice?.voice === voice) return readyVoice;
+    const files = await fetchModelFiles(session);
+    if (!files || session.cancelled) return null;
+    const speaker = await speakerFor(voice);
+    if (session.cancelled) return null;
+    readyVoice = { voice, files, speaker };
+    return readyVoice;
+  };
+
   const speak = async (session: Session) => {
     await refuseOnUnsupportedCpu();
-    const files = await fetchModelFiles(session);
-    if (!files || session.cancelled) return;
-    const speaker = await speakerFor(session.plan.voice);
-    if (session.cancelled) return;
-    await synthesizeSpeech(session, files, speaker);
+    const ready = await readyVoiceFor(session);
+    if (!ready || session.cancelled) return;
+    try {
+      await synthesizeSpeech(session, ready.files, ready.speaker);
+    } catch (error) {
+      readyVoice = null;
+      throw error;
+    }
   };
 
   const noteUtilityRun = (
@@ -744,6 +774,17 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     }
   };
 
+  const firstSoundOf = (messageId: number) =>
+    new Promise<void>((resolve) => {
+      const unsubscribe = store.subscribe((state) => {
+        if (state.messageId === messageId && isBeforeSound(state.phase)) {
+          return;
+        }
+        unsubscribe();
+        resolve();
+      });
+    });
+
   const begin = async (
     messageId: number,
     plan: ReadAloudPlan,
@@ -788,6 +829,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       synthesisProgress: 0,
       totalSeconds: null,
     });
+
+    holdBackgroundUtilityUntil(firstSoundOf(messageId));
 
     windingDown = previous.then(() => {
       if (session.cancelled) return;
@@ -937,6 +980,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     },
 
     closeDownloadPrompt: () => set({ downloadPrompt: null }),
+
+    forgetVoiceFiles: () => {
+      readyVoice = null;
+    },
 
     toggle: async (messageId, plan) => {
       const speaking = current;

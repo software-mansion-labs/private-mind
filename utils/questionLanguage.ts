@@ -134,7 +134,7 @@ const LETTERS: Record<string, string> = {
 
 export const WORDS: Record<string, string> = {
   en: 'who what which is are the how where when why today tomorrow now will latest current news weather price cost of and in for to my me it can do does much many time year best near open per about write story tell explain describe summarize this that these those you your we they have has would could should with from summarise translate give show help please thanks picture under dollars',
-  pl: 'kto kim komu kogo co czego czemu jest są czy jak jaka jaki jakie gdzie kiedy ile dlaczego jutro dzisiaj dziś teraz aktualny obecny aktualna najnowsze wiadomości pogoda cena kurs koszt się masz hej cześć siema oraz dla mnie moje jak długo ile kosztuje na od do po za nie to który która które był była było byli były dokonał dokonała znajdź szukaj pokaż sprawdź podaj napisz wyjaśnij kup kupić zrobić działa najlepszy najlepsza najlepsze najtańszy najtańsza najdroższy najdroższa najdroższe największy największa najszybszy najnowszy sklep sklepie polsce polski wynosi opisz streść przetłumacz opowiedz pomóż proszę dzięki dziękuję zdjęcie hasło',
+  pl: 'kto kim komu kogo co czego czemu jest są czy jak jaka jaki jakie gdzie kiedy ile dlaczego jutro dzisiaj dziś teraz aktualny obecny aktualna najnowsze wiadomości pogoda cena kurs koszt się masz hej cześć siema oraz dla mnie moje jak długo ile kosztuje na od do po za nie to który która które był była było byli były dokonał dokonała znajdź szukaj pokaż sprawdź podaj napisz wyjaśnij kup kupić zrobić działa najlepszy najlepsza najlepsze najtańszy najtańsza najdroższy najdroższa najdroższe największy największa najszybszy najnowszy sklep sklepie polsce polski wynosi opisz streść przetłumacz opowiedz pomóż proszę dzięki dziękuję zdjęcie hasło ustaw nastaw wyślij zadzwoń dodaj otwórz skopiuj przeczytaj odpisz przypomnij zapisz wpisz policz przelicz włącz wyłącz',
   cs: 'kdo co je jsou jak kde kdy proč dnes zítra teď zprávy počasí cena kolik stojí jaký jaká jaké nejnovější aktuální mi moje na od do po za to vysvětli napiš popiš shrň přelož řekni ukaž prosím děkuji tento tato toto obrázek heslo',
   de: 'wer was ist sind wie wo wann warum heute morgen jetzt aktuelle aktueller aktuelles nachrichten wetter preis kosten kostet der die das und für ich mein wieviel viel beantrage bekomme gibt pro erkläre erklär schreib schreibe beschreibe fasse übersetze erzähl erzähle gib zeig zeige hilf bitte danke dieses diese dieser bild ein eine einen mir zusammen',
   nl: 'wie wat welke is zijn hoe waar wanneer waarom vandaag morgen nu actuele nieuws weer prijs kosten kost het de een en voor ik mijn hoeveel krijg aanvragen per uit schrijf beschrijf samen vertaal vertel geef toon alsjeblieft bedankt dank deze dit afbeelding eenvoudig',
@@ -312,6 +312,31 @@ const spelledAsListed = (code: string, token: string): boolean => {
   return false;
 };
 
+const LETTERS_IN_OWN_WORDS: Record<string, Set<string>> = Object.fromEntries(
+  Object.entries(WORDS).map(([code, value]) => [
+    code,
+    new Set(value.toLowerCase().normalize('NFC')),
+  ])
+);
+
+const usesLetter = (code: string, letter: string): boolean =>
+  !!LETTER_INDEX.get(letter)?.has(code) ||
+  !!LETTERS_IN_OWN_WORDS[code]?.has(letter);
+
+const withoutLanguagesLackingItsLetters = (
+  langs: Set<string> | undefined,
+  word: string
+): Set<string> | undefined => {
+  if (!langs) return langs;
+  const distinctive = [...word].filter((char) => LETTER_INDEX.has(char));
+  if (distinctive.length === 0) return langs;
+  return new Set(
+    [...langs].filter((code) =>
+      distinctive.every((letter) => usesLetter(code, letter))
+    )
+  );
+};
+
 const wordLanguages = (token: string): Set<string> | undefined =>
   WORD_INDEX.get(token) ??
   (token.length > STEM_LENGTH ? inflectedLanguages(token) : undefined);
@@ -388,7 +413,7 @@ const pickCandidate = (
     for (const token of fold(raw).split(/[^\p{L}]+/u)) {
       if (token.length >= 2) {
         credit(
-          wordLanguages(token),
+          withoutLanguagesLackingItsLetters(wordLanguages(token), raw),
           decisive(token),
           token.length,
           token,
@@ -507,4 +532,104 @@ export const detectThreadLanguage = (
     return detected;
   }
   return null;
+};
+
+export const REQUESTED_LANGUAGE: QuestionLanguage = {
+  code: 'requested',
+  name: 'the language the user asks for',
+};
+
+export const isRequestedLanguage = (
+  language: QuestionLanguage | null | undefined
+): boolean => language?.code === REQUESTED_LANGUAGE.code;
+
+const TRANSLATION_WORD_STARTS = [
+  'translat',
+  'przetłumacz',
+  'przetlumacz',
+  'tłumaczeni',
+  'tlumaczeni',
+  'übersetz',
+  'ubersetz',
+  'vertaal',
+  'tradu',
+  'tradú',
+  'přelož',
+  'preloz',
+  'çevir',
+  'terjemah',
+  'dịch sang',
+  'bản dịch',
+  'phiên dịch',
+  'перевед',
+  'перевест',
+  'перевод',
+  'перекла',
+  'μετάφρασ',
+  'μετέφρασ',
+];
+
+const TRANSLATION_WORDS_WITHOUT_SPACING = [
+  'अनुवाद',
+  'অনুবাদ',
+  'ترجم',
+  'תרגם',
+  'תרגו',
+  'แปลเป็น',
+  'ช่วยแปล',
+  '翻译',
+  '翻譯',
+  '翻訳',
+  '訳して',
+  '번역',
+];
+
+const WORD_START = '(?<![\\p{L}\\p{M}\\p{N}])';
+const WORD_END = '(?![\\p{L}\\p{M}\\p{N}])';
+
+const escapeForPattern = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const TRANSLATION_WORD = new RegExp(
+  `${WORD_START}(?:${TRANSLATION_WORD_STARTS.map(escapeForPattern).join('|')})`,
+  'u'
+);
+
+const LANGUAGE_NAMES = Object.values(NAMES)
+  .map((name) => name.toLowerCase())
+  .join('|');
+
+const WORDS_THAT_MAY_FOLLOW_A_LANGUAGE_NAME = [
+  'please',
+  'for',
+  'to',
+  'so',
+  'and',
+  'with',
+  'too',
+  'instead',
+  'only',
+  'but',
+  'because',
+  'from',
+];
+
+const NOT_NAMING_A_NOUN = `(?=\\s*(?:$|[^\\p{L}\\p{M}\\p{N}\\s])|\\s+(?:${WORDS_THAT_MAY_FOLLOW_A_LANGUAGE_NAME.join('|')})${WORD_END})`;
+
+const NAMED_ANSWER_LANGUAGE = [
+  new RegExp(
+    `${WORD_START}(?:in|into)\\s+(?:${LANGUAGE_NAMES})${WORD_END}${NOT_NAMING_A_NOUN}`,
+    'u'
+  ),
+  new RegExp(`${WORD_START}po\\s+\\p{L}+(?:sku|cku)${WORD_END}`, 'u'),
+  new RegExp(`${WORD_START}auf\\s+\\p{L}+isch${WORD_END}`, 'u'),
+];
+
+export const asksForAnotherLanguage = (message: string): boolean => {
+  const text = message.normalize('NFC').toLowerCase();
+  return (
+    TRANSLATION_WORD.test(text) ||
+    TRANSLATION_WORDS_WITHOUT_SPACING.some((word) => text.includes(word)) ||
+    NAMED_ANSWER_LANGUAGE.some((pattern) => pattern.test(text))
+  );
 };
