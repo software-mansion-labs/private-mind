@@ -15,16 +15,25 @@ const WORKING_ANYWHERE = [
   /(?:^|\n)\s*(?:answer|antwort|odpowied[źz]) (?:in|auf|w) (?:języku )?\p{L}+\.?\s*(?:$|\n)/iu,
   /\bodpowied[źz] w języku\b/iu,
   /\bantwort auf deutsch\b/iu,
+  /\btool-?(?:antwort|ergebnis|ausgabe|aufruf)/iu,
+  /(?:^|[.!?:]\s+|\n)(?:otworzę|otwieram|zobaczę|sprawdzę|przewinę|wyszukam|poszukam) (?:wynik|stron[ęy]|na stronie|w wynikach|w sieci|w internecie)/iu,
+  /(?:^|[.!?]\s+|\n)odpowiadam:/iu,
   /\btool का उपयोग\b/u,
   /मैंने गलत/u,
   /मुझे पुनः देखना/u,
   /उत्तर में इसे/u,
 ];
 
-export const showsItsWorking = (text: string): boolean =>
-  TOOL_NAME.test(text) ||
-  WORKING_OPENING.test(text) ||
-  WORKING_ANYWHERE.some((pattern) => pattern.test(text));
+const HYPHEN_VARIANTS = /[\u2010-\u2013]/gu;
+
+export const showsItsWorking = (text: string): boolean => {
+  const plain = text.replace(HYPHEN_VARIANTS, '-');
+  return (
+    TOOL_NAME.test(plain) ||
+    WORKING_OPENING.test(plain) ||
+    WORKING_ANYWHERE.some((pattern) => pattern.test(plain))
+  );
+};
 
 const DRAFT_TAIL_CHARS = 2400;
 

@@ -12,6 +12,10 @@ describe('showsItsWorking', () => {
     'It is 14:00 (actually 18:00 - 10:30? Wait, the tool result says 07:30).',
     "Borussia Dortmund last won the German championship in the 2011–12 season.  Let's provide that.",
     'The rate was raised in August 2023. Let me check the newer rows first.',
+    'Otwórzę wynik 1. Zobaczę na stronie: "The current president is Emmanuel Macron".',
+    'Obecnie prezydentem jest Emmanuel Macron. Odpowiadam: **Emmanuel Macron.**',
+    'In Tokio landest du um 17:55. Dies ergibt sich aus dem Tool\u2011Antwort: „17:55“.',
+    'Laut Tool-Ergebnis ist es 14:00 Uhr.',
   ])('flags %s', (text) => {
     expect(showsItsWorking(text)).toBe(true);
   });
@@ -24,6 +28,10 @@ describe('showsItsWorking', () => {
     "David Bowie released Let's Dance in 1983.",
     'The film "Let Me In" came out in 2010.',
     'You can calculate it yourself: 2,500 kWh × 0.373 € = 932.50 € a year.',
+    'Prezydentem Francji jest Emmanuel Macron, wybrany ponownie w 2022 roku.',
+    'Wynik meczu to 2:1, a bramkę na wagę zwycięstwa strzelił Lewandowski.',
+    'Za bezpieczeństwo odpowiadam ja – mówi kierownik budowy.',
+    'Das Werkzeug kostet 20 € im Baumarkt.',
   ])('leaves a plain answer alone: %s', (text) => {
     expect(showsItsWorking(text)).toBe(false);
   });
