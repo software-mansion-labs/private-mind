@@ -4,12 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDrawerWidth } from '../constants/drawer-layout';
 import { useContentDimensions } from './useContentDimensions';
 import { useSidebar } from '../components/drawer/SidebarContext';
+import { useVerticalBarSide } from './useVerticalBarSide';
 
 export function useDrawerGeometry() {
   const { width: windowWidth } = useWindowDimensions();
   const { width: contentWidth } = useContentDimensions();
   const { left: leadingInset } = useSafeAreaInsets();
   const sidebar = useSidebar();
+  const besideStatusRail = useVerticalBarSide() !== null;
   return useMemo(() => {
     if (sidebar.available) {
       const sidebarList = sidebar.listWidth;
@@ -21,7 +23,7 @@ export function useDrawerGeometry() {
         panelWidth: sidebar.width,
       };
     }
-    const listWidth = getDrawerWidth(contentWidth);
+    const listWidth = getDrawerWidth(contentWidth, besideStatusRail);
     return {
       windowWidth,
       contentWidth,
@@ -30,6 +32,7 @@ export function useDrawerGeometry() {
       panelWidth: listWidth + leadingInset,
     };
   }, [
+    besideStatusRail,
     windowWidth,
     contentWidth,
     leadingInset,
