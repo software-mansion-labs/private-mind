@@ -6,7 +6,7 @@ import {
   type CornerRadii,
 } from '../modules/display-corners';
 
-export const useDisplayCornerRadii = (): CornerRadii => {
+export const useDisplayCornerRadii = (refreshOn?: unknown): CornerRadii => {
   const [radii, setRadii] = useState(STRAIGHT_CORNERS);
   const { width, height } = useWindowDimensions();
 
@@ -18,7 +18,7 @@ export const useDisplayCornerRadii = (): CornerRadii => {
     return () => {
       current = false;
     };
-  }, [width, height]);
+  }, [width, height, refreshOn]);
 
   return radii;
 };

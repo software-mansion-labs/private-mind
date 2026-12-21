@@ -91,7 +91,7 @@ const DrawerWithSidebar = () => {
   const [screenDisplaced, setScreenDisplaced] = useState(false);
   const searchExpansion = useSharedValue(0);
   const drawerProgress = useSharedValue(0);
-  const cornerRadii = useDisplayCornerRadii();
+  const cornerRadii = useDisplayCornerRadii(screenDisplaced);
   const { panelWidth: drawerWidth } = useDrawerGeometry();
   const sidebar = useSidebar();
   const raisedScreen = screenDisplaced && !sidebar.available;
