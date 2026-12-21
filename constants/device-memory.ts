@@ -12,7 +12,6 @@ export const MODEL_MEMORY_OVERHEAD_GB = 0.3;
 
 export const WEB_SEARCH_MEMORY_GB = 0.3;
 
-// Measured costs and how to re-measure them: docs/MEMORY_HEADROOM.md
 export type MemoryHungryStep =
   | 'dictation'
   | 'digest'
