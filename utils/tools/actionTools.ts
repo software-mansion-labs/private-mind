@@ -14,6 +14,7 @@ export interface ClockActions {
   setTimer: (seconds: number, label: string) => Promise<boolean>;
   setAlarm: (hour: number, minute: number, label: string) => Promise<boolean>;
   dismissAlarm: (hour: number, minute: number) => Promise<boolean>;
+  lastAlarmSet?: () => ClockTime | null;
 }
 
 export interface ActionToolDeps {
@@ -259,10 +260,17 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
 };
 
 const alarmTimeOf = (
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  clock: ClockActions
 ): ClockTime | { error: string } => {
   const raw = stringArgument(args, 'time');
-  if (!raw) return { error: missingArgument('remove_alarm', 'time') };
+  if (!raw) {
+    return (
+      clock.lastAlarmSet?.() ?? {
+        error: missingArgument('remove_alarm', 'time'),
+      }
+    );
+  }
   return (
     parseClockTime(raw) ?? {
       error: `Error: "${raw}" is not a time like 16:00.`,
@@ -278,18 +286,21 @@ const removeAlarmTool = (clock?: ClockActions): ChatTool => ({
   kind: 'action',
   schema: {
     name: 'remove_alarm',
-    description: 'Remove the Clock alarm set for a time.',
+    description:
+      'Remove a Clock alarm. Leave out the time for the alarm set last.',
     parameters: {
       type: 'object',
       properties: { time: { type: 'string', description: 'HH:MM' } },
-      required: ['time'],
+      required: [],
     },
   },
-  saysWhatUserNeverSaid: (_args, userWords) =>
-    userSaidATime(userWords) ? undefined : NO_TIME_GIVEN,
+  saysWhatUserNeverSaid: (args, userWords) =>
+    !stringArgument(args, 'time') || userSaidATime(userWords)
+      ? undefined
+      : NO_TIME_GIVEN,
   confirmation: (args): ToolConfirmation => {
     if (!clock) return { error: NO_CLOCK_APP };
-    const time = alarmTimeOf(args);
+    const time = alarmTimeOf(args, clock);
     if ('error' in time) return time;
     return {
       title: 'Remove the alarm?',
@@ -299,7 +310,7 @@ const removeAlarmTool = (clock?: ClockActions): ChatTool => ({
   },
   execute: async (args) => {
     if (!clock) return NO_CLOCK_APP;
-    const time = alarmTimeOf(args);
+    const time = alarmTimeOf(args, clock);
     if ('error' in time) return time.error;
     return outcome(
       await clock.dismissAlarm(time.hour, time.minute),

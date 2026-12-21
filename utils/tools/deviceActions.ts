@@ -8,6 +8,11 @@ import {
   setClockTimer,
 } from '../../modules/clock-intents';
 import {
+  forgetAlarmSet,
+  lastAlarmSet,
+  rememberAlarmSet,
+} from './alarmsSetHere';
+import {
   canOpenUris,
   openUri,
   type LaunchOutcome,
@@ -53,8 +58,17 @@ export const deviceActions = (): ActionToolDeps => ({
   clock: hasClockApp()
     ? {
         setTimer: setClockTimer,
-        setAlarm: setClockAlarm,
-        dismissAlarm: dismissClockAlarm,
+        setAlarm: async (hour, minute, label) => {
+          const set = await setClockAlarm(hour, minute, label);
+          if (set) rememberAlarmSet({ hour, minute });
+          return set;
+        },
+        dismissAlarm: async (hour, minute) => {
+          const dismissed = await dismissClockAlarm(hour, minute);
+          if (dismissed) forgetAlarmSet({ hour, minute });
+          return dismissed;
+        },
+        lastAlarmSet,
       }
     : undefined,
   clockExists: Platform.OS === 'android',

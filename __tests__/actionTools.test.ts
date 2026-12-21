@@ -285,6 +285,31 @@ describe('remove_alarm', () => {
     expect(deps.clock!.dismissAlarm).toHaveBeenCalledWith(16, 0);
   });
 
+  it('removes the alarm set last when the user only says "it"', async () => {
+    const deps = makeDeps({
+      clock: {
+        setTimer: async () => true,
+        setAlarm: async () => true,
+        dismissAlarm: jest.fn(async () => true),
+        lastAlarmSet: () => ({ hour: 16, minute: 0 }),
+      },
+    });
+    const remove = toolNamed(createActionTools(deps), 'remove_alarm');
+    expect(remove.saysWhatUserNeverSaid!({}, 'usun go')).toBeUndefined();
+    expect(remove.confirmation!({})).toEqual(
+      expect.objectContaining({ detail: '16:00' })
+    );
+    await remove.execute({});
+    expect(deps.clock!.dismissAlarm).toHaveBeenCalledWith(16, 0);
+  });
+
+  it('asks for the time when no alarm was set here', () => {
+    const remove = toolNamed(createActionTools(makeDeps()), 'remove_alarm');
+    expect(remove.confirmation!({})).toEqual({
+      error: expect.stringMatching(/^Error: remove_alarm needs "time"/),
+    });
+  });
+
   it('removes nothing at a time the user never named', () => {
     const remove = toolNamed(createActionTools(makeDeps()), 'remove_alarm');
     expect(remove.saysWhatUserNeverSaid!({ time: '7:00' }, 'usuń go')).toBe(
