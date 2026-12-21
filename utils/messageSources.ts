@@ -45,6 +45,7 @@ import {
 import { outsideThinkSegments, stripThinkBlocks } from './thinking';
 import {
   detectQuestionLanguage,
+  isRequestedLanguage,
   type QuestionLanguage,
 } from './questionLanguage';
 
@@ -422,7 +423,7 @@ export const isAnswerInOtherLanguage = (
   answer: string,
   expected: QuestionLanguage | null
 ): boolean => {
-  if (!expected) return false;
+  if (!expected || isRequestedLanguage(expected)) return false;
   const visible = stripThinkBlocks(answer);
   if (!visible) return false;
   const actual = detectQuestionLanguage(visible);
@@ -600,7 +601,7 @@ const pickLocalCitationsByAnswer = (
     .map((s) => s.doc);
 };
 
-const loadWholeDocuments = async (
+export const loadWholeDocuments = async (
   documents: SourceRow[],
   vectorStore: OPSQLiteVectorStore,
   sourceTokenBudget: number
@@ -631,7 +632,7 @@ const writtenLanguageOf = (documents: SourceRow[]): QuestionLanguage | null =>
       )
     : null;
 
-const wholeDocumentsWrittenInAnotherLanguage = async (
+export const wholeDocumentsWrittenInAnotherLanguage = async (
   question: string,
   documents: SourceRow[],
   vectorStore: OPSQLiteVectorStore,
@@ -869,6 +870,11 @@ const sharesWording = (
   return false;
 };
 
+const namesAnywhereIn = (text: string): Set<string> =>
+  new Set(
+    [...text.matchAll(NAME_RUN)].map((match) => foldForMatching(match[0]))
+  );
+
 export const answerUsesNoRetrievedEvidence = (
   answer: string,
   question: string | undefined,
@@ -876,14 +882,17 @@ export const answerUsesNoRetrievedEvidence = (
 ): boolean => {
   const visible = stripThinkBlocks(answer).trim();
   if (visible.length < EVIDENCE_MIN_ANSWER_CHARS) return false;
+  const sources = context.replace(SOURCE_MARKER_LINE, '');
   const asked = distinctiveEvidence(question ?? '');
-  const offered = distinctiveEvidence(context.replace(SOURCE_MARKER_LINE, ''));
+  const offered = distinctiveEvidence(sources);
   for (const term of asked) offered.delete(term);
   if (offered.size < EVIDENCE_MIN_TOKENS) return false;
   const carried = distinctiveEvidence(visible);
   if (carried.size === 0) return !sharesWording(visible, context, question);
+  const named = namesAnywhereIn(sources);
   for (const term of carried) {
     if (offered.has(term)) return false;
+    if (named.has(term) && !asked.has(term)) return false;
   }
   return true;
 };

@@ -25,6 +25,7 @@ jest.mock('../utils/cpuSupport', () => ({
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
   return {
+    holdBackgroundUtilityUntil: jest.fn(),
     useLLMStore: create(() => ({
       isGenerating: false,
       isProcessingPrompt: false,
@@ -142,6 +143,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   clock = 0;
   enginesUsed.length = 0;
+  useReadAloudStore.getState().forgetVoiceFiles();
   jest.spyOn(performance, 'now').mockImplementation(() => clock);
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -257,7 +259,7 @@ describe('the engine on Android', () => {
     await read();
     await read();
     expect(enginesUsed).toEqual(['auto', 'auto']);
-    expect(localReadAloudModel).toHaveBeenCalledTimes(2);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
     expect(Object.keys(settings().readAloudSpeedByConfig)).not.toContain(
       'gpu:balanced'
     );

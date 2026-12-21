@@ -208,6 +208,7 @@ export default function ReadAloudSettingsScreen() {
 
     try {
       await useReadAloudStore.getState().stop();
+      useReadAloudStore.getState().forgetVoiceFiles();
       await removeReadAloudFiles();
       Toast.show({
         type: 'defaultToast',

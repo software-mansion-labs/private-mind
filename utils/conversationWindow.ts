@@ -18,11 +18,13 @@ export const conversationWindowFor = (
     thinkingEnabled,
     carriesSources = false,
     ceilingTokens,
+    reservedPromptTokens,
   }: {
     memory: ConversationMemory;
     thinkingEnabled?: boolean;
     carriesSources?: boolean;
     ceilingTokens?: number;
+    reservedPromptTokens?: number;
   }
 ): ConversationWindowInput => {
   const deviceRamGB = deviceMemoryGBOrZero();
@@ -33,6 +35,7 @@ export const conversationWindowFor = (
     memory,
     carriesSources,
     ...(ceilingTokens === undefined ? {} : { ceilingTokens }),
+    ...(reservedPromptTokens ? { reservedPromptTokens } : {}),
     modelFitsDevice: isModelCompatibleWithRam(model, deviceRamGB),
   };
 };

@@ -1,4 +1,5 @@
 import { THINK_CLOSE, THINK_OPEN } from '../constants/citations';
+import { TOOL_CALL_OPEN } from '../constants/tool-calling';
 import { isRepetitionFromTheStart } from './loopDetection';
 import {
   extractQueryTerms,
@@ -53,14 +54,18 @@ interface HeldTail {
   nextListMarker: string | null;
 }
 
-type TailVerdict = 'undecided' | 'new' | 'restated';
+type TailVerdict = 'undecided' | 'answer' | 'restated' | 'continuation';
 
 const SENTENCE_END = /[.!?…。！？।॥۔؟]["'”’»)\]*_`]*$/u;
 const SENTENCE_BREAK = /[.!?…。！？।॥۔؟]["'”’»)\]*_`]*(?=\s)/gu;
 const SENTENCE_SEPARATOR = '\u0000';
+const CLOSING_BRACKET_END = /[)\]}]$/u;
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
 const REASONING_OPENER =
   /^[\s"'“*_]*(?:(?:okay|ok|alright|so|hmm|well)\b[\s,.!]*)?(?:the user\b|we (?:need|have|should|must|want)\b|i (?:need|have|should|must|want)\b|let me\b|let[’']s\b|let us\b)/iu;
+const REASONING_SENTENCE =
+  /(?:^|[.!?:]\s+|\n\s*)[\s"'“*_]*(?:the user (?:asked|asks|wants|is asking|said)\b|(?:so|thus|therefore),? (?:the )?(?:final )?answer\b|thus\b|therefore,? (?:i|we)\b|let me\b|let[’']s (?:verify|compute|check|craft|see|think|calculate|count|phrase|write)\b|i (?:should|will|need to|must) (?:answer|respond|reply|output|phrase|translate|list)\b|i[’']ll (?:answer|respond|reply|translate)\b|wait[,:!.]|actually,? (?:need|we|i)\b)/iu;
 const LIST_MARKER = /^\s*(?:(\d+)([.)])|([-*•+]))\s/u;
 const OPENING_MIN_WORDS = 12;
 const SUBJECT_LEAD_TERMS = 2;
@@ -69,8 +74,17 @@ const RESTATED_HEAD_TERMS_MIN_PERCENT = 60;
 const TAIL_TERMS_FROM_HEAD_MIN_PERCENT = 60;
 const SECOND_ANSWER_TERMS_FROM_HEAD_MIN_PERCENT = 33;
 
-const endsASentence = (visible: string): boolean =>
-  SENTENCE_END.test(visible.trimEnd());
+const soundsLikeReasoning = (text: string): boolean =>
+  REASONING_OPENER.test(text) || REASONING_SENTENCE.test(text);
+
+const endsAUnit = (visible: string): boolean => {
+  const trimmed = visible.trimEnd();
+  return (
+    SENTENCE_END.test(trimmed) ||
+    CLOSING_BRACKET_END.test(trimmed) ||
+    THEMATIC_BREAK.test(lastLineOf(trimmed))
+  );
+};
 
 const wordsOf = (text: string): string[] =>
   segmentUnsegmentedScripts(stripThinkMarkers(text).toLowerCase()).match(
@@ -174,25 +188,30 @@ const repeatsHeadsFirstSentence = (held: HeldTail, tail: string): boolean =>
   held.headFirstSentence !== '' &&
   firstSentenceWords(tail) === held.headFirstSentence;
 
+const opensAToolCall = (tail: string): boolean =>
+  tail.trimStart().startsWith(TOOL_CALL_OPEN);
+
 const judgeTail = (
   held: HeldTail,
   tail: string,
   finished: boolean
 ): TailVerdict => {
-  if (continuesHeadsList(held, tail)) return 'new';
+  if (opensAToolCall(tail)) return 'answer';
+  if (continuesHeadsList(held, tail)) return 'continuation';
   const words = wordsOf(tail);
+  if (finished && words.length === 0) return 'continuation';
   if (!finished && words.length <= held.openingWords) return 'undecided';
   if (repeatsHeadsFirstSentence(held, tail)) return 'restated';
   const opening = words.slice(0, held.openingWords);
   if (paraphrasesWholeHead(held, opening)) return 'restated';
-  if (!saysMostlyWhatHeadSaid(held, opening)) return 'new';
+  if (!saysMostlyWhatHeadSaid(held, opening)) return 'answer';
   if (!finished && words.length <= SECOND_ANSWER_WINDOW_WORDS) {
     return 'undecided';
   }
   return startsOverFromHeadsOpening(held, tail) &&
     saysMostlyWhatHeadSaid(held, words.slice(0, SECOND_ANSWER_WINDOW_WORDS))
     ? 'restated'
-    : 'new';
+    : 'answer';
 };
 
 const tailAfter = (head: string): HeldTail => {
@@ -206,7 +225,7 @@ const tailAfter = (head: string): HeldTail => {
       SECOND_ANSWER_WINDOW_WORDS,
       Math.max(OPENING_MIN_WORDS, wordsOf(head).length)
     ),
-    headIsReasoning: REASONING_OPENER.test(head),
+    headIsReasoning: soundsLikeReasoning(head),
     nextListMarker: listMarkerOf(lastLineOf(head), 1),
   };
 };
@@ -254,7 +273,7 @@ export const createStrayThinkCloseFilter = (): StrayThinkCloseFilter => {
           pending = '';
           return out;
         }
-        if (verdict === 'restated') {
+        if (verdict !== 'continuation') {
           keptFrom = emitted + out.length;
           said = '';
         }
@@ -283,7 +302,7 @@ export const createStrayThinkCloseFilter = (): StrayThinkCloseFilter => {
       take(THINK_CLOSE.length);
       said += beforeClose;
       out += beforeClose;
-      if (endsASentence(said)) held = tailAfter(said);
+      if (endsAUnit(said)) held = tailAfter(said);
     }
   };
 

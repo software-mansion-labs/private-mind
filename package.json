@@ -77,7 +77,9 @@
       "^react-native-safe-area-context$": "<rootDir>/__mocks__/react-native-safe-area-context.ts",
       "^expo-store-review$": "<rootDir>/__mocks__/expo-store-review.ts",
       "^react-native-pulsar$": "<rootDir>/__mocks__/react-native-pulsar.ts",
-      "^react-native-keyboard-controller$": "<rootDir>/node_modules/react-native-keyboard-controller/jest"
+      "^react-native-keyboard-controller$": "<rootDir>/node_modules/react-native-keyboard-controller/jest",
+      "^expo-calendar$": "<rootDir>/__mocks__/expo-calendar.ts",
+      "^expo-contacts$": "<rootDir>/__mocks__/expo-contacts.ts"
     }
   },
   "op-sqlite": {
@@ -100,9 +102,11 @@
     "expo-application": "~58.1.2",
     "expo-asset": "~58.0.21",
     "expo-blur": "~58.0.6",
+    "expo-calendar": "~58.0.8",
     "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
+    "expo-contacts": "~58.0.12",
     "expo-device": "~58.0.5",
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.17",

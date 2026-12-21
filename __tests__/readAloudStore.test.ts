@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { AudioManager } from 'react-native-audio-api';
 import { createReverbTextToSpeech } from 'react-native-executorch';
-import { useLLMStore } from '../store/llmStore';
+import { holdBackgroundUtilityUntil, useLLMStore } from '../store/llmStore';
 import { useReadAloudStore } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
 import {
@@ -43,6 +43,7 @@ jest.mock('../utils/cpuSupport', () => ({
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
   return {
+    holdBackgroundUtilityUntil: jest.fn(),
     useLLMStore: create(() => ({
       isGenerating: false,
       isProcessingPrompt: false,
@@ -217,6 +218,7 @@ beforeEach(() => {
     return { remove: jest.fn() };
   }) as never);
   useReadAloudStore.setState({ creatingVoice: false });
+  useReadAloudStore.getState().forgetVoiceFiles();
   useLLMStore.setState({
     isGenerating: false,
     isProcessingPrompt: false,
@@ -461,6 +463,91 @@ describe('cutting the speech into chunks', () => {
     const stopping = store().stop();
     await run.deliver();
     await Promise.all([stopping, reading]);
+  });
+});
+
+describe('reading the next answer with the same voice', () => {
+  const readToEnd = async (messageId: number) => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValueOnce(run.module);
+    mockPlayer.mockReturnValueOnce(player);
+    const reading = store().toggle(messageId, PLAN);
+    await flush();
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  };
+
+  it('skips the file check it already did for the previous answer', async () => {
+    await readToEnd(7);
+    await readToEnd(8);
+
+    expect(isReadAloudDownloaded).toHaveBeenCalledTimes(1);
+    expect(localReadAloudModel).toHaveBeenCalledTimes(1);
+    expect(store().phase).toBe('finished');
+  });
+
+  it('checks the files again once the voice model was removed', async () => {
+    await readToEnd(7);
+    store().forgetVoiceFiles();
+    await readToEnd(8);
+
+    expect(isReadAloudDownloaded).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the conversation digest that follows an answer', () => {
+  const heldDigest = () => {
+    const calls = jest.mocked(holdBackgroundUtilityUntil).mock.calls;
+    return calls[calls.length - 1]![0];
+  };
+
+  const settled = async (hold: Promise<unknown>) => {
+    let done = false;
+    void hold.then(() => {
+      done = true;
+    });
+    await flush();
+    return done;
+  };
+
+  it('waits until the reading is audible, so the speech model loads without sharing the GPU', async () => {
+    const run = fakeRun();
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+
+    const reading = store().toggle(7, PLAN);
+    const hold = heldDigest();
+    await flush();
+    expect(await settled(hold)).toBe(false);
+
+    await run.deliver();
+    expect(store().phase).toBe('speaking');
+    expect(await settled(hold)).toBe(true);
+
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  });
+
+  it('is let go when the reading is stopped before it made a sound', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+
+    const reading = store().toggle(7, PLAN);
+    const hold = heldDigest();
+    await flush();
+
+    const stopping = store().stop();
+    await run.end();
+    await stopping;
+    await reading;
+
+    expect(await settled(hold)).toBe(true);
   });
 });
 
