@@ -647,20 +647,25 @@ describe('taking back an alarm in loose words', () => {
     'turn it off',
     'lösch ihn',
     'bórralo',
+    'nie potrzebuję go już',
+    "I don't need it anymore",
   ])('offers removing the alarm, not setting it again, for %j', (text) => {
     const offered = afterAnAlarm(text);
     expect(offered).toContain('remove_alarm');
     expect(offered).not.toContain('set_reminder');
   });
 
-  it.each(['zmień go na 17', 'przestaw na 17:30', 'move it to 5 pm'])(
-    'offers removing and setting again when %j moves the alarm',
-    (text) => {
-      expect(afterAnAlarm(text)).toEqual(
-        expect.arrayContaining(['remove_alarm', 'set_reminder'])
-      );
-    }
-  );
+  it.each([
+    'zmień go na 17',
+    'przestaw na 17:30',
+    'move it to 5 pm',
+    'a jednak na 16:30',
+    'actually make it 7',
+  ])('offers removing and setting again when %j moves the alarm', (text) => {
+    expect(afterAnAlarm(text)).toEqual(
+      expect.arrayContaining(['remove_alarm', 'set_reminder'])
+    );
+  });
 
   it.each([
     'Usuń alarm na 7:00',
@@ -696,5 +701,65 @@ describe('inCatalogOrder', () => {
       'send_email',
       'call_phone',
     ]);
+  });
+});
+
+describe('loose phrasings the device run missed', () => {
+  const fresh = (text: string) =>
+    selectToolsForTurn(
+      text,
+      { hasDocuments: false, webEnabled: false },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it('drops the date carried from an alarm set for tomorrow when the reply removes it', () => {
+    const offered = selectToolsForTurn(
+      'usun go',
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'obudź mnie jutro o 6',
+        previousTools: ['set_reminder'],
+        previousToolsSucceeded: true,
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toEqual(['remove_alarm']);
+  });
+
+  it.each([
+    'jutro coś mam?',
+    'mam coś pojutrze?',
+    'kiedy mam dentystę?',
+    'anything tomorrow?',
+  ])('reads the calendar for %j', (text) => {
+    expect(fresh(text)).toContain('read_calendar');
+  });
+
+  it.each([
+    ['dzwoń do Ani', 'call_phone'],
+    ['llama a mamá', 'call_phone'],
+    ['odpisz jej że ok', 'send_message'],
+    ['schreib Tomasz, dass ich später komme', 'send_message'],
+    ['jaki mail ma Tomek?', 'find_contact'],
+    ['o czym gadaliśmy o Rzymie?', 'search_conversations'],
+    ['kto wygrał ostatni mundial', 'web_search'],
+    ['who won the last world cup', 'web_search'],
+  ])('offers %j the tool it asks for', (text, tool) => {
+    expect(cuedToolNames(text)).toContain(tool);
+  });
+
+  it('keeps writing the message when the reply only gives its body', () => {
+    const offered = selectToolsForTurn(
+      'że spotkanie jest przesunięte',
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'napisz do Tomka',
+        previousTools: ['send_message'],
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toEqual(['send_message']);
   });
 });

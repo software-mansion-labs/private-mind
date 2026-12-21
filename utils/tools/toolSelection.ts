@@ -289,12 +289,14 @@ const CUES: Record<ToolName, string[]> = {
     'news',
     'weather',
     'current',
+    'who won',
     'price',
     'wyszukaj',
     'znajdz',
     'najnowsz',
     'wiadomosc',
     'pogod',
+    'kto wygral',
     'aktualn',
     'obecn',
     'cena',
@@ -345,6 +347,7 @@ const CUES: Record<ToolName, string[]> = {
     'poprzedni',
     'ostatnio',
     'rozmawial',
+    'gadal',
     'mowil',
     'pisal',
     'pamietasz',
@@ -433,6 +436,9 @@ const CUES: Record<ToolName, string[]> = {
     'do i have',
     'when is my',
     "when's my",
+    'anything today',
+    'anything tomorrow',
+    'anything on',
     'kalendarz',
     'kalendarzu',
     'spotkani',
@@ -443,6 +449,9 @@ const CUES: Record<ToolName, string[]> = {
     'wolny',
     'wolna',
     'co mam',
+    'cos mam',
+    'mam cos',
+    'kiedy mam',
     'o ktorej mam',
     'mam jutro',
     'mam dzis',
@@ -519,6 +528,8 @@ const CUES: Record<ToolName, string[]> = {
     'adres email',
     'adres e-mail',
     'mail do',
+    'mail ma',
+    'maila ma',
     'nummer',
     'numero',
     'contacto',
@@ -551,6 +562,7 @@ const CUES: Record<ToolName, string[]> = {
     'sms',
     'message',
     'napisz do',
+    'odpisz',
     'wyslij',
     'esemes',
     'wiadomosc',
@@ -571,11 +583,13 @@ const CUES: Record<ToolName, string[]> = {
     'dial',
     'ring ',
     'zadzwon',
+    'dzwon do',
     'oddzwon',
     'polacz',
     'wybierz numer',
     'anrufen',
     'llamar',
+    'llama a',
     'कॉल',
     'फ़ोन',
     'फोन',
@@ -923,7 +937,8 @@ const NAMES_A_LATER_DAY =
   /(?<![\p{L}\p{M}\p{N}])(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+(?:week|month)|day after tomorrow|on\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?|pojutrze|w\s+(?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)|w\s+przyszl\p{L}*|za\s+(?:tydzien|miesiac|\d+\s+dni)|\d{1,2}\s+(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia)|\d{4}-\d{1,2}-\d{1,2})(?![\p{L}\p{M}\p{N}])/u;
 
 const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
-const MESSAGE_TO_SOMEONE = /(?<![\p{L}\p{M}\p{N}])napisz\s+\p{L}+\s*,?\s+ze\b/u;
+const MESSAGE_TO_SOMEONE =
+  /(?<![\p{L}\p{M}\p{N}])(?:napisz|schreib\p{L}*)\s+\p{L}+\s*,?\s+(?:ze|dass)\b/u;
 const ASKS_WHAT_SOMEONE_WROTE =
   /(?<![\p{L}\p{M}\p{N}])(?:(?:did|has|have)\s+\p{L}+(?:\s+\p{L}+)?\s+(?:write|written|send|sent)|(?:co|czy)\s+(?:\p{L}+\s+){0,2}(?:na|od)?pisal\p{L}*|(?:na|od)?pisal\p{L}*\s+(?:mi|do\s+mnie))(?![\p{L}\p{M}\p{N}])/u;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
@@ -984,6 +999,11 @@ const UNDO_CUES = [
   'turn it off',
   'switch off',
   'get rid',
+  'nie potrzebuje',
+  'niepotrzebn',
+  "don't need",
+  'dont need',
+  'no longer need',
   'losch',
   'entfern',
   'stornier',
@@ -1019,13 +1039,35 @@ const UNDOES = cuePattern(UNDO_CUES);
 const SETS_AGAIN = cuePattern(SET_AGAIN_CUES);
 const MOVES = cuePattern(MOVE_CUES);
 
+const NAMES_AN_HOUR = /\d/u;
+
+const correctsTheTime = (folded: string): boolean =>
+  CORRECTS_PREVIOUS_TURN.test(folded) && NAMES_AN_HOUR.test(folded);
+
 const takeBackAnAlarm = (folded: string, cued: Set<string>) => {
   if (!cued.has('set_reminder')) return;
   const undoes = UNDOES.test(folded);
-  const moves = MOVES.test(folded);
+  const moves = MOVES.test(folded) || correctsTheTime(folded);
   if (!undoes && !moves) return;
   cued.add('remove_alarm');
-  if (!moves && !SETS_AGAIN.test(folded)) cued.delete('set_reminder');
+  if (moves || SETS_AGAIN.test(folded)) return;
+  cued.delete('set_reminder');
+  cued.delete('get_current_datetime');
+};
+
+const MESSAGE_TOOLS: ToolName[] = ['send_message', 'send_email'];
+const OPENS_WITH_MESSAGE_BODY =
+  /^[\s\p{P}]*(?:ze|that|dass|que)(?![\p{L}\p{M}\p{N}])/u;
+
+const supplyMessageBody = (
+  folded: string,
+  previousTools: string[] | undefined,
+  cued: Set<string>
+) => {
+  const writing = MESSAGE_TOOLS.filter((name) => previousTools?.includes(name));
+  if (writing.length === 0 || !OPENS_WITH_MESSAGE_BODY.test(folded)) return;
+  cued.clear();
+  for (const name of writing) cued.add(name);
 };
 
 const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
@@ -1122,6 +1164,7 @@ export const selectToolsForTurn = (
     for (const name of cuedToolNames(state.previousOffer)) cued.add(name);
   }
   takeBackAnAlarm(foldForMatching(question), cued);
+  supplyMessageBody(foldForMatching(question), state.previousTools, cued);
   const isQuestion = asksAboutRatherThanRequests(question);
   return available
     .map((tool) => ({ tool, score: scoreOf(tool, cued, state, isQuestion) }))
