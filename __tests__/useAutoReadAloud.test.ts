@@ -235,6 +235,49 @@ describe('useAutoReadAloud', () => {
       expect(mockToggle).not.toHaveBeenCalled();
     });
 
+    it('ends a live reading it can no longer follow, so nothing waits on an answer whose end it will not hear', async () => {
+      const { rerender } = renderHook(
+        ({ suspended }: { suspended: boolean }) =>
+          useAutoReadAloud(CHAT, suspended),
+        { initialProps: { suspended: false } }
+      );
+      startTurn();
+      streamAnswer('The weather today');
+      await act(async () => {});
+
+      rerender({ suspended: true });
+
+      expect(mockCloseLive).toHaveBeenCalledWith(null);
+    });
+
+    it('does not start a live reading it stopped following before the voice was ready', async () => {
+      const { unmount } = renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today');
+      const [stillWanted] = mockBeginLive.mock.calls[0] as unknown as [
+        () => boolean,
+      ];
+      expect(stillWanted()).toBe(true);
+
+      unmount();
+
+      expect(stillWanted()).toBe(false);
+    });
+
+    it('leaves a finished reading alone when the chat screen closes', async () => {
+      mockCloseLive.mockImplementation(() => true);
+      const { unmount } = renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      streamAnswer('The weather today');
+      await act(async () => {});
+      endTurn(answer());
+      mockCloseLive.mockClear();
+
+      unmount();
+
+      expect(mockCloseLive).not.toHaveBeenCalled();
+    });
+
     it('starts one live reading per turn', async () => {
       renderHook(() => useAutoReadAloud(CHAT, false));
       startTurn();

@@ -42,7 +42,7 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
     let liveTurn: number | null = null;
     let liveReady = false;
     let latestStreamed = '';
-    return useLLMStore.subscribe((next, previous) => {
+    const stopListening = useLLMStore.subscribe((next, previous) => {
       const readAloud = useReadAloudStore.getState();
       const readsThisTurnLive = liveTurn === turn || readsWhileWriting();
       const streaming = readsThisTurnLive
@@ -84,6 +84,12 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
       }
       readAloud.toggle(answer.id, plan);
     });
+    return () => {
+      stopListening();
+      const leavesLiveReadingOpen = liveTurn === turn;
+      turn += 1;
+      if (leavesLiveReadingOpen) useReadAloudStore.getState().closeLive(null);
+    };
   }, [chatId, enabled, suspended]);
 
   useEffect(() => {
