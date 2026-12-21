@@ -66,12 +66,9 @@ const useShownInDrawer = () => {
   );
 };
 
-// UIKit picks rail or bar, and the rail spot, from where the header sits in the window when the screen is shown, so a screen shown mid-slide waits for rest.
-const useRestedSinceShown = (): boolean => {
+const useDrawerAtRest = (): boolean => {
   const drawerProgress = useDrawerProgress();
-  const shown = useShownInDrawer();
   const [atRest, setAtRest] = useState(() => drawerProgress.get() === 0);
-  const [rested, setRested] = useState(atRest && shown);
 
   useAnimatedReaction(
     () => drawerProgress.get() === 0,
@@ -80,10 +77,33 @@ const useRestedSinceShown = (): boolean => {
     }
   );
 
+  return atRest;
+};
+
+// UIKit picks rail or bar, and the rail spot, from where the header sits in the window when the screen is shown, so a screen shown mid-slide waits for rest.
+const useRestedSinceShown = (atRest: boolean): boolean => {
+  const shown = useShownInDrawer();
+  const [rested, setRested] = useState(atRest && shown);
+
   if (!shown && rested) setRested(false);
   if (shown && atRest && !rested) setRested(true);
   return rested;
 };
+
+// UIKit re-places bar items whenever the bar changes, and a change while the drawer holds the chat aside moves them to the top bar until the screen is shown again.
+const useChangedOnlyAtRest = <T,>(
+  latest: T,
+  atRest: boolean,
+  appliesAnyTime = false
+): T => {
+  const [applied, setApplied] = useState(latest);
+  const settled = atRest || appliesAnyTime ? latest : applied;
+  if (settled !== applied) setApplied(settled);
+  return settled;
+};
+
+const useItemsChangedOnlyAtRest = (latest: BarItems, atRest: boolean) =>
+  useChangedOnlyAtRest(latest, atRest, latest === NO_BAR_ITEMS);
 
 const BarSideReport = ({ onChange }: { onChange: (side: BarSide) => void }) => {
   const side = useVerticalBarSide();
@@ -118,7 +138,8 @@ const NativeHeaderHost = ({
   const { railInset, available: sidebarBesideChat } = useSidebar();
   const drawerProgress = useDrawerProgress();
   const { panelWidth: drawerWidth } = useDrawerGeometry();
-  const restedSinceShown = useRestedSinceShown();
+  const drawerAtRest = useDrawerAtRest();
+  const restedSinceShown = useRestedSinceShown(drawerAtRest);
   const [barSide, setBarSide] = useState<
     BarSide | typeof BAR_SIDE_NOT_YET_KNOWN
   >(BAR_SIDE_NOT_YET_KNOWN);
@@ -152,10 +173,13 @@ const NativeHeaderHost = ({
       },
     ],
   }));
-  const items = useMemo(
+  const latestItems = useMemo(
     () => (itemsShown ? { left: leftItems, right: rightItems } : NO_BAR_ITEMS),
     [itemsShown, leftItems, rightItems]
   );
+  const railHeldAside = headerHeldInWindow && !drawerAtRest;
+  const items = useItemsChangedOnlyAtRest(latestItems, !railHeldAside);
+  const barTint = useChangedOnlyAtRest(tintColor, !railHeldAside);
   const handleHeaderHeightChange = useCallback(
     (event: NativeSyntheticEvent<{ headerHeight: number }>) =>
       setHeaderHeight(event.nativeEvent.headerHeight),
@@ -168,6 +192,12 @@ const NativeHeaderHost = ({
       setChatHeaderBottom(belowNotices + headerHeight);
     }
   }, [belowNotices, focused, headerHeight, setChatHeaderBottom]);
+  const setRailHeldAside = useChatHeaderStore(
+    (state) => state.setRailHeldAside
+  );
+  useLayoutEffect(() => {
+    if (focused) setRailHeldAside(railHeldAside);
+  }, [focused, railHeldAside, setRailHeldAside]);
 
   return (
     <View style={[styles.fill, { paddingTop: belowNotices }]}>
@@ -200,7 +230,7 @@ const NativeHeaderHost = ({
               minimizationBehavior: 'never',
               hideBackButton: true,
               title: '',
-              color: tintColor,
+              color: barTint,
               headerLeftBarButtonItems: items.left,
               headerRightBarButtonItems: items.right,
               children: (

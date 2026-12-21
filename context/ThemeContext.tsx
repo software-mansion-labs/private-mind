@@ -9,6 +9,7 @@ import { Appearance, Platform } from 'react-native';
 import { darkTheme, lightTheme, Theme } from '../styles/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemePreference, useSettingsStore } from '../store/settingsStore';
+import { useChatHeaderStore } from '../store/chatHeaderStore';
 
 interface ThemeContextValue {
   theme: Theme;
@@ -46,12 +47,13 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     [isDark, insets]
   );
 
+  const railHeldAside = useChatHeaderStore((state) => state.railHeldAside);
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS !== 'ios' || railHeldAside) return;
     Appearance.setColorScheme(
       preference === 'system' ? 'unspecified' : preference
     );
-  }, [preference]);
+  }, [preference, railHeldAside]);
 
   useEffect(() => {
     const subscription = Appearance.addChangeListener(({ colorScheme }) => {
