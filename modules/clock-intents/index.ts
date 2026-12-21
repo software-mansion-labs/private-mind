@@ -4,6 +4,7 @@ interface NativeClockIntents {
   isAvailable: () => boolean;
   setTimer: (seconds: number, label: string) => Promise<boolean>;
   setAlarm: (hour: number, minute: number, label: string) => Promise<boolean>;
+  dismissAlarm: (hour: number, minute: number) => Promise<boolean>;
 }
 
 const nativeModule =
@@ -28,3 +29,9 @@ export const setClockAlarm = async (
   label: string
 ): Promise<boolean> =>
   (await nativeModule?.setAlarm(hour, minute, label)) ?? false;
+
+export const dismissClockAlarm = async (
+  hour: number,
+  minute: number
+): Promise<boolean> =>
+  (await nativeModule?.dismissAlarm(hour, minute)) ?? false;

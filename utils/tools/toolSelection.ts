@@ -17,6 +17,7 @@ export interface ToolTurnState {
 const ACTION_TOOLS: ReadonlySet<string> = new Set<ToolName>([
   'set_timer',
   'set_reminder',
+  'remove_alarm',
   'copy_to_clipboard',
   'open_link',
   'open_map',
@@ -43,9 +44,42 @@ const SHORT_REPLY_MAX_WORDS = 4;
 const isShortReply = (question: string) =>
   question.trim().split(/\s+/).filter(Boolean).length <= SHORT_REPLY_MAX_WORDS;
 
+const LOOSE_REPLY_MAX_WORDS = 8;
+
+const BACK_REFERENCES = [
+  'go',
+  'ja',
+  'je',
+  'to',
+  'tego',
+  'it',
+  'that',
+  'them',
+  'ihn',
+  'sie',
+  'es',
+  'das',
+  'lo',
+  'la',
+  'eso',
+  'le',
+  'उसे',
+  'इसे',
+];
+
+const REFERS_BACK = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:${BACK_REFERENCES.join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
+  'u'
+);
+
+const refersBackLoosely = (question: string) =>
+  question.trim().split(/\s+/).filter(Boolean).length <=
+    LOOSE_REPLY_MAX_WORDS && REFERS_BACK.test(foldForMatching(question));
+
 const continuesTheLastTurn = (question: string, state: ToolTurnState) =>
   !!(state.previousQuestion || state.previousTools?.length) &&
   (isShortReply(question) ||
+    refersBackLoosely(question) ||
     !!state.previousAnswerAsked ||
     !!state.previousToolsUnfinished ||
     askedForAnActionThatDidNotHappen(state));
@@ -60,6 +94,7 @@ type ToolName =
   | 'convert_units'
   | 'set_timer'
   | 'set_reminder'
+  | 'remove_alarm'
   | 'copy_to_clipboard'
   | 'open_link'
   | 'open_map'
@@ -84,6 +119,7 @@ const TOOL_ORDER: ToolName[] = [
   'add_calendar_event',
   'edit_calendar_event',
   'set_timer',
+  'remove_alarm',
   'set_reminder',
   'play_music',
   'set_flashlight',
@@ -574,6 +610,24 @@ const CUES: Record<ToolName, string[]> = {
     'temporizador',
     'टाइमर',
   ],
+  remove_alarm: [
+    'delete the alarm',
+    'remove the alarm',
+    'cancel the alarm',
+    'turn off the alarm',
+    'usun alarm',
+    'usun budzik',
+    'skasuj alarm',
+    'skasuj budzik',
+    'wylacz alarm',
+    'wylacz budzik',
+    'anuluj alarm',
+    'wecker loschen',
+    'alarm loschen',
+    'borra la alarma',
+    'quita la alarma',
+    'अलार्म हटा',
+  ],
   set_reminder: [
     'remind',
     'reminder',
@@ -914,6 +968,66 @@ const looksForANearbyPlace = (folded: string, cued: Set<string>): boolean =>
     !cued.has('add_calendar_event'));
 const CORRECTS_PREVIOUS_TURN = cuePattern(CORRECTION_CUES);
 
+const UNDO_CUES = [
+  'usun',
+  'skasuj',
+  'kasuj',
+  'anuluj',
+  'cofnij',
+  'wylacz',
+  'odwolaj',
+  'delete',
+  'remove',
+  'cancel',
+  'undo',
+  'turn off',
+  'turn it off',
+  'switch off',
+  'get rid',
+  'losch',
+  'entfern',
+  'stornier',
+  'borra',
+  'elimina',
+  'cancela',
+  'quita',
+  'apaga',
+  'supprim',
+  'annul',
+  'enleve',
+  'हटा',
+  'रद्द',
+  'बंद',
+];
+
+const SET_AGAIN_CUES = ['ustaw', 'nastaw', 'set ', 'stell', 'pon ', 'mets'];
+
+const MOVE_CUES = [
+  'przestaw',
+  'przesun',
+  'zmien',
+  'move',
+  'change',
+  'reschedule',
+  'verschieb',
+  'cambia',
+  'deplace',
+  'बदल',
+];
+
+const UNDOES = cuePattern(UNDO_CUES);
+const SETS_AGAIN = cuePattern(SET_AGAIN_CUES);
+const MOVES = cuePattern(MOVE_CUES);
+
+const takeBackAnAlarm = (folded: string, cued: Set<string>) => {
+  if (!cued.has('set_reminder')) return;
+  const undoes = UNDOES.test(folded);
+  const moves = MOVES.test(folded);
+  if (!undoes && !moves) return;
+  cued.add('remove_alarm');
+  if (!moves && !SETS_AGAIN.test(folded)) cued.delete('set_reminder');
+};
+
 const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
   OPENS_WITH_BOOKING_VERB.test(folded) && NAMES_A_DAY_OR_HOUR.test(folded);
 
@@ -951,6 +1065,7 @@ export const cuedToolNames = (question: string): Set<string> => {
     cued.add('read_messages');
     cued.delete('send_email');
   }
+  takeBackAnAlarm(folded, cued);
   return cued;
 };
 
@@ -1006,6 +1121,7 @@ export const selectToolsForTurn = (
   if (answersTheLastTurn && state.previousOffer) {
     for (const name of cuedToolNames(state.previousOffer)) cued.add(name);
   }
+  takeBackAnAlarm(foldForMatching(question), cued);
   const isQuestion = asksAboutRatherThanRequests(question);
   return available
     .map((tool) => ({ tool, score: scoreOf(tool, cued, state, isQuestion) }))

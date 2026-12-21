@@ -506,7 +506,11 @@ describe('runToolLoop with actions', () => {
         copyText: async () => {},
         openUrl: async () => true,
         openMap: async () => 'launched' as const,
-        clock: { setTimer, setAlarm: async () => true },
+        clock: {
+          setTimer,
+          setAlarm: async () => true,
+          dismissAlarm: async () => true,
+        },
       },
     });
     return { tools, setTimer };

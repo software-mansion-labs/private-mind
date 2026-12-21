@@ -25,7 +25,11 @@ const allTools = (): ChatTool[] =>
       copyText: async () => {},
       openUrl: async () => true,
       openMap: async () => 'launched' as const,
-      clock: { setTimer: async () => true, setAlarm: async () => true },
+      clock: {
+        setTimer: async () => true,
+        setAlarm: async () => true,
+        dismissAlarm: async () => true,
+      },
     },
     calendar: {
       readEvents: async () => [],
@@ -81,8 +85,8 @@ const ACTIONS = [
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all twenty-four tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(24);
+  it('knows all twenty-five tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(25);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -616,6 +620,68 @@ describe('requests that name no tool word', () => {
       offeredAfter('What did I mean by that, again?', ['send_email'])
     ).not.toContain('send_email');
   });
+});
+
+describe('taking back an alarm in loose words', () => {
+  const afterAnAlarm = (text: string) =>
+    selectToolsForTurn(
+      text,
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'ustaw alarm na 16',
+        previousTools: ['set_reminder'],
+        previousToolsSucceeded: true,
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it.each([
+    'usuń go',
+    'skasuj to',
+    'wyłącz go',
+    'jednak anuluj',
+    'cofnij to',
+    'delete it',
+    'cancel that',
+    'turn it off',
+    'lösch ihn',
+    'bórralo',
+  ])('offers removing the alarm, not setting it again, for %j', (text) => {
+    const offered = afterAnAlarm(text);
+    expect(offered).toContain('remove_alarm');
+    expect(offered).not.toContain('set_reminder');
+  });
+
+  it.each(['zmień go na 17', 'przestaw na 17:30', 'move it to 5 pm'])(
+    'offers removing and setting again when %j moves the alarm',
+    (text) => {
+      expect(afterAnAlarm(text)).toEqual(
+        expect.arrayContaining(['remove_alarm', 'set_reminder'])
+      );
+    }
+  );
+
+  it.each([
+    'Usuń alarm na 7:00',
+    'wyłącz budzik na 6',
+    'Delete the alarm at 8',
+  ])('offers removing the alarm %j names with no turn before', (text) => {
+    expect(cuedToolNames(text)).toContain('remove_alarm');
+  });
+
+  it.each(['usuń go', 'wyłącz to'])(
+    'offers nothing for %j when no alarm came before',
+    (text) => {
+      expect(
+        selectToolsForTurn(
+          text,
+          { hasDocuments: false, webEnabled: false },
+          allTools()
+        ).map((tool) => tool.schema.name)
+      ).not.toContain('remove_alarm');
+    }
+  );
 });
 
 describe('inCatalogOrder', () => {

@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform } from 'react-native';
 import {
+  dismissClockAlarm,
   hasClockApp,
   setClockAlarm,
   setClockTimer,
@@ -50,7 +51,11 @@ export const deviceActions = (): ActionToolDeps => ({
   openUrl: openInBrowser,
   openMap: (place) => openMapUrl(mapUrlFor(place)),
   clock: hasClockApp()
-    ? { setTimer: setClockTimer, setAlarm: setClockAlarm }
+    ? {
+        setTimer: setClockTimer,
+        setAlarm: setClockAlarm,
+        dismissAlarm: dismissClockAlarm,
+      }
     : undefined,
   clockExists: Platform.OS === 'android',
 });

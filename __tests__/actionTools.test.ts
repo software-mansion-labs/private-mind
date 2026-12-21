@@ -7,6 +7,7 @@ import {
 } from '../utils/tools/actionTools';
 import type { LaunchOutcome } from '../modules/phone-controls';
 import type { ChatTool } from '../utils/tools/chatTools';
+import { NO_TIME_GIVEN } from '../utils/tools/userSaidATime';
 
 const MONDAY_AFTERNOON = new Date(2026, 11, 7, 16, 35);
 
@@ -18,6 +19,7 @@ const makeDeps = (overrides: Partial<ActionToolDeps> = {}) => {
     clock: {
       setTimer: jest.fn(async () => true),
       setAlarm: jest.fn(async () => true),
+      dismissAlarm: jest.fn(async () => true),
     },
     now: () => MONDAY_AFTERNOON,
     ...overrides,
@@ -123,7 +125,11 @@ describe('action tools', () => {
 
   it('reports a Clock app that refused', async () => {
     const deps = makeDeps({
-      clock: { setTimer: async () => false, setAlarm: async () => false },
+      clock: {
+        setTimer: async () => false,
+        setAlarm: async () => false,
+        dismissAlarm: async () => false,
+      },
     });
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
     await expect(
@@ -264,6 +270,52 @@ describe('action tools', () => {
   });
 });
 
+describe('remove_alarm', () => {
+  it('shows the time on the card and asks the Clock app to remove that alarm', async () => {
+    const deps = makeDeps();
+    const remove = toolNamed(createActionTools(deps), 'remove_alarm');
+    expect(remove.confirmation!({ time: '16:00' })).toEqual({
+      title: 'Remove the alarm?',
+      detail: '16:00',
+      confirmLabel: 'Remove alarm',
+    });
+    await expect(remove.execute({ time: '4 pm' })).resolves.toBe(
+      'Done: the Clock app removed the 16:00 alarm.'
+    );
+    expect(deps.clock!.dismissAlarm).toHaveBeenCalledWith(16, 0);
+  });
+
+  it('removes nothing at a time the user never named', () => {
+    const remove = toolNamed(createActionTools(makeDeps()), 'remove_alarm');
+    expect(remove.saysWhatUserNeverSaid!({ time: '7:00' }, 'usuń go')).toBe(
+      NO_TIME_GIVEN
+    );
+    expect(
+      remove.saysWhatUserNeverSaid!(
+        { time: '16:00' },
+        'ustaw alarm na 16\nusuń go'
+      )
+    ).toBeUndefined();
+  });
+
+  it('reports a time it cannot read and a Clock app that refused', async () => {
+    const deps = makeDeps({
+      clock: {
+        setTimer: async () => true,
+        setAlarm: async () => true,
+        dismissAlarm: async () => false,
+      },
+    });
+    const remove = toolNamed(createActionTools(deps), 'remove_alarm');
+    expect(remove.confirmation!({ time: 'soon' })).toEqual({
+      error: 'Error: "soon" is not a time like 16:00.',
+    });
+    await expect(remove.execute({ time: '16:00' })).resolves.toBe(
+      'Failed: the Clock app did not take the request to remove the alarm.'
+    );
+  });
+});
+
 describe('the clock tools on a platform without a clock to drive', () => {
   it('are not offered at all, so the model never calls a timer that cannot start', () => {
     const names = createActionTools({
@@ -274,6 +326,7 @@ describe('the clock tools on a platform without a clock to drive', () => {
     }).map((tool) => tool.schema.name);
     expect(names).not.toContain('set_timer');
     expect(names).not.toContain('set_reminder');
+    expect(names).not.toContain('remove_alarm');
     expect(names).toContain('copy_to_clipboard');
   });
 });

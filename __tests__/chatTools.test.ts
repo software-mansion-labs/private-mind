@@ -46,7 +46,11 @@ describe('chat tools', () => {
           copyText: async () => {},
           openUrl: async () => true,
           openMap: async () => 'launched' as const,
-          clock: { setTimer: async () => true, setAlarm: async () => true },
+          clock: {
+            setTimer: async () => true,
+            setAlarm: async () => true,
+            dismissAlarm: async () => true,
+          },
         },
         calendar: {
           readEvents: async () => [],

@@ -13,6 +13,7 @@ import {
 export interface ClockActions {
   setTimer: (seconds: number, label: string) => Promise<boolean>;
   setAlarm: (hour: number, minute: number, label: string) => Promise<boolean>;
+  dismissAlarm: (hour: number, minute: number) => Promise<boolean>;
 }
 
 export interface ActionToolDeps {
@@ -257,6 +258,57 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
   };
 };
 
+const alarmTimeOf = (
+  args: Record<string, unknown>
+): ClockTime | { error: string } => {
+  const raw = stringArgument(args, 'time');
+  if (!raw) return { error: missingArgument('remove_alarm', 'time') };
+  return (
+    parseClockTime(raw) ?? {
+      error: `Error: "${raw}" is not a time like 16:00.`,
+    }
+  );
+};
+
+const clockTextOfTime = ({ hour, minute }: ClockTime) =>
+  `${hour}:${String(minute).padStart(2, '0')}`;
+
+const removeAlarmTool = (clock?: ClockActions): ChatTool => ({
+  label: 'Alarm removed',
+  kind: 'action',
+  schema: {
+    name: 'remove_alarm',
+    description: 'Remove the Clock alarm set for a time.',
+    parameters: {
+      type: 'object',
+      properties: { time: { type: 'string', description: 'HH:MM' } },
+      required: ['time'],
+    },
+  },
+  saysWhatUserNeverSaid: (_args, userWords) =>
+    userSaidATime(userWords) ? undefined : NO_TIME_GIVEN,
+  confirmation: (args): ToolConfirmation => {
+    if (!clock) return { error: NO_CLOCK_APP };
+    const time = alarmTimeOf(args);
+    if ('error' in time) return time;
+    return {
+      title: 'Remove the alarm?',
+      detail: clockTextOfTime(time),
+      confirmLabel: 'Remove alarm',
+    };
+  },
+  execute: async (args) => {
+    if (!clock) return NO_CLOCK_APP;
+    const time = alarmTimeOf(args);
+    if ('error' in time) return time.error;
+    return outcome(
+      await clock.dismissAlarm(time.hour, time.minute),
+      `the Clock app removed the ${clockTextOfTime(time)} alarm.`,
+      'the Clock app did not take the request to remove the alarm.'
+    );
+  },
+});
+
 const copyTool = (deps: ActionToolDeps): ChatTool => ({
   label: 'Copy',
   kind: 'action',
@@ -367,7 +419,7 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
 export const createActionTools = (deps: ActionToolDeps): ChatTool[] => [
   ...(deps.clockExists === false
     ? []
-    : [timerTool(deps.clock), reminderTool(deps)]),
+    : [timerTool(deps.clock), reminderTool(deps), removeAlarmTool(deps.clock)]),
   copyTool(deps),
   openLinkTool(deps),
   openMapTool(deps),
