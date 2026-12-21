@@ -38,6 +38,13 @@ export const addSideInsets = (a: SideInsets, b: SideInsets): SideInsets => ({
 export const widthBetweenSideInsets = (width: number, ...sides: SideInsets[]) =>
   sides.reduce((rest, side) => rest - side.left - side.right, width);
 
+export const sideInsetsStillReturning = (
+  held: SideInsets,
+  measured: SideInsets
+) =>
+  measured.left < held.left - INSET_MEASUREMENT_NOISE ||
+  measured.right < held.right - INSET_MEASUREMENT_NOISE;
+
 export const withWiderSideInsets = (
   insets: EdgeInsets,
   sides: SideInsets

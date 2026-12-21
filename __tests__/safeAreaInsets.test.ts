@@ -11,6 +11,7 @@ import {
   withoutSideInsets,
   withTopInsetFloor,
   withWiderSideInsets,
+  sideInsetsStillReturning,
 } from '../components/safe-area/insets';
 import {
   REGULAR_HEIGHT_MIN,
@@ -155,5 +156,25 @@ describe('shiftBelowNotices', () => {
 
   it('moves it only as far as the sidebar moves where the device has no top inset', () => {
     expect(shiftBelowNotices(93, 0)).toBe(93);
+  });
+});
+
+describe('sideInsetsStillReturning', () => {
+  const RAIL = { left: 84, right: 0 };
+
+  it('keeps the held rail inset while UIKit animates it back in', () => {
+    expect(sideInsetsStillReturning(RAIL, { left: 17.3, right: 0 })).toBe(true);
+  });
+
+  it('lets go once the rail inset is back, within measurement noise', () => {
+    expect(sideInsetsStillReturning(RAIL, { left: 83.67, right: 0 })).toBe(
+      false
+    );
+  });
+
+  it('lets go at once when there was no rail inset to hold', () => {
+    expect(
+      sideInsetsStillReturning({ left: 0, right: 0 }, { left: 0, right: 0 })
+    ).toBe(false);
   });
 });

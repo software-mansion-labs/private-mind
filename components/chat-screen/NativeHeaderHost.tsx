@@ -143,10 +143,15 @@ const NativeHeaderHost = ({
   const [barSide, setBarSide] = useState<
     BarSide | typeof BAR_SIDE_NOT_YET_KNOWN
   >(BAR_SIDE_NOT_YET_KNOWN);
-  const { shown: itemsShown, headerHeldInWindow } = railBarItems({
+  const {
+    shown: itemsShown,
+    headerHeldInWindow,
+    railInsetHeld,
+  } = railBarItems({
     sidebarBesideChat,
     barSide,
     restedSinceShown,
+    drawerAtRest,
   });
   const againstTheSlideStyle = useAnimatedStyle(() => ({
     transform: [
@@ -245,7 +250,7 @@ const NativeHeaderHost = ({
             <HeaderHeightContext.Provider value={headerHeight}>
               <HeaderHostContext.Provider value={headerHost}>
                 <Animated.View style={[styles.fill, withTheSlideStyle]}>
-                  <ScreenSideInsets>
+                  <ScreenSideInsets holdSideInsets={railInsetHeld}>
                     <BarSideReport onChange={setBarSide} />
                     <LivePane>{children}</LivePane>
                   </ScreenSideInsets>
