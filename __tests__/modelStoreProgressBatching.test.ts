@@ -7,13 +7,13 @@ import {
   useModelStore,
 } from '../store/modelStore';
 import * as modelRepository from '../database/modelRepository';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import { checkDownloadedModelFile } from '../utils/modelFileIntegrity';
 import {
   flushMicrotasks,
   installFakeResourceFetcher,
   type FakeResourceFetcher,
 } from './support/resourceFetcherFake';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
 jest.mock('../database/modelRepository');
 
@@ -78,7 +78,7 @@ const finishAllSources = async (model: (typeof models)[number]) => {
 };
 
 const reportLateProgress = (source: string, progress: number) => {
-  const call = (ResourceFetcher.fetch as jest.Mock).mock.calls.find(
+  const call = (ModelFileFetcher.fetch as jest.Mock).mock.calls.find(
     ([, fetched]) => fetched === source
   );
   call?.[0](progress);

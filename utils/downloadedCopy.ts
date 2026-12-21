@@ -1,13 +1,12 @@
-import { File, Paths } from 'expo-file-system';
-import { ResourceFetcherUtils } from 'react-native-executorch/legacy';
+import { File } from 'expo-file-system';
+import { getResourceCachePath } from 'react-native-executorch';
+import { preRne1DownloadsDirectory, preRne1FileName } from './modelFileFetcher';
 
 const REMOTE_SOURCE = /^https?:\/\//;
+const FILE_SCHEME = 'file://';
 
-export const downloadsDirectoryUri = () =>
-  `${Paths.document.uri}react-native-executorch/`;
-
-export const downloadedCopyUri = (url: string) =>
-  `${downloadsDirectoryUri()}${ResourceFetcherUtils.getFilenameFromUri(url)}`;
+const asFileUri = (path: string) =>
+  path.startsWith(FILE_SCHEME) ? path : `${FILE_SCHEME}${path}`;
 
 const fileExists = (uri: string) => {
   try {
@@ -15,6 +14,18 @@ const fileExists = (uri: string) => {
   } catch {
     return false;
   }
+};
+
+const currentCopyUri = (url: string) => asFileUri(getResourceCachePath(url));
+
+const preRne1CopyUri = (url: string) =>
+  asFileUri(`${preRne1DownloadsDirectory()}/${preRne1FileName(url)}`);
+
+export const downloadedCopyUri = (url: string) => {
+  const current = currentCopyUri(url);
+  if (fileExists(current)) return current;
+  const preRne1 = preRne1CopyUri(url);
+  return fileExists(preRne1) ? preRne1 : current;
 };
 
 export const hasDownloadedCopy = (source: unknown) =>

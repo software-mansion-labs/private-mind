@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File } from 'expo-file-system';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
+import { ModelFileFetcher } from './modelFileFetcher';
 
 const CLEANUP_DONE_KEY = 'bundled_model_leftovers_removed';
 
@@ -34,7 +34,7 @@ export const removeBundledModelLeftovers = async (): Promise<number> => {
 
   let removed = 0;
   try {
-    const uris = await ExpoResourceFetcher.listDownloadedFiles();
+    const uris = await ModelFileFetcher.listDownloadedFiles();
     for (const uri of uris) {
       const file = new File(uri);
       if (!isLeftover(file)) continue;

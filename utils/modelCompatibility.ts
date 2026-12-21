@@ -7,6 +7,7 @@ import {
   STRONG_DEVICE_MEMORY_GB,
 } from '../constants/web';
 import {
+  MODEL_BLOCKED_ANDROID_HARDWARE,
   MODEL_BLOCKED_DEVICE_IDS,
   MODEL_MIN_RAM_GB,
   MODEL_RUNTIME_FOOTPRINT_GB,
@@ -72,10 +73,16 @@ const getModelMemoryCostGB = (
   return getModelMemoryRequirement(model as CompatibilityCheckedModel);
 };
 
+const isBlockedOnThisHardware = (model: CompatibilityCheckedModel): boolean =>
+  Platform.OS === 'android' &&
+  !!MODEL_BLOCKED_ANDROID_HARDWARE[model.modelName]?.includes(
+    DeviceInfo.getHardwareSync()
+  );
+
 const isBlockedOnThisDevice = (model: CompatibilityCheckedModel): boolean =>
-  MODEL_BLOCKED_DEVICE_IDS[model.modelName]?.includes(
+  !!MODEL_BLOCKED_DEVICE_IDS[model.modelName]?.includes(
     DeviceInfo.getDeviceId()
-  ) ?? false;
+  ) || isBlockedOnThisHardware(model);
 
 export const isModelCompatibleWithRam = (
   model: CompatibilityCheckedModel,

@@ -4,14 +4,13 @@ import {
   whenEmbeddingStatusKnown,
 } from '../store/embeddingModelStore';
 import type { OPSQLiteVectorStore } from '@react-native-rag/op-sqlite';
-import {
-  ResourceFetcher,
-  RnExecutorchError,
-  RnExecutorchErrorCode,
-} from 'react-native-executorch/legacy';
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
 import { pauseModelDownloadsWhile } from '../store/modelStore';
 import { LFM_2_5_EMBEDDING_MODEL_FILE } from '../constants/embedding-model';
+import {
+  ModelFileFetcher,
+  ModelFileFetchError,
+  ModelFileFetchErrorCode,
+} from '../utils/modelFileFetcher';
 
 jest.mock('../store/modelStore', () => ({
   pauseModelDownloadsWhile: jest.fn((work: () => Promise<unknown>) => work()),
@@ -138,8 +137,7 @@ describe('embeddingModelStore.ensureReady', () => {
 
 describe('embeddingModelStore and the chat model downloads', () => {
   const pauseWhile = pauseModelDownloadsWhile as jest.Mock;
-  const listDownloadedFiles =
-    ExpoResourceFetcher.listDownloadedFiles as jest.Mock;
+  const listDownloadedFiles = ModelFileFetcher.listDownloadedFiles as jest.Mock;
 
   beforeEach(() => pauseWhile.mockClear());
 
@@ -159,6 +157,7 @@ describe('embeddingModelStore and the chat model downloads', () => {
   it('leaves the chat model downloads running when the search model is already on the phone', async () => {
     listDownloadedFiles.mockResolvedValue([
       `file:///docs/react-native-executorch/${LFM_2_5_EMBEDDING_MODEL_FILE}`,
+      'file:///docs/react-native-executorch/tokenizer.json',
     ]);
     const load = jest.fn().mockResolvedValue(undefined);
 
@@ -174,8 +173,8 @@ describe('embeddingModelStore and the chat model downloads', () => {
 });
 
 describe('embeddingModelStore.cancelDownload', () => {
-  const fetch = ResourceFetcher.fetch as jest.Mock;
-  const cancelFetching = ExpoResourceFetcher.cancelFetching as jest.Mock;
+  const fetch = ModelFileFetcher.fetch as jest.Mock;
+  const cancelFetching = ModelFileFetcher.cancelFetching as jest.Mock;
 
   it('returns to not downloaded instead of an error after the user cancels', async () => {
     const fetching = createDeferred<string[] | null>();
@@ -219,8 +218,8 @@ describe('embeddingModelStore.cancelDownload', () => {
     fetch.mockReturnValueOnce(fetching.promise);
     cancelFetching.mockClear();
     cancelFetching.mockRejectedValueOnce(
-      new RnExecutorchError(
-        RnExecutorchErrorCode.ResourceFetcherNotActive,
+      new ModelFileFetchError(
+        ModelFileFetchErrorCode.NotActive,
         'Not active yet'
       )
     );

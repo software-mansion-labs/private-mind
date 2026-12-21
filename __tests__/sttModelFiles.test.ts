@@ -1,13 +1,12 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import {
   isWhisperDownloaded,
   localWhisperModel,
   whisperSources,
 } from '../utils/sttModelFiles';
+import { ModelFileFetcher } from '../utils/modelFileFetcher';
 
-const list = ExpoResourceFetcher.listDownloadedFiles as jest.Mock;
-const fetch = ResourceFetcher.fetch as jest.Mock;
+const list = ModelFileFetcher.listDownloadedFiles as jest.Mock;
+const fetch = ModelFileFetcher.fetch as jest.Mock;
 
 describe('isWhisperDownloaded', () => {
   it('is true once the model, the tokenizer and the voice detector are on the phone', async () => {

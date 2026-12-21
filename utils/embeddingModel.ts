@@ -1,18 +1,18 @@
-import { ExpoResourceFetcher } from 'react-native-executorch-expo-resource-fetcher/legacy';
-import { ResourceFetcher } from 'react-native-executorch/legacy';
 import {
   LFM_2_5_EMBEDDING_DOWNLOAD_SIZE_BYTES,
-  LFM_2_5_EMBEDDING_MODEL_FILE,
   LFM_2_5_EMBEDDING_SOURCES,
 } from '../constants/embedding-model';
 import { cancelFetchingSources } from './cancelFetching';
 import { fetchRefetchingDamaged } from './damagedDownload';
 import { ensureStorageFor } from './storageSpace';
+import { ModelFileFetcher } from './modelFileFetcher';
 
 export const isEmbeddingModelDownloaded = async (): Promise<boolean> => {
   try {
-    const files = await ExpoResourceFetcher.listDownloadedFiles();
-    return files.some((file) => file.endsWith(LFM_2_5_EMBEDDING_MODEL_FILE));
+    return await ModelFileFetcher.isDownloaded(
+      LFM_2_5_EMBEDDING_SOURCES.modelSource!,
+      LFM_2_5_EMBEDDING_SOURCES.tokenizerSource!
+    );
   } catch (error) {
     console.warn('Failed to check embedding model download status', error);
     return false;
@@ -28,7 +28,7 @@ export const fetchEmbeddingModelFiles = async (
   onProgress: (progress: number) => void
 ): Promise<boolean> => {
   const fetchFiles = () =>
-    ResourceFetcher.fetch(
+    ModelFileFetcher.fetch(
       onProgress,
       LFM_2_5_EMBEDDING_SOURCES.modelSource!,
       LFM_2_5_EMBEDDING_SOURCES.tokenizerSource!
