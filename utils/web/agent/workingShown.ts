@@ -20,6 +20,7 @@ const WORKING_ANYWHERE = [
   /(?:^|[.!?]\s+|\n)odpowiadam:/iu,
   /\bich habe (?:die |das |den )?(?:seite|webseite|ergebnis|link|treffer)\b[^.!?\n]{0,80}\b(?:geöffnet|aufgerufen|durchsucht|gelesen)/iu,
   /\bi (?:opened|searched|scrolled|clicked)\b[^.!?\n]{0,40}\b(?:result|page|link|site)\b/iu,
+  /```(?:json)?\s*\{\s*"(?:name|function|arguments|query|target|from|to|time|duration|expression)"\s*:/iu,
   /\btool का उपयोग\b/u,
   /मैंने गलत/u,
   /मुझे पुनः देखना/u,

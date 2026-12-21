@@ -18,6 +18,8 @@ describe('showsItsWorking', () => {
     'Laut Tool-Ergebnis ist es 14:00 Uhr.',
     'Ich habe die Seite zur Tagesschau (Ergebnis 1) geöffnet. Dort steht: „Das Deutschlandticket kostet 63 €.“',
     'I opened the first result and it says the tower is 330 m tall.',
+    'لندن میں 9:00 بجے ہوں گے۔\n\n```json\n{\n "from": "London",\n "to": "Kolkata",\n "time": "9:00"\n}\n```',
+    'Paris has 2.1 million people.\n```json\n{"name": "web_search", "arguments": {"query": "Paris population"}}\n```',
   ])('flags %s', (text) => {
     expect(showsItsWorking(text)).toBe(true);
   });
@@ -38,6 +40,7 @@ describe('showsItsWorking', () => {
     'The museum opened its new wing in 2019, and the result was a record year.',
     'Der Eintritt kostet 12 € (ermäßigt 6 €).',
     'According to the Wikipedia page (result 1), Atlanta is the capital of Georgia.',
+    'Here is the config:\n```json\n{"theme": "dark", "haptics": false}\n```',
   ])('leaves a plain answer alone: %s', (text) => {
     expect(showsItsWorking(text)).toBe(false);
   });
