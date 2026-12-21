@@ -219,14 +219,14 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
     kind: 'action',
     schema: {
       name: 'set_reminder',
-      description: 'Set a Clock alarm with a note, within 24 hours.',
+      description: 'Set a Clock alarm, within 24 hours.',
       parameters: {
         type: 'object',
         properties: {
           time: { type: 'string', description: 'HH:MM or YYYY-MM-DD HH:MM' },
-          text: { type: 'string', description: 'note' },
+          text: { type: 'string', description: 'optional note' },
         },
-        required: ['time', 'text'],
+        required: ['time'],
       },
     },
     saysWhatUserNeverSaid: (_args, userWords) =>

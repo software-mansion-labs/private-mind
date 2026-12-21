@@ -160,6 +160,14 @@ describe('action tools', () => {
     ).toMatchObject({ detail: '09:00, Tuesday, 8 December 2026 · Czynsz' });
   });
 
+  it('asks only for the time, so moving an alarm needs no new note', async () => {
+    const deps = makeDeps();
+    const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+    expect(reminder.schema.parameters.required).toEqual(['time']);
+    await reminder.execute({ time: '16:30' });
+    expect(deps.clock.setAlarm).toHaveBeenCalledWith(16, 30, 'Reminder');
+  });
+
   it('accepts a dated time within 24 hours', async () => {
     const deps = makeDeps();
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
