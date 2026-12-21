@@ -3458,4 +3458,26 @@ describe('browsingAnswerNote', () => {
       )
     ).not.toContain('takes for granted');
   });
+
+  const thursday = new Date(2026, 11, 17, 16, 43);
+
+  it.each([
+    'Do której dziś jest otwarta Biedronka w Krakowie?',
+    'Wann schließt heute der Rewe in Berlin?',
+    'आज दिल्ली में मौसम कैसा है?',
+  ])('reminds %s which day today is', (question) => {
+    expect(
+      browsingAnswerNote({ code: 'pl', name: 'Polish' }, question, thursday)
+    ).toMatch(/Today: Thursday,? 17 December 2026 \(2026-12-17\)/);
+  });
+
+  it('adds no date to a question that names no time', () => {
+    expect(
+      browsingAnswerNote(
+        { code: 'en', name: 'English' },
+        'Who designed the Eiffel Tower?',
+        thursday
+      )
+    ).not.toContain('Today:');
+  });
 });

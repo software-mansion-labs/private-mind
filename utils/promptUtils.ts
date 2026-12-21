@@ -35,7 +35,12 @@ import {
 } from './recall/recallSelection';
 import { RECALL_MIN_KEPT_SHARE } from '../constants/conversation-memory';
 import { conversationWindowFor } from './conversationWindow';
-import { calendarFacts, mentionsTime, namesAnotherDay } from './calendarFacts';
+import {
+  calendarFacts,
+  mentionsTime,
+  namesAnotherDay,
+  todayFact,
+} from './calendarFacts';
 import type { WebIntentKind } from './web/intentKind';
 import {
   detectQuestionLanguage,
@@ -303,11 +308,16 @@ export const asksWhyItHappened = (question: string): boolean =>
 const PREMISE_CHECK_NOTE =
   ' (The question takes for granted that this happened. First say whether the pages you read show that it really did; if they do not, say so instead of explaining it.)';
 
+const todayNote = (now: Date): string =>
+  ` (${todayFact(now)}, by the device clock. A date a page calls today or this week is not today unless it matches.)`;
+
 export const browsingAnswerNote = (
   language: QuestionLanguage | null,
-  question = ''
+  question = '',
+  now: Date = new Date()
 ): string =>
   (asksWhyItHappened(question) ? PREMISE_CHECK_NOTE : '') +
+  (mentionsTime(question) ? todayNote(now) : '') +
   (language && BRIEF_ANSWER_LANGUAGES.has(language.code)
     ? ` (Answer in ${language.name}, in one or two short sentences: the fact and its figure. Add no explanation and nothing in brackets.)`
     : answerLanguageAnchor(language));

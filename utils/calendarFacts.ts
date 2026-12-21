@@ -141,6 +141,9 @@ const fullDate = (date: Date): string => {
 const dateLine = (label: string, date: Date): string =>
   `${label}: ${fullDate(date)}`;
 
+export const todayFact = (now: Date = new Date()): string =>
+  dateLine('Today', now);
+
 const yearEarlier = (date: Date): Date => {
   const earlier = new Date(date);
   earlier.setFullYear(date.getFullYear() - 1);
