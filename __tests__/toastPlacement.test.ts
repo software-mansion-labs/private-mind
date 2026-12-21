@@ -19,6 +19,28 @@ describe('toastTopOffset', () => {
 
     expect(toastTopOffset(20)).toBe(headerBottom + 2);
   });
+
+  it('keeps a phone toast where the inset formula puts it once the measured header is known', () => {
+    const iPhoneSafeAreaTop = 62;
+    const iPhoneNavBarBottom = 116;
+
+    expect(toastTopOffset(iPhoneSafeAreaTop, iPhoneNavBarBottom)).toBe(
+      toastTopOffset(iPhoneSafeAreaTop)
+    );
+  });
+
+  it('follows the measured header on the Duo, whose bar sits below the floored inset', () => {
+    const duoFlooredSafeAreaTop = 20;
+    const duoNavBarBottom = 82;
+    const duoHeaderItemsBottom = 70;
+
+    expect(toastTopOffset(duoFlooredSafeAreaTop)).toBeLessThan(
+      duoHeaderItemsBottom
+    );
+    expect(
+      toastTopOffset(duoFlooredSafeAreaTop, duoNavBarBottom)
+    ).toBeGreaterThan(duoHeaderItemsBottom);
+  });
 });
 
 describe('toastSpan', () => {

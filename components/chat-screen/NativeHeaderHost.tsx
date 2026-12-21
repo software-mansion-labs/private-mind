@@ -1,10 +1,17 @@
-import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   StyleSheet,
   View,
   useWindowDimensions,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { useDrawerProgress } from 'expo-router/drawer';
 import Animated, {
   runOnJS,
@@ -25,6 +32,7 @@ import { useNoticesPush } from '../notices/AppNotices';
 import { useDeviceTopInset } from '../safe-area/SafeAreaTopFloor';
 import { shiftBelowNotices } from '../safe-area/insets';
 import { HeaderHostContext, type BackdropBehindNotices } from './HeaderHost';
+import { useChatHeaderStore } from '../../store/chatHeaderStore';
 
 const NO_EDGE_EFFECTS = {
   top: 'hidden',
@@ -94,6 +102,13 @@ const NativeHeaderHost = ({
       setHeaderHeight(event.nativeEvent.headerHeight),
     []
   );
+  const setChatHeaderBottom = useChatHeaderStore((state) => state.setBottom);
+  const focused = useIsFocused();
+  useLayoutEffect(() => {
+    if (focused && headerHeight > 0) {
+      setChatHeaderBottom(belowNotices + headerHeight);
+    }
+  }, [belowNotices, focused, headerHeight, setChatHeaderBottom]);
 
   return (
     <View style={[styles.fill, { paddingTop: belowNotices }]}>
