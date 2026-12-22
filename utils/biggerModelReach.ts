@@ -15,7 +15,7 @@ type HostedModelRef = Pick<Model, 'id' | 'modelPath' | 'tokenizerPath'>;
 const WARM_UP_PROMPT = 'hi';
 
 const outOfReachSince = new Map<number, number>();
-const lastAnsweredAt = new Map<number, number>();
+const lastAnswerFrom = new Map<string, { modelId: number; at: number }>();
 const warmingUp = new Set<number>();
 
 export const noteBiggerModelOutOfReach = (model: HostedModelRef) => {
@@ -24,7 +24,10 @@ export const noteBiggerModelOutOfReach = (model: HostedModelRef) => {
 
 export const noteBiggerModelAnswered = (model: HostedModelRef) => {
   outOfReachSince.delete(model.id);
-  lastAnsweredAt.set(model.id, Date.now());
+  lastAnswerFrom.set(hostedSourceOf(model).baseUrl, {
+    modelId: model.id,
+    at: Date.now(),
+  });
 };
 
 export const biggerModelIsOutOfReach = (model: HostedModelRef): boolean => {
@@ -40,14 +43,15 @@ export const forgetWhichBiggerModelsAreOutOfReach = () => {
 
 export const resetBiggerModelReach = () => {
   outOfReachSince.clear();
-  lastAnsweredAt.clear();
+  lastAnswerFrom.clear();
   warmingUp.clear();
 };
 
 const isStillWarm = (model: HostedModelRef) => {
-  const answeredAt = lastAnsweredAt.get(model.id);
+  const lastAnswer = lastAnswerFrom.get(hostedSourceOf(model).baseUrl);
   return (
-    answeredAt !== undefined && Date.now() - answeredAt < HOSTED_STAYS_WARM_MS
+    lastAnswer?.modelId === model.id &&
+    Date.now() - lastAnswer.at < HOSTED_STAYS_WARM_MS
   );
 };
 

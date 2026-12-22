@@ -94,6 +94,17 @@ describe('Warming up the bigger model', () => {
     expect(requestsTo('/chat/completions')).toHaveLength(2);
   });
 
+  it('warms a model up again after the same computer has answered with another one', async () => {
+    const otherAtHome = { ...atHome, id: 9, tokenizerPath: 'other' };
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).endsWith('/models') ? modelList : completion
+    );
+    await warmUpBiggerModel(atHome);
+    noteBiggerModelAnswered(otherAtHome);
+    await warmUpBiggerModel(atHome);
+    expect(requestsTo('/chat/completions')).toHaveLength(2);
+  });
+
   it('remembers the computer is out of reach when the warm-up cannot connect', async () => {
     fetchMock.mockRejectedValueOnce(new Error('Network request failed'));
     await warmUpBiggerModel(atHome);
