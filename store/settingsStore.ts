@@ -24,6 +24,7 @@ import {
   DEFAULT_CONVERSATION_MEMORY,
   sanitizeConversationMemory,
 } from '../constants/context-window';
+import type { ToolGroupId } from '../constants/tool-groups';
 
 const RETIRED_READ_ALOUD_KEYS = [
   'readAloudEngine',
@@ -75,7 +76,7 @@ export interface SettingsStore {
   toolCallingEnabled: boolean;
   setToolCallingEnabled: (enabled: boolean) => void;
   disabledToolGroups: string[];
-  setToolGroupEnabled: (group: string, enabled: boolean) => void;
+  setToolGroupEnabled: (group: ToolGroupId, enabled: boolean) => void;
   hasHydrated: boolean;
 }
 

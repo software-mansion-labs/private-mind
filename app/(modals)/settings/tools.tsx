@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
@@ -45,10 +45,8 @@ const ToolGroupRow = ({
   );
   const copy = toolGroupCopy(group.id, platform);
 
-  const handleValueChange = useCallback(
-    (value: boolean) => setToolGroupEnabled(group.id, value),
-    [group.id, setToolGroupEnabled]
-  );
+  const handleValueChange = (value: boolean) =>
+    setToolGroupEnabled(group.id, value);
 
   return (
     <SettingsToggleRow
@@ -78,7 +76,7 @@ export default function ToolsSettingsScreen() {
   const platform = platformOfTools(Platform.OS);
   const groups = toolGroupsOn(platform);
 
-  const handleBack = useCallback(() => router.back(), [router]);
+  const handleBack = () => router.back();
 
   return (
     <View style={styles.container}>
