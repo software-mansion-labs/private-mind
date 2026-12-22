@@ -9,6 +9,7 @@ import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { useTheme } from '../../context/ThemeContext';
 import { radius, space, stroke } from '../../constants/design-system';
 import { showCopiedToast } from '../../utils/copiedToast';
+import { withoutInlineHtml } from '../../utils/inlineHtml';
 
 const MD4C_FLAGS = { latexMath: true } as const;
 
@@ -147,13 +148,14 @@ const MarkdownComponent = memo(
       [baseColor, baseFontSize, isUser, monoFont, theme]
     );
 
+    const markdown = useMemo(() => withoutInlineHtml(text), [text]);
     const [hasStreamed, setHasStreamed] = useState(streaming);
     if (streaming && !hasStreamed) setHasStreamed(true);
 
     if (hasStreamed) {
       return (
         <StreamdownText
-          markdown={text}
+          markdown={markdown}
           markdownStyle={markdownStyle}
           md4cFlags={MD4C_FLAGS}
           flavor="github"
@@ -166,7 +168,7 @@ const MarkdownComponent = memo(
 
     return (
       <EnrichedMarkdownText
-        markdown={text}
+        markdown={markdown}
         markdownStyle={markdownStyle}
         md4cFlags={MD4C_FLAGS}
         flavor="github"
