@@ -6,6 +6,7 @@ import {
   downloadedFilenameOf,
   isWhisperDownloaded,
   localWhisperModel,
+  whisperBytesOnDisk,
   whisperDownloadSizeBytes,
   whisperDownloadSizeLabel,
   whisperModel,
@@ -101,6 +102,22 @@ describe('download sizes', () => {
     withPlatform('android', () => {
       expect(whisperDownloadSizeLabel('multilingual')).toBe('271 MB');
     });
+  });
+
+  it('counts the voice detector both models share once when both are on the phone', () => {
+    withPlatform('ios', () => {
+      expect(whisperBytesOnDisk(['english', 'multilingual'])).toBe(229_479_995);
+    });
+    withPlatform('android', () => {
+      expect(whisperBytesOnDisk(['english', 'multilingual'])).toBe(506_117_473);
+    });
+  });
+
+  it('counts a single model as its whole download and none as nothing', () => {
+    expect(whisperBytesOnDisk(['multilingual'])).toBe(
+      whisperDownloadSizeBytes('multilingual')
+    );
+    expect(whisperBytesOnDisk([])).toBe(0);
   });
 });
 

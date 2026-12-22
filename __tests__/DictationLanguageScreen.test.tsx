@@ -249,6 +249,15 @@ describe('the dictation page', () => {
     ).toHaveTextContent(/^Remove speech model\d+ MB$/);
   });
 
+  it('counts the voice detector the two models share once in Storage', () => {
+    useSTTStore.setState({ onDisk: { english: true, multilingual: true } });
+    render(<DictationLanguageScreen />);
+
+    expect(
+      screen.getByTestId('dictation-remove-speech-model')
+    ).toHaveTextContent('Remove speech model229 MB');
+  });
+
   it('greys out the removal when no speech model is on the phone', () => {
     useSTTStore.setState({ onDisk: { english: false, multilingual: false } });
     render(<DictationLanguageScreen />);

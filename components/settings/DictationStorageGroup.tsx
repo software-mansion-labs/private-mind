@@ -5,10 +5,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useSTTStore } from '../../store/sttStore';
 import { Feedback } from '../../utils/Feedback';
-import {
-  STT_MODEL_KINDS,
-  whisperDownloadSizeBytes,
-} from '../../utils/sttModelFiles';
+import { STT_MODEL_KINDS, whisperBytesOnDisk } from '../../utils/sttModelFiles';
 import { Theme } from '../../styles/colors';
 import { SettingsGroup } from './SettingsGroup';
 import { SettingsRow } from './SettingsRow';
@@ -30,10 +27,7 @@ export const DictationStorageGroup = () => {
   }, []);
 
   const downloadedKinds = STT_MODEL_KINDS.filter((kind) => onDisk[kind]);
-  const downloadedBytes = downloadedKinds.reduce(
-    (total, kind) => total + whisperDownloadSizeBytes(kind),
-    0
-  );
+  const downloadedBytes = whisperBytesOnDisk(downloadedKinds);
   const nothingToRemove = downloadedKinds.length === 0;
 
   const handleRemove = async () => {

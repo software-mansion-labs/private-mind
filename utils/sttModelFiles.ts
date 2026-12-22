@@ -39,6 +39,14 @@ const MODEL_BYTES: Record<SttModelKind, () => number> = {
 export const whisperDownloadSizeBytes = (kind: SttModelKind): number =>
   MODEL_BYTES[kind]() + FSMN_VAD_BYTES;
 
+export const whisperBytesOnDisk = (kinds: readonly SttModelKind[]): number =>
+  kinds.length === 0
+    ? 0
+    : kinds.reduce(
+        (total, kind) => total + MODEL_BYTES[kind](),
+        FSMN_VAD_BYTES
+      );
+
 export const whisperDownloadSizeLabel = (kind: SttModelKind): string =>
   `${Math.round(whisperDownloadSizeBytes(kind) / BYTES_PER_MB)} MB`;
 
