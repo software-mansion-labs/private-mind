@@ -5028,3 +5028,76 @@ describe('time to first token is measured from the moment the message was sent',
     expect(answer?.timeToFirstToken).toBe(WAIT_BEFORE_GENERATION_MS);
   });
 });
+
+describe('a model whose chat template takes a system turn only first', () => {
+  const settings = { systemPrompt: 'be helpful' };
+  const qwen35 = {
+    ...baseModel,
+    modelName: 'Qwen 3.5 - 0.8B',
+    family: 'Qwen 3.5',
+  };
+  const lateSystemTurns = (messages: LLMMessage[]) =>
+    messages.slice(1).filter((message) => message.role === 'system');
+  const promptsSent = () =>
+    mockInstance.generate.mock.calls.map(
+      ([messages]) => messages as LLMMessage[]
+    );
+
+  beforeEach(async () => {
+    await loadModel(qwen35);
+    mockPersistMessage.mockResolvedValue(42);
+    useLLMStore.setState({
+      model: qwen35,
+      activeChatId: 1,
+      activeChatMessages: [],
+    });
+  });
+
+  it('gets no late system turn in the answer or in the nudge that retries it', async () => {
+    (prepareMessagesForLLM as jest.Mock).mockReturnValueOnce([
+      { role: 'system', content: 'You are helpful.' },
+      { role: 'user', content: 'co zabrać do samolotu?' },
+      { role: 'system', content: '(Answer in Polish.)' },
+    ]);
+    mockInstance.generate
+      .mockResolvedValueOnce('Oto co warto zabrać:')
+      .mockResolvedValueOnce('- Paszport');
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('co zabrać do samolotu?', 1, noSources, settings);
+
+    expect(promptsSent().length).toBeGreaterThanOrEqual(2);
+    expect(promptsSent().flatMap(lateSystemTurns)).toEqual([]);
+    expect(promptsSent()[0].at(-1)).toEqual({
+      role: 'user',
+      content: 'co zabrać do samolotu? (Answer in Polish.)',
+    });
+  });
+
+  it('gets no late system turn in a utility run', async () => {
+    mockInstance.generate.mockResolvedValueOnce('plan');
+
+    await useLLMStore.getState().generateUtility([
+      { role: 'system', content: 'Plan the search.' },
+      { role: 'user', content: 'pogoda w Krakowie' },
+      { role: 'system', content: '(Answer in Polish.)' },
+    ]);
+
+    expect(promptsSent()).toHaveLength(1);
+    expect(lateSystemTurns(promptsSent()[0])).toEqual([]);
+  });
+
+  it('leaves the late system turn in place for a model that accepts it', async () => {
+    await loadModel(baseModel);
+    useLLMStore.setState({ model: baseModel });
+    mockInstance.generate.mockResolvedValueOnce('plan');
+
+    await useLLMStore.getState().generateUtility([
+      { role: 'user', content: 'pogoda w Krakowie' },
+      { role: 'system', content: '(Answer in Polish.)' },
+    ]);
+
+    expect(lateSystemTurns(promptsSent()[0])).toHaveLength(1);
+  });
+});
