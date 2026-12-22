@@ -109,6 +109,14 @@ export const swarmGeometry = (
   };
 };
 
+export const swarmCenterX = (
+  canvasWidth: number,
+  headingInCanvas: { left: number; width: number } | null
+) =>
+  headingInCanvas
+    ? headingInCanvas.left + headingInCanvas.width / 2
+    : canvasWidth / 2;
+
 export const useSwarmOncePerNewChat = (
   active: boolean,
   newChatStarts: number
@@ -267,19 +275,27 @@ const NewChatSwarm = ({
 
   const look = useMemo(() => {
     const geometry = swarmGeometry(screenHeight, headingClearance, logoCenterY);
+    const headingInCanvas =
+      outline && headingAnchor
+        ? {
+            left: headingAnchor.left - leadingInset,
+            width: headingAnchor.width,
+          }
+        : null;
     return {
       width,
       height: geometry.canvasHeight,
+      centerX: swarmCenterX(width, headingInCanvas),
       centerY: geometry.centerInCanvas,
       radius: geometry.radius,
       dotSize: DOT_SIZE,
       drift: DRIFT_DISTANCE * geometry.scale,
       ...(dark ? PALETTE_DARK : PALETTE_LIGHT),
       text:
-        heading && outline && headingAnchor
+        heading && outline && headingAnchor && headingInCanvas
           ? {
               heading,
-              left: headingAnchor.left - leadingInset,
+              left: headingInCanvas.left,
               baseline: headingAnchor.baseline - geometry.canvasTop,
               em: headingAnchor.width / outline.advance,
             }
