@@ -8,6 +8,8 @@ import { LFMEmbeddings } from '../../utils/lfmEmbeddings';
 import { useChatStore } from '../../store/chatStore';
 import { useLLMStore } from '../../store/llmStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
+import { isWebSearchReady } from '../../constants/model-profiles';
+import { hasMemoryForWebSearch } from '../../utils/modelCompatibility';
 import type { MessagesHandle } from './Messages';
 import { dismissKeyboardAfterUiUpdates } from '../../utils/afterUiUpdates';
 import { createSourceBuilder } from './send/createSourceBuilder';
@@ -42,6 +44,16 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .filter(Boolean)
     .join(', ') || undefined;
 
+const searchesTheWebThisTurn = (
+  chatId: number,
+  model: Model | undefined,
+  imagePath?: string
+): boolean =>
+  !imagePath &&
+  useWebSearchStore.getState().isEnabled(chatId) &&
+  isWebSearchReady(model) &&
+  hasMemoryForWebSearch(model);
+
 let sendBeingPrepared = false;
 
 export const useSendChatMessage = ({
@@ -74,7 +86,7 @@ export const useSendChatMessage = ({
         hasImage: !!imagePath && !!model?.vision,
         usesDocuments:
           enabledSources.length > 0 || !!documentNamesOf(attachments),
-        usesWebSearch: useWebSearchStore.getState().isEnabled(chatId),
+        usesWebSearch: searchesTheWebThisTurn(chatId, model, imagePath),
       });
       if (memoryRefusal) return memoryRefusal;
 

@@ -34,6 +34,12 @@ export interface PinnedModel {
 const loadsAnotherModel = (pinnedModel: Model | undefined): boolean =>
   !!pinnedModel && useLLMStore.getState().model?.id !== pinnedModel.id;
 
+const fitsInMemory = (pinnedModel: Model | undefined): boolean => {
+  if (!isModelInMemory()) return hasHeadroomToLoad(pinnedModel);
+  if (!loadsAnotherModel(pinnedModel)) return true;
+  return hasHeadroomToLoad(pinnedModel, useLLMStore.getState().model);
+};
+
 export const pinModelForSend = async ({
   chatId,
   model,
@@ -63,17 +69,14 @@ export const pinModelForSend = async ({
   const readAloudStopped = useReadAloudStore.getState().stop();
   const llm = useLLMStore.getState();
   const busy = llm.isGenerating || llm.isProcessingPrompt;
-  if (busy && llm.generatingForChatId !== chatId) {
-    llm.interrupt();
-  } else if (busy || isGenerating) {
-    return 'busy';
-  }
+  const answeringAnotherChat = busy && llm.generatingForChatId !== chatId;
+  if (!answeringAnotherChat && (busy || isGenerating)) return 'busy';
   holdNextTurnUntil(readAloudStopped);
   if (loadsAnotherModel(pinnedModel)) await readAloudStopped;
-  const needsLoad = !isModelInMemory() && !isModelLoading;
-  if (needsLoad && !hasHeadroomToLoad(pinnedModel)) {
+  if (!isModelLoading && !fitsInMemory(pinnedModel)) {
     return 'no-memory-for-model';
   }
+  if (answeringAnotherChat) useLLMStore.getState().interrupt();
   if (!llm.model && !isModelLoading) {
     const started =
       !!pinnedModel && (await beginLoadingPinnedModel(pinnedModel));
