@@ -41,7 +41,7 @@ export const hostedStartingLabel = (place: HostedPlace) =>
 
 export const hostedPrivacyIntro = (place: HostedPlace) =>
   place.onOwnNetwork
-    ? 'This model runs on a computer on your network, not on this phone. What you write, and any sources added to it, are sent there.'
+    ? 'This model runs on a computer on your network, not on this phone. What you write, and any sources added to it, are sent there over your network without encryption, so use it on a network you trust.'
     : `This model runs at ${place.host}, not on this phone. What you write, and any sources added to it, are sent there over the internet and handled under that service's terms.`;
 
 export const MIXED_CHAT_NOTE =
