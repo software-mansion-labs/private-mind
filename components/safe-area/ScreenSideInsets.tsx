@@ -13,11 +13,22 @@ import {
   useSafeAreaInsets,
   type EdgeInsets,
 } from 'react-native-safe-area-context';
-import { sideOnlyTheScreenInsets, withWiderSideInsets } from './insets';
+import {
+  insetsMoved,
+  sideOnlyTheScreenInsets,
+  withWiderSideInsets,
+} from './insets';
 
 const ScreenBarSideContext = createContext<'left' | 'right' | null>(null);
 
 export const useScreenBarSide = () => useContext(ScreenBarSideContext);
+
+const useInsetsUntilTheyMove = (measured: EdgeInsets) => {
+  const [held, setHeld] = useState(measured);
+  if (!insetsMoved(held, measured)) return held;
+  setHeld(measured);
+  return measured;
+};
 
 const WithScreenSideInsets = ({
   windowInsets,
@@ -27,9 +38,11 @@ const WithScreenSideInsets = ({
   children: ReactNode;
 }) => {
   const screenInsets = useSafeAreaInsets();
-  const merged = useMemo(
-    () => withWiderSideInsets(windowInsets, screenInsets),
-    [windowInsets, screenInsets]
+  const merged = useInsetsUntilTheyMove(
+    useMemo(
+      () => withWiderSideInsets(windowInsets, screenInsets),
+      [windowInsets, screenInsets]
+    )
   );
   const barSide = sideOnlyTheScreenInsets(windowInsets, screenInsets);
   return (

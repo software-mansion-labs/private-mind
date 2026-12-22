@@ -7,12 +7,13 @@ interface Props {
   chat: Chat;
   active: boolean;
   highlighted: boolean;
+  locked?: boolean;
   onOpen: (chatId: number) => void;
   onOpenMenu: (chat: Chat, rect: WindowRect) => void;
 }
 
 export const DrawerChatRow = memo(
-  ({ chat, active, highlighted, onOpen, onOpenMenu }: Props) => {
+  ({ chat, active, highlighted, locked, onOpen, onOpenMenu }: Props) => {
     const handlePress = useCallback(() => onOpen(chat.id), [onOpen, chat.id]);
     const handleLongPress = useCallback(
       (rect: WindowRect) => onOpenMenu(chat, rect),
@@ -26,6 +27,7 @@ export const DrawerChatRow = memo(
         label={chatLabel(chat)}
         active={active}
         highlighted={highlighted}
+        dimmed={locked}
         onPress={handlePress}
         onLongPress={handleLongPress}
       />

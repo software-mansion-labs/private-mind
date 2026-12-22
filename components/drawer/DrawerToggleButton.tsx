@@ -8,6 +8,7 @@ import { useOpenDrawerAction } from '../../hooks/useOpenDrawerAction';
 import HeaderActionIcon from '../HeaderActionIcon';
 import HeaderGlassButton, { headerGlassButtonFill } from '../HeaderGlassButton';
 import { space } from '../../constants/design-system';
+import { useSidebar } from './SidebarContext';
 
 interface Props {
   glass?: boolean;
@@ -17,6 +18,7 @@ const DrawerToggleButton = ({ glass = false }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const looksBusy = useHeaderActionsBusy();
   const handlePress = useOpenDrawerAction();
+  const { available: sidebarHasItsOwnToggle } = useSidebar();
 
   const button = (
     <Pressable
@@ -38,6 +40,7 @@ const DrawerToggleButton = ({ glass = false }: Props) => {
     </Pressable>
   );
 
+  if (sidebarHasItsOwnToggle) return null;
   if (!glass) return button;
 
   return <HeaderGlassButton edge="leading">{button}</HeaderGlassButton>;

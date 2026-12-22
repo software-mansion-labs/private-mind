@@ -2,6 +2,7 @@ import {
   addSideInsets,
   contentCentreX,
   headingOffsetToTitle,
+  insetsMoved,
   MAX_HEADING_FOLLOW,
   sideOnlyTheScreenInsets,
   TOP_INSET_FLOOR,
@@ -127,5 +128,17 @@ describe('headingOffsetToTitle', () => {
 
   it('leaves the heading centred when the title sits far off, like a long title beside a button', () => {
     expect(headingOffsetToTitle(420 + MAX_HEADING_FOLLOW + 1, 420)).toBe(0);
+  });
+});
+
+describe('insetsMoved', () => {
+  const measured = { top: 82, right: 84, bottom: 34, left: 0 };
+
+  it('takes a re-measurement a fraction of a point off as the same insets', () => {
+    expect(insetsMoved(measured, { ...measured, right: 83.99998 })).toBe(false);
+  });
+
+  it('sees an inset that really changed', () => {
+    expect(insetsMoved(measured, { ...measured, right: 0 })).toBe(true);
   });
 });
