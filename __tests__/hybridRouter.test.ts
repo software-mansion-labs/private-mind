@@ -3,6 +3,7 @@ import {
   judgedHard,
   judgeHasDecided,
   routeHybridTurn,
+  tellsAboutOwnLife,
 } from '../utils/hybridRouter';
 
 const plainTurn = (question: string) => ({
@@ -31,6 +32,31 @@ describe('personal data', () => {
     'explain how a pin tumbler lock works',
   ])('is not seen in "%s"', (question) => {
     expect(containsPersonalData(question)).toBe(false);
+  });
+});
+
+describe("a message about the writer's own life", () => {
+  it.each([
+    'i owe about 23k on credit cards and make 3200 a month after tax, walk me through avalanche vs snowball',
+    'i was diagnosed with type 2 diabetes in march and my a1c is 8.1, build me a meal plan',
+    'im 34 and my doctor says my ldl is 190, should i start a statin or try diet first',
+    'Zarabiam 6200 zł na rękę i mam 40 tys. długu na karcie, ułóż mi plan spłaty',
+    'moja zona anna ma cukrzyce i lekarz zmienil jej dawke insuliny',
+    'Mein Chef hat mir gekündigt, was kann ich tun',
+    "I'm 52 and have 40k saved, no pension. build me a plan to retire at 67",
+    'make a budget for us, we have 3 kids, one income of 3200',
+  ])('is kept on the phone: "%s"', (question) => {
+    expect(tellsAboutOwnLife(question)).toBe(true);
+  });
+
+  it.each([
+    'Compare a 15-year and a 30-year mortgage on 300k at 6 percent with the payment maths',
+    'Wyjaśnij mechanizm działania inhibitorów pompy protonowej i skutki długiego stosowania',
+    'Porównaj kredyt o stałej i zmiennej stopie na 25 lat przy 400 tys. zł, z wyliczeniem rat',
+    'Why does my React component re-render on every keystroke',
+    'explain how statins lower LDL and what their side effects are',
+  ])('does not hold back a general question: "%s"', (question) => {
+    expect(tellsAboutOwnLife(question)).toBe(false);
   });
 });
 
@@ -65,6 +91,10 @@ describe('routing a turn', () => {
 
   it.each([
     ['personal data', { question: 'mail a@b.co about the proof' }],
+    [
+      "the writer's own health",
+      { question: 'my doctor says my ldl is 190, compare my options' },
+    ],
     ['an attachment', { hasAttachment: true }],
     ['sources', { usesSources: true }],
     ['web search', { usesWeb: true }],

@@ -75,21 +75,33 @@ on-device model:
 - **By hand.** The arrow under the phone's latest answer asks the connected
   model the same question and replaces the answer once the new one arrives.
 - **Automatically** (Settings → "Send hard questions to a bigger model", off by
-  default). Turns with a file, sources, web search or recognisable personal
-  data stay on the phone. For the rest the on-device model answers one word,
-  PRIVATE, EASY or HARD, and only HARD goes out. If the connected model
-  cannot be reached, the phone answers.
+  default). Turns with a file, sources or web search stay on the phone. So do
+  messages with an email, a long number or a password, and messages in which
+  the writer speaks of themselves together with health, money, legal or work
+  matters, or gives their own figures ("I'm 52 and have 40k saved"). For the
+  rest the on-device model answers one word, PRIVATE, EASY or HARD, and only
+  HARD goes out. If the connected model cannot be reached, the phone answers.
 
 Once any answer in a chat came from a connected model, the header drops its
 privacy shield.
 
-Measured with LFM 3 1.7B on two labelled sets (220 and 150 questions, seven
-languages): no private message left the phone in either set (0 of 44, 0 of
-46), no easy one did, and 63 % and 48 % of the hard ones were sent on. The
-judge is brittle: a prompt that sends 77–79 % of hard questions lets one
-private message in ninety through, and adding a single example to it let six
-through. Urdu questions are almost never sent on. The prompts, sets and
-verdicts are kept outside the repository, in `~/pm-qa/hybrid/router-eval`.
+Measured with LFM 3 1.7B on five labelled sets (324 private, 262 hard and 262
+easy messages; seven languages, Polish with and without diacritics):
+
+| Judge | Private sent out | Hard sent on | Easy sent on |
+| --- | --- | --- | --- |
+| Prompt before 23.12 | 3 of 324 | 151 of 262 (57 %) | 0 of 262 |
+| Shipped: prompt with unaccented examples + own-life rules | 2 of 324 | 217 of 262 (82 %) | 10 of 262 |
+
+The earlier prompt called most hard Polish questions PRIVATE (36 of 76 sent);
+the shipped one sends 64 of 76. The new prompt alone lets 22 private messages
+through; the rules bring that back to 2. The rules were written after seeing
+four of the five sets; on the fifth, 100 private messages nobody had tuned
+against, the rules alone hold back 36 and both judges let 2 through. Both of
+those name a child or a condition without "I" or a number. A second question
+to the model ("PRIVATE or OPEN?") caught nothing the rules had missed and was
+dropped. Urdu questions are almost never sent on (2 of 13). The prompts, sets
+and verdicts are kept outside the repository, in `~/pm-qa/hybrid/router-eval`.
 
 The connected model used is the one added most recently, unless you pick
 another: open a connected model's sheet and choose "Use as the bigger model".
