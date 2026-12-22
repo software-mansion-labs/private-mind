@@ -63,7 +63,6 @@ import ReadAloudDownloadSheet from '../bottomSheets/ReadAloudDownloadSheet';
 import { needsUpdate, requiresUpdate } from '../../utils/modelUpdate';
 import { space } from '../../constants/design-system';
 import ModelSelectSheet from '../bottomSheets/ModelSelectSheet';
-import { Theme } from '../../styles/colors';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useVectorStore } from '../../context/VectorStoreContext';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
@@ -181,7 +180,6 @@ export default function ChatScreen({
     userActionMenu,
     setUserActionMenu,
     userActionMenuPosition,
-    gradientStyle,
     topFadeStyle,
     showGradient,
     fadeBottom,
@@ -419,17 +417,17 @@ export default function ChatScreen({
   const isFocused = useIsFocused();
   useStopReadAloudOnLeave(chatId);
   useAutoReadAloud(chatId, !isFocused || speechInputOpen);
-  const playSwarm = useSwarmOncePerNewChat(
-    showHero && isFocused,
-    phantomChatOpens
-  );
+  const givingWayToNewChat =
+    useLLMStore((state) => state.activeChatId === null) && !!chat;
+  const swarmMayPlay = showHero && isFocused && !givingWayToNewChat;
+  const playSwarm = useSwarmOncePerNewChat(swarmMayPlay, phantomChatOpens);
   const heading = useHeadingAnchor(rootRef, rootFrame.height, headingOffset);
   const heroOpacityBeforeSwarm = useReducedMotion() ? 1 : 0;
   const headingReveal = useSharedValue(heroOpacityBeforeSwarm);
   const ownBadgeReveal = useSharedValue(heroOpacityBeforeSwarm);
   const badgeReveal = heroReveal ?? ownBadgeReveal;
   const swarmQueuedForReturn = useNewChatStartedWhileAway(
-    showHero && isFocused,
+    swarmMayPlay,
     phantomChatOpens
   );
   useLayoutEffect(() => {
@@ -450,14 +448,6 @@ export default function ChatScreen({
       collapsable={false}
       onLayout={handleRootLayout}
     >
-      {showGradient && (
-        <Animated.View
-          style={[StyleSheet.absoluteFill, gradientStyle]}
-          pointerEvents="none"
-        >
-          <NewChatBackground />
-        </Animated.View>
-      )}
       {playSwarm && (
         <NewChatSwarm
           key={phantomChatOpens}
@@ -615,11 +605,10 @@ export default function ChatScreen({
   );
 }
 
-const createStyles = (theme: Theme) =>
+const createStyles = () =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.bg.softPrimary,
     },
     messagesLayer: {
       flex: 1,
