@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Dimensions, Platform, useWindowDimensions } from 'react-native';
 import { useReservedRegions } from 'react-native-reserved-regions';
 import { useWindowSideInsets } from '../components/safe-area/SideSafeArea';
 import { useScreenBarSide } from '../components/safe-area/ScreenSideInsets';
@@ -39,6 +39,13 @@ export const verticalBarSide = (
   return null;
 };
 
+export const railOfSplitPaneAwayFromStatusRail = (
+  windowWidth: number,
+  screenWidth: number,
+  isPad: boolean
+): VerticalBarSide | null =>
+  !isPad && windowWidth < screenWidth - EDGE_TOLERANCE ? 'left' : null;
+
 export function useVerticalBarSide(): VerticalBarSide | null {
   const regions = useReservedRegions();
   const { width } = useWindowDimensions();
@@ -49,6 +56,14 @@ export function useVerticalBarSide(): VerticalBarSide | null {
     const occlusions = regions
       .filter((region) => region.kind === 'occlusion')
       .map((region) => region.frame);
-    return verticalBarSide(occlusions, width, sides) ?? screenBarSide;
+    return (
+      verticalBarSide(occlusions, width, sides) ??
+      screenBarSide ??
+      railOfSplitPaneAwayFromStatusRail(
+        width,
+        Dimensions.get('screen').width,
+        Platform.isPad
+      )
+    );
   }, [regions, width, sides, screenBarSide]);
 }

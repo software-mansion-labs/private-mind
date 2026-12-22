@@ -18,6 +18,7 @@ import CustomDrawer from '../../components/drawer/CustomDrawer';
 import DrawerEntrance from '../../components/drawer/DrawerEntrance';
 import DrawerProgressBridge from '../../components/drawer/DrawerProgressBridge';
 import DrawerScreenShadow from '../../components/drawer/DrawerScreenShadow';
+import DrawerScreenEdge from '../../components/drawer/DrawerScreenEdge';
 import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
 import { usesNativeHeader } from '../../constants/native-header';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
@@ -39,15 +40,9 @@ const DRAWER_ABOVE_SCREEN = 3;
 const SIDEBAR_BESIDE_SCREEN = 0;
 const SIDEBAR_FOLD_SIDE = 'left';
 
-const RAISED_SCREEN_EDGE_WIDTH = 0.5;
-
-const getRaisedScreenEdge = (theme: Theme) =>
+const getRaisedScreenBackground = (theme: Theme) =>
   isDarkTheme(theme)
-    ? {
-        backgroundColor: theme.bg.softPrimary,
-        borderWidth: RAISED_SCREEN_EDGE_WIDTH,
-        borderColor: withAlpha(theme.bg.strongPrimary, 0.06),
-      }
+    ? { backgroundColor: theme.bg.softPrimary }
     : { backgroundColor: withAlpha(theme.bg.strongPrimary, 0.16) };
 
 const renderHeaderTitle = (props: ComponentProps<typeof HeaderTitle>) => (
@@ -96,7 +91,7 @@ const DrawerWithSidebar = () => {
   const [screenDisplaced, setScreenDisplaced] = useState(false);
   const searchExpansion = useSharedValue(0);
   const drawerProgress = useSharedValue(0);
-  const cornerRadii = useDisplayCornerRadii();
+  const cornerRadii = useDisplayCornerRadii(screenDisplaced);
   const { panelWidth: drawerWidth } = useDrawerGeometry();
   const sidebar = useSidebar();
   const raisedScreen = screenDisplaced && !sidebar.available;
@@ -197,7 +192,7 @@ const DrawerWithSidebar = () => {
               borderWidth: 0,
               overflow: 'hidden',
             },
-            raisedScreen && getRaisedScreenEdge(theme),
+            raisedScreen && getRaisedScreenBackground(theme),
           ],
           swipeEnabled: !turnInFlight && !searching && !sidebar.available,
           swipeEdgeWidth: width,
@@ -242,6 +237,14 @@ const DrawerWithSidebar = () => {
           }}
         />
       </Drawer>
+      {raisedScreen && isDarkTheme(theme) && (
+        <DrawerScreenEdge
+          progress={drawerProgress}
+          searchExpansion={searchExpansion}
+          drawerWidth={drawerWidth}
+          cornerRadii={cornerRadii}
+        />
+      )}
       <SidebarToggleButton />
       {WEB_SEARCH_ENABLED && <WebScrapeSheet />}
     </View>
