@@ -308,8 +308,8 @@ export const asksWhyItHappened = (question: string): boolean =>
 const PREMISE_CHECK_NOTE =
   ' (The question takes for granted that this happened. First say whether the pages you read show that it really did; if they do not, say so instead of explaining it.)';
 
-const todayNote = (now: Date): string =>
-  ` (${todayFact(now)}, by the device clock. A date a page calls today or this week is not today unless it matches.)`;
+const todayNote = (now: Date, languageCode?: string): string =>
+  ` (${todayFact(now, languageCode)}, by the device clock. A date a page calls today or this week is not today unless it matches.)`;
 
 export const browsingAnswerNote = (
   language: QuestionLanguage | null,
@@ -317,7 +317,7 @@ export const browsingAnswerNote = (
   now: Date = new Date()
 ): string =>
   (asksWhyItHappened(question) ? PREMISE_CHECK_NOTE : '') +
-  (mentionsTime(question) ? todayNote(now) : '') +
+  (mentionsTime(question) ? todayNote(now, language?.code) : '') +
   (language && BRIEF_ANSWER_LANGUAGES.has(language.code)
     ? ` (Answer in ${language.name}, in one or two short sentences: the fact and its figure. Add no explanation and nothing in brackets.)`
     : answerLanguageAnchor(language));

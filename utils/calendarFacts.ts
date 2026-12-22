@@ -141,8 +141,17 @@ const fullDate = (date: Date): string => {
 const dateLine = (label: string, date: Date): string =>
   `${label}: ${fullDate(date)}`;
 
-export const todayFact = (now: Date = new Date()): string =>
-  dateLine('Today', now);
+export const todayFact = (
+  now: Date = new Date(),
+  languageCode?: string
+): string => {
+  const line = dateLine('Today', now);
+  if (!languageCode || languageCode === 'en') return line;
+  const localWeekday = format(now, languageCode, { weekday: 'long' });
+  return localWeekday
+    ? `${line}, in the question's language: ${localWeekday}`
+    : line;
+};
 
 const yearEarlier = (date: Date): Date => {
   const earlier = new Date(date);

@@ -3471,6 +3471,16 @@ describe('browsingAnswerNote', () => {
     ).toMatch(/Today: Thursday,? 17 December 2026 \(2026-12-17\)/);
   });
 
+  it('names today in the language of the question too', () => {
+    expect(
+      browsingAnswerNote(
+        { code: 'pl', name: 'Polish' },
+        'O której zamykają dziś Biedronkę w Krakowie?',
+        new Date(2026, 11, 22, 2, 37)
+      )
+    ).toMatch(/Tuesday,? 22 December 2026 .*wtorek/);
+  });
+
   it('adds no date to a question that names no time', () => {
     expect(
       browsingAnswerNote(
