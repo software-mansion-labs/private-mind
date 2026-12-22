@@ -223,4 +223,21 @@ describe('the dictation model', () => {
     expect(checkFile).not.toHaveBeenCalled();
     expect(fetchFromFetcher).toHaveBeenCalledTimes(1);
   });
+
+  it('refetches the damaged multilingual weights and leaves the English ones alone', async () => {
+    const multilingualSource = whisperModel('multilingual').modelPath as string;
+    listDownloadedFiles.mockResolvedValue(
+      whisperSources('english').map(
+        (source) => `file:///rne/${downloadedFilenameOf(source)}`
+      )
+    );
+    checkFile.mockResolvedValueOnce('damaged');
+
+    await localWhisperModel('multilingual', () => {});
+
+    expect(checkFile).toHaveBeenCalledWith(multilingualSource);
+    expect(deleteResources).toHaveBeenCalledTimes(1);
+    expect(deleteResources).toHaveBeenCalledWith(multilingualSource);
+    expect(fetchFromFetcher).toHaveBeenCalledTimes(2);
+  });
 });

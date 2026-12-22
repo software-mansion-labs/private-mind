@@ -456,6 +456,17 @@ describe('dictation language persistence', () => {
     expect(useSettingsStore.getState().dictationLanguage).toBe('phone');
   });
 
+  it('goes back to the phone language when the stored language is no longer offered', async () => {
+    await AsyncStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { dictationLanguage: 'hi' }, version: 0 })
+    );
+
+    await useSettingsStore.persist.rehydrate();
+
+    expect(useSettingsStore.getState().dictationLanguage).toBe('phone');
+  });
+
   it('starts settings saved before this setting existed on the phone language', async () => {
     await AsyncStorage.setItem(
       STORAGE_KEY,
