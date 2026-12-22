@@ -205,8 +205,11 @@ const MessageItem = memo(
   }: MessageItemProps) => {
     const { styles } = useThemedStyles(createStyles);
     const hostedPlace = useHostedPlace();
+    const chosenBiggerModelId = useSettingsStore(
+      (state) => state.chosenBiggerModelId
+    );
     const biggerModel = useModelStore((state) =>
-      biggerModelAmong(state.models)
+      biggerModelAmong(state.models, chosenBiggerModelId)
     );
     const offersBiggerModel = useLLMStore(
       (state) =>

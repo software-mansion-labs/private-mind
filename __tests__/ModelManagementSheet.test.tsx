@@ -94,6 +94,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
 
 import ModelManagementSheet from '../components/bottomSheets/ModelManagementSheet';
 import { useModelStore } from '../store/modelStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import Toast from 'react-native-toast-message';
 import { startPhantomChat } from '../utils/startPhantomChat';
@@ -103,7 +104,7 @@ import type { Model } from '../database/modelRepository';
 const mockUseModelStore = useModelStore as unknown as jest.Mock;
 const provideStore = (state: object) =>
   mockUseModelStore.mockImplementation((selector: (store: object) => unknown) =>
-    selector(state)
+    selector({ models: [], ...state })
   );
 const setSheetData = (
   BottomSheetModal as unknown as { __setData: (data: unknown) => void }
@@ -238,6 +239,50 @@ describe('Delete downloaded files', () => {
 
     expect(dismiss).toHaveBeenCalled();
     expect(mockDeleteModelFiles).toHaveBeenCalledWith(baseModel);
+  });
+});
+
+describe('Choosing the bigger model', () => {
+  const connected = (id: number, modelName: string) => ({
+    ...baseModel,
+    id,
+    modelName,
+    source: 'local' as Model['source'],
+    modelPath: `hosted:http://10.0.0.${id}:11434/v1`,
+  });
+  const older = connected(2, 'Older model');
+  const newer = connected(5, 'Newer model');
+
+  afterEach(() => {
+    useSettingsStore.setState({ chosenBiggerModelId: null });
+  });
+
+  it('lets a connected model that is not the bigger one take over', () => {
+    provideStore({ removeModel: jest.fn(), models: [older, newer] });
+    renderSheet(older);
+
+    fireEvent.press(screen.getByText('Use as the bigger model'));
+
+    expect(useSettingsStore.getState().chosenBiggerModelId).toBe(older.id);
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text1: 'Hard questions now go to Older model',
+      })
+    );
+  });
+
+  it('does not offer the choice on the model that already is the bigger one', () => {
+    provideStore({ removeModel: jest.fn(), models: [older, newer] });
+    renderSheet(newer);
+
+    expect(screen.queryByText('Use as the bigger model')).toBeNull();
+  });
+
+  it('does not offer the choice on a model that runs on the phone', () => {
+    provideStore({ removeModel: jest.fn(), models: [baseModel, newer] });
+    renderSheet();
+
+    expect(screen.queryByText('Use as the bigger model')).toBeNull();
   });
 });
 

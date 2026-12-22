@@ -23,15 +23,21 @@ import ChatIcon from '../../assets/icons/chat.svg';
 import TrashIcon from '../../assets/icons/trash.svg';
 import EditIcon from '../../assets/icons/edit.svg';
 import CrossCircleIcon from '../../assets/icons/cross-circle.svg';
+import ArrowUpRightIcon from '../../assets/icons/arrow-up-right.svg';
 import BenchmarkIcon from '../../assets/icons/benchmark.svg';
 import ChevronRightIcon from '../../assets/icons/chevron-right.svg';
 import { FAMILY_PROVIDERS } from '../../constants/family-descriptions';
 import { isModelCompatible } from '../../utils/modelCompatibility';
-import { isHostedModel } from '../../utils/hostedModel';
+import { biggerModelAmong, isHostedModel } from '../../utils/hostedModel';
 import { getModelFamily } from '../../utils/modelFamily';
 import { modelSpecParts } from '../../utils/modelMeta';
 import { startPhantomChat } from '../../utils/startPhantomChat';
 import { useModelStore } from '../../store/modelStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import {
+  BIGGER_MODEL_CHOSEN,
+  USE_AS_BIGGER_MODEL_LABEL,
+} from '../../constants/hosted-models';
 import { useDeleteModelFiles } from '../../hooks/useDeleteModelFiles';
 import { useConfirm } from '../../hooks/useConfirm';
 import { Model } from '../../database/modelRepository';
@@ -124,6 +130,23 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
   const db = useSQLiteContext();
 
   const removeModel = useModelStore((state) => state.removeModel);
+  const models = useModelStore((state) => state.models);
+  const chosenBiggerModelId = useSettingsStore(
+    (state) => state.chosenBiggerModelId
+  );
+  const setChosenBiggerModelId = useSettingsStore(
+    (state) => state.setChosenBiggerModelId
+  );
+  const biggerModel = biggerModelAmong(models, chosenBiggerModelId);
+
+  const chooseAsBiggerModel = (model: Model) => {
+    setChosenBiggerModelId(model.id);
+    bottomSheetModalRef.current?.dismiss();
+    Toast.show({
+      type: 'defaultToast',
+      text1: BIGGER_MODEL_CHOSEN(model.modelName),
+    });
+  };
   const { deleteModelFiles, ConfirmElement: DeleteFilesConfirm } =
     useDeleteModelFiles();
   const { confirm, ConfirmElement: RemoveModelConfirm } = useConfirm();
@@ -154,6 +177,15 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
           leaveSheetFor(() =>
             router.push(`/model-hub/benchmark?modelId=${model.id}`)
           ),
+      });
+    }
+    if (isHostedModel(model) && biggerModel && biggerModel.id !== model.id) {
+      actions.push({
+        key: 'use-as-bigger-model',
+        label: USE_AS_BIGGER_MODEL_LABEL,
+        icon: ArrowUpRightIcon,
+        tone: 'neutral',
+        onPress: () => chooseAsBiggerModel(model),
       });
     }
     if (model.source !== 'built-in' && !isHostedModel(model)) {

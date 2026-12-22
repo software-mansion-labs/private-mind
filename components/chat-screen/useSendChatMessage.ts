@@ -53,7 +53,10 @@ const biggerModelFor = (pinnedModel: Model | undefined): Model | null =>
   useSettingsStore.getState().sendsHardQuestionsToBiggerModel &&
   pinnedModel &&
   !isHostedModel(pinnedModel)
-    ? biggerModelAmong(useModelStore.getState().models)
+    ? biggerModelAmong(
+        useModelStore.getState().models,
+        useSettingsStore.getState().chosenBiggerModelId
+      )
     : null;
 
 let sendBeingPrepared = false;

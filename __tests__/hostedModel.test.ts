@@ -124,6 +124,22 @@ it('picks the most recently connected model as the bigger one', () => {
   expect(biggerModelAmong([onDevice])).toBeNull();
 });
 
+it('prefers the connected model the user chose as the bigger one', () => {
+  const onDevice = { id: 9, modelPath: 'file:///models/small.pte' };
+  const chosen = { id: 3, modelPath: 'hosted:http://10.0.0.2:11434/v1' };
+  const newer = { id: 5, modelPath: 'hosted:https://openrouter.ai/api/v1' };
+
+  expect(biggerModelAmong([chosen, onDevice, newer], chosen.id)).toBe(chosen);
+});
+
+it('falls back to the newest connected model once the chosen one is gone', () => {
+  const newer = { id: 5, modelPath: 'hosted:https://openrouter.ai/api/v1' };
+  const onDevice = { id: 9, modelPath: 'file:///models/small.pte' };
+
+  expect(biggerModelAmong([newer, onDevice], 3)).toBe(newer);
+  expect(biggerModelAmong([newer, onDevice], onDevice.id)).toBe(newer);
+});
+
 it('tells two computers with the same model apart by their address', () => {
   const first = hostedModelRecord('http://10.0.0.2:11434/v1', 'gemma3:4b');
 

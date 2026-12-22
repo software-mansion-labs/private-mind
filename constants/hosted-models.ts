@@ -85,3 +85,6 @@ export const hostedFailureCopy = (
       }`;
   }
 };
+export const USE_AS_BIGGER_MODEL_LABEL = 'Use as the bigger model';
+export const BIGGER_MODEL_CHOSEN = (modelName: string) =>
+  `Hard questions now go to ${modelName}`;
