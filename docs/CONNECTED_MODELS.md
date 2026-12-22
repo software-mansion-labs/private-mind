@@ -86,4 +86,20 @@ private message in ninety through, and adding a single example to it let six
 through. Urdu questions are almost never sent on. The prompts, sets and
 verdicts are kept outside the repository, in `~/pm-qa/hybrid/router-eval`.
 
-The connected model used is the one added most recently.
+The connected model used is the one added most recently, unless you pick
+another: open a connected model's sheet and choose "Use as the bigger model".
+
+### On your own network
+
+- **A computer that is away.** After one failed attempt the app stops asking
+  that computer for two minutes, or until the phone changes network, and the
+  phone answers at once. The arrow under an answer still tries.
+- **A model the server has dropped from memory.** Ollama unloads a model after
+  five idle minutes, and loading it again took 3.4 s before the first token
+  against 0.04 s when loaded (gemma3:4b). Opening a chat or returning to the
+  app asks the computer for one token, which loads the model. To keep it
+  loaded longer, start Ollama with `OLLAMA_KEEP_ALIVE=1h`.
+- **A computer that sleeps** cannot answer. Keep it awake while you rely on
+  it (`caffeinate -s` on a Mac that is plugged in).
+- **An address that changes.** Routers hand out new addresses; the computer's
+  name does not change. `my-mac.local:8091` works in place of the numbers.
