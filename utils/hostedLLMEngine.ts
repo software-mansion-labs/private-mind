@@ -136,6 +136,26 @@ const samplingFields = (config: LLMEngineGenerationConfig) => {
   };
 };
 
+interface WireMessage {
+  role: LLMMessage['role'];
+  content: LLMMessage['content'];
+}
+
+export const withLateSystemTurnsFolded = (
+  messages: LLMMessage[]
+): WireMessage[] =>
+  messages.reduce<WireMessage[]>((wire, { role, content }, index) => {
+    const previous = wire.at(-1);
+    const isLateSystemTurn = role === 'system' && index > 0;
+    if (isLateSystemTurn && previous?.role === 'user') {
+      return [
+        ...wire.slice(0, -1),
+        { role: 'user', content: `${previous.content}\n\n${content}` },
+      ];
+    }
+    return [...wire, { role: isLateSystemTurn ? 'user' : role, content }];
+  }, []);
+
 export class HostedLLMEngine implements LLMEngineSurface {
   private sampling: LLMEngineGenerationConfig = {};
   private templateFlags: Record<string, unknown> = {};
@@ -248,7 +268,7 @@ export class HostedLLMEngine implements LLMEngineSurface {
       signal: request.signal,
       body: JSON.stringify({
         model: this.source.remoteModelId,
-        messages: messages.map(({ role, content }) => ({ role, content })),
+        messages: withLateSystemTurnsFolded(messages),
         stream: true,
         stream_options: { include_usage: true },
         max_tokens: maxNewTokens ?? HOSTED_DEFAULT_MAX_TOKENS,

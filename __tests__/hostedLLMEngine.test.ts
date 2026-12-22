@@ -3,7 +3,11 @@ import {
   HOSTED_FIRST_TOKEN_TIMEOUT_MS,
   HOSTED_SILENCE_TIMEOUT_MS,
 } from '../constants/hosted-models';
-import { HostedLLMEngine, listHostedModels } from '../utils/hostedLLMEngine';
+import {
+  HostedLLMEngine,
+  listHostedModels,
+  withLateSystemTurnsFolded,
+} from '../utils/hostedLLMEngine';
 
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
 
@@ -277,4 +281,37 @@ it('reports reasoning until the first word of the answer arrives', async () => {
 
   expect(reasoningStates.slice(0, 2)).toEqual([true, false]);
   expect(reasoningStates.at(-1)).toBe(false);
+});
+
+describe('System turns after the first message', () => {
+  it('folds the answer-language note into the question, because strict chat templates refuse a late system turn', () => {
+    expect(
+      withLateSystemTurnsFolded([
+        { role: 'system', content: 'You are helpful.' },
+        { role: 'user', content: 'Why is the sky blue?' },
+        { role: 'system', content: '(Answer in German.)' },
+      ])
+    ).toEqual([
+      { role: 'system', content: 'You are helpful.' },
+      { role: 'user', content: 'Why is the sky blue?\n\n(Answer in German.)' },
+    ]);
+  });
+
+  it('sends a late system turn as a user turn when no question precedes it', () => {
+    expect(
+      withLateSystemTurnsFolded([
+        { role: 'system', content: 'You are helpful.' },
+        { role: 'assistant', content: 'Hello!' },
+        { role: 'system', content: '(Answer in German.)' },
+      ]).at(-1)
+    ).toEqual({ role: 'user', content: '(Answer in German.)' });
+  });
+
+  it('leaves a conversation without late system turns as it is', () => {
+    const conversation = [
+      { role: 'system' as const, content: 'You are helpful.' },
+      { role: 'user' as const, content: 'hi' },
+    ];
+    expect(withLateSystemTurnsFolded(conversation)).toEqual(conversation);
+  });
 });
