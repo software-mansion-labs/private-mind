@@ -26,6 +26,9 @@ class FakeUsageDb {
   }
 
   getAllAsync = async (sql: string, ...params: number[]) => {
+    if (sql.includes('PRAGMA table_info')) {
+      return Object.keys(this.usage ?? {}).map((name) => ({ name }));
+    }
     if (sql.includes('sqlite_master')) {
       return [...this.tables].map((name) => ({ name }));
     }
@@ -61,6 +64,8 @@ class FakeUsageDb {
   execAsync = async (sql: string) => {
     const created = /CREATE TABLE IF NOT EXISTS (\w+)/.exec(sql);
     if (created) this.tables.add(created[1]);
+    const added = /ADD COLUMN (\w+)/.exec(sql);
+    if (added && this.usage) this.usage[added[1]] = 0;
   };
 
   runAsync = async (sql: string, ...params: (number | string | null)[]) => {
@@ -103,6 +108,11 @@ class FakeUsageDb {
         answers: tally.answers + answers,
         tokens: tally.tokens + tokens,
       });
+    } else if (sql.includes('SET milestonePagesShown')) {
+      const [pages] = params as number[];
+      if ((row.milestonePagesShown as number) >= pages) return { changes: 0 };
+      row.milestonePagesShown = pages;
+      return { changes: 1 };
     } else if (sql.includes('SET bestTokensPerSecond')) {
       const [speed, model] = params;
       if ((row.bestTokensPerSecond as number) < (speed as number)) {
@@ -232,5 +242,41 @@ describe('counting a finished answer', () => {
     });
 
     expect((await repo.loadUsageTotals(db.asDb())).bestTokensPerSecond).toBe(0);
+  });
+});
+
+describe('remembering a shown milestone', () => {
+  it('never lowers the milestone already shown', async () => {
+    const repo = freshRepository();
+    const db = new FakeUsageDb();
+    await repo.migrateUsageStats(db.asDb());
+
+    await repo.markMilestoneShown(db.asDb(), 100);
+    await repo.markMilestoneShown(db.asDb(), 10);
+
+    expect((await repo.loadUsageTotals(db.asDb())).milestonePagesShown).toBe(
+      100
+    );
+  });
+
+  it('tells only the first caller that it marked a milestone', async () => {
+    const repo = freshRepository();
+    const db = new FakeUsageDb();
+    await repo.migrateUsageStats(db.asDb());
+
+    expect(await repo.markMilestoneShown(db.asDb(), 10)).toBe(true);
+    expect(await repo.markMilestoneShown(db.asDb(), 10)).toBe(false);
+    expect(await repo.markMilestoneShown(db.asDb(), 100)).toBe(true);
+  });
+
+  it('adds the milestone column once to a counter created without it', async () => {
+    const repo = freshRepository();
+    const db = new FakeUsageDb();
+    await repo.migrateUsageStats(db.asDb());
+    db.usage!.milestonePagesShown = 10;
+
+    await repo.migrateUsageStats(db.asDb());
+
+    expect(db.usage!.milestonePagesShown).toBe(10);
   });
 });

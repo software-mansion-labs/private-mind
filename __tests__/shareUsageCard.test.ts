@@ -12,6 +12,7 @@ import RNShare from 'react-native-share';
 import { SHARE_DIALOG_TITLE, SHARE_TEXT_COPIED } from '../constants/copy/share';
 import {
   buildUsageShareMessage,
+  milestoneHeadline,
   shareCardContent,
   shareUsageCard,
   shareableDeviceName,
@@ -102,6 +103,17 @@ describe('the owner line on the card', () => {
     const estimated = { ...summary, approximate: true };
     expect(shareCardContent(estimated, 'iPhone 16 Pro Max').ownerLines).toEqual(
       ['My iPhone 16 Pro Max', 'has written about']
+    );
+  });
+});
+
+describe('the milestone headline', () => {
+  it('names the phone in the milestone headline', () => {
+    expect(milestoneHeadline(100, 'Pixel 10')).toBe(
+      'Congratulations! Your Pixel 10 has written 100 A4 pages'
+    );
+    expect(milestoneHeadline(1000, null)).toBe(
+      'Congratulations! Your phone has written 1,000 A4 pages'
     );
   });
 });
