@@ -52,12 +52,13 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
   }
 
   const stt = useSTTStore();
+  const openModule = useRef<SpeechToTextModule | null>(null);
 
   const handleAudioData = useStableCallback(
     async ({ buffer }: OnAudioReadyEventType) => {
       try {
         const channelData = buffer.getChannelData(0);
-        stt.module?.streamInsert(channelData);
+        openModule.current?.streamInsert(channelData);
         onAudioData?.(Array.from(channelData));
       } catch (error) {
         console.error('Error handling audio data:', error);
@@ -72,6 +73,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
 
     const claim = useSTTStore.getState().claimAudioSession();
     sessionClaim.current = claim;
+    openModule.current = null;
     let streamingModule: SpeechToTextModule | null = null;
     try {
       isStartCanceled.current = false;
@@ -97,6 +99,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
       }
 
       streamingModule = useSTTStore.getState().module!;
+      openModule.current = streamingModule;
       const transcript = openTranscript(streamingModule, language);
       changeStatus('listening');
       throwIfRecorderFailed(
@@ -133,17 +136,17 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
     try {
       changeStatus('processing');
       recorder.current!.stop();
-      stt.module?.streamStop();
+      openModule.current?.streamStop();
       releaseAudioSession(sessionClaim.current);
       return true;
     } catch (error) {
       console.error('Error finishing audio recording:', error);
-      closeAbandonedStream(stt.module);
+      closeAbandonedStream(openModule.current);
       releaseAudioSession(sessionClaim.current);
       changeStatus('idle');
       return false;
     }
-  }, [stt]);
+  }, [changeStatus]);
 
   const abandon = useCallback(() => {
     if (statusRef.current === 'idle') return;
@@ -153,7 +156,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
     } catch (error) {
       console.error('Error stopping the recorder:', error);
     }
-    closeAbandonedStream(useSTTStore.getState().module);
+    closeAbandonedStream(openModule.current ?? useSTTStore.getState().module);
     releaseAudioSession(sessionClaim.current);
     changeStatus('idle');
   }, [changeStatus]);

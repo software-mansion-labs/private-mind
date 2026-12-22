@@ -147,3 +147,39 @@ describe('the language a dictation transcribes in', () => {
     expect(sttModule.stream).toHaveBeenCalledWith({ language: 'en' });
   });
 });
+
+describe('a dictation running while Settings changes the speech model', () => {
+  const startDictationHook = async () => {
+    const hook = renderHook(() => useSpeechInput());
+    await act(async () => {
+      await hook.result.current.start();
+    });
+    return hook;
+  };
+
+  it('still stops the transcript it opened after the language goes back to English', async () => {
+    filesOnPhone('english', 'multilingual');
+    useSettingsStore.setState({ dictationLanguage: 'de' });
+    const { result } = await startDictationHook();
+
+    act(() => useSTTStore.getState().releaseModelOtherThan('english'));
+    await act(async () => {
+      await result.current.stop();
+    });
+
+    expect(sttModule.streamStop).toHaveBeenCalled();
+  });
+
+  it('still stops the transcript it opened when its model is removed', async () => {
+    const { result } = await startDictationHook();
+
+    act(() => {
+      useSTTStore.getState().deleteModelFiles('english');
+    });
+    await act(async () => {
+      await result.current.stop();
+    });
+
+    expect(sttModule.streamStop).toHaveBeenCalled();
+  });
+});
