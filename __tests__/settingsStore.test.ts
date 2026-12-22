@@ -411,3 +411,49 @@ describe('conversation memory persistence', () => {
     }
   );
 });
+
+describe('tool groups', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ disabledToolGroups: [] });
+  });
+
+  it('starts with every tool group on', () => {
+    expect(useSettingsStore.getInitialState().disabledToolGroups).toEqual([]);
+  });
+
+  it('switches a group off once and back on', () => {
+    const { setToolGroupEnabled } = useSettingsStore.getState();
+    setToolGroupEnabled('web', false);
+    setToolGroupEnabled('web', false);
+    setToolGroupEnabled('music', false);
+    expect(useSettingsStore.getState().disabledToolGroups).toEqual([
+      'web',
+      'music',
+    ]);
+
+    setToolGroupEnabled('web', true);
+    expect(useSettingsStore.getState().disabledToolGroups).toEqual(['music']);
+  });
+
+  it('persists the switched-off groups', async () => {
+    useSettingsStore.getState().setToolGroupEnabled('calendar', false);
+    const stored = JSON.parse(
+      (await AsyncStorage.getItem('app-settings')) ?? '{}'
+    );
+    expect(stored.state.disabledToolGroups).toEqual(['calendar']);
+  });
+
+  it('restores the switched-off groups at hydration', async () => {
+    await AsyncStorage.setItem(
+      'app-settings',
+      JSON.stringify({
+        state: { disabledToolGroups: ['calendar'] },
+        version: 0,
+      })
+    );
+    await useSettingsStore.persist.rehydrate();
+    expect(useSettingsStore.getState().disabledToolGroups).toEqual([
+      'calendar',
+    ]);
+  });
+});

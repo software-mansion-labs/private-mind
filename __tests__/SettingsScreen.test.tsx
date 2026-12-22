@@ -112,6 +112,21 @@ describe('the settings screen', () => {
     expect(mockPush).toHaveBeenCalledWith('/settings/context-size');
   });
 
+  it('shows whether tools are on and opens the tools page from the row', () => {
+    useSettingsStore.setState({ toolCallingEnabled: true });
+    render(<SettingsScreen />);
+    expect(screen.getByTestId('settings-tools-value')).toHaveTextContent('On');
+    expect(screen.queryByTestId('settings-tools-switch')).toBeNull();
+    fireEvent.press(screen.getByTestId('settings-tools'));
+    expect(mockPush).toHaveBeenCalledWith('/settings/tools');
+  });
+
+  it('says Off on the tools row while tools are off', () => {
+    useSettingsStore.setState({ toolCallingEnabled: false });
+    render(<SettingsScreen />);
+    expect(screen.getByTestId('settings-tools-value')).toHaveTextContent('Off');
+  });
+
   it('names the chosen voice language on the Voice row', () => {
     useReadAloudVoicesLanguageStore.setState({ language: 'de' });
     render(<SettingsScreen />);
