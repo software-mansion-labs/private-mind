@@ -12,6 +12,7 @@ const WORKING_ANYWHERE = [
   /\bbut (?:we|i) need to\b/iu,
   /(?:^|[.!?:]\s+|\n)(?:let's|let me) (?:provide|answer|check|search|compute|calculate|find|review|scroll|do|verify|look|open|convert)\b/iu,
   /\bhowever, the question asks\b/iu,
+  /\b(?:i'll|i will) (?:answer|phrase|write|say|respond|reply)(?: (?:it|this|that|with))?\s*:/iu,
   /(?:^|\n)\s*(?:answer|antwort|odpowied[źz]) (?:in|auf|w) (?:języku )?\p{L}+\.?\s*(?:$|\n)/iu,
   /\bodpowied[źz] w języku\b/iu,
   /\bantwort auf deutsch\b/iu,

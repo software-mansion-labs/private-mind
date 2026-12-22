@@ -18,6 +18,8 @@ describe('showsItsWorking', () => {
     'Laut Tool-Ergebnis ist es 14:00 Uhr.',
     'Ich habe die Seite zur Tagesschau (Ergebnis 1) geöffnet. Dort steht: „Das Deutschlandticket kostet 63 €.“',
     'I opened the first result and it says the tower is 330 m tall.',
+    'Approximately **259 euros**. I\'ll phrase: "Around 259 euros (including VAT)."',
+    "Thus I'll answer: Un billet pour la Tour Eiffel coûte 36,70 €.",
     'لندن میں 9:00 بجے ہوں گے۔\n\n```json\n{\n "from": "London",\n "to": "Kolkata",\n "time": "9:00"\n}\n```',
     'Paris has 2.1 million people.\n```json\n{"name": "web_search", "arguments": {"query": "Paris population"}}\n```',
   ])('flags %s', (text) => {
@@ -36,6 +38,7 @@ describe('showsItsWorking', () => {
     'Wynik meczu to 2:1, a bramkę na wagę zwycięstwa strzelił Lewandowski.',
     'Za bezpieczeństwo odpowiadam ja – mówi kierownik budowy.',
     'Das Werkzeug kostet 20 € im Baumarkt.',
+    "If you send me the receipt, I'll answer your question about the VAT.",
     'Ich habe die Seite nicht gefunden, die du meinst – nenn mir bitte die Adresse.',
     'The museum opened its new wing in 2019, and the result was a record year.',
     'Der Eintritt kostet 12 € (ermäßigt 6 €).',
