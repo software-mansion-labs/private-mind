@@ -3,7 +3,10 @@ import argparse
 import asyncio
 import hmac
 import secrets
+import shutil
 import socket
+import subprocess
+from urllib.parse import quote
 
 REFUSAL = (
     b"HTTP/1.1 401 Unauthorized\r\n"
@@ -21,6 +24,20 @@ def lan_address():
         return probe.getsockname()[0]
     finally:
         probe.close()
+
+
+def pairing_link(address, port, key):
+    return (
+        "private-mind://add-hosted-model"
+        f"?address={quote(f'{address}:{port}', safe='')}&key={quote(key, safe='')}"
+    )
+
+
+def show_as_qr_code(link):
+    if not shutil.which("qrencode"):
+        print("Install qrencode (brew install qrencode) to get a QR code here.")
+        return
+    subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", link], check=False)
 
 
 def carries_key(head, key):
@@ -86,6 +103,9 @@ async def main():
     )
     print(f"Address: {address}:{args.port}")
     print(f"API key: {key}")
+    link = pairing_link(address, args.port, key)
+    print(f"Or open this link on the phone, or scan the code: {link}")
+    show_as_qr_code(link)
     async with server:
         await server.serve_forever()
 

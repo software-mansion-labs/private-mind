@@ -136,3 +136,28 @@ export const biggerModelAmong = <T extends Pick<Model, 'id' | 'modelPath'>>(
     )
   );
 };
+
+export interface HostedPairing {
+  address: string;
+  apiKey: string;
+}
+
+const NOTHING_PAIRED: HostedPairing = { address: '', apiKey: '' };
+
+const hostTypedIn = (address: string) =>
+  address
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/[:/].*$/, '');
+
+export const hostedPairingFromLink = (params: {
+  address?: string | string[];
+  key?: string | string[];
+}): HostedPairing => {
+  const address = typeof params.address === 'string' ? params.address : '';
+  const apiKey = typeof params.key === 'string' ? params.key : '';
+  if (!address) return NOTHING_PAIRED;
+  return PRIVATE_HOST.test(hostTypedIn(address))
+    ? { address, apiKey }
+    : { address, apiKey: '' };
+};

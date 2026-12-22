@@ -10,6 +10,7 @@ import {
   hostedAddressCandidates,
   hostedModelRecord,
   hostedModelRecordAmong,
+  hostedPairingFromLink,
   hostedSourceOf,
   isHostedModel,
   isSameHostedModel,
@@ -151,4 +152,28 @@ it('tells two computers with the same model apart by their address', () => {
     hostedModelRecordAmong([first], 'http://10.0.0.2:11434/v1', 'gemma3:4b')
       .modelName
   ).toBe(first.modelName);
+});
+
+describe('A pairing link from the computer', () => {
+  it('fills in the address and the key of a computer on the own network', () => {
+    expect(
+      hostedPairingFromLink({ address: '192.168.1.20:8091', key: 'abc' })
+    ).toEqual({ address: '192.168.1.20:8091', apiKey: 'abc' });
+    expect(
+      hostedPairingFromLink({ address: 'my-mac.local:8091', key: 'abc' })
+    ).toEqual({ address: 'my-mac.local:8091', apiKey: 'abc' });
+  });
+
+  it('never takes a key from a link that points outside the own network', () => {
+    expect(
+      hostedPairingFromLink({ address: 'evil.example.com/api', key: 'abc' })
+    ).toEqual({ address: 'evil.example.com/api', apiKey: '' });
+  });
+
+  it('ignores a key that comes without an address', () => {
+    expect(hostedPairingFromLink({ key: 'abc' })).toEqual({
+      address: '',
+      apiKey: '',
+    });
+  });
 });

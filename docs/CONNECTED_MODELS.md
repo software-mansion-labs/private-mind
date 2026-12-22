@@ -35,6 +35,11 @@ ollama serve                      # or LM Studio, or mlx_lm.server
 scripts/serve-with-key.py         # prints the address and a key to type
 ```
 
+The script also prints a pairing link, and a QR code of it when `qrencode` is
+installed. Scanning the code with the phone's camera opens the app with the
+address and the key filled in. The app takes a key from a link only when the
+address is on your own network.
+
 `serve-with-key.py` forwards to port 11434 by default; pass
 `--upstream-port 1234` for LM Studio or the port of your MLX server.
 

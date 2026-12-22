@@ -27,6 +27,7 @@ import { saveHostedApiKey } from '../../utils/hostedCredentials';
 import {
   HostedAddressError,
   hostedModelRecordAmong,
+  hostedPairingFromLink,
   hostedPlaceAt,
   isSameHostedModel,
 } from '../../utils/hostedModel';
@@ -54,12 +55,13 @@ const placeTypedAs = (address: string): HostedPlace => {
 
 export default function AddHostedModelScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ address?: string }>();
+  const params = useLocalSearchParams<{ address?: string; key?: string }>();
+  const paired = hostedPairingFromLink(params);
   const headerHeight = useGlassScreenHeaderHeight(true);
   const { styles } = useThemedStyles(createStyles, headerHeight);
   const addModelToDB = useModelStore((state) => state.addModelToDB);
-  const [address, setAddress] = useState(params.address ?? '');
-  const [apiKey, setApiKey] = useState('');
+  const [address, setAddress] = useState(paired.address);
+  const [apiKey, setApiKey] = useState(paired.apiKey);
   const [search, setSearch] = useState('');
   const [server, setServer] = useState<HostedServer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
