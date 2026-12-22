@@ -1,5 +1,5 @@
 const TOOL_NAME =
-  /\b(?:convert_time|convert_units|web_search|open_page|find_in_page|search_conversations|get_device_status)\b|`calculate`/u;
+  /\b(?:web_)?(?:convert_time|convert_units|web_search|open_page|find_in_page|search_conversations|get_device_status)\b|`calculate`/u;
 
 const WORKING_OPENING =
   /^\s*(?:\*\*)?(?:we need to|we have to|we must|let me|let's|i need to|i will|i'll|i should|the (?:user|question) (?:is|asks|wants)|the question:|die frage (?:ist|lautet)|pytanie (?:brzmi|jest))/iu;
@@ -16,6 +16,8 @@ const WORKING_ANYWHERE = [
   /(?:^|\n)\s*(?:answer|antwort|odpowied[źz]) (?:in|auf|w) (?:języku )?\p{L}+\.?\s*(?:$|\n)/iu,
   /\bodpowied[źz] w języku\b/iu,
   /\bantwort auf deutsch\b/iu,
+  /<\/?tool_call>|```\s*tool_?call\b/iu,
+  /\bw tekście (?:strony )?widać/iu,
   /\btool-?(?:antwort|ergebnis|ausgabe|aufruf)/iu,
   /(?:^|[.!?:]\s+|\n)(?:otworzę|otwieram|zobaczę|sprawdzę|przewinę|wyszukam|poszukam) (?:wynik|stron[ęy]|na stronie|w wynikach|w sieci|w internecie)/iu,
   /(?:^|[.!?]\s+|\n)odpowiadam:/iu,

@@ -10,6 +10,9 @@ describe('showsItsWorking', () => {
     'Es ist 12:00 Uhr in New York.\n\nAntwort auf Deutsch.',
     'In Tokio jest 23:00. Odpowiedź w języku polskim: 23:00.',
     'It is 14:00 (actually 18:00 - 10:30? Wait, the tool result says 07:30).',
+    '```tool_call web_open_page with target "https://example.com/usd-to-pkr"\n```',
+    '<tool_call> <function=open_page> <parameter=page_number> 4 </parameter> </function> </tool_call>',
+    'Otwółkowałem stronę "President of France". W tekście widać: "The current president is Emmanuel Macron".',
     "Borussia Dortmund last won the German championship in the 2011–12 season.  Let's provide that.",
     'The rate was raised in August 2023. Let me check the newer rows first.',
     'Otwórzę wynik 1. Zobaczę na stronie: "The current president is Emmanuel Macron".',
@@ -43,6 +46,7 @@ describe('showsItsWorking', () => {
     'The museum opened its new wing in 2019, and the result was a record year.',
     'Der Eintritt kostet 12 € (ermäßigt 6 €).',
     'According to the Wikipedia page (result 1), Atlanta is the capital of Georgia.',
+    'W tekście ustawy nie ma tego przepisu, więc kara nie grozi.',
     'Here is the config:\n```json\n{"theme": "dark", "haptics": false}\n```',
   ])('leaves a plain answer alone: %s', (text) => {
     expect(showsItsWorking(text)).toBe(false);
