@@ -32,6 +32,20 @@ describe('a prompt for a template that takes system turns only first', () => {
     ]);
   });
 
+  it('turns a note that follows an answer into a user turn instead of putting it in the answer', () => {
+    const answer: LLMMessage = { role: 'assistant', content: 'Warszawa.' };
+
+    expect(withLateSystemTurnsFolded([SYSTEM, QUESTION, answer, NOTE])).toEqual(
+      [SYSTEM, QUESTION, answer, { role: 'user', content: NOTE.content }]
+    );
+  });
+
+  it('folds the note into the question when the prompt has no leading system turn', () => {
+    expect(withLateSystemTurnsFolded([QUESTION, NOTE])).toEqual([
+      { role: 'user', content: 'Jaka jest stolica? (Answer in Polish.)' },
+    ]);
+  });
+
   it('keeps a prompt whose only system turn already leads', () => {
     const prompt = [SYSTEM, QUESTION];
 
