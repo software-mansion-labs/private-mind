@@ -107,6 +107,7 @@ const Checkbox = ({ state }: { state: CheckState }) => {
   return (
     <View
       style={[styles.checkbox, state !== 'unchecked' && styles.checkboxFilled]}
+      collapsable={false}
     >
       {state === 'checked' && (
         <CheckIcon

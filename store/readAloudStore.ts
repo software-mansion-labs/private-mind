@@ -8,7 +8,7 @@ import type {
   ReverbTtsModel,
 } from 'react-native-executorch';
 import { create } from 'zustand';
-import { useLLMStore } from './llmStore';
+import { holdBackgroundUtilityUntil, useLLMStore } from './llmStore';
 import { pauseModelDownloadsWhile } from './modelStore';
 import { useSTTStore } from './sttStore';
 import { createPcmPlayer, type PcmPlayer } from '../utils/read-aloud/pcmPlayer';
@@ -170,6 +170,15 @@ type DownloadPriority =
 
 const ignoreProgress = () => {};
 
+const PHASES_BEFORE_SOUND: readonly ReadAloudPhase[] = [
+  'downloading',
+  'preparing',
+  'synthesizing',
+];
+
+const isBeforeSound = (phase: ReadAloudPhase) =>
+  PHASES_BEFORE_SOUND.includes(phase);
+
 const abandonment = () => {
   let abandon!: () => void;
   const abandoned = new Promise<null>((resolve) => {
@@ -248,7 +257,7 @@ const isRecordingFresh = (recording: ReadAloudRecording): boolean => {
   );
 };
 
-export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
+export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
   let current: Session | null = null;
   let windingDown: Promise<void> = Promise.resolve();
   let recording: ReadAloudRecording | null = null;
@@ -765,6 +774,17 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
     }
   };
 
+  const firstSoundOf = (messageId: number) =>
+    new Promise<void>((resolve) => {
+      const unsubscribe = store.subscribe((state) => {
+        if (state.messageId === messageId && isBeforeSound(state.phase)) {
+          return;
+        }
+        unsubscribe();
+        resolve();
+      });
+    });
+
   const begin = async (
     messageId: number,
     plan: ReadAloudPlan,
@@ -809,6 +829,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
       synthesisProgress: 0,
       totalSeconds: null,
     });
+
+    holdBackgroundUtilityUntil(firstSoundOf(messageId));
 
     windingDown = previous.then(() => {
       if (session.cancelled) return;
