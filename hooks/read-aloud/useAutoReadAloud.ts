@@ -67,9 +67,10 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
         return;
       }
       const turnEnded = previous.isGenerating && !next.isGenerating;
+      const liveTurnEnded = turnEnded && liveTurn === turn;
       if (turnEnded) turn += 1;
       const answer = finishedAnswerOf(previous, next, chatId);
-      if (LIVE_SPEECH && turnEnded && readAloud.closeLive(answer)) return;
+      if (liveTurnEnded && readAloud.closeLive(answer)) return;
       if (!answer || readAloudBlockedByModel(next)) return;
       if (!isReadAloudSupported()) return;
       if (useSTTStore.getState().isDictating) return;

@@ -34,6 +34,7 @@ import {
   UnsupportedCpuError,
 } from '../utils/cpuSupport';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
+import { ongoingSpeechSynthesis } from '../utils/read-aloud/speechSynthesisGate';
 
 jest.mock('../utils/cpuSupport', () => ({
   ...jest.requireActual('../utils/cpuSupport'),
@@ -2827,5 +2828,65 @@ describe('reading an answer while it is being written', () => {
       'The answer starts here.',
       'It repeats itself. It repeats itself.',
     ]);
+  });
+
+  describe('holding title and digest runs only while live speech is made', () => {
+    it('holds them while the answer is being read as it is written', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      expect(ongoingSpeechSynthesis()).not.toBeNull();
+
+      store().closeLive(null);
+      await run.end();
+      await settle();
+    });
+
+    it('lets them go once the last segment of a written answer is made, before playback ends', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+      await speakSegment(run);
+      store().closeLive({
+        id: 3,
+        content: 'The first sentence is here. And then the end.',
+      });
+      await settle();
+      await speakSegment(run);
+
+      expect(store().phase).not.toBe('idle');
+      expect(ongoingSpeechSynthesis()).toBeNull();
+    });
+
+    it('lets them go when the turn ends without an answer to read', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      expect(store().closeLive(null)).toBe(true);
+      await run.end();
+      await settle();
+
+      expect(store().phase).toBe('idle');
+      expect(ongoingSpeechSynthesis()).toBeNull();
+    });
+
+    it('lets them go when the app goes to the background, and does not read the answer again after', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      appStateHandler?.('background');
+      await run.end();
+      await settle();
+
+      expect(ongoingSpeechSynthesis()).toBeNull();
+      expect(
+        store().closeLive({ id: 3, content: 'The first sentence is here.' })
+      ).toBe(true);
+    });
+
+    it('lets them go when the owner stops the reading mid-answer', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      const stopping = store().stop();
+      await run.end();
+      await stopping;
+
+      expect(ongoingSpeechSynthesis()).toBeNull();
+    });
   });
 });

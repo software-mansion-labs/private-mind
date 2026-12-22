@@ -334,6 +334,103 @@ describe('useAutoReadAloud', () => {
       expect(mockReleaseLive).toHaveBeenCalledTimes(1);
     });
 
+    describe('every way a turn ends closes its live reading exactly once', () => {
+      const liveTurnOn = async (chatId = CHAT) => {
+        const hook = renderHook(
+          ({ id, suspended }: { id: number; suspended: boolean }) =>
+            useAutoReadAloud(id, suspended),
+          { initialProps: { id: chatId, suspended: false } }
+        );
+        startTurn();
+        streamAnswer('The weather today');
+        await act(async () => {});
+        return hook;
+      };
+
+      it('closes it with the answer when the answer is written', async () => {
+        const { unmount } = await liveTurnOn();
+        endTurn(answer());
+        unmount();
+
+        expect(mockCloseLive).toHaveBeenCalledTimes(1);
+        expect(mockCloseLive).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 21 })
+        );
+      });
+
+      it('ends it when the owner presses stop', async () => {
+        const { unmount } = await liveTurnOn();
+        endTurn(answer({ id: -1, stoppedByUser: true }));
+        unmount();
+
+        expect(mockCloseLive.mock.calls).toEqual([[null]]);
+        expect(mockToggle).not.toHaveBeenCalled();
+      });
+
+      it('ends it when the generation fails and the answer is dropped', async () => {
+        const { unmount } = await liveTurnOn();
+        endTurn(answer({ id: 20, role: 'user' }));
+        unmount();
+
+        expect(mockCloseLive.mock.calls).toEqual([[null]]);
+      });
+
+      it('ends it when the chat model is switched mid-answer', async () => {
+        const { unmount } = await liveTurnOn();
+        act(() => {
+          useLLMStore.setState({ isLoading: true } as never);
+        });
+        endTurn(answer({ id: -1, stoppedByUser: true }));
+        unmount();
+
+        expect(mockCloseLive.mock.calls).toEqual([[null]]);
+      });
+
+      it('ends it when the owner switches to another chat', async () => {
+        const { rerender, unmount } = await liveTurnOn();
+        rerender({ id: CHAT + 1, suspended: false });
+        endTurn(answer());
+        unmount();
+
+        expect(mockCloseLive.mock.calls).toEqual([[null]]);
+      });
+
+      it('ends it when autoplay is turned off mid-answer', async () => {
+        const { unmount } = await liveTurnOn();
+        act(() => {
+          useSettingsStore.setState({ readAloudAuto: false });
+        });
+        endTurn(answer());
+        unmount();
+
+        expect(mockCloseLive.mock.calls).toEqual([[null]]);
+      });
+
+      it('ends it when the chat screen closes mid-answer', async () => {
+        const { unmount } = await liveTurnOn();
+        unmount();
+        endTurn(answer());
+
+        expect(mockCloseLive.mock.calls).toEqual([[null]]);
+      });
+
+      it('closes the old turn once before a regenerated answer starts its own reading', async () => {
+        const { unmount } = await liveTurnOn();
+        endTurn(answer());
+        startTurn();
+        streamAnswer('A new take on the weather');
+        await act(async () => {});
+        endTurn(answer({ id: 22 }));
+        unmount();
+
+        expect(mockBeginLive).toHaveBeenCalledTimes(2);
+        expect(mockCloseLive.mock.calls).toEqual([
+          [expect.objectContaining({ id: 21 })],
+          [expect.objectContaining({ id: 22 })],
+        ]);
+      });
+    });
+
     it('keeps the voice loaded when the chat screen closes, so the next chat speaks without reloading it', async () => {
       const { unmount } = renderHook(() => useAutoReadAloud(CHAT, false));
       await act(async () => {});
