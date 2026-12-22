@@ -6,6 +6,7 @@ import { Feedback } from '../../utils/Feedback';
 import { useTurnInFlight } from '../../hooks/useTurnInFlight';
 import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
 import { useIsOnPhantomChat } from './useIsOnPhantomChat';
+import { useOwnFoldSide } from '../fold/FoldSide';
 
 export const useStartNewChat = (onNavigate?: () => void) => {
   const db = useSQLiteContext();
@@ -13,10 +14,11 @@ export const useStartNewChat = (onNavigate?: () => void) => {
 
   const isOnPhantomChat = useIsOnPhantomChat();
   const turnInFlight = useTurnInFlight();
+  const foldSide = useOwnFoldSide();
 
   const startNewChat = () => {
     if (turnInFlight) {
-      showTurnInFlightNotice();
+      showTurnInFlightNotice(foldSide);
       return;
     }
     Feedback.newChat();

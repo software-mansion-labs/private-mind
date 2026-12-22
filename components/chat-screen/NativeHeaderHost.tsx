@@ -1,5 +1,17 @@
-import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, type NativeSyntheticEvent } from 'react-native';
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { useDrawerProgress } from 'expo-router/drawer';
 import Animated, {
   runOnJS,
@@ -16,6 +28,11 @@ import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { useSidebar } from '../drawer/SidebarContext';
 import ScreenSideInsets from '../safe-area/ScreenSideInsets';
 import LivePane from './LivePane';
+import { useNoticesPush } from '../notices/AppNotices';
+import { useDeviceTopInset } from '../safe-area/SafeAreaTopFloor';
+import { shiftBelowNotices } from '../safe-area/insets';
+import { HeaderHostContext, type BackdropBehindNotices } from './HeaderHost';
+import { useChatHeaderStore } from '../../store/chatHeaderStore';
 
 const NO_EDGE_EFFECTS = {
   top: 'hidden',
@@ -63,6 +80,14 @@ const NativeHeaderHost = ({
   children,
 }: Props) => {
   const [headerHeight, setHeaderHeight] = useState(0);
+  const belowNotices = shiftBelowNotices(useNoticesPush(), useDeviceTopInset());
+  const { height: paneHeight } = useWindowDimensions();
+  const [backdropBehindNotices, showBehindNotices] =
+    useState<BackdropBehindNotices | null>(null);
+  const headerHost = useMemo(
+    () => ({ shift: belowNotices, showBehindNotices }),
+    [belowNotices]
+  );
   const { railInset } = useSidebar();
   const overContentStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: railInset.get() / 2 }],
@@ -77,39 +102,64 @@ const NativeHeaderHost = ({
       setHeaderHeight(event.nativeEvent.headerHeight),
     []
   );
+  const setChatHeaderBottom = useChatHeaderStore((state) => state.setBottom);
+  const focused = useIsFocused();
+  useLayoutEffect(() => {
+    if (focused && headerHeight > 0) {
+      setChatHeaderBottom(belowNotices + headerHeight);
+    }
+  }, [belowNotices, focused, headerHeight, setChatHeaderBottom]);
 
   return (
-    <ScreenStack style={styles.fill}>
-      <ScreenStackItem
-        screenId="native-header-host"
-        activityState={2}
-        style={styles.fill}
-        onHeaderHeightChange={handleHeaderHeightChange}
-        scrollEdgeEffects={NO_EDGE_EFFECTS}
-        headerConfig={{
-          translucent: true,
-          backgroundColor: 'transparent',
-          hideShadow: true,
-          minimizationBehavior: 'never',
-          hideBackButton: true,
-          title: '',
-          color: tintColor,
-          headerLeftBarButtonItems: items.left,
-          headerRightBarButtonItems: items.right,
-          children: (
-            <ScreenStackHeaderCenterView>
-              <Animated.View style={overContentStyle}>{title}</Animated.View>
-            </ScreenStackHeaderCenterView>
-          ),
-        }}
-      >
-        <HeaderHeightContext.Provider value={headerHeight}>
-          <ScreenSideInsets>
-            <LivePane>{children}</LivePane>
-          </ScreenSideInsets>
-        </HeaderHeightContext.Provider>
-      </ScreenStackItem>
-    </ScreenStack>
+    <View style={[styles.fill, { paddingTop: belowNotices }]}>
+      {belowNotices > 0 && backdropBehindNotices && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.behindNotices,
+            { height: belowNotices },
+            backdropBehindNotices.style,
+          ]}
+        >
+          <View style={{ height: paneHeight }}>
+            <LivePane>{backdropBehindNotices.node}</LivePane>
+          </View>
+        </Animated.View>
+      )}
+      <ScreenStack style={styles.fill}>
+        <ScreenStackItem
+          screenId="native-header-host"
+          activityState={2}
+          style={styles.fill}
+          onHeaderHeightChange={handleHeaderHeightChange}
+          scrollEdgeEffects={NO_EDGE_EFFECTS}
+          headerConfig={{
+            translucent: true,
+            backgroundColor: 'transparent',
+            hideShadow: true,
+            minimizationBehavior: 'never',
+            hideBackButton: true,
+            title: '',
+            color: tintColor,
+            headerLeftBarButtonItems: items.left,
+            headerRightBarButtonItems: items.right,
+            children: (
+              <ScreenStackHeaderCenterView>
+                <Animated.View style={overContentStyle}>{title}</Animated.View>
+              </ScreenStackHeaderCenterView>
+            ),
+          }}
+        >
+          <HeaderHeightContext.Provider value={headerHeight}>
+            <HeaderHostContext.Provider value={headerHost}>
+              <ScreenSideInsets>
+                <LivePane>{children}</LivePane>
+              </ScreenSideInsets>
+            </HeaderHostContext.Provider>
+          </HeaderHeightContext.Provider>
+        </ScreenStackItem>
+      </ScreenStack>
+    </View>
   );
 };
 
@@ -118,5 +168,12 @@ export default NativeHeaderHost;
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
+  },
+  behindNotices: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
   },
 });

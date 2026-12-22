@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import AppNotices from '../components/notices/AppNotices';
+import AppNotices, { useNoticesPush } from '../components/notices/AppNotices';
 import { useNoticeStore, type AppNotice } from '../store/noticeStore';
 
 const warning: AppNotice = {
@@ -69,6 +69,23 @@ describe('AppNotices', () => {
 
     expect(screen.getByText('Not supported')).toBeTruthy();
     expect(mounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells headers and the sidebar how far the notices push content down', () => {
+    const PushProbe = () => <Text>{`pushed down ${useNoticesPush()}`}</Text>;
+    render(
+      <AppNotices>
+        <PushProbe />
+      </AppNotices>
+    );
+    expect(screen.getByText('pushed down 0')).toBeTruthy();
+
+    act(() => useNoticeStore.getState().showNotice(warning));
+    fireEvent(screen.getByTestId('notice-stack'), 'layout', {
+      nativeEvent: { layout: { height: 132 } },
+    });
+
+    expect(screen.getByText('pushed down 132')).toBeTruthy();
   });
 
   it('offers no way to close a notice that cannot be dismissed', () => {

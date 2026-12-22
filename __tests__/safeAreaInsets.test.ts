@@ -3,6 +3,7 @@ import {
   contentCentreX,
   headingOffsetToTitle,
   insetsMoved,
+  shiftBelowNotices,
   MAX_HEADING_FOLLOW,
   sideOnlyTheScreenInsets,
   TOP_INSET_FLOOR,
@@ -140,5 +141,19 @@ describe('insetsMoved', () => {
 
   it('sees an inset that really changed', () => {
     expect(insetsMoved(measured, { ...measured, right: 0 })).toBe(true);
+  });
+});
+
+describe('shiftBelowNotices', () => {
+  it('leaves the native header where it is while there are no notices', () => {
+    expect(shiftBelowNotices(0, 59)).toBe(0);
+  });
+
+  it('starts the native header below the notices on a phone with a status bar', () => {
+    expect(shiftBelowNotices(93, 59)).toBe(152);
+  });
+
+  it('moves it only as far as the sidebar moves where the device has no top inset', () => {
+    expect(shiftBelowNotices(93, 0)).toBe(93);
   });
 });

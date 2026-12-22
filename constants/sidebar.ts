@@ -59,3 +59,14 @@ export const sidebarLayout = (
     foldInset: 0,
   };
 };
+
+export const paneOffset = (
+  layout: SidebarLayout,
+  hidden: boolean,
+  leadingInset: number
+) => {
+  if (!layout.available) return 0;
+  return hidden
+    ? leadingInset + SIDEBAR_RAIL_WIDTH
+    : layout.width + layout.foldInset;
+};
