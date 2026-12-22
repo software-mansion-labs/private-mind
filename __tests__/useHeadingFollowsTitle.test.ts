@@ -77,4 +77,13 @@ describe('useHeadingFollowsTitle', () => {
 
     expect(second.result.current.headingOffset).toBe(10);
   });
+
+  it('keeps the heading still when the title is measured a point away', () => {
+    const { result } = renderHeading();
+    act(() => result.current.onTitleCentreSettled(TITLE_WHEN_FLAT));
+
+    act(() => result.current.onTitleCentreSettled(TITLE_WHEN_FLAT + 1));
+
+    expect(result.current.headingOffset).toBe(10);
+  });
 });
