@@ -521,6 +521,16 @@ const ASKS_FOR_INFORMATION = cuePattern([
   'पढ़',
 ]);
 
+const ASKS_FOR_A_SPECIFICATION = cuePattern([
+  'capacity',
+  'mah',
+  'pojemnosc',
+  'kapazitat',
+  'akkukapazitat',
+  'क्षमता',
+  'گنجائش',
+]);
+
 const readsRatherThanOpens = (folded: string, state: ToolTurnState) =>
   state.webEnabled &&
   (folded.includes('?') || ASKS_FOR_INFORMATION.test(folded));
@@ -559,6 +569,9 @@ export const selectToolsForTurn = (
     cued.delete('open_link');
   }
   if (state.webEnabled) cued.delete('get_current_datetime');
+  if (ASKS_FOR_A_SPECIFICATION.test(foldForMatching(question))) {
+    cued.delete('get_device_status');
+  }
   if (state.continuesTimeQuestion) cued.add('convert_time');
   if (state.computes) cued.add('calculate');
   const isPreferred = (name: string) =>

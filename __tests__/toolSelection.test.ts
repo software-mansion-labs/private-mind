@@ -157,6 +157,29 @@ describe('selectToolsForTurn', () => {
     );
   });
 
+  it.each([
+    'What is the battery capacity of the iPhone 16 Pro?',
+    'Jaka jest pojemność baterii w Galaxy S24?',
+    'Wie groß ist die Akkukapazität des Pixel 9?',
+  ])(
+    'leaves this phone’s status out of a battery specification question: %s',
+    (question) => {
+      const offered = selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: true },
+        browsingAgentTools()
+      ).map((tool) => tool.schema.name);
+      expect(offered).not.toContain('get_device_status');
+      expect(offered).toContain('web_search');
+    }
+  );
+
+  it('still offers this phone’s status when asked how much battery is left', () => {
+    expect(cuedToolNames('How much battery do I have left?')).toContain(
+      'get_device_status'
+    );
+  });
+
   it('offers the time tool next to the browsing tools for a time-zone question', () => {
     const offered = selectToolsForTurn(
       'Która jest teraz godzina w Tokio, jeśli w Warszawie jest 15:00?',
