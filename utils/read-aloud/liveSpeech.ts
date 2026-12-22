@@ -91,6 +91,26 @@ const segmentUpTo = (
   return { text: segment, spokenCharacters: Math.min(end + 1, text.length) };
 };
 
+const SPOKEN_SYMBOL = /[\p{L}\p{N}]/gu;
+const PUNCTUATION_THEN_SPACE = /^[^\s\p{L}\p{N}]*\s*/u;
+
+export const resumePointIn = (
+  text: string,
+  spokenText: string
+): number | null => {
+  if (text.startsWith(spokenText)) return spokenText.length;
+  const spoken = spokenText.match(SPOKEN_SYMBOL) ?? [];
+  const written = [...text.matchAll(SPOKEN_SYMBOL)];
+  const compared = Math.min(spoken.length, written.length);
+  for (let i = 0; i < compared; i += 1) {
+    if (spoken[i] !== written[i]![0]) return null;
+  }
+  const lastSpoken = written[spoken.length - 1];
+  if (!lastSpoken) return spoken.length === 0 ? 0 : text.length;
+  const after = lastSpoken.index + lastSpoken[0].length;
+  return after + PUNCTUATION_THEN_SPACE.exec(text.slice(after))![0].length;
+};
+
 export const nextLiveSegment = (
   text: string,
   spokenCharacters: number,

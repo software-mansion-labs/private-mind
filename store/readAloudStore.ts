@@ -50,6 +50,7 @@ import {
   liveQualityFor,
   nextLiveSegment,
   openerForSpeed,
+  resumePointIn,
   type LiveOpener,
 } from '../utils/read-aloud/liveSpeech';
 import {
@@ -216,7 +217,6 @@ const abandonment = () => {
 interface LiveFeed {
   content: string;
   answerComplete: boolean;
-  spokenCharacters: number;
   spokenText: string;
   wake: (() => void) | null;
   opener: LiveOpener;
@@ -736,19 +736,18 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
         { role: 'assistant', content: live.content },
         useSettingsStore.getState().readAloudVoices
       );
-      const continuesSpoken = plan?.text.startsWith(live.spokenText) ?? false;
+      const resumeAt = plan ? resumePointIn(plan.text, live.spokenText) : null;
       const segment =
-        plan && continuesSpoken
+        plan && resumeAt !== null
           ? nextLiveSegment(
               plan.text,
-              live.spokenCharacters,
+              resumeAt,
               live.answerComplete,
               live.opener
             )
           : null;
       if (plan && segment) {
-        const isOpening = live.spokenCharacters === 0;
-        live.spokenCharacters = segment.spokenCharacters;
+        const isOpening = live.spokenText === '';
         live.spokenText = plan.text.slice(0, segment.spokenCharacters);
         session.plan = isOpening ? plan : { ...session.plan, text: plan.text };
         return segment.text;
@@ -1208,7 +1207,6 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
       const live: LiveFeed = {
         content: '',
         answerComplete: false,
-        spokenCharacters: 0,
         spokenText: '',
         wake: null,
         opener: openerForSpeed(

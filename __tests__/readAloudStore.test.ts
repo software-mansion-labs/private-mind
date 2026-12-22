@@ -2772,4 +2772,60 @@ describe('reading an answer while it is being written', () => {
   it('leaves the finished answer to autoplay when no live reading was started for it', () => {
     expect(store().closeLive({ id: 3, content: 'An answer.' })).toBe(false);
   });
+
+  const settle = async () => {
+    for (let i = 0; i < 6; i += 1) await flush();
+  };
+  const spokenSegments = (run: FakeRun) =>
+    run.module.synthesize.mock.calls.map(([text]) => text);
+  const speakSegment = async (run: FakeRun) => {
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 1));
+    await run.end();
+    await settle();
+  };
+  const liveReadingOf = async (written: string) => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    await store().beginLive(() => true);
+    store().feedLive(written);
+    await settle();
+    return run;
+  };
+
+  it('reads the rest of an answer whose markup, once closed, changes the text already spoken', async () => {
+    const run = await liveReadingOf('*Please be careful here. The first');
+    await speakSegment(run);
+
+    store().closeLive({
+      id: 3,
+      content: '*Please be careful here. The first part arrives now.*',
+    });
+    await settle();
+    await speakSegment(run);
+
+    expect(spokenSegments(run)).toEqual([
+      '*Please be careful here.',
+      'The first part arrives now.',
+    ]);
+  });
+
+  it('says nothing more when the finished answer was cut back to what was already spoken', async () => {
+    const run = await liveReadingOf(
+      'The answer starts here. It repeats itself. It repeats itself. It'
+    );
+    await speakSegment(run);
+
+    store().closeLive({
+      id: 3,
+      content: 'The answer starts here. It repeats itself.',
+    });
+    await settle();
+    await speakSegment(run);
+
+    expect(spokenSegments(run)).toEqual([
+      'The answer starts here.',
+      'It repeats itself. It repeats itself.',
+    ]);
+  });
 });

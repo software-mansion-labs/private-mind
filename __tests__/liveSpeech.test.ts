@@ -2,6 +2,7 @@ import {
   liveQualityFor,
   nextLiveSegment,
   openerForSpeed,
+  resumePointIn,
 } from '../utils/read-aloud/liveSpeech';
 
 describe('live speech opener', () => {
@@ -73,5 +74,44 @@ describe('liveQualityFor', () => {
 
   it('keeps the quality the user picked by hand', () => {
     expect(liveQualityFor('best', 'best', 0.9)).toBe('best');
+  });
+});
+
+describe('where a live reading resumes in the answer as it is now', () => {
+  it('resumes right after what was spoken while the answer still starts with it', () => {
+    expect(
+      resumePointIn('One sentence. Two sentences.', 'One sentence. ')
+    ).toBe(14);
+  });
+
+  it('starts at the beginning when nothing was spoken yet', () => {
+    expect(resumePointIn('One sentence.', '')).toBe(0);
+  });
+
+  it('finds its place when markup around the spoken words changed', () => {
+    const text = 'Please be careful here. The first part arrives now.';
+    expect(text.slice(resumePointIn(text, '*Please be careful here. ')!)).toBe(
+      'The first part arrives now.'
+    );
+  });
+
+  it('finds its place when only the punctuation after the spoken words changed', () => {
+    const text = 'Zażółć gęślą jaźń; potem dalej.';
+    expect(text.slice(resumePointIn(text, 'Zażółć gęślą jaźń. ')!)).toBe(
+      'potem dalej.'
+    );
+  });
+
+  it('has nothing left to read when the answer was cut back to what was spoken', () => {
+    const text = 'It starts here. It repeats.';
+    expect(
+      resumePointIn(text, 'It starts here. It repeats. It repeats. ')
+    ).toBe(text.length);
+  });
+
+  it('gives up when the spoken words are no longer in the answer', () => {
+    expect(
+      resumePointIn('A different answer now.', 'The first answer. ')
+    ).toBeNull();
   });
 });
