@@ -2890,3 +2890,110 @@ describe('reading an answer while it is being written', () => {
     });
   });
 });
+
+describe('what keeps the live voice model loaded', () => {
+  const POLISH =
+    'Dzisiaj pogoda jest bardzo ładna i słoneczna. Jutro będzie padać deszcz.';
+  const settle = async () => {
+    for (let i = 0; i < 6; i += 1) await flush();
+  };
+
+  beforeEach(async () => {
+    useSettingsStore.setState({ readAloudAuto: true });
+    (localReadAloudModel as jest.Mock).mockImplementation(
+      async (voice: string) => ({ name: 'reverb', voices: { [voice]: voice } })
+    );
+    store().releaseLive();
+    await flush();
+  });
+
+  afterEach(() => {
+    (localReadAloudModel as jest.Mock).mockImplementation(async () => ({
+      name: 'reverb',
+    }));
+  });
+
+  const readLive = async (content: string, run = fakeRun()) => {
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    await store().beginLive(() => true);
+    store().closeLive({ id: 3, content });
+    await settle();
+    await run.deliver();
+    await run.end();
+    await settle();
+    player.finishPlayback();
+    await settle();
+    return run;
+  };
+
+  it('loads the voice of a language other than English once for answers read one after another', async () => {
+    const run = await readLive(POLISH);
+    await readLive(POLISH, run);
+
+    expect(mockCreate.mock.calls.map(([files]) => files.voices)).toEqual([
+      { en_female_narrator: 'en_female_narrator' },
+      { pl_male_standard: 'pl_male_standard' },
+    ]);
+  });
+
+  it('keeps the voice of the last answer when a chat screen warms the live voice again', async () => {
+    const run = await readLive(POLISH);
+    mockCreate.mockClear();
+    run.module.dispose.mockClear();
+
+    await store().prewarmLive();
+
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(run.module.dispose).not.toHaveBeenCalled();
+  });
+
+  it('lets the model go when the voice files are removed', async () => {
+    const run = await readLive('The weather is sunny today. It is warm.');
+
+    store().forgetVoiceFiles();
+    await flush();
+
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not load the model when autoplay was turned off while warming was still looking for the files', async () => {
+    let filesChecked!: (downloaded: boolean) => void;
+    (isReadAloudDownloaded as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          filesChecked = resolve;
+        })
+    );
+    const warming = store().prewarmLive();
+    await flush();
+
+    useSettingsStore.setState({ readAloudAuto: false });
+    store().releaseLive();
+    filesChecked(true);
+    await warming;
+
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not unload the model of a reading in progress to warm the live voice', async () => {
+    const reading = fakeRun();
+    mockCreate.mockResolvedValue(reading.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const playing = store().toggle(7, {
+      text: POLISH,
+      language: 'pl',
+      voice: 'pl_male_standard',
+    });
+    await settle();
+
+    await store().prewarmLive();
+    await flush();
+
+    expect(reading.module.dispose).not.toHaveBeenCalled();
+    const stopping = store().stop();
+    await reading.end();
+    await Promise.all([stopping, playing]);
+  });
+});

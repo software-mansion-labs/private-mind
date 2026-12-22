@@ -775,6 +775,13 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
     return readyVoice;
   };
 
+  const liveOpeningVoice = () =>
+    readyVoice?.voice ??
+    chosenVoiceKey(
+      LIVE_OPENING_LANGUAGE,
+      useSettingsStore.getState().readAloudVoices
+    );
+
   const speakLive = async (session: Session, live: LiveFeed) => {
     await refuseOnUnsupportedCpu();
     const awaitedVoice = session.plan.voice;
@@ -1179,17 +1186,19 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
     closeDownloadPrompt: () => set({ downloadPrompt: null }),
 
     prewarmLive: async () => {
-      const voice = chosenVoiceKey(
-        LIVE_OPENING_LANGUAGE,
-        useSettingsStore.getState().readAloudVoices
-      );
-      if (readyVoice?.voice === voice) return;
-      if (ongoingDownloadOf(voice) !== null) return;
-      if (!(await isReadAloudDownloaded(voice))) return;
-      const files = await localReadAloudModel(voice, ignoreProgress);
-      const speaker = await speakerFor(voice);
-      readyVoice = { voice, files, speaker };
-      await warmReverbFor(files);
+      const voice = liveOpeningVoice();
+      let ready = readyVoice;
+      if (ready?.voice !== voice) {
+        if (ongoingDownloadOf(voice) !== null) return;
+        if (!(await isReadAloudDownloaded(voice))) return;
+        const files = await localReadAloudModel(voice, ignoreProgress);
+        const speaker = await speakerFor(voice);
+        ready = { voice, files, speaker };
+        readyVoice = ready;
+      }
+      const keepsVoiceWarm = useSettingsStore.getState().readAloudAuto;
+      if (current || !keepsVoiceWarm) return;
+      await warmReverbFor(ready.files);
     },
 
     releaseLive: () => {
@@ -1217,11 +1226,10 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
             null
         ),
       };
-      const { readAloudVoices } = useSettingsStore.getState();
       const awaitedPlan: ReadAloudPlan = {
         text: '',
         language: LIVE_OPENING_LANGUAGE,
-        voice: chosenVoiceKey(LIVE_OPENING_LANGUAGE, readAloudVoices),
+        voice: liveOpeningVoice(),
       };
       begin(READ_ALOUD_LIVE_SLOT, awaitedPlan, null, live);
       return true;
@@ -1262,6 +1270,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
 
     forgetVoiceFiles: () => {
       readyVoice = null;
+      releaseWarmReverb();
     },
 
     toggle: async (messageId, plan) => {
