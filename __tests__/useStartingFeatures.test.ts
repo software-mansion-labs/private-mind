@@ -41,7 +41,7 @@ jest.mock('../store/sttStore', () => {
 });
 
 jest.mock('../utils/sttModelFiles', () => ({
-  WHISPER_DOWNLOAD_SIZE_BYTES: 80_000_000,
+  whisperDownloadSizeBytes: () => 80_000_000,
   isWhisperDownloaded: jest.fn(async () => false),
 }));
 

@@ -26,7 +26,8 @@ interface Props {
   accessory?: React.ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  accessibilityRole?: 'button' | 'link';
+  accessibilityRole?: 'button' | 'link' | 'radio';
+  accessibilityState?: { checked?: boolean };
   testID?: string;
 }
 
@@ -46,6 +47,7 @@ export const SettingsRow = ({
   accessibilityLabel,
   accessibilityHint,
   accessibilityRole = 'button',
+  accessibilityState,
   testID,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
@@ -57,7 +59,12 @@ export const SettingsRow = ({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled, selected, expanded }}
+      accessibilityState={{
+        disabled,
+        selected,
+        expanded,
+        ...accessibilityState,
+      }}
       testID={testID}
       style={({ pressed }) => [
         styles.row,
@@ -122,6 +129,9 @@ const createStyles = (theme: Theme) =>
     destructive: {
       color: theme.text.error,
     },
+    disabled: {
+      opacity: DIMMED_OPACITY,
+    },
     value: {
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.md,
@@ -129,9 +139,6 @@ const createStyles = (theme: Theme) =>
     },
     chevronSlot: {
       marginLeft: -space.one,
-    },
-    disabled: {
-      opacity: DIMMED_OPACITY,
     },
     detail: {
       fontFamily: fontFamily.regular,

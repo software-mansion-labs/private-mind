@@ -8,6 +8,7 @@ import { SettingsGroup } from '../../../components/settings/SettingsGroup';
 import { SettingsToggleRow } from '../../../components/settings/SettingsToggleRow';
 import { ThemePicker } from '../../../components/settings/ThemePicker';
 import { ContextSizeSettingRow } from '../../../components/settings/ContextSizeSettingRow';
+import { DictationLanguageSettingRow } from '../../../components/settings/DictationLanguageSettingRow';
 import GlassScreenHeader, {
   useGlassScreenHeaderHeight,
 } from '../../../components/GlassScreenHeader';
@@ -189,8 +190,8 @@ const SettingsScreen = () => {
             testID="settings-tools-switch"
           />
         </SettingsGroup>
-        {readAloudSettingsReachable && (
-          <SettingsGroup title={SETTINGS_AUDIO_GROUP_TITLE}>
+        <SettingsGroup title={SETTINGS_AUDIO_GROUP_TITLE}>
+          {readAloudSettingsReachable && (
             <SettingsRow
               label={SETTINGS_VOICE_ROW_LABEL}
               icon={
@@ -204,8 +205,9 @@ const SettingsScreen = () => {
               onPress={handleOpenReadAloud}
               showChevron
             />
-          </SettingsGroup>
-        )}
+          )}
+          <DictationLanguageSettingRow />
+        </SettingsGroup>
         <SettingsGroup title="Data">
           <SettingsRow
             label="Import chat"

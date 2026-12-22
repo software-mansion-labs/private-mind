@@ -6,68 +6,129 @@ import { cancelFetchingSources } from './cancelFetching';
 import { fetchRefetchingDamaged } from './damagedDownload';
 import { ensureStorageFor } from './storageSpace';
 import { toLocalPath } from './localPath';
+import { huggingFaceRepoUrl } from './huggingFaceRepoUrl';
+import type { SttModelKind } from './dictationLanguage';
+
+export type { SttModelKind };
+
+export const STT_MODEL_KINDS: readonly SttModelKind[] = [
+  'english',
+  'multilingual',
+];
 
 const WHISPER_TINY_EN_COREML_BYTES = 76_477_024;
 const WHISPER_TINY_EN_XNNPACK_BYTES = 232_606_208;
 const WHISPER_TINY_EN_TOKENIZER_BYTES = 2_405_679;
+const WHISPER_BASE_COREML_BYTES = 146_289_018;
+const WHISPER_BASE_XNNPACK_INT8_BYTES = 266_797_312;
+const WHISPER_MULTILINGUAL_TOKENIZER_BYTES = 2_480_466;
 export const FSMN_VAD_BYTES = 1_827_808;
+const BYTES_PER_MB = 1_000_000;
 
-export const WHISPER_DOWNLOAD_SIZE_BYTES =
-  (Platform.OS === 'ios'
-    ? WHISPER_TINY_EN_COREML_BYTES
-    : WHISPER_TINY_EN_XNNPACK_BYTES) +
-  WHISPER_TINY_EN_TOKENIZER_BYTES +
-  FSMN_VAD_BYTES;
+const isIOS = () => Platform.OS === 'ios';
 
-const tinyEnglishWhisper = () => models.speechToText.WHISPER.EN.TINY;
+const MODEL_BYTES: Record<SttModelKind, () => number> = {
+  english: () =>
+    (isIOS() ? WHISPER_TINY_EN_COREML_BYTES : WHISPER_TINY_EN_XNNPACK_BYTES) +
+    WHISPER_TINY_EN_TOKENIZER_BYTES,
+  multilingual: () =>
+    (isIOS() ? WHISPER_BASE_COREML_BYTES : WHISPER_BASE_XNNPACK_INT8_BYTES) +
+    WHISPER_MULTILINGUAL_TOKENIZER_BYTES,
+};
 
-export const whisperModel = (): WhisperSttModel<'en'> =>
-  Platform.OS === 'ios'
-    ? tinyEnglishWhisper().COREML_FP16
-    : tinyEnglishWhisper().XNNPACK_FP32;
+export const whisperDownloadSizeBytes = (kind: SttModelKind): number =>
+  MODEL_BYTES[kind]() + FSMN_VAD_BYTES;
 
-export const whisperSources = (): string[] => {
-  const model = whisperModel();
+export const whisperBytesOnDisk = (kinds: readonly SttModelKind[]): number =>
+  kinds.length === 0
+    ? 0
+    : kinds.reduce(
+        (total, kind) => total + MODEL_BYTES[kind](),
+        FSMN_VAD_BYTES
+      );
+
+export const whisperDownloadSizeLabel = (kind: SttModelKind): string =>
+  `${Math.round(whisperDownloadSizeBytes(kind) / BYTES_PER_MB)} MB`;
+
+const WHISPER_VARIANTS: Record<SttModelKind, () => WhisperSttModel> = {
+  english: () => {
+    const tiny = models.speechToText.WHISPER.EN.TINY;
+    return isIOS() ? tiny.COREML_FP16 : tiny.XNNPACK_FP32;
+  },
+  multilingual: () => {
+    const base = models.speechToText.WHISPER.BASE;
+    return isIOS() ? base.COREML_FP16 : base.XNNPACK_INT8;
+  },
+};
+
+export const whisperModel = (kind: SttModelKind): WhisperSttModel =>
+  WHISPER_VARIANTS[kind]();
+
+export const whisperModelName = (kind: SttModelKind): string => {
+  if (kind === 'english') return 'Whisper Tiny';
+  return 'Whisper Base';
+};
+
+export const dictationModelPageUrl = (): string | undefined =>
+  huggingFaceRepoUrl(whisperModel('multilingual').modelPath);
+
+export const whisperSources = (kind: SttModelKind): string[] => {
+  const model = whisperModel(kind);
   return [model.modelPath, model.tokenizerPath, model.vadModel.modelPath];
 };
 
-const filenameOf = (source: string): string =>
-  source.split('?')[0].split('/').pop() ?? source;
+const otherKind = (kind: SttModelKind): SttModelKind =>
+  kind === 'english' ? 'multilingual' : 'english';
 
-export const isWhisperDownloaded = async (): Promise<boolean> => {
-  const filenames = whisperSources().map(filenameOf);
+export const downloadedFilenameOf = (source: string): string =>
+  (source.replace(/^https?:\/\//, '').split('#')[0] ?? source).replace(
+    /[^a-zA-Z0-9._-]/g,
+    '_'
+  );
+
+const allOnDisk = (sources: string[], files: string[]) =>
+  sources
+    .map(downloadedFilenameOf)
+    .every((name) => files.some((file) => file.endsWith(name)));
+
+export const isWhisperDownloaded = async (
+  kind: SttModelKind
+): Promise<boolean> => {
   try {
     const files = await ExpoResourceFetcher.listDownloadedFiles();
-    return filenames.every((name) => files.some((file) => file.endsWith(name)));
+    return allOnDisk(whisperSources(kind), files);
   } catch {
     return false;
   }
 };
 
 const fetchIntactWhisperFiles = async (
+  kind: SttModelKind,
   onProgress: (progress: number) => void
 ) => {
   const fetchFiles = () =>
-    ResourceFetcher.fetch(onProgress, ...whisperSources());
-  if (await isWhisperDownloaded()) return fetchFiles();
-  return fetchRefetchingDamaged(fetchFiles, whisperModel().modelPath);
+    ResourceFetcher.fetch(onProgress, ...whisperSources(kind));
+  if (await isWhisperDownloaded(kind)) return fetchFiles();
+  return fetchRefetchingDamaged(fetchFiles, whisperModel(kind).modelPath);
 };
 
 export const fetchWhisperFiles = async (
+  kind: SttModelKind,
   onProgress: (progress: number) => void
 ): Promise<boolean> => {
-  if (!(await isWhisperDownloaded())) {
-    ensureStorageFor(WHISPER_DOWNLOAD_SIZE_BYTES);
+  if (!(await isWhisperDownloaded(kind))) {
+    ensureStorageFor(whisperDownloadSizeBytes(kind));
   }
-  const paths = await fetchIntactWhisperFiles(onProgress);
+  const paths = await fetchIntactWhisperFiles(kind, onProgress);
   return paths !== null;
 };
 
 export const localWhisperModel = async (
+  kind: SttModelKind,
   onProgress: (progress: number) => void
-): Promise<WhisperSttModel<'en'>> => {
-  const model = whisperModel();
-  const paths = await fetchIntactWhisperFiles(onProgress);
+): Promise<WhisperSttModel> => {
+  const model = whisperModel(kind);
+  const paths = await fetchIntactWhisperFiles(kind, onProgress);
   if (!paths || paths.length < 3) {
     throw new Error('The dictation model download did not finish.');
   }
@@ -80,5 +141,16 @@ export const localWhisperModel = async (
   };
 };
 
-export const cancelWhisperFetch = (isStillFetching: () => boolean) =>
-  cancelFetchingSources(whisperSources(), isStillFetching);
+export const cancelWhisperFetch = (
+  kind: SttModelKind,
+  isStillFetching: () => boolean
+) => cancelFetchingSources(whisperSources(kind), isStillFetching);
+
+export const deleteWhisperFiles = async (kind: SttModelKind): Promise<void> => {
+  const [modelPath, tokenizerPath, vadPath] = whisperSources(kind);
+  const sharedVadStillNeeded = await isWhisperDownloaded(otherKind(kind));
+  const doomed = sharedVadStillNeeded
+    ? [modelPath, tokenizerPath]
+    : [modelPath, tokenizerPath, vadPath];
+  await ExpoResourceFetcher.deleteResources(...doomed);
+};
