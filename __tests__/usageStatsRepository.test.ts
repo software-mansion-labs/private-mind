@@ -110,9 +110,9 @@ class FakeUsageDb {
       });
     } else if (sql.includes('SET milestonePagesShown')) {
       const [pages] = params as number[];
-      if ((row.milestonePagesShown as number) < pages) {
-        row.milestonePagesShown = pages;
-      }
+      if ((row.milestonePagesShown as number) >= pages) return { changes: 0 };
+      row.milestonePagesShown = pages;
+      return { changes: 1 };
     } else if (sql.includes('SET bestTokensPerSecond')) {
       const [speed, model] = params;
       if ((row.bestTokensPerSecond as number) < (speed as number)) {
@@ -257,6 +257,16 @@ describe('remembering a shown milestone', () => {
     expect((await repo.loadUsageTotals(db.asDb())).milestonePagesShown).toBe(
       100
     );
+  });
+
+  it('tells only the first caller that it marked a milestone', async () => {
+    const repo = freshRepository();
+    const db = new FakeUsageDb();
+    await repo.migrateUsageStats(db.asDb());
+
+    expect(await repo.markMilestoneShown(db.asDb(), 10)).toBe(true);
+    expect(await repo.markMilestoneShown(db.asDb(), 10)).toBe(false);
+    expect(await repo.markMilestoneShown(db.asDb(), 100)).toBe(true);
   });
 
   it('adds the milestone column once to a counter created without it', async () => {

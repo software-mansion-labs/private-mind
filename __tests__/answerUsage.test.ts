@@ -3,8 +3,8 @@ import { EMPTY_USAGE_TOTALS, TOKENS_PER_A4_PAGE } from '../utils/usageStats';
 
 const mockRecordAnswerUsage = jest.fn<Promise<void>, unknown[]>(async () => {});
 const mockLoadUsageTotals = jest.fn<Promise<unknown>, unknown[]>();
-const mockMarkMilestoneShown = jest.fn<Promise<void>, unknown[]>(
-  async () => {}
+const mockMarkMilestoneShown = jest.fn<Promise<boolean>, unknown[]>(
+  async () => true
 );
 
 jest.mock('../database/usageStatsRepository', () => ({
@@ -90,6 +90,15 @@ describe('counting a finished answer', () => {
 
     expect(mockMarkMilestoneShown).toHaveBeenCalledWith(db, 100);
     expect(useMilestoneNudgeStore.getState().milestonePages).toBe(100);
+  });
+
+  it('opens no nudge for a milestone another answer already marked shown', async () => {
+    mockLoadUsageTotals.mockResolvedValue(EMPTY_USAGE_TOTALS);
+    mockMarkMilestoneShown.mockResolvedValueOnce(false);
+
+    await countFinishedAnswer(db, finished).show(10);
+
+    expect(useMilestoneNudgeStore.getState().milestonePages).toBeNull();
   });
 
   it('opens the nudge with the tokens generated so far', async () => {

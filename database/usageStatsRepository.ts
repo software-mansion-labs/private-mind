@@ -254,11 +254,16 @@ export const loadUsageTotals = async (
   };
 };
 
-export const markMilestoneShown = (db: SQLiteDatabase, pages: number) =>
-  db.runAsync(
+export const markMilestoneShown = async (
+  db: SQLiteDatabase,
+  pages: number
+): Promise<boolean> => {
+  const { changes } = await db.runAsync(
     `UPDATE usageStats SET milestonePagesShown = ?
      WHERE id = ? AND milestonePagesShown < ?`,
     pages,
     USAGE_ROW_ID,
     pages
   );
+  return changes > 0;
+};
