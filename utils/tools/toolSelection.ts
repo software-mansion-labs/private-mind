@@ -297,6 +297,10 @@ const CUES: Record<ToolName, string[]> = {
     'wiadomosc',
     'pogod',
     'kto wygral',
+    'kurs euro',
+    'kurs dolar',
+    'kurs walut',
+    'exchange rate',
     'aktualn',
     'obecn',
     'cena',
@@ -455,6 +459,8 @@ const CUES: Record<ToolName, string[]> = {
     'o ktorej mam',
     'mam jutro',
     'mam dzis',
+    'plany',
+    'wydarzeni',
     'termin',
     'kalender',
     'termine',
@@ -504,6 +510,8 @@ const CUES: Record<ToolName, string[]> = {
     'schedule a',
     'create an event',
     'new event',
+    'dodaj wydarzeni',
+    'nowe wydarzeni',
     'dodaj do kalendarza',
     'do kalendarza',
     'wpisz do kalendarza',
@@ -606,6 +614,7 @@ const CUES: Record<ToolName, string[]> = {
     'to contacts',
     'dodaj kontakt',
     'dodaj do kontaktow',
+    'do kontaktow',
     'nowy kontakt',
     'zapisz kontakt',
     'zapisz numer',
@@ -651,6 +660,7 @@ const CUES: Record<ToolName, string[]> = {
     'przypomnieni',
     'budzik',
     'obudz',
+    'reveil',
     'erinner',
     'wecker',
     'recuerda',
@@ -673,6 +683,7 @@ const CUES: Record<ToolName, string[]> = {
     'zagraj',
     'odtworz',
     'muzyk',
+    'posluch',
     'piosenk',
     'utwor',
     'playliste',
@@ -732,6 +743,7 @@ const CUES: Record<ToolName, string[]> = {
     'www',
     'go to',
     'otworz',
+    'wejdz na',
     'strone',
     'strona',
     'witryn',
@@ -940,7 +952,7 @@ const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
 const MESSAGE_TO_SOMEONE =
   /(?<![\p{L}\p{M}\p{N}])(?:napisz|schreib\p{L}*)\s+\p{L}+\s*,?\s+(?:ze|dass)\b/u;
 const ASKS_WHAT_SOMEONE_WROTE =
-  /(?<![\p{L}\p{M}\p{N}])(?:(?:did|has|have)\s+\p{L}+(?:\s+\p{L}+)?\s+(?:write|written|send|sent)|(?:co|czy)\s+(?:\p{L}+\s+){0,2}(?:na|od)?pisal\p{L}*|(?:na|od)?pisal\p{L}*\s+(?:mi|do\s+mnie))(?![\p{L}\p{M}\p{N}])/u;
+  /(?<![\p{L}\p{M}\p{N}])(?:(?:did|has|have)\s+\p{L}+(?:\s+\p{L}+)?\s+(?:write|written|send|sent)|(?:co|czy)\s+(?:\p{L}+\s+){0,3}(?:na|od)?pisal\p{L}*|(?:na|od)?pisal\p{L}*\s+(?:mi|do\s+mnie))(?![\p{L}\p{M}\p{N}])/u;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -985,6 +997,8 @@ const CORRECTS_PREVIOUS_TURN = cuePattern(CORRECTION_CUES);
 
 const UNDO_CUES = [
   'usun',
+  'wywal',
+  'wyrzuc',
   'skasuj',
   'kasuj',
   'anuluj',
@@ -1053,6 +1067,25 @@ const takeBackAnAlarm = (folded: string, cued: Set<string>) => {
   if (moves || SETS_AGAIN.test(folded)) return;
   cued.delete('set_reminder');
   cued.delete('get_current_datetime');
+};
+
+const CALENDAR_TOOLS = [
+  'read_calendar',
+  'add_calendar_event',
+  'edit_calendar_event',
+];
+const POINTS_BACK =
+  /(?<![\p{L}\p{M}\p{N}])(?:go|to|ja|it|ihn|es|lo|la)(?![\p{L}\p{M}\p{N}])/u;
+
+const keepTheAlarmInFocus = (
+  folded: string,
+  previousTools: readonly string[] | undefined,
+  cued: Set<string>
+) => {
+  if (!previousTools?.includes('set_reminder')) return;
+  if (previousTools.some((name) => CALENDAR_TOOLS.includes(name))) return;
+  if (!POINTS_BACK.test(folded)) return;
+  cued.delete('edit_calendar_event');
 };
 
 const MESSAGE_TOOLS: ToolName[] = ['send_message', 'send_email'];
@@ -1165,6 +1198,7 @@ export const selectToolsForTurn = (
   }
   takeBackAnAlarm(foldForMatching(question), cued);
   supplyMessageBody(foldForMatching(question), state.previousTools, cued);
+  keepTheAlarmInFocus(foldForMatching(question), state.previousTools, cued);
   const isQuestion = asksAboutRatherThanRequests(question);
   return available
     .map((tool) => ({ tool, score: scoreOf(tool, cued, state, isQuestion) }))

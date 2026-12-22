@@ -745,6 +745,14 @@ describe('loose phrasings the device run missed', () => {
     ['o czym gadaliśmy o Rzymie?', 'search_conversations'],
     ['kto wygrał ostatni mundial', 'web_search'],
     ['who won the last world cup', 'web_search'],
+    ['jakie mam plany na jutro?', 'read_calendar'],
+    ['dodaj wydarzenie', 'add_calendar_event'],
+    ['dopisz do kontaktów Ewę Wiśniewską 605 111 222', 'add_contact'],
+    ['czy ktoś do mnie pisał?', 'read_messages'],
+    ['réveille-moi à 7h', 'set_reminder'],
+    ['chcę posłuchać jazzu', 'play_music'],
+    ['wejdź na wikipedia.org', 'open_link'],
+    ['jaki jest kurs euro dzisiaj', 'web_search'],
   ])('offers %j the tool it asks for', (text, tool) => {
     expect(cuedToolNames(text)).toContain(tool);
   });
@@ -761,5 +769,36 @@ describe('loose phrasings the device run missed', () => {
       allTools()
     ).map((tool) => tool.schema.name);
     expect(offered).toEqual(['send_message']);
+  });
+
+  const afterAlarm = (text: string, previousTools: string[]) =>
+    selectToolsForTurn(
+      text,
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'alarm na 21',
+        previousTools,
+        previousToolsSucceeded: true,
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it('removes the alarm when told to throw it away', () => {
+    expect(afterAlarm('wywal go', ['set_reminder'])).toEqual(['remove_alarm']);
+  });
+
+  it('moves the alarm, not a calendar event, when the reply points back at it', () => {
+    const offered = afterAlarm('przesuń go na 21:30', ['set_reminder']);
+    expect(offered).toEqual(
+      expect.arrayContaining(['set_reminder', 'remove_alarm'])
+    );
+    expect(offered).not.toContain('edit_calendar_event');
+  });
+
+  it('still moves a named event right after an alarm', () => {
+    expect(afterAlarm('przesuń dentystę na 15', ['set_reminder'])).toContain(
+      'edit_calendar_event'
+    );
   });
 });
