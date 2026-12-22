@@ -8,9 +8,11 @@ import { LFMEmbeddings } from '../../utils/lfmEmbeddings';
 import { useChatStore } from '../../store/chatStore';
 import { useLLMStore } from '../../store/llmStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
-import { useModelStore } from '../../store/modelStore';
-import { useSettingsStore } from '../../store/settingsStore';
-import { biggerModelAmong, isHostedModel } from '../../utils/hostedModel';
+import {
+  biggerModelIsOutOfReach,
+  warmUpBiggerModel,
+} from '../../utils/biggerModelReach';
+import { biggerModelOfferedTo } from './biggerModelOfferedTo';
 import {
   judgeHasDecided,
   mustStayOnPhone,
@@ -49,15 +51,12 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .filter(Boolean)
     .join(', ') || undefined;
 
-const biggerModelFor = (pinnedModel: Model | undefined): Model | null =>
-  useSettingsStore.getState().sendsHardQuestionsToBiggerModel &&
-  pinnedModel &&
-  !isHostedModel(pinnedModel)
-    ? biggerModelAmong(
-        useModelStore.getState().models,
-        useSettingsStore.getState().chosenBiggerModelId
-      )
+const biggerModelFor = (pinnedModel: Model | undefined): Model | null => {
+  const biggerModel = biggerModelOfferedTo(pinnedModel);
+  return biggerModel && !biggerModelIsOutOfReach(biggerModel)
+    ? biggerModel
     : null;
+};
 
 let sendBeingPrepared = false;
 
@@ -148,6 +147,7 @@ export const useSendChatMessage = ({
       };
       const judgeIsAsked = !!biggerModel && !mustStayOnPhone(hybridTurn);
       if (judgeIsAsked) {
+        void warmUpBiggerModel(biggerModel);
         useLLMStore.getState().showQuestionAhead(userInput, targetChatId);
       }
       const route = judgeIsAsked

@@ -25,6 +25,10 @@ import {
   type ToolPrefix,
 } from '../utils/llmEngine';
 import { HostedLLMEngine, hostedFailureOf } from '../utils/hostedLLMEngine';
+import {
+  noteBiggerModelAnswered,
+  noteBiggerModelOutOfReach,
+} from '../utils/biggerModelReach';
 import { readHostedApiKey } from '../utils/hostedCredentials';
 import {
   hostedPlaceOf,
@@ -990,13 +994,18 @@ const loadHostedEngine = async (
   try {
     const source = hostedSourceOf(model);
     const apiKey = await readHostedApiKey(source.baseUrl);
-    return await HostedLLMEngine.load(
+    const engine = await HostedLLMEngine.load(
       { ...source, apiKey },
       onToken,
       showWhetherModelIsReasoning
     );
+    noteBiggerModelAnswered(model);
+    return engine;
   } catch (error) {
     lastHostedLoadError = error;
+    if (hostedFailureOf(error) === 'unreachable') {
+      noteBiggerModelOutOfReach(model);
+    }
     throw error;
   }
 };

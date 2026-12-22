@@ -4,6 +4,7 @@ import {
   HOSTED_CONTEXT_WINDOW_TOKENS,
   HOSTED_DEFAULT_MAX_TOKENS,
   HOSTED_FIRST_TOKEN_TIMEOUT_MS,
+  HOSTED_OWN_NETWORK_CONNECT_TIMEOUT_MS,
   HOSTED_SILENCE_TIMEOUT_MS,
   type HostedFailure,
 } from '../constants/hosted-models';
@@ -99,10 +100,11 @@ export const hostedKeyIsRefused = async (
 
 export const listHostedModels = async (
   baseUrl: string,
-  apiKey?: string | null
+  apiKey?: string | null,
+  timeoutMs: number = HOSTED_CONNECT_TIMEOUT_MS
 ): Promise<string[]> => {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), HOSTED_CONNECT_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${baseUrl}/models`, {
       headers: authorization(apiKey),
@@ -155,7 +157,11 @@ export class HostedLLMEngine implements LLMEngineSurface {
     onReasoningChange: (isReasoning: boolean) => void = () => {}
   ): Promise<HostedLLMEngine> {
     if (source.answersBeforeAsked) {
-      const available = await listHostedModels(source.baseUrl, source.apiKey);
+      const available = await listHostedModels(
+        source.baseUrl,
+        source.apiKey,
+        HOSTED_OWN_NETWORK_CONNECT_TIMEOUT_MS
+      );
       if (!available.includes(source.remoteModelId)) {
         throw new HostedModelError(
           'The server no longer offers this model',

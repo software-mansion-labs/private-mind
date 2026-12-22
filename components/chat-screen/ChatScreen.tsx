@@ -20,6 +20,7 @@ import { useKeyboardLift } from './useKeyboardLift';
 import { useModelSwitch } from './useModelSwitch';
 import { sendWasRefused } from './send/sendRefusal';
 import { useSendChatMessage } from './useSendChatMessage';
+import { useBiggerModelWarmUp } from './useBiggerModelWarmUp';
 import { useChatScreenLayout } from './useChatScreenLayout';
 import { useChatScreenActions } from './useChatScreenActions';
 import Animated, {
@@ -288,6 +289,8 @@ export default function ChatScreen({
     },
     [handleModelSwitchSheetState]
   );
+
+  useBiggerModelWarmUp(model);
 
   const sendChatMessage = useSendChatMessage({
     chatId,
