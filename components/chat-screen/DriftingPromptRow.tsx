@@ -37,8 +37,13 @@ import {
   wrapRowOffset,
   type DriftDirection,
 } from './promptRowMotion';
+import { useWindowSideInsets } from '../safe-area/SideSafeArea';
+import { useVerticalBarSide } from '../../hooks/useVerticalBarSide';
+import { LinearGradient } from 'expo-linear-gradient';
+import MaskedView from '@react-native-masked-view/masked-view';
 
 const PILL_HEIGHT = 44;
+const RAIL_EDGE_FADE = 56;
 const COPY_ON_SCREEN_AT_REST = 1;
 const ICON_TILE_SIZE = 24;
 const ICON_SIZE = 14;
@@ -58,7 +63,32 @@ const DriftingPromptRow = ({
   onSelectPrompt,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
-  const { width: viewportWidth } = useWindowDimensions();
+  const windowSides = useWindowSideInsets();
+  const railSide = useVerticalBarSide();
+  const { width: windowWidth } = useWindowDimensions();
+  const railWidth = railSide ? windowSides[railSide] : 0;
+  const viewportWidth = windowWidth - railWidth;
+  const viewportEdges = useMemo(
+    () => ({
+      marginLeft: -GUTTER - (railSide === 'left' ? 0 : windowSides.left),
+      marginRight: -GUTTER - (railSide === 'right' ? 0 : windowSides.right),
+    }),
+    [railSide, windowSides.left, windowSides.right]
+  );
+  const railFadeMask = useMemo(() => {
+    if (!railSide) return null;
+    const solidShare = Math.max(0, 1 - RAIL_EDGE_FADE / viewportWidth);
+    const towardRail = railSide === 'right';
+    return (
+      <LinearGradient
+        colors={['#000', '#000', 'transparent']}
+        locations={[0, solidShare, 1]}
+        start={{ x: towardRail ? 0 : 1, y: 0.5 }}
+        end={{ x: towardRail ? 1 : 0, y: 0.5 }}
+        style={StyleSheet.absoluteFill}
+      />
+    );
+  }, [railSide, viewportWidth]);
   const reducedMotion = useReducedMotion();
   const [measuredCycle, setMeasuredCycle] = useState(0);
 
@@ -141,32 +171,49 @@ const DriftingPromptRow = ({
 
   return (
     <GestureDetector gesture={dragGesture}>
-      <View style={styles.viewport} collapsable={false}>
-        <Animated.View style={[styles.track, trackStyle]}>
-          {copies.map((copy) => (
-            <View
-              key={copy}
-              style={styles.copy}
-              onLayout={copy === 0 ? handleCycleLayout : undefined}
-              accessibilityElementsHidden={copy !== COPY_ON_SCREEN_AT_REST}
-              importantForAccessibility={
-                copy === COPY_ON_SCREEN_AT_REST ? 'auto' : 'no-hide-descendants'
-              }
-            >
-              {suggestions.map((suggestion) => (
-                <SuggestionPill
-                  key={suggestion.id}
-                  suggestion={suggestion}
-                  onSelectPrompt={onSelectPrompt}
-                />
-              ))}
-            </View>
-          ))}
-        </Animated.View>
+      <View style={[styles.viewport, viewportEdges]} collapsable={false}>
+        <FadeTowardRail mask={railFadeMask}>
+          <Animated.View style={[styles.track, trackStyle]}>
+            {copies.map((copy) => (
+              <View
+                key={copy}
+                style={styles.copy}
+                onLayout={copy === 0 ? handleCycleLayout : undefined}
+                accessibilityElementsHidden={copy !== COPY_ON_SCREEN_AT_REST}
+                importantForAccessibility={
+                  copy === COPY_ON_SCREEN_AT_REST
+                    ? 'auto'
+                    : 'no-hide-descendants'
+                }
+              >
+                {suggestions.map((suggestion) => (
+                  <SuggestionPill
+                    key={suggestion.id}
+                    suggestion={suggestion}
+                    onSelectPrompt={onSelectPrompt}
+                  />
+                ))}
+              </View>
+            ))}
+          </Animated.View>
+        </FadeTowardRail>
       </View>
     </GestureDetector>
   );
 };
+
+const FadeTowardRail = ({
+  mask,
+  children,
+}: {
+  mask: React.ReactElement | null;
+  children: React.ReactNode;
+}) =>
+  mask ? (
+    <MaskedView maskElement={mask}>{children}</MaskedView>
+  ) : (
+    <>{children}</>
+  );
 
 interface PillProps {
   suggestion: PromptSuggestion;
@@ -220,7 +267,6 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     viewport: {
       overflow: LIQUID_GLASS ? 'visible' : 'hidden',
-      marginHorizontal: -GUTTER,
       paddingVertical: PILL_SHADOW_ROOM,
       marginVertical: -PILL_SHADOW_ROOM,
     },

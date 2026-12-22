@@ -8,10 +8,7 @@ import { Theme } from '../../styles/colors';
 import { pressedOpacity } from '../../styles/pressable';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import { radius, space } from '../../constants/design-system';
-import {
-  GLASS_BUTTON_SIZE,
-  HEADER_EDGE_PX,
-} from '../../constants/header-actions';
+import { GLASS_BUTTON_SIZE } from '../../constants/header-actions';
 import HeaderGlassButton, { headerGlassButtonFill } from '../HeaderGlassButton';
 import { Feedback } from '../../utils/Feedback';
 
@@ -24,6 +21,9 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const RING_INSET = (GLASS_BUTTON_SIZE - RING_SIZE) / 2;
 const BADGE_SIZE = 16;
 const BADGE_BORDER = 1.5;
+
+const downloadsLabel = (count: number) =>
+  count > 0 ? `Downloads, ${count} in progress` : 'Downloads';
 
 interface Props {
   onPress: () => void;
@@ -41,7 +41,7 @@ const DownloadsHeaderButton = ({ onPress }: Props) => {
 
   return (
     <View>
-      <HeaderGlassButton edge="trailing">
+      <HeaderGlassButton>
         <Pressable
           onPress={handlePress}
           style={({ pressed }) => [
@@ -50,9 +50,7 @@ const DownloadsHeaderButton = ({ onPress }: Props) => {
           ]}
           hitSlop={15}
           accessibilityRole="button"
-          accessibilityLabel={
-            count > 0 ? `Downloads, ${count} in progress` : 'Downloads'
-          }
+          accessibilityLabel={downloadsLabel(count)}
           testID="downloads-header-button"
         >
           {count > 0 && (
@@ -118,7 +116,7 @@ const createStyles = (theme: Theme) =>
     badge: {
       position: 'absolute',
       top: space.half,
-      right: HEADER_EDGE_PX + space.half,
+      right: space.half,
       minWidth: BADGE_SIZE,
       height: BADGE_SIZE,
       paddingHorizontal: space.one,

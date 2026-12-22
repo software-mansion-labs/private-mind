@@ -58,3 +58,57 @@ export const getDrawerFooterHeight = (bottomInset: number) =>
 
 export const getDrawerHeaderHeight = (topInset: number) =>
   getDrawerTopPadding(topInset) + DRAWER_SEARCH_BAR_HEIGHT;
+
+interface Frame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface DrawerTopRow {
+  topPadding: number;
+  headerHeight: number;
+  trailingEdge: number | null;
+}
+
+const EDGE_TOLERANCE = 1;
+
+export const topInsetSource = (
+  occlusions: readonly Frame[],
+  windowWidth: number,
+  safeTop: number
+) =>
+  occlusions.find(
+    (frame) =>
+      frame.y <= EDGE_TOLERANCE &&
+      frame.width < windowWidth - EDGE_TOLERANCE &&
+      Math.abs(frame.y + frame.height - safeTop) <= EDGE_TOLERANCE
+  ) ?? null;
+
+const overlapsRow = (frame: Frame, rowTop: number, rowBottom: number) =>
+  frame.y < rowBottom && frame.y + frame.height > rowTop;
+
+export const drawerTopRow = (
+  safeTop: number,
+  occlusions: readonly Frame[],
+  windowWidth: number
+): DrawerTopRow => {
+  const source = topInsetSource(occlusions, windowWidth, safeTop);
+  const topPadding = source
+    ? source.y + (source.height - DRAWER_SEARCH_BAR_HEIGHT) / 2
+    : getDrawerTopPadding(safeTop);
+  const rowBottom = topPadding + DRAWER_SEARCH_BAR_HEIGHT;
+  const trailingBlockers = occlusions.filter(
+    (frame) =>
+      overlapsRow(frame, topPadding, rowBottom) &&
+      frame.x + frame.width / 2 > windowWidth / 2
+  );
+  return {
+    topPadding,
+    headerHeight: rowBottom,
+    trailingEdge: trailingBlockers.length
+      ? Math.min(...trailingBlockers.map((frame) => frame.x))
+      : null,
+  };
+};

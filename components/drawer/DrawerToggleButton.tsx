@@ -1,14 +1,10 @@
 import React from 'react';
-import { Keyboard, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import Menu from '../../assets/icons/menu.svg';
-import { useNavigation } from 'expo-router';
-import { DrawerContentComponentProps } from 'expo-router/drawer';
 import { pressedOpacity } from '../../styles/pressable';
-import { useTurnInFlight } from '../../hooks/useTurnInFlight';
-import { useSteadyFlag } from '../../hooks/useSteadyFlag';
-import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
-import { TURN_IN_FLIGHT_HOLD_MS } from '../../constants/header-actions';
+import { useHeaderActionsBusy } from '../../hooks/useHeaderActions';
+import { useOpenDrawerAction } from '../../hooks/useOpenDrawerAction';
 import HeaderActionIcon from '../HeaderActionIcon';
 import HeaderGlassButton, { headerGlassButtonFill } from '../HeaderGlassButton';
 import { space } from '../../constants/design-system';
@@ -18,19 +14,9 @@ interface Props {
 }
 
 const DrawerToggleButton = ({ glass = false }: Props) => {
-  const navigation: DrawerContentComponentProps['navigation'] = useNavigation();
   const { styles, theme } = useThemedStyles(createStyles);
-  const turnInFlight = useTurnInFlight();
-  const looksBusy = useSteadyFlag(turnInFlight, TURN_IN_FLIGHT_HOLD_MS);
-
-  const handlePress = () => {
-    if (turnInFlight) {
-      showTurnInFlightNotice();
-      return;
-    }
-    Keyboard.dismiss();
-    navigation.openDrawer();
-  };
+  const looksBusy = useHeaderActionsBusy();
+  const handlePress = useOpenDrawerAction();
 
   const button = (
     <Pressable

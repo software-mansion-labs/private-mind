@@ -15,7 +15,6 @@ import {
   Linking,
   PixelRatio,
   LayoutChangeEvent,
-  useWindowDimensions,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -62,6 +61,7 @@ import { stripSpecialTokens } from '../../utils/specialTokens';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import { useContentDimensions } from '../../hooks/useContentDimensions';
 
 interface MessageItemProps {
   message: Message;
@@ -212,7 +212,7 @@ const MessageItem = memo(
         setUserRowWidth(event.nativeEvent.layout.width),
       []
     );
-    const { width: windowWidth } = useWindowDimensions();
+    const { width: windowWidth } = useContentDimensions();
     const userBubbleWidth = useMemo(
       () => ({
         maxWidth: bubbleWidthOnPixelGrid(

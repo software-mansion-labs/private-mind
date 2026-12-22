@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { lightTheme, Theme } from '../styles/colors';
 import { SplashScreen } from 'expo-router';
@@ -13,7 +13,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 function SplashScreenAnimation() {
-  const { styles } = useThemedStyles(createStyles);
+  const { width, height } = useWindowDimensions();
+  const { styles } = useThemedStyles(createStyles, width, height);
 
   const rippleProgress = useSharedValue(0);
   const [done, setDone] = useState(false);
@@ -57,11 +58,9 @@ function SplashScreenAnimation() {
 export default SplashScreenAnimation;
 
 const splashColor = lightTheme.bg.main;
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('screen');
-const DIAMETER = Math.sqrt(SCREEN_WIDTH ** 2 + SCREEN_HEIGHT ** 2);
-
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme, width: number, height: number) => {
+  const diameter = Math.hypot(width, height);
+  return StyleSheet.create({
     wrapper: {
       ...StyleSheet.absoluteFill,
       justifyContent: 'center',
@@ -69,12 +68,12 @@ const createStyles = (theme: Theme) =>
       backgroundColor: splashColor,
     },
     ripple: {
-      width: DIAMETER,
-      height: DIAMETER,
-      borderRadius: DIAMETER / 2,
+      width: diameter,
+      height: diameter,
+      borderRadius: diameter / 2,
       position: 'absolute',
-      top: (SCREEN_HEIGHT - DIAMETER) / 2,
-      left: (SCREEN_WIDTH - DIAMETER) / 2,
+      top: (height - diameter) / 2,
+      left: (width - diameter) / 2,
       backgroundColor: theme.text.contrastPrimary,
     },
     logo: {
@@ -82,3 +81,4 @@ const createStyles = (theme: Theme) =>
       height: 140,
     },
   });
+};

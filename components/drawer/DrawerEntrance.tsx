@@ -1,5 +1,6 @@
 import React, { ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -8,7 +9,6 @@ import { useDrawerProgress } from 'expo-router/drawer';
 import {
   DRAWER_ENTRANCE_DRIFT_RATIO,
   DRAWER_ENTRANCE_SCALE,
-  getDrawerWidth,
 } from '../../constants/drawer-layout';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
@@ -20,8 +20,8 @@ interface Props {
 const DrawerEntrance = ({ children }: Props) => {
   const { styles } = useThemedStyles(createStyles);
   const progress = useDrawerProgress();
-  const { width } = useWindowDimensions();
-  const closedOffset = -getDrawerWidth(width) * DRAWER_ENTRANCE_DRIFT_RATIO;
+  const { panelWidth } = useDrawerGeometry();
+  const closedOffset = -panelWidth * DRAWER_ENTRANCE_DRIFT_RATIO;
 
   const entranceStyle = useAnimatedStyle(() => ({
     transform: [

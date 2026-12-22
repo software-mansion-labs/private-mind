@@ -3,6 +3,11 @@ import { act, render } from '@testing-library/react-native';
 import type { Chat, Message } from '../database/chatRepository';
 
 const mockParams: Record<string, string> = { id: '5' };
+jest.mock('../components/chat-screen/NativeHeaderHost', () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: jest.fn(),

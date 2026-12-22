@@ -2253,6 +2253,29 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - ReservedRegions (0.2.0):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - RNAudioAPI (0.13.6):
     - hermes-engine
     - RCTRequired
@@ -2886,6 +2909,7 @@ DEPENDENCIES:
   - ReactNativeDependencies (from `../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
   - ReactNativeEnrichedMarkdown (from `../node_modules/react-native-enriched-markdown`)
   - "ReactNativeFs (from `../node_modules/@dr.pogodin/react-native-fs`)"
+  - ReservedRegions (from `../node_modules/react-native-reserved-regions`)
   - RNAudioAPI (from `../node_modules/react-native-audio-api`)
   - "RNCAsyncStorage (from `../node_modules/@react-native-async-storage/async-storage`)"
   - "RNCMaskedView (from `../node_modules/@react-native-masked-view/masked-view`)"
@@ -3176,6 +3200,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-enriched-markdown"
   ReactNativeFs:
     :path: "../node_modules/@dr.pogodin/react-native-fs"
+  ReservedRegions:
+    :path: "../node_modules/react-native-reserved-regions"
   RNAudioAPI:
     :path: "../node_modules/react-native-audio-api"
   RNCAsyncStorage:
@@ -3340,6 +3366,7 @@ SPEC CHECKSUMS:
   ReactNativeDependencies: fdca3950d3fa317e8fc97d7690e9385aacd44720
   ReactNativeEnrichedMarkdown: ecb3524f19682795857fe0906ac26a95f50b3a6a
   ReactNativeFs: b61c7bcd31a5ba095a8d9afb105a4835108d5563
+  ReservedRegions: ee2a91dd46ece115911badb7da9992c9c43037fb
   RNAudioAPI: 71118200a813c37c53dca6d8f7471a2854a2e4e3
   RNCAsyncStorage: 9aad1f18e1b3d98690ae696b01bd984054108916
   RNCMaskedView: 89bb912716973f9715102cfe932f3ca6793b21f9

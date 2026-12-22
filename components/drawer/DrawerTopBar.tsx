@@ -1,11 +1,5 @@
 import React, { RefObject } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  useWindowDimensions,
-  type TextInputInstance,
-} from 'react-native';
+import { View, Text, StyleSheet, type TextInputInstance } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
@@ -30,8 +24,8 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
   DRAWER_HORIZONTAL_PADDING,
   DRAWER_SEARCH_BAR_HEIGHT,
-  getDrawerWidth,
 } from '../../constants/drawer-layout';
+import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
 
 const BACK_ICON_SIZE = 20;
 const ICON_FADE_OUT_END = 0.6;
@@ -50,6 +44,7 @@ interface Props {
   inputRef?: RefObject<TextInputInstance | null>;
   progress?: SharedValue<number>;
   expansion?: SharedValue<number>;
+  trailingEdge?: number | null;
 }
 
 export const DrawerTopBar = ({
@@ -62,6 +57,7 @@ export const DrawerTopBar = ({
   inputRef,
   progress,
   expansion,
+  trailingEdge = null,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -69,10 +65,19 @@ export const DrawerTopBar = ({
   const value = progress ?? fallbackProgress;
   const expansionValue = expansion ?? fallbackProgress;
 
-  const { width: screenWidth } = useWindowDimensions();
-  const collapsedPillWidth =
-    getDrawerWidth(screenWidth) - DRAWER_HORIZONTAL_PADDING * 2;
-  const expandedPillWidth = screenWidth - DRAWER_HORIZONTAL_PADDING * 2;
+  const { listWidth, contentWidth, leadingInset } = useDrawerGeometry();
+  const widthBeforeStatus =
+    trailingEdge === null
+      ? Infinity
+      : trailingEdge - leadingInset - DRAWER_HORIZONTAL_PADDING * 2;
+  const collapsedPillWidth = Math.min(
+    listWidth - DRAWER_HORIZONTAL_PADDING * 2,
+    widthBeforeStatus
+  );
+  const expandedPillWidth = Math.min(
+    contentWidth - DRAWER_HORIZONTAL_PADDING * 2,
+    widthBeforeStatus
+  );
 
   const pillStyle = useAnimatedStyle(() => ({
     width: interpolate(

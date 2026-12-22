@@ -11,7 +11,6 @@ import {
   StyleSheet,
   View,
   Platform,
-  useWindowDimensions,
   NativeScrollEvent,
   NativeSyntheticEvent,
   type TextInputInstance,
@@ -45,15 +44,15 @@ import { useChatMenu } from '../chat-menu/useChatMenu';
 import {
   DRAWER_HORIZONTAL_PADDING,
   getDrawerFooterHeight,
-  getDrawerWidth,
-  getDrawerHeaderHeight,
-  getDrawerTopPadding,
   SECTION_GAP,
+  type DrawerTopRow,
 } from '../../constants/drawer-layout';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
 import { Theme } from '../../styles/colors';
 import { scrollIndicatorProps } from '../../constants/scroll-indicator';
 import { space } from '../../constants/design-system';
+import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
+import { useDrawerTopRow } from '../../hooks/useDrawerTopRow';
 
 interface Props {
   searching: boolean;
@@ -102,10 +101,11 @@ const DrawerMenu = ({
   newChatCollapse,
   onListScroll,
 }: Props) => {
-  const { styles, theme } = useThemedStyles(createStyles);
-  const headerHeight = getDrawerHeaderHeight(theme.insets.top);
+  const topRow = useDrawerTopRow();
+  const { styles, theme } = useThemedStyles(createStyles, topRow);
+  const { headerHeight } = topRow;
   const footerHeight = getDrawerFooterHeight(theme.insets.bottom);
-  const { width: screenWidth } = useWindowDimensions();
+  const { listWidth } = useDrawerGeometry();
   const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
   const collapsedExpansion = useSharedValue(0);
   const expansion = searchExpansion ?? collapsedExpansion;
@@ -280,13 +280,14 @@ const DrawerMenu = ({
           inputRef={inputRef}
           progress={searchProgress}
           expansion={searchExpansion}
+          trailingEdge={topRow.trailingEdge}
         />
       </View>
 
       <DrawerFooterDock
         onNavigate={onNavigate}
         newChatCollapse={newChatCollapse}
-        width={getDrawerWidth(screenWidth)}
+        width={listWidth}
         opacity={footerOpacity}
         hidden={searching}
       />
@@ -304,7 +305,7 @@ const getItemKey = (item: DrawerListItem) => item.key;
 
 const getItemType = (item: DrawerListItem) => item.type;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, topRow: DrawerTopRow) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -314,7 +315,7 @@ const createStyles = (theme: Theme) =>
       top: 0,
       left: 0,
       right: 0,
-      paddingTop: getDrawerTopPadding(theme.insets.top),
+      paddingTop: topRow.topPadding,
       paddingHorizontal: DRAWER_HORIZONTAL_PADDING,
     },
     listArea: {
@@ -324,7 +325,7 @@ const createStyles = (theme: Theme) =>
       flex: 1,
     },
     content: {
-      paddingTop: getDrawerHeaderHeight(theme.insets.top) + space.three,
+      paddingTop: topRow.headerHeight + space.three,
       paddingBottom: space.four,
       paddingHorizontal: DRAWER_HORIZONTAL_PADDING,
     },

@@ -78,8 +78,13 @@ export const useKeyboardLift = () => {
 
   return useDerivedValue(() => {
     if (keyboardOwnedElsewhere || keyboardGone.value) return 0;
-    return followsFrames.value
-      ? frameHeight.value + frameProgress.value * restToKeyboardShift
-      : height.value + progress.value * restToKeyboardShift;
+    const keyboardHeight = followsFrames.value
+      ? frameHeight.value
+      : height.value;
+    if (keyboardHeight === 0) return 0;
+    const keyboardProgress = followsFrames.value
+      ? frameProgress.value
+      : progress.value;
+    return keyboardHeight + keyboardProgress * restToKeyboardShift;
   });
 };
