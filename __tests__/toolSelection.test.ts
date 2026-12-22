@@ -801,4 +801,23 @@ describe('loose phrasings the device run missed', () => {
       'edit_calendar_event'
     );
   });
+
+  it.each([
+    ['ustw alrm na 7', 'set_reminder'],
+    ['budizk na 6', 'set_reminder'],
+    ['zadzwń do mamy', 'call_phone'],
+    ['wylsij smsa do Ani', 'send_message'],
+    ['minutink 5 min', 'set_timer'],
+  ])('forgives one typo in %j', (text, tool) => {
+    expect(cuedToolNames(text)).toContain(tool);
+  });
+
+  it.each(['napisz wiersz o kocie', 'ala ma kota', 'zadanie domowe'])(
+    'reads no action into %j',
+    (text) => {
+      expect(cuedToolNames(text)).not.toContain('send_message');
+      expect(cuedToolNames(text)).not.toContain('call_phone');
+      expect(cuedToolNames(text)).not.toContain('set_reminder');
+    }
+  );
 });

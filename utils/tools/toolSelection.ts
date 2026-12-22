@@ -1115,6 +1115,36 @@ export const asksAboutRatherThanRequests = (question: string): boolean => {
   );
 };
 
+const TYPO_TOLERANT_CUES: [ToolName, string[]][] = [
+  ['set_reminder', ['alarm', 'budzik', 'przypomnij', 'obudz']],
+  ['set_timer', ['minutnik']],
+  ['call_phone', ['zadzwon']],
+  ['send_message', ['wyslij']],
+];
+const SHORTEST_WORD_FOR_A_TYPO = 4;
+
+const withinOneEdit = (word: string, cue: string): boolean => {
+  if (Math.abs(word.length - cue.length) > 1) return false;
+  let i = 0;
+  while (i < word.length && i < cue.length && word[i] === cue[i]) i++;
+  const rest = (a: number, b: number) => word.slice(a) === cue.slice(b);
+  return (
+    rest(i + 1, i + 1) ||
+    rest(i, i + 1) ||
+    rest(i + 1, i) ||
+    (word[i] === cue[i + 1] && word[i + 1] === cue[i] && rest(i + 2, i + 2))
+  );
+};
+
+const misspelledCues = (folded: string): ToolName[] => {
+  const words = (folded.match(/\p{L}+/gu) ?? []).filter(
+    (word) => word.length >= SHORTEST_WORD_FOR_A_TYPO
+  );
+  return TYPO_TOLERANT_CUES.filter(([, cues]) =>
+    words.some((word) => cues.some((cue) => withinOneEdit(word, cue)))
+  ).map(([name]) => name);
+};
+
 export const cuedToolNames = (question: string): Set<string> => {
   const folded = foldForMatching(question).replace(GREETING, ' ');
   const cued = new Set<string>(
@@ -1123,6 +1153,7 @@ export const cuedToolNames = (question: string): Set<string> => {
   if (ARITHMETIC.test(folded.replace(DATE_OR_CLOCK, ' '))) {
     cued.add('calculate');
   }
+  for (const name of misspelledCues(folded)) cued.add(name);
   if (MESSAGE_TO_SOMEONE.test(folded)) cued.add('send_message');
   if (ASKS_WHAT_SOMEONE_WROTE.test(folded)) cued.add('read_messages');
   if (NAMES_A_PERSON.test(question)) cued.add('find_contact');
