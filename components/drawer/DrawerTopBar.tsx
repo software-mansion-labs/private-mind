@@ -26,6 +26,7 @@ import {
   DRAWER_SEARCH_BAR_HEIGHT,
 } from '../../constants/drawer-layout';
 import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
+import { useWindowControlsInset } from '../../hooks/useWindowControlsInset';
 import { useSidebar } from './SidebarContext';
 import {
   SIDEBAR_TOGGLE_GAP,
@@ -71,16 +72,14 @@ export const DrawerTopBar = ({
   const expansionValue = expansion ?? fallbackProgress;
 
   const { listWidth, contentWidth, leadingInset } = useDrawerGeometry();
+  const windowControlsInset = useWindowControlsInset();
+  const afterWindowControls = { marginLeft: windowControlsInset };
+  const rowInsets = DRAWER_HORIZONTAL_PADDING * 2 + windowControlsInset;
   const widthBeforeStatus =
-    trailingEdge === null
-      ? Infinity
-      : trailingEdge - leadingInset - DRAWER_HORIZONTAL_PADDING * 2;
-  const collapsedPillWidth = Math.min(
-    listWidth - DRAWER_HORIZONTAL_PADDING * 2,
-    widthBeforeStatus
-  );
+    trailingEdge === null ? Infinity : trailingEdge - leadingInset - rowInsets;
+  const collapsedPillWidth = Math.min(listWidth - rowInsets, widthBeforeStatus);
   const expandedPillWidth = Math.min(
-    contentWidth - DRAWER_HORIZONTAL_PADDING * 2,
+    contentWidth - rowInsets,
     widthBeforeStatus
   );
 
@@ -90,7 +89,7 @@ export const DrawerTopBar = ({
     if (sidebarEngaged.get()) {
       const besideList =
         liveListWidth.get() -
-        DRAWER_HORIZONTAL_PADDING * 2 -
+        rowInsets -
         SIDEBAR_TOGGLE_SIZE -
         SIDEBAR_TOGGLE_GAP;
       return {
@@ -155,7 +154,9 @@ export const DrawerTopBar = ({
   if (!searching) {
     return (
       <View style={styles.bar}>
-        <Animated.View style={[styles.pillSlot, pillStyle]}>
+        <Animated.View
+          style={[styles.pillSlot, afterWindowControls, pillStyle]}
+        >
           <Glass radius={DRAWER_SEARCH_BAR_HEIGHT / 2} style={styles.glass}>
             <Pressable
               onPress={onOpenSearch}
@@ -183,7 +184,7 @@ export const DrawerTopBar = ({
 
   return (
     <View style={styles.bar}>
-      <Animated.View style={[styles.pillSlot, pillStyle]}>
+      <Animated.View style={[styles.pillSlot, afterWindowControls, pillStyle]}>
         <Glass radius={DRAWER_SEARCH_BAR_HEIGHT / 2} style={styles.glass}>
           <SearchField
             surfaceStyle={styles.clearSurface}

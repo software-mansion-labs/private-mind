@@ -29,8 +29,10 @@ import {
   SIDEBAR_TOGGLE_MARGIN,
   SIDEBAR_TOGGLE_SIZE,
   sidebarLayout,
+  widthMirroringRail,
 } from '../../constants/sidebar';
 import { useSidebarStore } from '../../store/sidebarStore';
+import { useWindowControlsInset } from '../../hooks/useWindowControlsInset';
 
 export interface Sidebar {
   available: boolean;
@@ -39,6 +41,7 @@ export interface Sidebar {
   listWidth: number;
   foldInset: number;
   railWidth: number;
+  railMirrorWidth: number;
   engaged: SharedValue<boolean>;
   panelWidth: SharedValue<number>;
   liveListWidth: SharedValue<number>;
@@ -47,6 +50,7 @@ export interface Sidebar {
   contentWidth: SharedValue<number>;
   paneInset: SharedValue<number>;
   railInset: SharedValue<number>;
+  railMirrorInset: SharedValue<number>;
   toggleLeft: SharedValue<number>;
   paneShare: SharedValue<number>;
   onSettled: (listener: () => void) => () => void;
@@ -60,6 +64,7 @@ const NO_SIDEBAR: Sidebar = {
   listWidth: 0,
   foldInset: 0,
   railWidth: 0,
+  railMirrorWidth: 0,
   engaged: makeMutable(false),
   panelWidth: makeMutable(0),
   liveListWidth: makeMutable(0),
@@ -68,6 +73,7 @@ const NO_SIDEBAR: Sidebar = {
   contentWidth: makeMutable(0),
   paneInset: makeMutable(0),
   railInset: makeMutable(0),
+  railMirrorInset: makeMutable(0),
   toggleLeft: makeMutable(0),
   paneShare: makeMutable(1),
   onSettled: () => () => {},
@@ -84,6 +90,8 @@ interface SidebarTarget {
   width: number;
   foldInset: number;
   leadingInset: number;
+  windowControlsInset: number;
+  railMirrorWidth: number;
   windowWidth: number;
   onSettled: () => void;
 }
@@ -94,6 +102,8 @@ const useSidebarMotion = ({
   width,
   foldInset,
   leadingInset,
+  windowControlsInset,
+  railMirrorWidth,
   windowWidth,
   onSettled,
 }: SidebarTarget) => {
@@ -101,6 +111,8 @@ const useSidebarMotion = ({
   const engaged = useSharedValue(available);
   const liveWindowWidth = useSharedValue(windowWidth);
   const liveLeadingInset = useSharedValue(leadingInset);
+  const liveRailMirrorWidth = useSharedValue(railMirrorWidth);
+  const liveWindowControlsInset = useSharedValue(windowControlsInset);
   const panelWidth = useSharedValue(width);
   const fold = useSharedValue(foldInset);
   const revealed = useSharedValue(reveal);
@@ -121,6 +133,8 @@ const useSidebarMotion = ({
       engaged.set(available);
       liveWindowWidth.set(windowWidth);
       liveLeadingInset.set(leadingInset);
+      liveRailMirrorWidth.set(railMirrorWidth);
+      liveWindowControlsInset.set(windowControlsInset);
       if (!sameSidebarResized) {
         panelWidth.set(width);
         fold.set(foldInset);
@@ -161,12 +175,16 @@ const useSidebarMotion = ({
     latestMove,
     leadingInset,
     liveLeadingInset,
+    liveRailMirrorWidth,
+    liveWindowControlsInset,
     liveWindowWidth,
     onSettled,
     panelWidth,
+    railMirrorWidth,
     reveal,
     revealed,
     width,
+    windowControlsInset,
     windowWidth,
   ]);
 
@@ -182,7 +200,12 @@ const useSidebarMotion = ({
   const paneInset = useDerivedValue(() =>
     engaged.get() ? revealed.get() * fold.get() + railInset.get() : 0
   );
-  const contentWidth = useDerivedValue(() => paneWidth.get() - paneInset.get());
+  const railMirrorInset = useDerivedValue(() =>
+    engaged.get() ? (1 - revealed.get()) * liveRailMirrorWidth.get() : 0
+  );
+  const contentWidth = useDerivedValue(
+    () => paneWidth.get() - paneInset.get() - railMirrorInset.get()
+  );
   const paneShare = useDerivedValue(() =>
     liveWindowWidth.get() > 0 ? 1 - edge.get() / liveWindowWidth.get() : 1
   );
@@ -191,7 +214,9 @@ const useSidebarMotion = ({
   );
   const toggleLeft = useDerivedValue(() =>
     Math.max(
-      liveLeadingInset.get() + SIDEBAR_TOGGLE_MARGIN,
+      liveLeadingInset.get() +
+        liveWindowControlsInset.get() +
+        SIDEBAR_TOGGLE_MARGIN,
       edge.get() - fold.get() - SIDEBAR_TOGGLE_MARGIN - SIDEBAR_TOGGLE_SIZE
     )
   );
@@ -205,6 +230,7 @@ const useSidebarMotion = ({
       contentWidth,
       paneInset,
       railInset,
+      railMirrorInset,
       toggleLeft,
       paneShare,
     }),
@@ -217,6 +243,7 @@ const useSidebarMotion = ({
       contentWidth,
       paneInset,
       railInset,
+      railMirrorInset,
       toggleLeft,
       paneShare,
     ]
@@ -229,12 +256,14 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
   const regions = useReservedRegions();
   const hidden = useSidebarStore((state) => state.hidden);
   const toggle = useSidebarStore((state) => state.toggle);
+  const windowControlsInset = useWindowControlsInset();
   const layout = useMemo(() => {
     const divisions = regions
       .filter((region) => region.kind === 'division')
       .map((region) => region.frame);
     return sidebarLayout(windowWidth, { left, right }, divisions);
   }, [left, regions, right, windowWidth]);
+  const railMirrorWidth = widthMirroringRail(layout, { left, right });
 
   const settledListeners = useRef(new Set<() => void>());
   const tellSettled = useCallback(() => {
@@ -252,6 +281,8 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
     width: layout.width,
     foldInset: layout.foldInset,
     leadingInset: left,
+    windowControlsInset,
+    railMirrorWidth,
     windowWidth,
     onSettled: tellSettled,
   });
@@ -265,6 +296,7 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
       listWidth: layout.listWidth,
       foldInset: layout.foldInset,
       railWidth,
+      railMirrorWidth,
       ...motion,
       onSettled,
       toggle,
@@ -276,6 +308,7 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
       layout.width,
       motion,
       onSettled,
+      railMirrorWidth,
       railWidth,
       toggle,
       visible,
@@ -292,7 +325,8 @@ export const useScreenWidth = () => {
   const offsetX = sidebar.visible
     ? sidebar.width + sidebar.foldInset
     : sidebar.railWidth;
-  return { width: width - offsetX, offsetX };
+  const trailingOffsetX = sidebar.visible ? 0 : sidebar.railMirrorWidth;
+  return { width: width - offsetX - trailingOffsetX, offsetX, trailingOffsetX };
 };
 
 export const useFoldInset = () => {

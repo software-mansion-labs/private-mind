@@ -38,7 +38,12 @@ import {
   getDeviceMemoryGB,
   isModelCompatible,
 } from '../../utils/modelCompatibility';
-import { radius, space, textStyles } from '../../constants/design-system';
+import {
+  CONTENT_COLUMN_MAX_WIDTH,
+  radius,
+  space,
+  textStyles,
+} from '../../constants/design-system';
 import {
   formatDownloadPercent,
   hasDownloadStarted,
@@ -436,6 +441,9 @@ const createStyles = (theme: Theme) =>
       flex: 1,
     },
     content: {
+      width: '100%',
+      maxWidth: CONTENT_COLUMN_MAX_WIDTH,
+      alignSelf: 'center',
       flexGrow: 1,
       gap: SECTION_GAP,
       paddingTop: space.six,

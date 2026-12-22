@@ -13,7 +13,7 @@ import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { Theme } from '../styles/colors';
 import { FULL_WIDTH_BUTTON_MAX_SCALE } from '../constants/font-scale';
 import { DIMMED_OPACITY, pressedOpacity } from '../styles/pressable';
-import { radius, space } from '../constants/design-system';
+import { BUTTON_MAX_WIDTH, radius, space } from '../constants/design-system';
 
 interface Props {
   text: string;
@@ -65,6 +65,8 @@ const createStyles = (theme: Theme, disabled: boolean) =>
       minHeight: 48,
       paddingVertical: space.one,
       width: '100%',
+      maxWidth: BUTTON_MAX_WIDTH,
+      alignSelf: 'center',
       borderRadius: radius.full,
       paddingHorizontal: space.twoHalf,
       justifyContent: 'center',
