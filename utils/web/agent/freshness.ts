@@ -101,7 +101,7 @@ export const outdatedPageNote = (
 ): string | null => {
   const asOf = statedAsOfYear(pageText);
   return asOf !== null && currentYear - asOf >= OUTDATED_AFTER_YEARS
-    ? `Note: this page says it is as of ${asOf}, and it is ${currentYear} now, so what it calls current may be outdated. Open a newer result before answering.`
+    ? `Note: this page says it is as of ${asOf}, and it is ${currentYear} now, so what it calls current may be outdated. Do not answer who or what is current from this page: open a different, newer result first.`
     : null;
 };
 

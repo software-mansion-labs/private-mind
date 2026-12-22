@@ -1,4 +1,7 @@
-import { createBrowsingTools } from '../utils/web/agent/browsingTools';
+import {
+  createBrowsingTools,
+  FULL_BROWSING_LIMITS,
+} from '../utils/web/agent/browsingTools';
 import {
   asksForCurrentState,
   freshestFirst,
@@ -184,13 +187,23 @@ describe('a browsing turn about the current state of things', () => {
     via: 'fetch',
   };
 
-  const browsing = (goal: string) => {
+  const browsing = (
+    goal: string,
+    morePageText = '',
+    limits = FULL_BROWSING_LIMITS
+  ) => {
     const search = jest.fn(async () => [OLD_LIST, NEW_ARTICLE]);
     const tools = createBrowsingTools({
       goal,
       search,
-      loader: { load: async () => stalePage },
+      loader: {
+        load: async () => ({
+          ...stalePage,
+          text: `${stalePage.text} ${morePageText}`,
+        }),
+      },
       now: NOW,
+      limits,
     });
     const named = (name: string) =>
       tools.find((tool) => tool.schema.name === name)!;
@@ -227,10 +240,24 @@ describe('a browsing turn about the current state of things', () => {
     );
   });
 
-  it('warns when the opened page describes the state years ago', async () => {
+  it('warns, after the page text, when the opened page describes the state years ago', async () => {
     const { openPage } = browsing(CURRENT);
     const read = await openPage.execute({ target: OLD_LIST.url });
-    expect(read).toMatch(/^Note: this page says it is as of 2016/);
+    expect(read).toMatch(
+      /Note: this page says it is as of 2016[^\n]*open a different, newer result first\.$/
+    );
+  });
+
+  it('keeps the warning when the page text fills the whole result', async () => {
+    const limits = { ...FULL_BROWSING_LIMITS, pageResultChars: 300 };
+    const { openPage } = browsing(
+      CURRENT,
+      'भारतीय क्रिकेट टीम का वर्तमान टेस्ट कप्तान। '.repeat(200),
+      limits
+    );
+    const read = (await openPage.execute({ target: OLD_LIST.url })) as string;
+    expect(read.length).toBeLessThanOrEqual(300);
+    expect(read).toMatch(/open a different, newer result first\.$/);
   });
 
   it('does not warn on the same page for a question about history', async () => {

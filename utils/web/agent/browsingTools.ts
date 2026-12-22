@@ -196,6 +196,9 @@ const pagePreview = (
   return typeof chosen === 'string' ? readableAddress(chosen) : target;
 };
 
+const clippedToFit = (text: string, limit: number): string =>
+  text.length > limit ? `${text.slice(0, Math.max(0, limit - 1))}…` : text;
+
 export const createBrowsingTools = ({
   goal,
   search,
@@ -402,9 +405,12 @@ export const createBrowsingTools = ({
       const outdated = wantsCurrentState
         ? outdatedPageNote(page.text, currentYear())
         : null;
-      return [outdated, observation.text, followed]
+      const read = [observation.text, followed]
         .filter((part): part is string => Boolean(part))
         .join('\n\n');
+      return outdated
+        ? `${clippedToFit(read, limits.pageResultChars - outdated.length - 2)}\n\n${outdated}`
+        : read;
     },
   };
 
