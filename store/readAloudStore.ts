@@ -857,14 +857,16 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
       Toast.show({ type: 'defaultToast', text1: READ_ALOUD_BUSY_MESSAGE });
       return true;
     }
-    if (!hasHeadroomFor('readAloud')) {
-      Toast.show({
-        type: 'defaultToast',
-        text1: READ_ALOUD_NO_MEMORY_MESSAGE,
-      });
-      return true;
-    }
     return false;
+  };
+
+  const voiceLoadBlocked = (): boolean => {
+    if (hasHeadroomFor('readAloud')) return false;
+    Toast.show({
+      type: 'defaultToast',
+      text1: READ_ALOUD_NO_MEMORY_MESSAGE,
+    });
+    return true;
   };
 
   const replayPlan = (kept: ReadAloudRecording): ReadAloudPlan => ({
@@ -1014,6 +1016,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
         kept.voice === plan.voice &&
         kept.text === plan.text &&
         isRecordingFresh(kept);
+      if (!canReplay && voiceLoadBlocked()) return;
       await begin(messageId, plan, canReplay ? kept : null);
     },
   };
