@@ -21,10 +21,12 @@ import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes } from '../../styles/fontStyles';
 import {
   hostedFailureCopy,
+  OWN_NETWORK_UNENCRYPTED_WARNING,
   type HostedPlace,
 } from '../../constants/hosted-models';
 import { saveHostedApiKey } from '../../utils/hostedCredentials';
 import {
+  addressIsOnOwnNetwork,
   HostedAddressError,
   hostedModelRecordAmong,
   hostedPairingFromLink,
@@ -186,6 +188,15 @@ export default function AddHostedModelScreen() {
               onSubmitEditing={() => void findModels()}
             />
           </View>
+          {addressIsOnOwnNetwork(address) && (
+            <Text
+              style={styles.warning}
+              testID="own-network-unencrypted-warning"
+              maxFontSizeMultiplier={EXTENDED_TEXT_MAX_SCALE}
+            >
+              {OWN_NETWORK_UNENCRYPTED_WARNING}
+            </Text>
+          )}
           {!hasModelsToPick && (
             <View style={styles.section}>
               <Text
@@ -293,5 +304,10 @@ const createStyles = (theme: Theme, headerHeight: number) =>
       fontFamily: fontFamily.regular,
       fontSize: fontSizes.md,
       color: theme.text.error,
+    },
+    warning: {
+      fontFamily: fontFamily.regular,
+      fontSize: fontSizes.sm,
+      color: theme.text.defaultSecondary,
     },
   });

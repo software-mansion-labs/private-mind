@@ -154,6 +154,9 @@ const hostTypedIn = (address: string) =>
     .replace(/^https?:\/\//i, '')
     .replace(/[:/].*$/, '');
 
+export const addressIsOnOwnNetwork = (address: string): boolean =>
+  PRIVATE_HOST.test(hostTypedIn(address));
+
 export const hostedPairingFromLink = (params: {
   address?: string | string[];
   key?: string | string[];
@@ -161,7 +164,7 @@ export const hostedPairingFromLink = (params: {
   const address = typeof params.address === 'string' ? params.address : '';
   const apiKey = typeof params.key === 'string' ? params.key : '';
   if (!address) return NOTHING_PAIRED;
-  return PRIVATE_HOST.test(hostTypedIn(address))
+  return addressIsOnOwnNetwork(address)
     ? { address, apiKey }
     : { address, apiKey: '' };
 };

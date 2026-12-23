@@ -44,6 +44,9 @@ export const hostedPrivacyIntro = (place: HostedPlace) =>
     ? 'This model runs on a computer on your network, not on this phone. What you write, and any sources added to it, are sent there over your network without encryption, so use it on a network you trust.'
     : `This model runs at ${place.host}, not on this phone. What you write, and any sources added to it, are sent there over the internet and handled under that service's terms.`;
 
+export const OWN_NETWORK_UNENCRYPTED_WARNING =
+  'A computer on your own network is reached without encryption. Anyone on the same Wi-Fi could read what you send, so connect only on a network you trust.';
+
 export const MIXED_CHAT_NOTE =
   'Some answers in this chat came from outside this phone.';
 export const AUTO_HYBRID_LABEL = 'Send hard questions to a bigger model';

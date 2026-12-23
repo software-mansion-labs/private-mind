@@ -5,6 +5,7 @@ import {
 } from '../constants/model-profiles';
 import type { Model } from '../database/modelRepository';
 import {
+  addressIsOnOwnNetwork,
   biggerModelAmong,
   HostedAddressError,
   hostedAddressCandidates,
@@ -176,4 +177,22 @@ describe('A pairing link from the computer', () => {
       apiKey: '',
     });
   });
+});
+
+describe('an address that gets the unencrypted-network warning', () => {
+  it.each([
+    '192.168.1.20',
+    ' 10.0.0.2:8091 ',
+    'http://my-mac.local:11434',
+    'localhost:1234',
+  ])('is %s, a computer on the own network', (address) => {
+    expect(addressIsOnOwnNetwork(address)).toBe(true);
+  });
+
+  it.each(['openrouter.ai/api', 'https://api.example.com/v1', ''])(
+    'is not %s',
+    (address) => {
+      expect(addressIsOnOwnNetwork(address)).toBe(false);
+    }
+  );
 });
