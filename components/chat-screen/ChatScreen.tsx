@@ -99,6 +99,7 @@ interface Props {
   revealFromTop?: boolean;
   headerTitleBottom?: number;
   opensModelSheet?: boolean;
+  initialDraft?: string;
   heroReveal?: SharedValue<number>;
   headingOffset?: number;
 }
@@ -115,6 +116,7 @@ export default function ChatScreen({
   revealFromTop = false,
   headerTitleBottom,
   opensModelSheet = false,
+  initialDraft,
   heroReveal,
   headingOffset = 0,
 }: Props) {
@@ -297,6 +299,13 @@ export default function ChatScreen({
     presentedSheetOnEntry.current = true;
     handlePresentModelSheet();
   }, [opensModelSheet, handlePresentModelSheet]);
+
+  const draftPlacedOnEntry = useRef(false);
+  useEffect(() => {
+    if (!initialDraft || draftPlacedOnEntry.current) return;
+    draftPlacedOnEntry.current = true;
+    inputRef.current?.setInput(initialDraft);
+  }, [initialDraft]);
 
   const handleModelSheetStateChange = useCallback(
     (isOpen: boolean) => {

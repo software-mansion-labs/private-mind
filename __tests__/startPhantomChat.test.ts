@@ -163,4 +163,19 @@ describe('startPhantomChat', () => {
       params: { modelId: '7', entryAction: 'pick-model' },
     });
   });
+
+  it('hands the new chat a question asked through a shortcut', async () => {
+    await startPhantomChat(
+      {} as never,
+      'push',
+      undefined,
+      undefined,
+      'Jaka jest stolica Peru?'
+    );
+
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/chat/42',
+      params: { modelId: '7', draft: 'Jaka jest stolica Peru?' },
+    });
+  });
 });
