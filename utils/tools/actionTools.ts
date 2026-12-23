@@ -23,6 +23,8 @@ export interface ActionToolDeps {
   openMap: (place: string) => Promise<LaunchOutcome>;
   clock?: ClockActions;
   clockExists?: boolean;
+  clockName?: string;
+  noClockReason?: string;
   now?: () => Date;
 }
 
@@ -116,52 +118,65 @@ const NO_CLOCK_APP =
 const outcome = (done: boolean, success: string, failure: string) =>
   done ? `Done: ${success}` : `Failed: ${failure}`;
 
-const timerTool = (clock?: ClockActions): ChatTool => ({
-  label: 'Timer',
-  kind: 'action',
-  schema: {
-    name: 'set_timer',
-    description: 'Start a countdown timer in the Clock app.',
-    parameters: {
-      type: 'object',
-      properties: {
-        minutes: { type: 'string', description: 'e.g. 10 or 1.5' },
-        label: { type: 'string' },
-      },
-      required: ['minutes'],
-    },
-  },
-  confirmation: (args): ToolConfirmation => {
-    if (!clock) return { error: NO_CLOCK_APP };
-    const raw = stringArgument(args, 'minutes');
-    if (!raw) return { error: missingArgument('set_timer', 'minutes') };
-    const minutes = parseTimerMinutes(raw);
-    if (minutes === null) {
-      return { error: `Error: "${raw}" is not a timer length up to 24 hours.` };
-    }
-    const label = stringArgument(args, 'label');
-    return {
-      title: 'Start a timer?',
-      detail: [formatMinutes(minutes), label].filter(Boolean).join(' · '),
-      confirmLabel: 'Start timer',
-    };
-  },
-  execute: async (args) => {
-    if (!clock) return NO_CLOCK_APP;
-    const minutes = parseTimerMinutes(stringArgument(args, 'minutes') ?? '');
-    if (minutes === null) return missingArgument('set_timer', 'minutes');
-    const label = stringArgument(args, 'label') ?? DEFAULT_TIMER_LABEL;
-    const started = await clock.setTimer(
-      Math.max(1, Math.round(minutes * SECONDS_PER_MINUTE)),
-      label
-    );
-    return outcome(
-      started,
-      `a ${formatMinutes(minutes)} timer "${label}" is running in the Clock app.`,
-      'the Clock app did not accept the timer.'
-    );
-  },
+const DEFAULT_CLOCK_NAME = 'the Clock app';
+
+const clockOf = (deps: ActionToolDeps) => ({
+  clock: deps.clock,
+  name: deps.clockName ?? DEFAULT_CLOCK_NAME,
+  missing: deps.noClockReason ?? NO_CLOCK_APP,
 });
+
+const timerTool = (deps: ActionToolDeps): ChatTool => {
+  const { clock, name, missing } = clockOf(deps);
+  return {
+    label: 'Timer',
+    kind: 'action',
+    schema: {
+      name: 'set_timer',
+      description: 'Start a countdown timer in the Clock app.',
+      parameters: {
+        type: 'object',
+        properties: {
+          minutes: { type: 'string', description: 'e.g. 10 or 1.5' },
+          label: { type: 'string' },
+        },
+        required: ['minutes'],
+      },
+    },
+    confirmation: (args): ToolConfirmation => {
+      if (!clock) return { error: missing };
+      const raw = stringArgument(args, 'minutes');
+      if (!raw) return { error: missingArgument('set_timer', 'minutes') };
+      const minutes = parseTimerMinutes(raw);
+      if (minutes === null) {
+        return {
+          error: `Error: "${raw}" is not a timer length up to 24 hours.`,
+        };
+      }
+      const label = stringArgument(args, 'label');
+      return {
+        title: 'Start a timer?',
+        detail: [formatMinutes(minutes), label].filter(Boolean).join(' · '),
+        confirmLabel: 'Start timer',
+      };
+    },
+    execute: async (args) => {
+      if (!clock) return missing;
+      const minutes = parseTimerMinutes(stringArgument(args, 'minutes') ?? '');
+      if (minutes === null) return missingArgument('set_timer', 'minutes');
+      const label = stringArgument(args, 'label') ?? DEFAULT_TIMER_LABEL;
+      const started = await clock.setTimer(
+        Math.max(1, Math.round(minutes * SECONDS_PER_MINUTE)),
+        label
+      );
+      return outcome(
+        started,
+        `a ${formatMinutes(minutes)} timer "${label}" is running in ${name}.`,
+        `${name} did not accept the timer.`
+      );
+    },
+  };
+};
 
 const nextOccurrence = ({ hour, minute }: ClockTime, now: Date): Date => {
   const today = new Date(
@@ -214,6 +229,7 @@ const planReminder = (
 
 const reminderTool = (deps: ActionToolDeps): ChatTool => {
   const now = deps.now ?? (() => new Date());
+  const { clock, name, missing } = clockOf(deps);
   return {
     label: 'Reminder',
     kind: 'action',
@@ -232,7 +248,7 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
     saysWhatUserNeverSaid: (_args, userWords) =>
       userSaidATime(userWords) ? undefined : NO_TIME_GIVEN,
     confirmation: (args): ToolConfirmation => {
-      if (!deps.clock) return { error: NO_CLOCK_APP };
+      if (!clock) return { error: missing };
       const plan = planReminder(args, now());
       if ('error' in plan) return plan;
       return {
@@ -242,18 +258,18 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
       };
     },
     execute: async (args) => {
-      if (!deps.clock) return NO_CLOCK_APP;
+      if (!clock) return missing;
       const plan = planReminder(args, now());
       if ('error' in plan) return plan.error;
-      const set = await deps.clock.setAlarm(
+      const set = await clock.setAlarm(
         plan.moment.getHours(),
         plan.moment.getMinutes(),
         plan.text
       );
       return outcome(
         set,
-        `an alarm "${plan.text}" will ring at ${describeRingMoment(plan.moment)} in the Clock app.`,
-        'the Clock app did not accept the alarm.'
+        `an alarm "${plan.text}" will ring at ${describeRingMoment(plan.moment)} in ${name}.`,
+        `${name} did not accept the alarm.`
       );
     },
   };
@@ -281,44 +297,47 @@ const alarmTimeOf = (
 const clockTextOfTime = ({ hour, minute }: ClockTime) =>
   `${hour}:${String(minute).padStart(2, '0')}`;
 
-const removeAlarmTool = (clock?: ClockActions): ChatTool => ({
-  label: 'Alarm removed',
-  kind: 'action',
-  schema: {
-    name: 'remove_alarm',
-    description:
-      'Remove a Clock alarm. Leave out the time for the alarm set last.',
-    parameters: {
-      type: 'object',
-      properties: { time: { type: 'string', description: 'HH:MM' } },
-      required: [],
+const removeAlarmTool = (deps: ActionToolDeps): ChatTool => {
+  const { clock, name, missing } = clockOf(deps);
+  return {
+    label: 'Alarm removed',
+    kind: 'action',
+    schema: {
+      name: 'remove_alarm',
+      description:
+        'Remove a Clock alarm. Leave out the time for the alarm set last.',
+      parameters: {
+        type: 'object',
+        properties: { time: { type: 'string', description: 'HH:MM' } },
+        required: [],
+      },
     },
-  },
-  saysWhatUserNeverSaid: (args, userWords) =>
-    !stringArgument(args, 'time') || userSaidATime(userWords)
-      ? undefined
-      : NO_TIME_GIVEN,
-  confirmation: (args): ToolConfirmation => {
-    if (!clock) return { error: NO_CLOCK_APP };
-    const time = alarmTimeOf(args, clock);
-    if ('error' in time) return time;
-    return {
-      title: 'Remove the alarm?',
-      detail: clockTextOfTime(time),
-      confirmLabel: 'Remove alarm',
-    };
-  },
-  execute: async (args) => {
-    if (!clock) return NO_CLOCK_APP;
-    const time = alarmTimeOf(args, clock);
-    if ('error' in time) return time.error;
-    return outcome(
-      await clock.dismissAlarm(time.hour, time.minute),
-      `the Clock app removed the ${clockTextOfTime(time)} alarm.`,
-      'the Clock app did not take the request to remove the alarm.'
-    );
-  },
-});
+    saysWhatUserNeverSaid: (args, userWords) =>
+      !stringArgument(args, 'time') || userSaidATime(userWords)
+        ? undefined
+        : NO_TIME_GIVEN,
+    confirmation: (args): ToolConfirmation => {
+      if (!clock) return { error: missing };
+      const time = alarmTimeOf(args, clock);
+      if ('error' in time) return time;
+      return {
+        title: 'Remove the alarm?',
+        detail: clockTextOfTime(time),
+        confirmLabel: 'Remove alarm',
+      };
+    },
+    execute: async (args) => {
+      if (!clock) return missing;
+      const time = alarmTimeOf(args, clock);
+      if ('error' in time) return time.error;
+      return outcome(
+        await clock.dismissAlarm(time.hour, time.minute),
+        `${name} removed the ${clockTextOfTime(time)} alarm.`,
+        `${name} did not take the request to remove the alarm.`
+      );
+    },
+  };
+};
 
 const copyTool = (deps: ActionToolDeps): ChatTool => ({
   label: 'Copy',
@@ -430,7 +449,7 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
 export const createActionTools = (deps: ActionToolDeps): ChatTool[] => [
   ...(deps.clockExists === false
     ? []
-    : [timerTool(deps.clock), reminderTool(deps), removeAlarmTool(deps.clock)]),
+    : [timerTool(deps), reminderTool(deps), removeAlarmTool(deps)]),
   copyTool(deps),
   openLinkTool(deps),
   openMapTool(deps),
