@@ -615,6 +615,28 @@ describe('edit_calendar_event', () => {
     }
   );
 
+  it('lets the event through when the app just listed it, so "przesuń to pierwsze na 10" can move it (S26 Ultra)', () => {
+    const { edit } = calendarWith([]);
+    expect(
+      edit.saysWhatUserNeverSaid!(
+        { event: 'Standup', move_to: '10:00' },
+        'co mam jutro?\nprzesuń to pierwsze na 10',
+        'Jutro masz: Standup o 9:00 i Dentist o 14:00.'
+      )
+    ).toBeUndefined();
+  });
+
+  it('still stops a name neither the user wrote nor the app showed', () => {
+    const { edit } = calendarWith([]);
+    expect(
+      edit.saysWhatUserNeverSaid!(
+        { event: 'Kino' },
+        'przesuń to pierwsze na 10',
+        'Jutro masz: Standup o 9:00 i Dentist o 14:00.'
+      )
+    ).toEqual(expect.stringMatching(/did not name/));
+  });
+
   it.each([
     [
       { currently: 'Standup' },

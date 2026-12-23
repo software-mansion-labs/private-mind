@@ -61,7 +61,8 @@ export interface ChatTool {
   resultWhenCancelled?: string;
   saysWhatUserNeverSaid?: (
     args: Record<string, unknown>,
-    userWords: string
+    userWords: string,
+    shownToUser?: string
   ) => string | undefined;
   preview?: (args: Record<string, unknown>) => string | undefined;
   confirmation?: (

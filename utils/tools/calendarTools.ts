@@ -853,10 +853,11 @@ const editEventTool = (deps: CalendarToolDeps): ChatTool => ({
       required: [],
     },
   },
-  saysWhatUserNeverSaid: (rawArgs, userWords) => {
+  saysWhatUserNeverSaid: (rawArgs, userWords, shownToUser = '') => {
     const { args } = canonicalEditArgs(rawArgs, deps.now());
     const unsaid = namedWordsOf(args, deps.now()).find(
-      (words) => !titleMatches(userWords, words)
+      (words) =>
+        !titleMatches(userWords, words) && !titleMatches(shownToUser, words)
     );
     if (unsaid) return nameNotSaid(unsaid);
     const rawStart = editArgument(args, 'move_to');
