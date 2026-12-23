@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <capability android:name="actions.intent.GET_THING">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetClass="com.swmansion.privatemind.MainActivity"
+      android:targetPackage="com.swmansion.privatemind">
+      <url-template android:value="private-mind:///?ask={query}" />
+      <parameter
+        android:name="thing.name"
+        android:key="query" />
+    </intent>
+  </capability>
+  <shortcut
+    android:enabled="true"
+    android:icon="@mipmap/ic_launcher"
+    android:shortcutId="ask"
+    android:shortcutLongLabel="@string/shortcut_ask_long"
+    android:shortcutShortLabel="@string/shortcut_ask_short">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:data="private-mind:///"
+      android:targetClass="com.swmansion.privatemind.MainActivity"
+      android:targetPackage="com.swmansion.privatemind" />
+  </shortcut>
+</shortcuts>
