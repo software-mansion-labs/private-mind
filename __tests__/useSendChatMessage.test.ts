@@ -15,8 +15,10 @@ import { WEB_SKIP_COPY } from '../constants/web-copy';
 import { useCpuSupportStore } from '../store/cpuSupportStore';
 import { useSettingsStore } from '../store/settingsStore';
 import * as conversationRecall from '../utils/recall/recallEmbeddings';
+import { useModelStore } from '../store/modelStore';
 
 const mockStopReadAloud = jest.fn();
+const mockOutOfReachIds = new Set<number>();
 const mockHoldNextTurnUntil = jest.fn();
 jest.mock('../store/readAloudStore', () => ({
   useReadAloudStore: { getState: () => ({ stop: mockStopReadAloud }) },
@@ -90,6 +92,11 @@ jest.mock('../store/webSearchStore', () => ({
     }),
   },
 }));
+jest.mock('../utils/biggerModelReach', () => ({
+  biggerModelIsOutOfReach: (model: { id: number }) =>
+    mockOutOfReachIds.has(model.id),
+  warmUpBiggerModel: jest.fn(async () => {}),
+}));
 jest.mock('react-native-toast-message', () => ({
   __esModule: true,
   default: { show: jest.fn(), hide: jest.fn() },
@@ -105,6 +112,8 @@ jest.mock('../store/llmStore', () => {
     model: { id: 1, modelName: 'Test LLM' },
     activeChatDigest: null,
     sendChatMessage: jest.fn(async () => true),
+    sendThroughBiggerModel: jest.fn(async () => true),
+    showQuestionAhead: jest.fn(),
     runWithModelOffloaded: jest.fn(),
     interrupt: jest.fn(() => {
       state.isGenerating = false;
@@ -983,5 +992,94 @@ describe('a photo for the model that will answer', () => {
       'file:///photo.jpg',
       undefined
     );
+  });
+});
+
+describe('a question about the documents of a chat', () => {
+  const onPhone = { id: 1, modelName: 'Test LLM' } as Model;
+  const onComputer = {
+    id: 7,
+    modelName: 'gemma3:4b (your computer)',
+    modelPath: 'hosted:http://192.168.1.20:11434/v1',
+  } as Model;
+  const sentElsewhere = () =>
+    (
+      useLLMStore.getState() as unknown as {
+        sendThroughBiggerModel: jest.Mock;
+      }
+    ).sendThroughBiggerModel;
+  const useSendWithSources = (enabledSources: number[]) =>
+    useSendChatMessage({
+      chatId: 1,
+      model: onPhone,
+      messageHistory: [],
+      chatSettings: { systemPrompt: '', thinkingEnabled: false },
+      enabledSources,
+      vectorStore: {} as OPSQLiteVectorStore,
+      embeddings: null,
+      messagesRef,
+      db: {} as SQLiteDatabase,
+      isGenerating: false,
+      isModelLoading: false,
+      isSwitching: false,
+      waitForModelSwitch: noSwitchInFlight,
+    });
+
+  beforeEach(() => {
+    sentElsewhere().mockClear();
+    mockOutOfReachIds.clear();
+    useSettingsStore.setState(useSettingsStore.getInitialState());
+    useModelStore.setState({ models: [onPhone, onComputer] });
+  });
+
+  afterAll(() => {
+    useModelStore.setState({ models: [] });
+  });
+
+  it('is answered by the model on the own computer', async () => {
+    await useSendWithSources([4])('what does the report say?');
+
+    expect(sentElsewhere()).toHaveBeenCalledWith(
+      onComputer,
+      'what does the report say?',
+      1,
+      expect.any(Function),
+      expect.anything(),
+      undefined,
+      undefined
+    );
+    expect(mockedState().sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('stays on the phone once the person keeps documents there', async () => {
+    useSettingsStore.getState().setSendsDocumentsToOwnComputer(false);
+
+    await useSendWithSources([4])('what does the report say?');
+
+    expect(sentElsewhere()).not.toHaveBeenCalled();
+    expect(mockedState().sendChatMessage).toHaveBeenCalled();
+  });
+
+  it('stays on the phone when the chat also searches the web', async () => {
+    webEnabledByChat[1] = true;
+
+    await useSendWithSources([4])('what does the report say?');
+
+    expect(sentElsewhere()).not.toHaveBeenCalled();
+  });
+
+  it('stays on the phone while the computer is out of reach', async () => {
+    mockOutOfReachIds.add(onComputer.id);
+
+    await useSendWithSources([4])('what does the report say?');
+
+    expect(sentElsewhere()).not.toHaveBeenCalled();
+    expect(mockedState().sendChatMessage).toHaveBeenCalled();
+  });
+
+  it('leaves a chat without documents on the phone', async () => {
+    await useSendWithSources([])('what is the capital of Poland?');
+
+    expect(sentElsewhere()).not.toHaveBeenCalled();
   });
 });

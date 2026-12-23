@@ -134,6 +134,16 @@ export interface HybridTurn {
 
 export type HybridRoute = 'phone' | 'bigger';
 
+export interface TurnMaterial {
+  hasImage: boolean;
+  hasDocument: boolean;
+  usesSources: boolean;
+  usesWeb: boolean;
+}
+
+export const answersFromDocumentsOnly = (turn: TurnMaterial): boolean =>
+  !turn.hasImage && !turn.usesWeb && (turn.hasDocument || turn.usesSources);
+
 export const mustStayOnPhone = (turn: HybridTurn): boolean =>
   turn.hasAttachment ||
   turn.usesSources ||

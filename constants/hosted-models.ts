@@ -48,7 +48,10 @@ export const MIXED_CHAT_NOTE =
   'Some answers in this chat came from outside this phone.';
 export const AUTO_HYBRID_LABEL = 'Send hard questions to a bigger model';
 export const AUTO_HYBRID_DESCRIPTION =
-  'The model on this phone decides. Easy and personal questions stay here; hard ones go to your connected model. Chats with files, sources or web search always stay on the phone.';
+  'The model on this phone decides. Easy and personal questions stay here; hard ones go to your connected model. Chats with images or web search always stay on the phone.';
+export const DOCUMENTS_TO_COMPUTER_LABEL = 'Let your computer read documents';
+export const DOCUMENTS_TO_COMPUTER_DESCRIPTION =
+  'When a chat has files or sources, the parts that match your question are sent to the model on your computer, which writes the answer. They travel over your network without encryption. Turn this off to keep documents on this phone.';
 export const PHONE_ANSWERS_INSTEAD =
   "The bigger model can't be reached, so this phone answers.";
 export const BIGGER_MODEL_REFUSED_KEY =

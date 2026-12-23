@@ -1,4 +1,5 @@
 import {
+  answersFromDocumentsOnly,
   containsPersonalData,
   judgedHard,
   judgeHasDecided,
@@ -109,4 +110,28 @@ describe('routing a turn', () => {
       expect(judge).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('a turn that answers from documents only', () => {
+  const nothing = {
+    hasImage: false,
+    hasDocument: false,
+    usesSources: false,
+    usesWeb: false,
+  };
+
+  it.each([
+    ['a file attached to the message', { hasDocument: true }],
+    ['a source switched on in the chat', { usesSources: true }],
+  ])('is one with %s', (_, material) => {
+    expect(answersFromDocumentsOnly({ ...nothing, ...material })).toBe(true);
+  });
+
+  it.each([
+    ['nothing attached', {}],
+    ['a photo next to the file', { hasDocument: true, hasImage: true }],
+    ['web search on in the chat', { usesSources: true, usesWeb: true }],
+  ])('is not one with %s', (_, material) => {
+    expect(answersFromDocumentsOnly({ ...nothing, ...material })).toBe(false);
+  });
 });

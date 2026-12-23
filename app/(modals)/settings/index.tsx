@@ -51,10 +51,12 @@ import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesL
 import { Theme } from '../../../styles/colors';
 import ArrowUpRightIcon from '../../../assets/icons/arrow-up-right.svg';
 import { useModelStore } from '../../../store/modelStore';
-import { isHostedModel } from '../../../utils/hostedModel';
+import { isHostedModel, runsOnOwnNetwork } from '../../../utils/hostedModel';
 import {
   AUTO_HYBRID_DESCRIPTION,
   AUTO_HYBRID_LABEL,
+  DOCUMENTS_TO_COMPUTER_DESCRIPTION,
+  DOCUMENTS_TO_COMPUTER_LABEL,
 } from '../../../constants/hosted-models';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
 import { space } from '../../../constants/design-system';
@@ -88,6 +90,15 @@ const SettingsScreen = () => {
   );
   const hasConnectedModel = useModelStore((state) =>
     state.models.some(isHostedModel)
+  );
+  const sendsDocumentsToOwnComputer = useSettingsStore(
+    (state) => state.sendsDocumentsToOwnComputer
+  );
+  const setSendsDocumentsToOwnComputer = useSettingsStore(
+    (state) => state.setSendsDocumentsToOwnComputer
+  );
+  const hasModelOnOwnNetwork = useModelStore((state) =>
+    state.models.some(runsOnOwnNetwork)
   );
   const themePreference = useSettingsStore((state) => state.themePreference);
   const setThemePreference = useSettingsStore(
@@ -210,6 +221,22 @@ const SettingsScreen = () => {
               value={sendsHardQuestionsToBiggerModel}
               onValueChange={setSendsHardQuestionsToBiggerModel}
               testID="settings-auto-hybrid-switch"
+            />
+          )}
+          {hasModelOnOwnNetwork && (
+            <SettingsToggleRow
+              label={DOCUMENTS_TO_COMPUTER_LABEL}
+              description={DOCUMENTS_TO_COMPUTER_DESCRIPTION}
+              icon={
+                <ArrowUpRightIcon
+                  width={20}
+                  height={20}
+                  style={styles.rowIcon}
+                />
+              }
+              value={sendsDocumentsToOwnComputer}
+              onValueChange={setSendsDocumentsToOwnComputer}
+              testID="settings-documents-to-computer-switch"
             />
           )}
           <SettingsToggleRow

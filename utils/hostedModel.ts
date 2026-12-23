@@ -67,6 +67,10 @@ export const hostedPlaceOf = (
 ): HostedPlace | null =>
   model && isHostedModel(model) ? hostedPlaceAt(baseUrlOf(model)) : null;
 
+export const runsOnOwnNetwork = (
+  model: Pick<Model, 'modelPath'> | null | undefined
+): boolean => hostedPlaceOf(model)?.onOwnNetwork ?? false;
+
 export const hostedSourceOf = (
   model: Pick<Model, 'modelPath' | 'tokenizerPath'>
 ) => ({

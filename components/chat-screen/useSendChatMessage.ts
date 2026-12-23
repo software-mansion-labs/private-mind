@@ -12,8 +12,12 @@ import {
   biggerModelIsOutOfReach,
   warmUpBiggerModel,
 } from '../../utils/biggerModelReach';
-import { biggerModelOfferedTo } from './biggerModelOfferedTo';
 import {
+  biggerModelOfferedTo,
+  documentReaderOfferedTo,
+} from './biggerModelOfferedTo';
+import {
+  answersFromDocumentsOnly,
   judgeHasDecided,
   mustStayOnPhone,
   routeHybridTurn,
@@ -51,12 +55,8 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .filter(Boolean)
     .join(', ') || undefined;
 
-const biggerModelFor = (pinnedModel: Model | undefined): Model | null => {
-  const biggerModel = biggerModelOfferedTo(pinnedModel);
-  return biggerModel && !biggerModelIsOutOfReach(biggerModel)
-    ? biggerModel
-    : null;
-};
+const withinReach = (biggerModel: Model | null): Model | null =>
+  biggerModel && !biggerModelIsOutOfReach(biggerModel) ? biggerModel : null;
 
 let sendBeingPrepared = false;
 
@@ -138,14 +138,29 @@ export const useSendChatMessage = ({
         runWithModelOffloaded,
         enableSource,
       });
-      const biggerModel = biggerModelFor(pinned.pinnedModel);
+      const hasImage =
+        !!imagePath ||
+        !!attachments?.some((attachment) => attachment.type === 'image');
+      const usesSources = enabledSources.length > 0;
+      const usesWeb = useWebSearchStore.getState().isEnabled(targetChatId);
+      const documentReader = answersFromDocumentsOnly({
+        hasImage,
+        hasDocument: !!documentNamesOf(attachments),
+        usesSources,
+        usesWeb,
+      })
+        ? withinReach(documentReaderOfferedTo(pinned.pinnedModel))
+        : null;
+      const biggerModel = withinReach(biggerModelOfferedTo(pinned.pinnedModel));
       const hybridTurn = {
         question: userInput,
         hasAttachment: !!imagePath || !!attachments?.length,
-        usesSources: enabledSources.length > 0,
-        usesWeb: useWebSearchStore.getState().isEnabled(targetChatId),
+        usesSources,
+        usesWeb,
       };
-      const judgeIsAsked = !!biggerModel && !mustStayOnPhone(hybridTurn);
+      const judgeIsAsked =
+        !documentReader && !!biggerModel && !mustStayOnPhone(hybridTurn);
+      if (documentReader) void warmUpBiggerModel(documentReader);
       if (judgeIsAsked) {
         void warmUpBiggerModel(biggerModel);
         useLLMStore.getState().showQuestionAhead(userInput, targetChatId);
@@ -165,10 +180,13 @@ export const useSendChatMessage = ({
         persistedImagePath,
         documentNamesOf(attachments),
       ] as const;
-      const generation =
-        biggerModel && route === 'bigger'
-          ? useLLMStore.getState().sendThroughBiggerModel(biggerModel, ...turn)
-          : sendChatMessage(...turn);
+      const answersElsewhere =
+        documentReader ?? (route === 'bigger' ? biggerModel : null);
+      const generation = answersElsewhere
+        ? useLLMStore
+            .getState()
+            .sendThroughBiggerModel(answersElsewhere, ...turn)
+        : sendChatMessage(...turn);
       if (isNewChat && targetChatId !== chatId) {
         router.replace(`/chat/${targetChatId}`);
       }

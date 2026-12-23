@@ -69,18 +69,28 @@ OLLAMA_CONTEXT_LENGTH=16384 ollama serve
 
 ## Hybrid: the phone and a bigger model in one chat
 
-Two ways to hand a question to a connected model while the chat stays on an
+Three ways to hand a question to a connected model while the chat stays on an
 on-device model:
 
 - **By hand.** The arrow under the phone's latest answer asks the connected
   model the same question and replaces the answer once the new one arrives.
 - **Automatically** (Settings → "Send hard questions to a bigger model", off by
-  default). Turns with a file, sources or web search stay on the phone. So do
+  default). Turns with an image or web search stay on the phone; turns with
+  documents follow the next point. So do
   messages with an email, a long number or a password, and messages in which
   the writer speaks of themselves together with health, money, legal or work
   matters, or gives their own figures ("I'm 52 and have 40k saved"). For the
   rest the on-device model answers one word, PRIVATE, EASY or HARD, and only
   HARD goes out. If the connected model cannot be reached, the phone answers.
+- **Documents** (Settings → "Let your computer read documents", on by
+  default, shown once a model on your own network is connected). When a
+  message has a file, or the chat has sources switched on, the phone finds the
+  matching parts and the model on your computer writes the answer, without
+  asking the judge. Only a model on your own network is used for this, never a
+  service on the internet. Images and chats with web search stay on the phone.
+  Reading 3 matching parts took gemma3:4b 0.7 s against 8.9 s for the whole
+  7,400-token document, and the phone's own 1.7B model is the weakest at
+  exactly this job.
 
 Once any answer in a chat came from a connected model, the header drops its
 privacy shield.
@@ -88,10 +98,10 @@ privacy shield.
 Measured with LFM 3 1.7B on five labelled sets (324 private, 262 hard and 262
 easy messages; seven languages, Polish with and without diacritics):
 
-| Judge | Private sent out | Hard sent on | Easy sent on |
-| --- | --- | --- | --- |
-| Prompt before 23.12 | 3 of 324 | 151 of 262 (57 %) | 0 of 262 |
-| Shipped: prompt with unaccented examples + own-life rules | 2 of 324 | 217 of 262 (82 %) | 10 of 262 |
+| Judge                                                     | Private sent out | Hard sent on      | Easy sent on |
+| --------------------------------------------------------- | ---------------- | ----------------- | ------------ |
+| Prompt before 23.12                                       | 3 of 324         | 151 of 262 (57 %) | 0 of 262     |
+| Shipped: prompt with unaccented examples + own-life rules | 2 of 324         | 217 of 262 (82 %) | 10 of 262    |
 
 The earlier prompt called most hard Polish questions PRIVATE (36 of 76 sent);
 the shipped one sends 64 of 76. The new prompt alone lets 22 private messages
