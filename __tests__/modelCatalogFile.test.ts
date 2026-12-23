@@ -93,6 +93,21 @@ describe('catalog/model-catalog-v3.json (apps on the RNE 0.11 runner)', () => {
     }
   });
 
+  it('withholds Qwen 3.5 from releases that still send it a late system turn', () => {
+    const FIRST_RELEASE_FOLDING_LATE_SYSTEM_TURNS = '1.4.6';
+    const qwen35 = rne011Catalog.models.filter((m) =>
+      m.modelName.startsWith('Qwen 3.5')
+    );
+
+    expect(qwen35.length).toBeGreaterThan(0);
+    for (const model of qwen35) {
+      expect(model).toHaveProperty(
+        'minAppVersion',
+        FIRST_RELEASE_FOLDING_LATE_SYSTEM_TURNS
+      );
+    }
+  });
+
   it('points every model at an export newer than v0.9', () => {
     const preSchemaExport = /\/resolve\/v0\.(8|9)\.0\//;
     const stuckOnOldExport = rne011Catalog.models

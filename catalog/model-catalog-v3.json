@@ -187,7 +187,7 @@
       "experimental": true,
       "thinking": false,
       "labels": ["Fast", "Small"],
-      "minAppVersion": "1.4.2"
+      "minAppVersion": "1.4.6"
     },
     {
       "modelName": "Gemma 4 - 2B",
