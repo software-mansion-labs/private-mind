@@ -753,6 +753,11 @@ describe('loose phrasings the device run missed', () => {
     ['chcę posłuchać jazzu', 'play_music'],
     ['wejdź na wikipedia.org', 'open_link'],
     ['jaki jest kurs euro dzisiaj', 'web_search'],
+    ['jak wygląda mój jutrzejszy dzień?', 'read_calendar'],
+    ['kiedy jest kolacja z Anią?', 'read_calendar'],
+    ['jaki jest e-mail Ani?', 'find_contact'],
+    ['zaprowadź mnie na Plac Zbawiciela', 'open_map'],
+    ['co ustaliliśmy o Rzymie?', 'search_conversations'],
   ])('offers %j the tool it asks for', (text, tool) => {
     expect(cuedToolNames(text)).toContain(tool);
   });
