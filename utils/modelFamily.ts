@@ -47,6 +47,7 @@ export const FAMILY_PRIORITY = [
   'LFM 2.5',
   'LLaMA 3.2',
   'Qwen 2.5',
+  'Qwen 3.5',
   'Bielik',
 ];
 
