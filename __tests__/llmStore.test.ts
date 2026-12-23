@@ -8,7 +8,10 @@ import {
   modelNeedsUpdateCopy,
 } from '../store/llmStore';
 import Toast from 'react-native-toast-message';
-import { PHONE_ANSWERS_INSTEAD } from '../constants/hosted-models';
+import {
+  BIGGER_MODEL_REFUSED_KEY,
+  PHONE_ANSWERS_INSTEAD,
+} from '../constants/hosted-models';
 import { LLMEngine } from '../utils/llmEngine';
 import { HostedLLMEngine } from '../utils/hostedLLMEngine';
 import * as chatRepository from '../database/chatRepository';
@@ -46,7 +49,8 @@ jest.mock('../database/chatRepository');
 jest.mock('../utils/llmEngine', () => ({ LLMEngine: { load: jest.fn() } }));
 jest.mock('../utils/hostedLLMEngine', () => ({
   HostedLLMEngine: { load: jest.fn(async () => mockInstance) },
-  hostedFailureOf: () => 'unreachable',
+  hostedFailureOf: (error: { failure?: string }) =>
+    error?.failure ?? 'unreachable',
 }));
 jest.mock('../utils/Feedback', () => ({
   Feedback: { firstToken: jest.fn() },
@@ -2078,6 +2082,26 @@ describe('sendChatMessage', () => {
         expect.objectContaining({ text1: PHONE_ANSWERS_INSTEAD })
       );
       expect(useLLMStore.getState().generationError).toBeNull();
+    });
+
+    it('says the key was refused when that is why the phone answers a hard question', async () => {
+      await loadModel();
+      (HostedLLMEngine.load as jest.Mock).mockRejectedValueOnce(
+        Object.assign(new Error('The server answered 401'), {
+          failure: 'keyRefused',
+        })
+      );
+      mockInstance.generate.mockResolvedValue('The best the phone can do.');
+      mockPersistMessage.mockResolvedValueOnce(41).mockResolvedValueOnce(42);
+      useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+
+      await useLLMStore
+        .getState()
+        .sendThroughBiggerModel(biggerModel, 'ping', 1, noSources, settings);
+
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({ text1: BIGGER_MODEL_REFUSED_KEY })
+      );
     });
 
     it('lets the phone answer when the bigger model fails halfway, asking the question once', async () => {

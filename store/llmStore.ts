@@ -37,7 +37,7 @@ import {
 } from '../utils/hostedModel';
 import {
   hostedFailureCopy,
-  PHONE_ANSWERS_INSTEAD,
+  phoneAnswersInsteadCopy,
 } from '../constants/hosted-models';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
@@ -1007,7 +1007,7 @@ const loadModelInstance = async (
       type: 'defaultToast',
       text1: isHostedModel(model)
         ? phoneAnswersIfBiggerModelFails
-          ? PHONE_ANSWERS_INSTEAD
+          ? phoneAnswersInsteadCopy(hostedFailureOf(e))
           : hostedFailureCopyFor(model, e)
         : needsUpdate(model)
           ? modelNeedsUpdateCopy(model.modelName)

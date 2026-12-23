@@ -12,9 +12,9 @@ describe('HTML tags a connected model writes into its answer', () => {
   });
 
   it('shows a chemical index as a subscript', () => {
-    expect(withoutInlineHtml('H<sub>2</sub>O and a<sub>k</sub>')).toBe(
-      'H₂O and a_(k)'
-    );
+    expect(
+      withoutInlineHtml('H<sub>2</sub>O, a<sub>k</sub> and x<sub>max</sub>')
+    ).toBe('H₂O, aₖ and xₘₐₓ');
   });
 
   it('turns a line break tag into a line break', () => {

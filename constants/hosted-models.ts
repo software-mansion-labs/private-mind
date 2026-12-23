@@ -51,6 +51,13 @@ export const AUTO_HYBRID_DESCRIPTION =
   'The model on this phone decides. Easy and personal questions stay here; hard ones go to your connected model. Chats with files, sources or web search always stay on the phone.';
 export const PHONE_ANSWERS_INSTEAD =
   "The bigger model can't be reached, so this phone answers.";
+export const BIGGER_MODEL_REFUSED_KEY =
+  'The bigger model refused its API key, so this phone answers. Connect it again to fix this.';
+const KEY_FAILURES: HostedFailure[] = ['keyRefused', 'keyMissing'];
+export const phoneAnswersInsteadCopy = (failure: HostedFailure): string =>
+  KEY_FAILURES.includes(failure)
+    ? BIGGER_MODEL_REFUSED_KEY
+    : PHONE_ANSWERS_INSTEAD;
 export const MIXED_CHAT_LABEL = 'Some answers came from outside this phone';
 export const ASK_BIGGER_MODEL_LABEL = 'Ask a bigger model';
 
