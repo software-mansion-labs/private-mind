@@ -1,5 +1,6 @@
 import {
   CALL_NOW_NUDGE,
+  CLAIMED_DONE_NUDGE,
   passagesFromToolResults,
   runToolLoop,
   separateStrayReasoning,
@@ -516,6 +517,55 @@ describe('runToolLoop with actions', () => {
     return { tools, setTimer };
   };
 
+  it('asks once for the call when the model says an alarm was removed without calling a tool (Galaxy S26 Ultra, "skasuj go")', async () => {
+    const { tools, setTimer } = withTimer();
+    const confirmAction = jest.fn(async () => true);
+    const { generate, calls } = scripted([
+      'Alarm na 6:10 został usunięty.',
+      TIMER_CALL,
+      'Timer started.',
+    ]);
+    const result = await loop(generate, { toolSet: tools, confirmAction });
+    expect(calls[1].messages.at(-1)?.content).toBe(CLAIMED_DONE_NUDGE);
+    expect(setTimer).toHaveBeenCalled();
+    expect(result.result.response).toBe('Timer started.');
+  });
+
+  it('tells the user nothing was done when the model keeps claiming an action it never called', async () => {
+    const { tools } = withTimer();
+    const { generate } = scripted([
+      'Reminder (alarm) for 6:10 has been removed.',
+      'Ustawiłem alarm na 19:15.',
+    ]);
+    const result = await loop(generate, {
+      toolSet: tools,
+      answerDeclined: () => ({
+        response: 'Anulowano. Nic nie zostało zrobione.',
+      }),
+    });
+    expect(result.uses).toHaveLength(0);
+    expect(result.result.response).toBe('Anulowano. Nic nie zostało zrobione.');
+  });
+
+  it('shows the honest answer the model gives after being asked for the call', async () => {
+    const { tools } = withTimer();
+    const { generate } = scripted([
+      'Ustawiam alarm na 19:15.',
+      'Nie ustawiłam alarmu. Podaj godzinę, a przygotuję kartę.',
+    ]);
+    const result = await loop(generate, { toolSet: tools });
+    expect(result.result.response).toBe(
+      'Nie ustawiłam alarmu. Podaj godzinę, a przygotuję kartę.'
+    );
+  });
+
+  it('leaves a claim alone when no action tool was offered', async () => {
+    const { generate, calls } = scripted(['Dodałem 2 i 2, wynik to 4.']);
+    const result = await loop(generate);
+    expect(calls).toHaveLength(1);
+    expect(result.result.response).toBe('Dodałem 2 i 2, wynik to 4.');
+  });
+
   it('runs an action only after the user confirms it', async () => {
     const { tools, setTimer } = withTimer();
     const confirmAction = jest.fn(async () => true);
@@ -545,6 +595,29 @@ describe('runToolLoop with actions', () => {
       /^Cancelled: the user tapped Cancel\. set_timer did not run and nothing was done\./
     );
     expect(result.result.response).toBe('OK, no timer.');
+  });
+
+  it('gives a guard the answer the user saw last, so it can accept a name the app listed', async () => {
+    const base = toolSet();
+    const calculate = base.tools.find(
+      (tool) => tool.schema.name === 'calculate'
+    )!;
+    const saysWhatUserNeverSaid = jest.fn(() => undefined);
+    const guarded = { ...calculate, saysWhatUserNeverSaid };
+    const { generate } = scripted([CALCULATE_CALL, '391.']);
+    await loop(generate, {
+      toolSet: { ...base, tools: [guarded] },
+      messages: [
+        { role: 'user', content: 'co mam jutro?' },
+        { role: 'assistant', content: 'Jutro masz: Standup o 9:00.' },
+        { role: 'user', content: 'przesuń to pierwsze na 10' },
+      ],
+    });
+    expect(saysWhatUserNeverSaid).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringContaining('przesuń to pierwsze na 10'),
+      'Jutro masz: Standup o 9:00.'
+    );
   });
 
   it('turns a card that fails to build into a tool error the model can answer', async () => {

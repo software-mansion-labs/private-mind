@@ -16,6 +16,7 @@ import {
   withoutClosedThinking,
 } from './narratedToolCall';
 import { toolResultForPeople } from './toolResultForPeople';
+import { claimsAnActionRan } from './claimedAction';
 import { stripSpecialTokens } from '../specialTokens';
 import { cutThinkingOffAnswer } from '../thinking';
 
@@ -163,6 +164,15 @@ const FAILURE_PREFIXES = ['Error:', 'Failed:'];
 export const CALL_NOW_NUDGE =
   'You described a tool call instead of making it. Make the tool call now, or answer without it.';
 
+export const CLAIMED_DONE_NUDGE =
+  'You said it was done, but no tool ran and nothing was done. Make the tool call now, or tell the user it was not done.';
+
+const offersAnAction = (toolSet: ChatToolSet) =>
+  toolSet.tools.some(
+    (tool) =>
+      tool.kind === 'action' && allowedThisTurn(toolSet, tool.schema.name)
+  );
+
 const callSignature = (call: LLMToolCall): string =>
   `${call.name}:${JSON.stringify(
     Object.keys(call.arguments)
@@ -265,17 +275,27 @@ const recentUserWords = (messages: LLMMessage[]): string =>
     )
     .join('\n');
 
+const lastAnswerShown = (messages: LLMMessage[]): string => {
+  const answer = messages.findLast((message) => message.role === 'assistant');
+  return typeof answer?.content === 'string' ? answer.content : '';
+};
+
 const runTool = async (
   tool: ChatTool,
   call: LLMToolCall,
   confirmAction: RunToolLoopOptions<ToolRoundResult>['confirmAction'],
   userWords: string,
+  shownToUser: string,
   privateDataRead: boolean,
   signal?: AbortSignal
 ): Promise<ToolRun> => {
   let request: Awaited<ReturnType<NonNullable<ChatTool['confirmation']>>>;
   try {
-    const unsaid = tool.saysWhatUserNeverSaid?.(call.arguments, userWords);
+    const unsaid = tool.saysWhatUserNeverSaid?.(
+      call.arguments,
+      userWords,
+      shownToUser
+    );
     if (unsaid) return { content: unsaid, status: 'error' };
     const confirmation =
       tool.confirmation ??
@@ -320,6 +340,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
   const publish = () => onToolUses?.(uses.map((use) => ({ ...use })));
   const madeCalls = new Set<string>();
   let nudgedAt = -1;
+  let nudgedForAClaim = false;
   let privateDataRead = false;
 
   for (let round = 0; round < maxRounds; round += 1) {
@@ -336,18 +357,36 @@ export const runToolLoop = async <R extends ToolRoundResult>({
     const written = result.writtenText ?? response;
     const parsed = parsedOrRecovered(written, toolSet);
     if (parsed.kind === 'none') {
+      const shown = withoutClosedThinking(written);
+      const claimed =
+        uses.length === 0 &&
+        offersAnAction(toolSet) &&
+        claimsAnActionRan(shown);
       if (
         nudgedAt < 0 &&
         uses.length === 0 &&
         !result.reachedTokenLimit &&
-        mentionedToolNames(withoutClosedThinking(written), toolSet).size > 0
+        (claimed || mentionedToolNames(shown, toolSet).size > 0)
       ) {
         nudgedAt = exchange.length;
+        nudgedForAClaim = claimed;
         exchange.push(
           { role: 'assistant', content: response },
-          { role: 'user', content: CALL_NOW_NUDGE }
+          {
+            role: 'user',
+            content: claimed ? CLAIMED_DONE_NUDGE : CALL_NOW_NUDGE,
+          }
         );
         continue;
+      }
+      if (nudgedForAClaim && uses.length === 0) {
+        exchange.splice(nudgedAt, 2);
+        return {
+          result: claimed ? (answerDeclined?.() ?? result) : result,
+          exchange,
+          uses,
+          outcome: 'no-call',
+        };
       }
       if (nudgedAt >= 0 && uses.length === 0) {
         exchange.splice(nudgedAt, 2);
@@ -415,6 +454,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
             call,
             confirmAction,
             recentUserWords(messages),
+            lastAnswerShown(messages),
             privateDataRead,
             signal
           )
