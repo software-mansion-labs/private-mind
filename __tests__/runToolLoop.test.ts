@@ -929,6 +929,18 @@ describe('separateStrayReasoning', () => {
     expect(separateStrayReasoning(result)).toEqual({ result });
   });
 
+  it('never shows a tool call the model wrote after its reasoning as the answer (Galaxy S26 Ultra, "o której jutro standup?")', () => {
+    const call =
+      '<tool_call>\n<function=calendar>\n<parameter=event>\nstandup\n</parameter>\n</function>\n</tool_call>';
+    const { result } = separateStrayReasoning({
+      response: '',
+      writtenText: `${reasoning}</think>\n${call}`,
+    });
+
+    expect(result.response).not.toContain('<tool_call>');
+    expect(result.response).not.toContain('<function=');
+  });
+
   it('keeps the answer as it is when the model wrote no close tag', () => {
     const result = { response: answer, writtenText: answer };
 
