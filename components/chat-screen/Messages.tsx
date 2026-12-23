@@ -1108,7 +1108,7 @@ const Messages = ({
         });
       };
 
-      if (!keyboardOnScreen()) {
+      if (!Keyboard.isVisible()) {
         openMenu();
         return;
       }
@@ -1133,7 +1133,7 @@ const Messages = ({
 
   const handleScrollTouchEnd = useCallback(() => {
     if (touchScrolledRef.current) return;
-    if (keyboardOnScreen()) Keyboard.dismiss();
+    if (Keyboard.isVisible()) Keyboard.dismiss();
   }, []);
 
   const handleScrollBeginDrag = useCallback(() => {
