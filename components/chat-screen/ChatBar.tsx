@@ -855,6 +855,7 @@ const ChatBar = ({
         radius={COMPOSER_CARD_RADIUS}
         interactive={false}
         fallbackTint={theme.bg.chatBar}
+        materialOnMount
       >
         <Animated.View style={[styles.cardSlot, cardHeightStyle]}>
           {model?.isDownloaded && (

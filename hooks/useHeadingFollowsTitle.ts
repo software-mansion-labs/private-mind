@@ -8,6 +8,8 @@ interface Pane {
   layout: string;
 }
 
+const TITLE_MEASUREMENT_NOISE = 1;
+
 const offsetSettledIn = new Map<string, number>();
 let titleFromPaneCentre: number | null = null;
 
@@ -26,13 +28,13 @@ export function useHeadingFollowsTitle(pane: Pane) {
 
   const onTitleCentreSettled = useStableCallback((titleCentre: number) => {
     const offset = headingOffsetToTitle(titleCentre, pane.contentCentre);
-    const fromPaneCentre = titleCentre - pane.paneCentre;
+    titleFromPaneCentre = titleCentre - pane.paneCentre;
+    const known = offsetSettledIn.get(pane.layout);
     const alreadyKnown =
-      offsetSettledIn.get(pane.layout) === offset &&
-      titleFromPaneCentre === fromPaneCentre;
+      known !== undefined &&
+      Math.abs(known - offset) <= TITLE_MEASUREMENT_NOISE;
     if (alreadyKnown) return;
     offsetSettledIn.set(pane.layout, offset);
-    titleFromPaneCentre = fromPaneCentre;
     setSettledCount((count) => count + 1);
   });
 

@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Keyboard, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useContentDimensions } from '../../hooks/useContentDimensions';
 import Animated, {
@@ -26,6 +26,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { isDarkTheme } from '../../styles/colors';
 import { NEW_CHAT_REST_BOTTOM_FRACTION } from '../../constants/chat-screen';
+import { keyboardOnScreen } from '../../utils/keyboardOnScreen';
 import { useSplashFinished } from '../../utils/splashState';
 import ParticleSwarm from '../swarm/ParticleSwarm';
 import { HEADING_OUTLINES } from '../swarm/headingOutlines';
@@ -166,7 +167,7 @@ const NewChatSwarm = ({
   const reducedMotion = useReducedMotion();
   const [dotsDone, setDotsDone] = useState(false);
   const [bloomDone, setBloomDone] = useState(false);
-  const [keyboardWasOpen] = useState(() => Keyboard.isVisible());
+  const [keyboardWasOpen] = useState(keyboardOnScreen);
   const skipped = reducedMotion || keyboardWasOpen;
   const dark = isDarkTheme(theme);
   const splashFinished = useSplashFinished();

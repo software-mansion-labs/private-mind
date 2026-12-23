@@ -247,7 +247,11 @@ const SuggestionPill = memo(function Pill({
   const toneColors = theme.label[tone];
 
   return (
-    <Glass radius={PILL_HEIGHT / 2} fallbackTint={theme.bg.chatBar}>
+    <Glass
+      radius={PILL_HEIGHT / 2}
+      fallbackTint={theme.bg.chatBar}
+      materialOnMount
+    >
       <Pressable
         style={({ pressed }) => [styles.pill, pressed && pressedOpacity]}
         onPress={() => onSelectPrompt(suggestion.prompt)}
