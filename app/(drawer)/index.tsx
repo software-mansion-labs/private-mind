@@ -6,7 +6,13 @@ import React, {
   useState,
 } from 'react';
 import { startPhantomChat } from '../../utils/startPhantomChat';
-import { router, useFocusEffect, useNavigation } from 'expo-router';
+import {
+  router,
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+} from 'expo-router';
+import { ASK_LINK_PARAM, questionFromLink } from '../../utils/askLink';
 import { configureReanimatedLogger } from 'react-native-reanimated';
 import NewChatHeaderButton from '../../components/NewChatHeaderButton';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -31,6 +37,9 @@ export default function App() {
   const onboardingRedirect = useOnboardingRedirect();
 
   const navigation = useNavigation();
+  const askedQuestion = questionFromLink(
+    useLocalSearchParams()[ASK_LINK_PARAM]
+  );
   const downloadedModels = useModelStore((state) => state.downloadedModels);
   const { loadSources } = useSourceStore();
   const hasAutoRedirectedRef = useRef(false);
@@ -60,7 +69,7 @@ export default function App() {
             : 'replace';
           coldStartRedirectPending = false;
           useModelUpdateSheetStore.getState().enterNewChat();
-          await startPhantomChat(db, mode);
+          await startPhantomChat(db, mode, undefined, undefined, askedQuestion);
         } catch (error) {
           console.error(
             'Failed to open a chat for the downloaded model',
@@ -73,7 +82,7 @@ export default function App() {
           hasAutoRedirectedRef.current = false;
         }
       })();
-    }, [db, downloadedModels])
+    }, [db, downloadedModels, askedQuestion])
   );
 
   const onboardingRedirectRef = useRef(onboardingRedirect);

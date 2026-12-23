@@ -11,6 +11,7 @@ jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args) },
   useFocusEffect: jest.fn(),
   useNavigation: () => ({ setOptions: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 const mockModelState = { downloadedModels: [] as unknown[] };
 jest.mock('../store/modelStore', () => ({

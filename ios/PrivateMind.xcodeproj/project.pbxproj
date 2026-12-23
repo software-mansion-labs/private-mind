@@ -20,6 +20,7 @@
 		C1C6287A145F4B619E75B567 /* DMSans_500Medium_Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0DD6D12850CA415A80336134 /* DMSans_500Medium_Italic.ttf */; };
 		D5E214CD4FD9443CB3672A11 /* DMSans_600SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 88CBAE5AD83E41D2B52FB11B /* DMSans_600SemiBold.ttf */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
+		A5C1D0E12F0A000100ABCDEF /* AskPrivateMindIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C1D0E22F0A000100ABCDEF /* AskPrivateMindIntent.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +41,7 @@
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = PrivateMind/AppDelegate.swift; sourceTree = "<group>"; };
+		A5C1D0E22F0A000100ABCDEF /* AskPrivateMindIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AskPrivateMindIntent.swift; path = PrivateMind/AskPrivateMindIntent.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* PrivateMind-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "PrivateMind-Bridging-Header.h"; path = "PrivateMind/PrivateMind-Bridging-Header.h"; sourceTree = "<group>"; };
 		FA101E8EB8804D83A63257DB /* DMSans_400Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = DMSans_400Regular.ttf; path = "../node_modules/@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -68,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
+				A5C1D0E22F0A000100ABCDEF /* AskPrivateMindIntent.swift */,
 				F11748442D0722820044C1D9 /* PrivateMind-Bridging-Header.h */,
 				BB2F792B24A3F905000567C9 /* Supporting */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
@@ -441,6 +444,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
+				A5C1D0E12F0A000100ABCDEF /* AskPrivateMindIntent.swift in Sources */,
 				3A30DC296BB4ECFE97F3FF29 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
