@@ -363,3 +363,42 @@ describe('the clock tools on a platform without a clock to drive', () => {
     expect(names).toContain('copy_to_clipboard');
   });
 });
+
+describe('the clock tools on an iPhone, where Private Mind sets the alarm itself', () => {
+  const OLDER_IOS = 'Alarms need iOS 26 or newer, so nothing was set.';
+
+  it('says the alarm rings in Private Mind, not in the Clock app', async () => {
+    const deps = makeDeps({ clockName: 'Private Mind' });
+    const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+    await expect(
+      reminder.execute({ time: '19:00', text: 'Leki' })
+    ).resolves.toBe(
+      'Done: an alarm "Leki" will ring at 19:00 on Monday, 7 December 2026 in Private Mind.'
+    );
+  });
+
+  it('names Private Mind for a timer and a removed alarm too', async () => {
+    const tools = createActionTools(makeDeps({ clockName: 'Private Mind' }));
+    await expect(
+      toolNamed(tools, 'set_timer').execute({ minutes: '5' })
+    ).resolves.toMatch(/running in Private Mind\.$/);
+    await expect(
+      toolNamed(tools, 'remove_alarm').execute({ time: '16:00' })
+    ).resolves.toBe('Done: Private Mind removed the 16:00 alarm.');
+  });
+
+  it('offers the tools on an older iOS and answers with why nothing was set', async () => {
+    const tools = createActionTools(
+      makeDeps({ clock: undefined, noClockReason: OLDER_IOS })
+    );
+    expect(
+      toolNamed(tools, 'set_timer').confirmation!({ minutes: '5' })
+    ).toEqual({ error: OLDER_IOS });
+    await expect(
+      toolNamed(tools, 'set_reminder').execute({ time: '18:30' })
+    ).resolves.toBe(OLDER_IOS);
+    expect(
+      toolNamed(tools, 'remove_alarm').confirmation!({ time: '16:00' })
+    ).toEqual({ error: OLDER_IOS });
+  });
+});

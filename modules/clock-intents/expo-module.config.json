@@ -1,5 +1,8 @@
 {
-  "platforms": ["android"],
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["ClockIntentsModule"]
+  },
   "android": {
     "modules": ["expo.modules.clockintents.ClockIntentsModule"]
   }
