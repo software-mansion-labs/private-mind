@@ -49,6 +49,10 @@ export const OWN_NETWORK_UNENCRYPTED_WARNING =
 
 export const MIXED_CHAT_NOTE =
   'Some answers in this chat came from outside this phone.';
+export const DOCUMENT_QUESTIONS_LEAVE_NOTE =
+  'Questions about documents in this chat are answered by your computer.';
+export const HARD_QUESTIONS_LEAVE_NOTE =
+  'Hard questions in this chat can go to your connected model.';
 export const AUTO_HYBRID_LABEL = 'Send hard questions to a bigger model';
 export const AUTO_HYBRID_DESCRIPTION =
   'The model on this phone decides. Easy and personal questions stay here; hard ones go to your connected model. Chats with images or web search always stay on the phone.';
