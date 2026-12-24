@@ -2709,6 +2709,23 @@ describe('reading an answer while it is being written', () => {
     return run;
   };
 
+  it('speaks the first words of a live answer in the language it was expected in', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    await store().beginLive(() => true, 'en');
+    store().feedLive('To brew good tea, use a fresh, high-quality. Heat');
+    for (let i = 0; i < 6; i += 1) await flush();
+
+    expect(run.module.synthesize).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ language: 'en' })
+    );
+    const stopping = store().stop();
+    await run.end();
+    await stopping;
+  });
+
   it('does not read the finished answer again after the listener stopped it mid-answer', async () => {
     const run = await startLive();
     await run.deliver(secondsOfAudio(1), chunkOf(0, 2));

@@ -221,6 +221,26 @@ describe('useAutoReadAloud', () => {
       );
     });
 
+    it('tells the live reading the language the question was asked in', async () => {
+      renderHook(() => useAutoReadAloud(CHAT, false));
+      startTurn();
+      act(() => {
+        useLLMStore.setState({
+          activeChatMessages: [
+            answer({
+              id: 20,
+              role: 'user',
+              content:
+                'Jak zaparzyć dobrą herbatę? Odpowiedz w czterech zdaniach.',
+            }),
+            answer({ id: 0, content: 'Aby zaparzyć' }),
+          ],
+        });
+      });
+
+      expect(mockBeginLive).toHaveBeenCalledWith(expect.any(Function), 'pl');
+    });
+
     it('lets the live reading finish the answer instead of reading it again', async () => {
       mockCloseLive.mockImplementation(() => true);
       renderHook(() => useAutoReadAloud(CHAT, false));

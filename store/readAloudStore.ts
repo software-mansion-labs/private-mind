@@ -165,7 +165,10 @@ export interface ReadAloudStore {
   toggle: (messageId: number, plan: ReadAloudPlan) => Promise<void>;
   prewarmLive: () => Promise<void>;
   releaseLive: () => void;
-  beginLive: (stillWanted: () => boolean) => Promise<boolean>;
+  beginLive: (
+    stillWanted: () => boolean,
+    expectedLanguage?: ReverbLanguage | null
+  ) => Promise<boolean>;
   feedLive: (content: string) => void;
   closeLive: (answer: { id: number; content: string } | null) => boolean;
   readWrittenAnswer: (answer: { id: number; content: string }) => Promise<void>;
@@ -220,6 +223,7 @@ interface LiveFeed {
   spokenText: string;
   wake: (() => void) | null;
   opener: LiveOpener;
+  expectedLanguage: ReverbLanguage | null;
 }
 
 interface CancelOptions {
@@ -734,7 +738,8 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
       if (session.cancelled) return null;
       const plan = readAloudPlanFor(
         { role: 'assistant', content: live.content },
-        useSettingsStore.getState().readAloudVoices
+        useSettingsStore.getState().readAloudVoices,
+        live.expectedLanguage
       );
       const resumeAt = plan ? resumePointIn(plan.text, live.spokenText) : null;
       const segment =
@@ -1206,7 +1211,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
       releaseWarmReverb();
     },
 
-    beginLive: async (stillWanted) => {
+    beginLive: async (stillWanted, expectedLanguage = null) => {
       liveStoppedBeforeAnswerEnded = false;
       if (useSTTStore.getState().isDictating) return false;
       const voiceIsReady = readyVoice !== null;
@@ -1218,6 +1223,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
         answerComplete: false,
         spokenText: '',
         wake: null,
+        expectedLanguage,
         opener: openerForSpeed(
           knownLiveFactor() ??
             useSettingsStore.getState().readAloudSpeedByConfig[

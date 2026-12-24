@@ -12,7 +12,10 @@ import {
   finishedAnswerOf,
   streamingAnswerOf,
 } from '../../utils/read-aloud/autoReadAloud';
-import { readAloudPlanFor } from '../../utils/read-aloud/readAloudPlan';
+import {
+  expectedAnswerLanguageOf,
+  readAloudPlanFor,
+} from '../../utils/read-aloud/readAloudPlan';
 import { isReadAloudSupported } from '../../utils/read-aloud/readAloudSupport';
 import { liveSpeechKeepsUp } from '../../utils/read-aloud/liveSpeech';
 import { liveSpeedConfigKey } from '../../utils/read-aloud/readAloudDelivery';
@@ -55,7 +58,10 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
           liveTurn = turn;
           liveReady = false;
           readAloud
-            .beginLive(() => turn === startedIn)
+            .beginLive(
+              () => turn === startedIn,
+              expectedAnswerLanguageOf(next.activeChatMessages)
+            )
             .then((started) => {
               if (!started || turn !== startedIn) return;
               liveReady = true;
