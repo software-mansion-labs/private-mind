@@ -11,6 +11,10 @@ import {
 } from 'react-native';
 import { useHostedPlace } from '../../hooks/useHostedPlace';
 import { hostedPill, MIXED_CHAT_LABEL } from '../../constants/hosted-models';
+import {
+  labelForQuestionsThatMayLeave,
+  useQuestionsThatMayLeavePhone,
+} from '../../hooks/useQuestionsThatMayLeavePhone';
 import { useAnswersLeftPhone } from '../../hooks/useAnswersLeftPhone';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -56,11 +60,14 @@ const ChatTitle = ({
   const { styles } = useThemedStyles(createStyles);
   const hostedPlace = useHostedPlace();
   const answersLeftPhone = useAnswersLeftPhone();
+  const mayLeaveLabel = labelForQuestionsThatMayLeave(
+    useQuestionsThatMayLeavePhone()
+  );
   const privacyLabel = hostedPlace
     ? hostedPill(hostedPlace)
     : answersLeftPhone
       ? MIXED_CHAT_LABEL
-      : ON_DEVICE_LABEL;
+      : (mayLeaveLabel ?? ON_DEVICE_LABEL);
   const containerRef = useRef<ViewInstance>(null);
   const handleLayout = useCallback(() => {
     containerRef.current?.measureInWindow((_x, y, _width, height) => {
@@ -164,7 +171,7 @@ const ChatTitle = ({
             ) : null}
           </View>
         ) : null}
-        {!answersLeftPhone && (
+        {!answersLeftPhone && !mayLeaveLabel && (
           <ShieldIcon
             width={TITLE_SHIELD_WIDTH}
             height={TITLE_SHIELD_HEIGHT}
