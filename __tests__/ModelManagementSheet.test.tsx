@@ -266,7 +266,7 @@ describe('Choosing the bigger model', () => {
     expect(useSettingsStore.getState().chosenBiggerModelId).toBe(older.id);
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({
-        text1: 'Hard questions now go to Older model',
+        text1: 'Older model is now the bigger model',
       })
     );
   });
