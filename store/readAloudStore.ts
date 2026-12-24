@@ -48,6 +48,7 @@ import {
   showNotEnoughStorage,
 } from '../utils/storageSpace';
 import { useSettingsStore } from './settingsStore';
+import { hasHeadroomFor } from '../utils/memoryHeadroom';
 import {
   isUnsupportedCpuError,
   refuseOnUnsupportedCpu,
@@ -71,6 +72,7 @@ import {
 } from '../constants/read-aloud';
 import {
   READ_ALOUD_BUSY_MESSAGE,
+  READ_ALOUD_NO_MEMORY_MESSAGE,
   READ_ALOUD_DICTATING_MESSAGE,
   READ_ALOUD_FAILED_MESSAGE,
   READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE,
@@ -858,6 +860,15 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
     return false;
   };
 
+  const voiceLoadBlocked = (): boolean => {
+    if (hasHeadroomFor('readAloud')) return false;
+    Toast.show({
+      type: 'defaultToast',
+      text1: READ_ALOUD_NO_MEMORY_MESSAGE,
+    });
+    return true;
+  };
+
   const replayPlan = (kept: ReadAloudRecording): ReadAloudPlan => ({
     text: kept.text,
     language: kept.language,
@@ -1005,6 +1016,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
         kept.voice === plan.voice &&
         kept.text === plan.text &&
         isRecordingFresh(kept);
+      if (!canReplay && voiceLoadBlocked()) return;
       await begin(messageId, plan, canReplay ? kept : null);
     },
   };

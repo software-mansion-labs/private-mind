@@ -13,6 +13,7 @@ import {
 import {
   READ_ALOUD_BUSY_MESSAGE,
   READ_ALOUD_FAILED_MESSAGE,
+  READ_ALOUD_NO_MEMORY_MESSAGE,
   READ_ALOUD_SLOW_NOTICE_MESSAGE,
 } from '../constants/copy/read-aloud';
 import { saveCustomVoice } from '../utils/read-aloud/custom-voice/customVoices';
@@ -28,6 +29,7 @@ import {
 import type { ReadAloudPlan } from '../utils/read-aloud/readAloudPlan';
 import { loadVoiceReference } from '../utils/read-aloud/readAloudVoiceReference';
 import { tryEstimateChunkSeconds } from '../utils/read-aloud/estimateSpeechSeconds';
+import * as memoryHeadroom from '../utils/memoryHeadroom';
 import {
   refuseOnUnsupportedCpu,
   UnsupportedCpuError,
@@ -285,6 +287,19 @@ describe('reading with a custom voice', () => {
       expect.objectContaining({ text1: READ_ALOUD_FAILED_MESSAGE })
     );
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses to load the voice when free memory cannot carry it', async () => {
+    const headroom = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomFor')
+      .mockReturnValue(false);
+    await store().toggle(7, PLAN);
+    expect(headroom).toHaveBeenCalledWith('readAloud');
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: READ_ALOUD_NO_MEMORY_MESSAGE })
+    );
+    headroom.mockRestore();
   });
 
   it('does not start while a voice is being created', async () => {
@@ -1635,6 +1650,48 @@ describe('replaying a finished reading', () => {
     player.finishPlayback();
     await replaying;
     expect(store().phase).toBe('finished');
+  });
+
+  it.each([
+    ['the replay control', () => store().replay()],
+    ['the speaker under the same message', () => store().toggle(7, PLAN)],
+    ['listening to the same message', () => store().listen(7, PLAN)],
+  ])(
+    'replays from %s when free memory could not load a voice, since a replay loads none',
+    async (_name, action) => {
+      await readOnce();
+      mockCreate.mockClear();
+      (Toast.show as jest.Mock).mockClear();
+      const headroom = jest
+        .spyOn(memoryHeadroom, 'hasHeadroomFor')
+        .mockReturnValue(false);
+      try {
+        const { player, replaying } = await startReplay(action);
+        expect(player.enqueue).toHaveBeenCalledWith(AUDIO);
+        expect(Toast.show).not.toHaveBeenCalled();
+        player.finishPlayback();
+        await replaying;
+      } finally {
+        headroom.mockRestore();
+      }
+    }
+  );
+
+  it('still refuses a different answer the free memory cannot voice after a reading finished', async () => {
+    await readOnce();
+    mockCreate.mockClear();
+    const headroom = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomFor')
+      .mockReturnValue(false);
+    try {
+      await store().toggle(8, PLAN);
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({ text1: READ_ALOUD_NO_MEMORY_MESSAGE })
+      );
+    } finally {
+      headroom.mockRestore();
+    }
   });
 
   it('replays from the speaker under the same message too', async () => {

@@ -6,7 +6,10 @@ import {
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
   modelNeedsUpdateCopy,
+  releaseLLMIfDictationWontFit,
 } from '../store/llmStore';
+import * as modelCompatibility from '../utils/modelCompatibility';
+import * as memoryHeadroom from '../utils/memoryHeadroom';
 import Toast from 'react-native-toast-message';
 import { LLMEngine } from '../utils/llmEngine';
 import * as chatRepository from '../database/chatRepository';
@@ -27,6 +30,7 @@ import {
   rememberModelContextCapacity,
 } from '../utils/modelContextCapacity';
 import { GROUNDED_ANSWER_TOKEN_LIMIT } from '../constants/context-window';
+import { NO_MEMORY_TO_START_MODEL_COPY } from '../constants/device-memory';
 
 const memoryProbe = { samples: [] as number[], available: false };
 jest.mock('../modules/memory-probe', () => ({
@@ -170,6 +174,17 @@ const loadModel = async (model = baseModel) => {
 const flushFrame = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
+const releaseTheLoadedModel = async () => {
+  await loadModel();
+  const wontFit = jest
+    .spyOn(modelCompatibility, 'hasMemoryForDictation')
+    .mockReturnValue(false);
+  await releaseLLMIfDictationWontFit();
+  wontFit.mockRestore();
+  useLLMStore.setState({ model: null });
+  mockLLMEngine.load.mockClear();
+};
+
 // ─── loadModel ───────────────────────────────────────────────────────────────
 
 describe('loadModel', () => {
@@ -217,6 +232,69 @@ describe('loadModel', () => {
       })
     );
     toast.mockRestore();
+  });
+
+  it('tells the user there is no memory to start the model and leaves it unloaded', async () => {
+    await releaseTheLoadedModel();
+    const toast = jest.spyOn(Toast, 'show');
+    const gate = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
+      .mockReturnValue(false);
+
+    await useLLMStore.getState().loadModel(baseModel);
+
+    expect(gate).toHaveBeenCalledWith(baseModel, null);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: NO_MEMORY_TO_START_MODEL_COPY })
+    );
+    expect(mockLLMEngine.load).not.toHaveBeenCalled();
+    expect(useLLMStore.getState().model).toBeNull();
+  });
+
+  it('loads the model when there is memory to start it', async () => {
+    await releaseTheLoadedModel();
+    const toast = jest.spyOn(Toast, 'show');
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(true);
+
+    await useLLMStore.getState().loadModel(baseModel);
+
+    expect(mockLLMEngine.load).toHaveBeenCalledTimes(1);
+    expect(useLLMStore.getState().model?.id).toBe(baseModel.id);
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ text1: NO_MEMORY_TO_START_MODEL_COPY })
+    );
+  });
+
+  it('weighs a switch against the memory the loaded model gives back', async () => {
+    await useLLMStore.getState().loadModel(baseModel);
+    mockLLMEngine.load.mockClear();
+    const gate = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
+      .mockReturnValue(true);
+    const other = { ...baseModel, id: 2, modelName: 'Other LLM' };
+
+    await useLLMStore.getState().loadModel(other);
+
+    expect(gate).toHaveBeenCalledWith(other, baseModel);
+    expect(mockLLMEngine.load).toHaveBeenCalledTimes(1);
+    expect(useLLMStore.getState().model?.id).toBe(2);
+  });
+
+  it('refuses a switch the freed memory cannot carry and keeps the loaded model', async () => {
+    await useLLMStore.getState().loadModel(baseModel);
+    mockLLMEngine.load.mockClear();
+    const toast = jest.spyOn(Toast, 'show');
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(false);
+
+    await useLLMStore
+      .getState()
+      .loadModel({ ...baseModel, id: 2, modelName: 'Other LLM' });
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: NO_MEMORY_TO_START_MODEL_COPY })
+    );
+    expect(mockLLMEngine.load).not.toHaveBeenCalled();
+    expect(useLLMStore.getState().model?.id).toBe(baseModel.id);
   });
 
   it('reloads a model whose files changed under it, after an update to a newer export', async () => {
@@ -2747,6 +2825,54 @@ describe('sendChatMessage', () => {
     );
   });
 
+  it('writes a conversation digest after a finished answer when there is headroom for it', async () => {
+    const digestFits = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomFor')
+      .mockReturnValue(true);
+    mockInstance.generate
+      .mockResolvedValueOnce('First answer with enough words to digest.')
+      .mockResolvedValueOnce('Topic of the chat.');
+    useLLMStore.setState({
+      model: baseModel,
+      activeChatId: 1,
+      activeChatMessages: [],
+      activeChatDigest: null,
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('first question please', 1, noSources, settings);
+    await flushFrame();
+
+    expect(digestFits).toHaveBeenCalledWith('digest');
+    expect(mockInstance.generate).toHaveBeenCalledTimes(2);
+    expect(useLLMStore.getState().activeChatDigest).toBe('Topic of the chat.');
+  });
+
+  it('skips the conversation digest when the memory left has no headroom for it', async () => {
+    jest.spyOn(memoryHeadroom, 'hasHeadroomFor').mockReturnValue(false);
+    mockInstance.generate
+      .mockResolvedValueOnce('First answer with enough words to digest.')
+      .mockResolvedValueOnce('Topic of the chat.');
+    useLLMStore.setState({
+      model: baseModel,
+      activeChatId: 1,
+      activeChatMessages: [],
+      activeChatDigest: null,
+    });
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('first question please', 1, noSources, settings);
+    await flushFrame();
+
+    expect(mockInstance.generate).toHaveBeenCalledTimes(1);
+    expect(useLLMStore.getState().activeChatDigest).toBeNull();
+    expect(useLLMStore.getState().activeChatMessages.at(-1)?.content).toBe(
+      'First answer with enough words to digest.'
+    );
+  });
+
   it('lets the previous turn finish its digest before the next turn touches the model', async () => {
     let releaseDigest: (value: string) => void = () => {};
     mockInstance.generate
@@ -4394,6 +4520,42 @@ describe('retrying a turn that failed part-way through its answer', () => {
         .activeChatMessages.filter((message) => message.role === 'assistant')
         .map((message) => message.content)
     ).toEqual(['Machine learning is a field.']);
+  });
+});
+
+describe('making room for dictation', () => {
+  let dictationFits: jest.SpyInstance;
+
+  beforeEach(async () => {
+    await loadModel();
+    mockInstance.delete.mockClear();
+    dictationFits = jest
+      .spyOn(modelCompatibility, 'hasMemoryForDictation')
+      .mockReturnValue(false);
+  });
+
+  afterEach(() => dictationFits.mockRestore());
+
+  it('releases the chat model when Whisper would not fit beside it, keeping it selected', async () => {
+    await releaseLLMIfDictationWontFit();
+
+    expect(mockInstance.delete).toHaveBeenCalledTimes(1);
+    expect(useLLMStore.getState().model).toEqual(baseModel);
+  });
+
+  it('keeps the chat model when there is room for both', async () => {
+    dictationFits.mockReturnValue(true);
+    await releaseLLMIfDictationWontFit();
+
+    expect(mockInstance.delete).not.toHaveBeenCalled();
+  });
+
+  it('never cuts off an answer that is being written', async () => {
+    useLLMStore.setState({ isGenerating: true });
+    await releaseLLMIfDictationWontFit();
+    useLLMStore.setState({ isGenerating: false });
+
+    expect(mockInstance.delete).not.toHaveBeenCalled();
   });
 });
 

@@ -5,12 +5,13 @@ import DeviceInfo from 'react-native-device-info';
 interface NativeMemoryProbe {
   getPhysFootprintBytes: () => number;
   releaseMlxCache?: () => void;
+  getAvailableBytes?: () => number | null;
 }
 
-const nativeModule =
-  Platform.OS === 'ios'
-    ? requireOptionalNativeModule<NativeMemoryProbe>('MemoryProbe')
-    : null;
+const probeModule =
+  requireOptionalNativeModule<NativeMemoryProbe>('MemoryProbe');
+
+const nativeModule = Platform.OS === 'ios' ? probeModule : null;
 
 export const PHYS_FOOTPRINT_METRIC = 'phys_footprint';
 export const TOTAL_PSS_METRIC = 'total_pss';
@@ -61,4 +62,10 @@ export const getMemoryFootprintBytes = (): number | null => {
 
 export const releaseMlxCache = (): void => {
   nativeModule?.releaseMlxCache?.();
+};
+
+export const getAvailableMemoryBytes = (): number | null => {
+  const bytes = probeModule?.getAvailableBytes?.();
+  if (bytes === undefined || bytes === null || Number.isNaN(bytes)) return null;
+  return Platform.OS === 'ios' && bytes <= 0 ? null : bytes;
 };

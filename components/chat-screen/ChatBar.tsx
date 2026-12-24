@@ -81,6 +81,7 @@ import { AudioManager } from 'react-native-audio-api';
 import Toast from 'react-native-toast-message';
 import { useEmbeddingDownloadPrompt } from './useEmbeddingDownloadPrompt';
 import type { SendRefusal } from './send/sendRefusal';
+import { NO_MEMORY_TO_START_MODEL_COPY } from '../../constants/device-memory';
 import { UNSUPPORTED_CPU_REFUSAL } from '../../constants/cpu-support';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
@@ -115,6 +116,13 @@ const REFUSAL_COPY: Record<SendRefusal, string | null> = {
   'image-unsupported':
     "This model can't see images. Remove the photo or pick a model with Vision.",
   'model-needs-update': 'This model needs a one-time update first. Tap Update.',
+  'no-memory-for-model': NO_MEMORY_TO_START_MODEL_COPY,
+  'no-memory-for-image':
+    'Not enough free RAM to read this image right now. Close other apps and try again.',
+  'no-memory-for-documents':
+    'Not enough free RAM to search your documents right now. Close other apps or switch to a smaller model.',
+  'no-memory-for-web-search':
+    'Not enough free RAM for web search right now. Turn it off, close other apps, or switch to a smaller model.',
 };
 
 interface Props {
