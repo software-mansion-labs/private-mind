@@ -1,0 +1,385 @@
+diff --git a/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js b/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
+index 31f010b..b04077f 100644
+--- a/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
++++ b/node_modules/react-native-executorch/lib/module/extensions/speech/tasks/reverbTextToSpeech.js
+@@ -55,6 +55,38 @@ const DEFAULT_SPEED = 1.0; // the voice's own pace
+ const MIN_SPEED = 0.5; // slowest allowed speed factor
+ const MAX_SPEED = 2.0; // fastest allowed speed factor
+ const DEFAULT_MAX_CHUNK_DURATION = 20; // max seconds of speech per chunk
++const MAX_EXTRA_DECODES = 4;
++const MAX_TOKEN_PREDICTIONS = 3;
++const TYPICAL_CONFIDENCE = -0.88;
++const LOWEST_SOUND_CONFIDENCE = -1.15;
++const HIGHEST_SOUND_CONFIDENCE = -0.65;
++const SAME_RUN_CONFIDENCE = 0.002;
++const DECODES_AGREE_WITHIN = 1e-3;
++const MAX_SYNTHESIS_ATTEMPTS = 5;
++const LEVEL_FRAME_SAMPLES = 480;
++const MIN_LEVEL_FRAMES_TO_JUDGE = 30;
++const BROKEN_LOUDNESS = 0.35;
++const BROKEN_QUIETNESS = 0.008;
++const BROKEN_FLATNESS = 0.35;
++const SPECTRUM_SAMPLE_RATE = REVERB_SAMPLE_RATE;
++const SPECTRUM_FRAME_SAMPLES = 480;
++const SPECTRUM_SIZE = 512;
++const SPECTRUM_LOW_BIN = 3;
++const SPECTRUM_HIGH_BIN = 240;
++const SPEECH_BAND_FIRST_BIN = 7;
++const HIGH_BAND_FIRST_BIN = 150;
++const SIMILARITY_LAG = 3;
++const JUDGED_WINDOW_FRAMES = 50;
++const JUDGED_WINDOW_HOP = 10;
++const AUDIBLE_LEVEL = 0.004;
++const STUCK_SIMILARITY = 0.9;
++const MUFFLED_HIGH_SHARE = 0.00045;
++const MUFFLED_SIMILARITY = 0.62;
++const MUFFLED_WINDOWS_TO_REJECT = 2;
++const FLAT_WINDOW_MODULATION = 0.22;
++const FLAT_WINDOWS_TO_REJECT = 2;
++const HISSY_CENTROID_HZ = 5000;
++const HISSY_WINDOWS_TO_REJECT = 4;
+ const DEFAULT_POSTPROCESS = {
+   enabled: true,
+   endCut: 0.2,
+@@ -116,6 +148,183 @@ const ENCODER_SPEC = method('forward', [f32(Dyn('F'), FRAME_SAMPLES)],
+ // codes
+ [constraint.equality(frameDim('input', 0, 0), frameDim('output', 0))]);
+ 
++function decodesAgree(a, b) {
++  'worklet';
++
++  for (let i = 0; i < a.length; i++) {
++    if (!(Math.abs(a[i] - b[i]) < DECODES_AGREE_WITHIN)) return false;
++  }
++  return true;
++}
++function frameSpectra(audio) {
++  'worklet';
++
++  const frames = Math.floor(audio.length / SPECTRUM_FRAME_SAMPLES);
++  const half = SPECTRUM_SIZE / 2;
++  const cos = new Float64Array(half);
++  const sin = new Float64Array(half);
++  for (let k = 0; k < half; k++) {
++    cos[k] = Math.cos((2 * Math.PI * k) / SPECTRUM_SIZE);
++    sin[k] = -Math.sin((2 * Math.PI * k) / SPECTRUM_SIZE);
++  }
++  const reversed = new Uint16Array(SPECTRUM_SIZE);
++  const bits = Math.log2(SPECTRUM_SIZE);
++  for (let i = 0; i < SPECTRUM_SIZE; i++) {
++    let r = 0;
++    for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
++    reversed[i] = r;
++  }
++  const taper = new Float64Array(SPECTRUM_FRAME_SAMPLES);
++  for (let i = 0; i < SPECTRUM_FRAME_SAMPLES; i++) {
++    taper[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (SPECTRUM_FRAME_SAMPLES - 1));
++  }
++  const re = new Float64Array(SPECTRUM_SIZE);
++  const im = new Float64Array(SPECTRUM_SIZE);
++  const bins = SPECTRUM_HIGH_BIN - SPECTRUM_LOW_BIN;
++  const magnitudes = new Float64Array(frames * bins);
++  const levels = new Float64Array(frames);
++  const bandEnergies = new Float64Array(frames * 2);
++  const centroids = new Float64Array(frames);
++  for (let f = 0; f < frames; f++) {
++    re.fill(0);
++    im.fill(0);
++    let energy = 0;
++    for (let i = 0; i < SPECTRUM_FRAME_SAMPLES; i++) {
++      const v = audio[f * SPECTRUM_FRAME_SAMPLES + i];
++      energy += v * v;
++      re[reversed[i]] = v * taper[i];
++    }
++    levels[f] = Math.sqrt(energy / SPECTRUM_FRAME_SAMPLES);
++    for (let size = 2; size <= SPECTRUM_SIZE; size *= 2) {
++      const step = SPECTRUM_SIZE / size;
++      for (let start = 0; start < SPECTRUM_SIZE; start += size) {
++        for (let k = 0; k < size / 2; k++) {
++          const a = start + k;
++          const b = a + size / 2;
++          const wr = cos[k * step];
++          const wi = sin[k * step];
++          const tr = re[b] * wr - im[b] * wi;
++          const ti = re[b] * wi + im[b] * wr;
++          re[b] = re[a] - tr;
++          im[b] = im[a] - ti;
++          re[a] += tr;
++          im[a] += ti;
++        }
++      }
++    }
++    let speech = 0;
++    let high = 0;
++    let weighted = 0;
++    for (let k = SPEECH_BAND_FIRST_BIN; k <= half; k++) {
++      const power = re[k] * re[k] + im[k] * im[k];
++      speech += power;
++      weighted += power * k;
++      if (k >= HIGH_BAND_FIRST_BIN) high += power;
++    }
++    centroids[f] = speech > 0 ? (weighted / speech) * (SPECTRUM_SAMPLE_RATE / SPECTRUM_SIZE) : 0;
++    bandEnergies[2 * f] = high;
++    bandEnergies[2 * f + 1] = speech;
++    for (let k = SPECTRUM_LOW_BIN; k < SPECTRUM_HIGH_BIN; k++) {
++      magnitudes[f * bins + k - SPECTRUM_LOW_BIN] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
++    }
++  }
++  return { frames, bins, magnitudes, levels, bandEnergies, centroids };
++}
++function medianOf(values) {
++  'worklet';
++
++  const sorted = Array.from(values).sort((a, b) => a - b);
++  const middle = sorted.length >> 1;
++  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
++}
++function spectralShape(audio) {
++  'worklet';
++
++  const { frames, bins, magnitudes, levels, bandEnergies, centroids } = frameSpectra(audio);
++  const similarity = new Float64Array(frames).fill(1);
++  for (let f = 0; f + SIMILARITY_LAG < frames; f++) {
++    let dot = 0;
++    let na = 0;
++    let nb = 0;
++    for (let k = 0; k < bins; k++) {
++      const a = magnitudes[f * bins + k];
++      const b = magnitudes[(f + SIMILARITY_LAG) * bins + k];
++      dot += a * b;
++      na += a * a;
++      nb += b * b;
++    }
++    similarity[f] = dot / Math.max(Math.sqrt(na * nb), 1e-12);
++  }
++  let stuck = 0;
++  let stuckWindows = 0;
++  let muffled = 0;
++  let flat = 0;
++  let hissy = 0;
++  let lowestHighShare = Infinity;
++  for (let start = 0; start + JUDGED_WINDOW_FRAMES < frames; start += JUDGED_WINDOW_HOP) {
++    const end = start + JUDGED_WINDOW_FRAMES;
++    if (medianOf(levels.subarray(start, end)) <= AUDIBLE_LEVEL) continue;
++    let levelSum = 0;
++    for (let f = start; f < end; f++) levelSum += levels[f];
++    const levelMean = levelSum / JUDGED_WINDOW_FRAMES;
++    let levelSpread = 0;
++    for (let f = start; f < end; f++) levelSpread += (levels[f] - levelMean) ** 2;
++    if (Math.sqrt(levelSpread / JUDGED_WINDOW_FRAMES) / levelMean < FLAT_WINDOW_MODULATION) flat++;
++    if (medianOf(centroids.subarray(start, end)) > HISSY_CENTROID_HZ) hissy++;
++    const sameness = medianOf(similarity.subarray(start, end));
++    let high = 0;
++    let speech = 0;
++    for (let f = start; f < end; f++) {
++      high += bandEnergies[2 * f];
++      speech += bandEnergies[2 * f + 1];
++    }
++    const highShare = high / Math.max(speech, 1e-12);
++    lowestHighShare = Math.min(lowestHighShare, highShare);
++    stuck = Math.max(stuck, sameness);
++    if (sameness > STUCK_SIMILARITY) stuckWindows++;
++    if (highShare < MUFFLED_HIGH_SHARE && sameness > MUFFLED_SIMILARITY) muffled++;
++  }
++  const broken =
++    stuckWindows > 0 ||
++    muffled >= MUFFLED_WINDOWS_TO_REJECT ||
++    flat >= FLAT_WINDOWS_TO_REJECT ||
++    hissy >= HISSY_WINDOWS_TO_REJECT;
++  return {
++    stuck,
++    muffled,
++    flat,
++    hissy,
++    lowestHighShare,
++    broken,
++    flawedWindows: broken ? stuckWindows + muffled + flat + hissy : 0
++  };
++}
++function flawsIn(audio) {
++  'worklet';
++
++  let energy = 0;
++  let frameEnergy = 0;
++  const levels = [];
++  for (let i = 0; i < audio.length; i++) {
++    const value = audio[i];
++    if (!Number.isFinite(value)) return Infinity;
++    energy += value * value;
++    frameEnergy += value * value;
++    if ((i + 1) % LEVEL_FRAME_SAMPLES === 0) {
++      levels.push(Math.sqrt(frameEnergy / LEVEL_FRAME_SAMPLES));
++      frameEnergy = 0;
++    }
++  }
++  const level = Math.sqrt(energy / Math.max(1, audio.length));
++  if (level > BROKEN_LOUDNESS) return Infinity;
++  if (levels.length <= MIN_LEVEL_FRAMES_TO_JUDGE) return 0;
++  if (level < BROKEN_QUIETNESS) return Infinity;
++  const mean = levels.reduce((total, l) => total + l, 0) / levels.length;
++  const spread = Math.sqrt(levels.reduce((total, l) => total + (l - mean) ** 2, 0) / levels.length);
++  if (spread / mean < BROKEN_FLATNESS) return Infinity;
++  return spectralShape(audio).flawedWindows;
++}
++
+ // Cumulative share of the slots committed after each main pass, from 0 to 1.
+ function commitSchedule(steps) {
+   'worklet';
+@@ -178,6 +387,7 @@ export async function createReverbTextToSpeech(config, runtime) {
+     const load = wrapAsync(loadModel, runtime);
+     const backbone = scope.track(createReverbBackbone(scope.track(await load(config.modelPaths.backbone))));
+     const decoder = scope.track(await load(config.modelPaths.codecDecoder));
++    const verifySynthesis = config.modelPaths.codecDecoder.includes('xnnpack');
+     const tokenizer = scope.track(await wrapAsync(loadTokenizer, runtime)(config.tokenizerPath));
+     const {
+       promptTokens,
+@@ -216,54 +426,109 @@ export async function createReverbTextToSpeech(config, runtime) {
+         pause
+       } = chunkOpts;
+       const slots = 2 * frames;
+-      const tokens = new BigInt64Array(CODEBOOKS * frames).fill(MASK_CODE);
+-      const pass = {
+-        confidence: new Float32Array(slots),
+-        prediction: new BigInt64Array(slots),
+-        held: new Float32Array(slots)
+-      };
+       const schedule = commitSchedule(steps);
+-      const random = mulberry32(seed);
++      const predictTokens = attemptSeed => {
++        const tokens = new BigInt64Array(CODEBOOKS * frames).fill(MASK_CODE);
++        const pass = {
++          confidence: new Float32Array(slots),
++          prediction: new BigInt64Array(slots),
++          held: new Float32Array(slots)
++        };
++        const random = mulberry32(attemptSeed);
++        const attempt = createResourceScope();
++        try {
++          // 1. Prefill the prompt and the reference
++          const session = attempt.track(openBackbone(ids, voice.codes, frames));
+ 
+-      // The chunk's session and tensors, released together when it ends
+-      const local = createResourceScope();
+-      try {
+-        // 1. Prefill the prompt and the reference
+-        const session = local.track(openBackbone(ids, voice.codes, frames));
++          // 2. Main passes over codebooks 0-1
++          let confidenceSum = 0;
++          let committed = 0;
++          const wasMasked = new Uint8Array(slots);
++          for (let step = 0; step < steps; step++) {
++            session.step(tokens, pass);
++            for (let i = 0; i < slots; i++) wasMasked[i] = tokens[i] === MASK_CODE ? 1 : 0;
++            samplePass(tokens, frames, pass, step, schedule, remaskRatio, random);
++            for (let i = 0; i < slots; i++) {
++              if (wasMasked[i] && tokens[i] !== MASK_CODE) {
++                confidenceSum += pass.confidence[i];
++                committed++;
++              }
++            }
++          }
++
++          // 3. Polish codebooks 2-7
++          session.polish(tokens);
++          return {
++            tokens,
++            confidence: committed > 0 ? confidenceSum / committed : TYPICAL_CONFIDENCE
++          };
++        } finally {
++          attempt.dispose();
++        }
++      };
+ 
+-        // 2. Main passes over codebooks 0-1
+-        for (let step = 0; step < steps; step++) {
+-          session.step(tokens, pass);
+-          samplePass(tokens, frames, pass, step, schedule, remaskRatio, random);
++      const decodeTokens = tokens => {
++        const attempt = createResourceScope();
++        try {
++          const tCodes = attempt.track(tensor('int64', [CODEBOOKS, frames], tokens));
++          const tAudio = attempt.track(tensor('float32', [frames * FRAME_SAMPLES]));
++          const decode = () => {
++            decoder.execute('forward', [tCodes], [tAudio]);
++            return tAudio.getData(new Float32Array(frames * FRAME_SAMPLES));
++          };
++          let decoded = decode();
++          for (let extra = 0; verifySynthesis && extra < MAX_EXTRA_DECODES; extra++) {
++            const again = decode();
++            if (decodesAgree(decoded, again)) break;
++            decoded = again;
++          }
++          return decoded;
++        } finally {
++          attempt.dispose();
++        }
++      };
++      const soundsConfident = prediction => prediction.confidence >= LOWEST_SOUND_CONFIDENCE && prediction.confidence <= HIGHEST_SOUND_CONFIDENCE;
++      const nearerTypical = (a, b) => Math.abs(b.confidence - TYPICAL_CONFIDENCE) < Math.abs(a.confidence - TYPICAL_CONFIDENCE) ? b : a;
++      const predictSoundTokens = attemptSeed => {
++        let best = predictTokens(attemptSeed);
++        for (let prediction = 1; verifySynthesis && prediction < MAX_TOKEN_PREDICTIONS && !soundsConfident(best); prediction++) {
++          const again = predictTokens(attemptSeed);
++          if (Math.abs(again.confidence - best.confidence) < SAME_RUN_CONFIDENCE) return again.tokens;
++          best = nearerTypical(best, again);
+         }
++        return best.tokens;
++      };
++      const synthesizeOnce = attemptSeed => decodeTokens(predictSoundTokens(attemptSeed));
+ 
+-        // 3. Polish codebooks 2-7
+-        session.polish(tokens);
+-
+-        // 4. Decode
+-        const tCodes = local.track(tensor('int64', [CODEBOOKS, frames], tokens));
+-        const tAudio = local.track(tensor('float32', [frames * FRAME_SAMPLES]));
+-        decoder.execute('forward', [tCodes], [tAudio]);
+-        let audio = tAudio.getData(new Float32Array(frames * FRAME_SAMPLES));
+-
+-        // 5. Cut the end, then trim the silent edges
+-        if (postprocess.enabled) {
+-          const {
+-            endCut,
+-            silenceThreshold,
+-            keep
+-          } = postprocess;
+-          const end = Math.max(0, audio.length - Math.floor(endCut * REVERB_SAMPLE_RATE));
+-          audio = trimSilence(audio.subarray(0, end), REVERB_SAMPLE_RATE, silenceThreshold, keep);
++      let latest = synthesizeOnce(seed);
++      let audio = latest;
++      let fewestFlaws = verifySynthesis ? flawsIn(audio) : 0;
++      for (let retry = 1; retry < MAX_SYNTHESIS_ATTEMPTS && fewestFlaws > 0; retry++) {
++        const again = synthesizeOnce(seed);
++        if (decodesAgree(latest, again)) break;
++        latest = again;
++        const flaws = flawsIn(again);
++        if (flaws < fewestFlaws) {
++          audio = again;
++          fewestFlaws = flaws;
+         }
++      }
+ 
+-        // 6. Append the pause the chunk's final punctuation calls for
+-        const result = new Float32Array(audio.length + Math.round(pause * REVERB_SAMPLE_RATE));
+-        result.set(audio);
+-        return result;
+-      } finally {
+-        local.dispose();
++      // 5. Cut the end, then trim the silent edges
++      if (postprocess.enabled) {
++        const {
++          endCut,
++          silenceThreshold,
++          keep
++        } = postprocess;
++        const end = Math.max(0, audio.length - Math.floor(endCut * REVERB_SAMPLE_RATE));
++        audio = trimSilence(audio.subarray(0, end), REVERB_SAMPLE_RATE, silenceThreshold, keep);
+       }
++
++      // 6. Append the pause the chunk's final punctuation calls for
++      const result = new Float32Array(audio.length + Math.round(pause * REVERB_SAMPLE_RATE));
++      result.set(audio);
++      return result;
+     };
+     const synthesizeChunk = wrapAsync(synthesizeChunkWorklet, runtime);
+     const checkLanguage = (language, ctx) => {
