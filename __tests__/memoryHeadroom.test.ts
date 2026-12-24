@@ -243,4 +243,13 @@ describe('hasHeadroomToLoad for a model with a measured Android cost', () => {
     mockAvailableBytes.mockReturnValue(gb(0.9));
     expect(hasHeadroomToLoad(lfm25)).toBe(false);
   });
+
+  it('starts LFM 2.5 VL 450M at its measured cost plus the margin and refuses just below', () => {
+    const vl450m = { modelName: 'LFM 2.5 VL - 450M', modelSize: 0.65 };
+    setPlatform('android');
+    mockAvailableBytes.mockReturnValue(gb(0.9));
+    expect(hasHeadroomToLoad(vl450m)).toBe(true);
+    mockAvailableBytes.mockReturnValue(gb(0.85));
+    expect(hasHeadroomToLoad(vl450m)).toBe(false);
+  });
 });

@@ -55,6 +55,7 @@ export const MODEL_LOAD_COST_GB: Record<
 
 export const MEASURED_ANDROID_LOAD_COST_GB: Readonly<Record<string, number>> = {
   'LFM 2.5 - 1.2B': 0.65,
+  'LFM 2.5 VL - 450M': 0.7,
 };
 
 export const MEMORY_HEADROOM_MARGIN_GB = 0.2;

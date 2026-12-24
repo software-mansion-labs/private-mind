@@ -34,7 +34,7 @@ A step is allowed when `headroom ≥ cost + 0.2 GB` (`MEMORY_HEADROOM_MARGIN_GB`
 
 A switch adds the cost of the model being replaced to the reading, since it is unloaded first.
 
-Examples on Android: LFM 2.5 VL 450M (0.65 GB) needs 0.99 GB free, LFM 3 1.7B (1.27 GB) 1.27 GB,
+Examples on Android: LFM 2.5 VL 450M needs 0.90 GB free (measured cost, see below), LFM 3 1.7B (1.27 GB) 1.27 GB,
 LFM 3 VL 2B (2.03 GB) 1.61 GB. On iOS LFM 3 1.7B needs 1.47 GB.
 
 ## Where the costs come from (measured 2026-12-17)
@@ -72,6 +72,12 @@ All runs used LFM 3 1.7B unless stated, with the app's dark theme and haptics of
 - Model load cost in headroom at its peak: 0.78 GB for the 0.65 GB 450M, 0.98 GB for the 1.27 GB LFM 3 1.7B,
   1.37 GB for the 2.03 GB VL 2B. A share of the size alone undercounts small models, so the cost is
   0.45 × size + 0.5 GB, which covers all three.
+- Measured 2026-12-24 on the Galaxy A16, fresh process per run, same command for both models: loading
+  LFM 2.5 VL 450M takes a median of 0.68 GB of headroom (0.61–0.72 GB, 11 loads) and LFM 2.5 1.2B 0.66 GB
+  (0.56–0.77 GB, 15 loads). The phone swaps out and kills other apps during the load, so on 4 GB the
+  smaller file saves nothing; on a Galaxy A57 with free memory the same loads take 0.96 GB and 1.27 GB.
+  The formula asked 0.79 GB for the 450M and refused it where 1.2B loaded, so the 450M now carries its
+  measured cost of 0.7 GB.
 - No prefill spike: a plain answer, its digest, web search and a 450M vision photo each moved PSS by
   under 0.1 GB on the S20 FE. RAG unloads the chat model while it embeds, so its net cost is the
   resident embedding model.
