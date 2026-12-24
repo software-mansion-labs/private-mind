@@ -7,6 +7,7 @@ import { useReadAloudStore } from '../store/readAloudStore';
 import { useSTTStore } from '../store/sttStore';
 import {
   READ_ALOUD_PREVIEW_SLOT,
+  READ_ALOUD_QUALITY_STEPS,
   READ_ALOUD_WIND_DOWN_TIMEOUT_MS,
   REVERB_MAX_CHUNK_SECONDS,
 } from '../constants/read-aloud';
@@ -33,6 +34,7 @@ import {
   UnsupportedCpuError,
 } from '../utils/cpuSupport';
 import { UNSUPPORTED_CPU_REFUSAL } from '../constants/cpu-support';
+import { ongoingSpeechSynthesis } from '../utils/read-aloud/speechSynthesisGate';
 
 jest.mock('../utils/cpuSupport', () => ({
   ...jest.requireActual('../utils/cpuSupport'),
@@ -2643,5 +2645,372 @@ describe('downloading the voice before the first reading', () => {
 
     await expect(store().downloadVoice(PLAN.voice)).resolves.toBe(false);
     expect(localReadAloudModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('keeping the voice warm for live reading', () => {
+  const readToEnd = async (messageId: number, run: FakeRun) => {
+    const player = fakePlayer();
+    mockPlayer.mockReturnValue(player);
+    const reading = store().toggle(messageId, PLAN);
+    await run.deliver();
+    await run.end();
+    player.finishPlayback();
+    await reading;
+  };
+
+  it('keeps one voice model loaded across answers while autoplay is on', async () => {
+    useSettingsStore.setState({ readAloudAuto: true });
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+
+    await readToEnd(7, run);
+    await readToEnd(8, run);
+    await flush();
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(run.module.dispose).not.toHaveBeenCalled();
+
+    store().releaseLive();
+    await flush();
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the voice model on its own thread, apart from the chat model', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+
+    await readToEnd(7, run);
+
+    expect(mockCreate.mock.calls[0][1]).toEqual(expect.anything());
+  });
+});
+
+describe('reading an answer while it is being written', () => {
+  const secondsOfAudio = (seconds: number) => new Float32Array(24000 * seconds);
+  const chunkOf = (chunkIndex: number, totalChunks: number) => ({
+    chunkIndex,
+    totalChunks,
+    duration: 1,
+  });
+
+  beforeEach(async () => {
+    store().releaseLive();
+    await flush();
+  });
+
+  const startLive = async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    expect(await store().beginLive(() => true)).toBe(true);
+    store().feedLive('The first sentence is here. And then a second one');
+    for (let i = 0; i < 6; i += 1) await flush();
+    return run;
+  };
+
+  it('speaks the first words of a live answer in the language it was expected in', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    await store().beginLive(() => true, 'en');
+    store().feedLive('To brew good tea, use a fresh, high-quality. Heat');
+    for (let i = 0; i < 6; i += 1) await flush();
+
+    expect(run.module.synthesize).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ language: 'en' })
+    );
+    const stopping = store().stop();
+    await run.end();
+    await stopping;
+  });
+
+  it('does not read the finished answer again after the listener stopped it mid-answer', async () => {
+    const run = await startLive();
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 2));
+
+    const dismissing = store().dismiss();
+    await run.end();
+    await dismissing;
+
+    expect(
+      store().closeLive({ id: 3, content: 'The first sentence is here. More.' })
+    ).toBe(true);
+  });
+
+  it('remembers how fast the live voice was made, so a phone that falls behind can read whole answers instead', async () => {
+    const run = await startLive();
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 2));
+    await run.deliver(secondsOfAudio(1), chunkOf(1, 2));
+    await run.end();
+    store().closeLive({
+      id: 3,
+      content: 'The first sentence is here. And then a second one.',
+    });
+    await run.end();
+    for (let i = 0; i < 6; i += 1) await flush();
+
+    expect(
+      useSettingsStore.getState().readAloudSpeedByConfig['ios:live']
+    ).toEqual(expect.any(Number));
+  });
+
+  it('reads an answer that was already written through the live voice without taking it for the live speed', async () => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    useSettingsStore.setState({
+      readAloudQuality: 'auto',
+      readAloudSpeedByConfig: { 'ios:live': 1.1 },
+    });
+
+    await store().readWrittenAnswer({
+      id: 4,
+      content: 'The whole answer is here. It was written before reading.',
+    });
+    for (let i = 0; i < 6; i += 1) await flush();
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 2));
+    await run.deliver(secondsOfAudio(1), chunkOf(1, 2));
+    await run.end();
+    for (let i = 0; i < 6; i += 1) await flush();
+
+    expect(store().messageId).toBe(4);
+    expect(run.module.synthesize.mock.calls[0][0]).toBe(
+      'The whole answer is here. It was written before reading.'
+    );
+    expect(run.module.synthesize.mock.calls[0][1].sampling.steps).toBe(
+      READ_ALOUD_QUALITY_STEPS.fast
+    );
+    expect(useSettingsStore.getState().readAloudSpeedByConfig['ios:live']).toBe(
+      1.1
+    );
+  });
+
+  it('leaves the finished answer to autoplay when no live reading was started for it', () => {
+    expect(store().closeLive({ id: 3, content: 'An answer.' })).toBe(false);
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 6; i += 1) await flush();
+  };
+  const spokenSegments = (run: FakeRun) =>
+    run.module.synthesize.mock.calls.map(([text]) => text);
+  const speakSegment = async (run: FakeRun) => {
+    await run.deliver(secondsOfAudio(1), chunkOf(0, 1));
+    await run.end();
+    await settle();
+  };
+  const liveReadingOf = async (written: string) => {
+    const run = fakeRun();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    await store().beginLive(() => true);
+    store().feedLive(written);
+    await settle();
+    return run;
+  };
+
+  it('reads the rest of an answer whose markup, once closed, changes the text already spoken', async () => {
+    const run = await liveReadingOf('*Please be careful here. The first');
+    await speakSegment(run);
+
+    store().closeLive({
+      id: 3,
+      content: '*Please be careful here. The first part arrives now.*',
+    });
+    await settle();
+    await speakSegment(run);
+
+    expect(spokenSegments(run)).toEqual([
+      '*Please be careful here.',
+      'The first part arrives now.',
+    ]);
+  });
+
+  it('says nothing more when the finished answer was cut back to what was already spoken', async () => {
+    const run = await liveReadingOf(
+      'The answer starts here. It repeats itself. It repeats itself. It'
+    );
+    await speakSegment(run);
+
+    store().closeLive({
+      id: 3,
+      content: 'The answer starts here. It repeats itself.',
+    });
+    await settle();
+    await speakSegment(run);
+
+    expect(spokenSegments(run)).toEqual([
+      'The answer starts here.',
+      'It repeats itself. It repeats itself.',
+    ]);
+  });
+
+  describe('holding title and digest runs only while live speech is made', () => {
+    it('holds them while the answer is being read as it is written', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      expect(ongoingSpeechSynthesis()).not.toBeNull();
+
+      store().closeLive(null);
+      await run.end();
+      await settle();
+    });
+
+    it('lets them go once the last segment of a written answer is made, before playback ends', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+      await speakSegment(run);
+      store().closeLive({
+        id: 3,
+        content: 'The first sentence is here. And then the end.',
+      });
+      await settle();
+      await speakSegment(run);
+
+      expect(store().phase).not.toBe('idle');
+      expect(ongoingSpeechSynthesis()).toBeNull();
+    });
+
+    it('lets them go when the turn ends without an answer to read', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      expect(store().closeLive(null)).toBe(true);
+      await run.end();
+      await settle();
+
+      expect(store().phase).toBe('idle');
+      expect(ongoingSpeechSynthesis()).toBeNull();
+    });
+
+    it('lets them go when the app goes to the background, and does not read the answer again after', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      appStateHandler?.('background');
+      await run.end();
+      await settle();
+
+      expect(ongoingSpeechSynthesis()).toBeNull();
+      expect(
+        store().closeLive({ id: 3, content: 'The first sentence is here.' })
+      ).toBe(true);
+    });
+
+    it('lets them go when the owner stops the reading mid-answer', async () => {
+      const run = await liveReadingOf('The first sentence is here. And then');
+
+      const stopping = store().stop();
+      await run.end();
+      await stopping;
+
+      expect(ongoingSpeechSynthesis()).toBeNull();
+    });
+  });
+});
+
+describe('what keeps the live voice model loaded', () => {
+  const POLISH =
+    'Dzisiaj pogoda jest bardzo ładna i słoneczna. Jutro będzie padać deszcz.';
+  const settle = async () => {
+    for (let i = 0; i < 6; i += 1) await flush();
+  };
+
+  beforeEach(async () => {
+    useSettingsStore.setState({ readAloudAuto: true });
+    (localReadAloudModel as jest.Mock).mockImplementation(
+      async (voice: string) => ({ name: 'reverb', voices: { [voice]: voice } })
+    );
+    store().releaseLive();
+    await flush();
+  });
+
+  afterEach(() => {
+    (localReadAloudModel as jest.Mock).mockImplementation(async () => ({
+      name: 'reverb',
+    }));
+  });
+
+  const readLive = async (content: string, run = fakeRun()) => {
+    const player = fakePlayer();
+    mockCreate.mockResolvedValue(run.module);
+    mockPlayer.mockReturnValue(player);
+    await store().beginLive(() => true);
+    store().closeLive({ id: 3, content });
+    await settle();
+    await run.deliver();
+    await run.end();
+    await settle();
+    player.finishPlayback();
+    await settle();
+    return run;
+  };
+
+  it('loads the voice of a language other than English once for answers read one after another', async () => {
+    const run = await readLive(POLISH);
+    await readLive(POLISH, run);
+
+    expect(mockCreate.mock.calls.map(([files]) => files.voices)).toEqual([
+      { en_female_narrator: 'en_female_narrator' },
+      { pl_male_standard: 'pl_male_standard' },
+    ]);
+  });
+
+  it('keeps the voice of the last answer when a chat screen warms the live voice again', async () => {
+    const run = await readLive(POLISH);
+    mockCreate.mockClear();
+    run.module.dispose.mockClear();
+
+    await store().prewarmLive();
+
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(run.module.dispose).not.toHaveBeenCalled();
+  });
+
+  it('lets the model go when the voice files are removed', async () => {
+    const run = await readLive('The weather is sunny today. It is warm.');
+
+    store().forgetVoiceFiles();
+    await flush();
+
+    expect(run.module.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not load the model when autoplay was turned off while warming was still looking for the files', async () => {
+    let filesChecked!: (downloaded: boolean) => void;
+    (isReadAloudDownloaded as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          filesChecked = resolve;
+        })
+    );
+    const warming = store().prewarmLive();
+    await flush();
+
+    useSettingsStore.setState({ readAloudAuto: false });
+    store().releaseLive();
+    filesChecked(true);
+    await warming;
+
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not unload the model of a reading in progress to warm the live voice', async () => {
+    const reading = fakeRun();
+    mockCreate.mockResolvedValue(reading.module);
+    mockPlayer.mockReturnValue(fakePlayer());
+    const playing = store().toggle(7, {
+      text: POLISH,
+      language: 'pl',
+      voice: 'pl_male_standard',
+    });
+    await settle();
+
+    await store().prewarmLive();
+    await flush();
+
+    expect(reading.module.dispose).not.toHaveBeenCalled();
+    const stopping = store().stop();
+    await reading.end();
+    await Promise.all([stopping, playing]);
   });
 });

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ongoingSpeechSynthesis } from '../utils/read-aloud/speechSynthesisGate';
 import {
   type ConversationMemory,
   estimatePromptTokens,
@@ -1101,6 +1102,8 @@ const runUtilityGeneration = async (
   model: Model | null,
   run: UtilityRun
 ): Promise<string> => {
+  const speech = ongoingSpeechSynthesis();
+  if (speech) await speech;
   set({ isUtilityGenerating: true });
   const hold = run.background ? backgroundUtilityHold : null;
   if (hold) await awaitBackgroundUtilityRelease(hold);

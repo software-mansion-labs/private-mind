@@ -8,6 +8,7 @@ import {
 import type { Message } from '../../database/chatRepository';
 import { chosenVoiceKey, type VoiceChoices } from './readAloudVoices';
 import { detectQuestionLanguage } from '../questionLanguage';
+import { answerLanguageOf } from '../promptUtils';
 import { cleanForSpeech } from './speechText';
 
 export interface ReadAloudPlan {
@@ -100,23 +101,36 @@ const withoutStrayScripts = (text: string): string | null => {
   return tidied(kept);
 };
 
+const spokenLanguageOf = (text: string): ReverbLanguage | null => {
+  const detected = detectQuestionLanguage(
+    text.slice(0, LANGUAGE_SAMPLE_CHARACTERS)
+  );
+  return detected && isReadAloudLanguage(detected.code) ? detected.code : null;
+};
+
 export const readAloudPlanFor = (
   message: Pick<Message, 'role' | 'content'>,
-  voiceChoices: VoiceChoices = {}
+  voiceChoices: VoiceChoices = {},
+  expectedLanguage: ReverbLanguage | null = null
 ): ReadAloudPlan | null => {
   if (message.role !== 'assistant') return null;
 
   const text = withoutStrayScripts(cleanForSpeech(message.content));
   if (text === null || text.length < MIN_SPOKEN_CHARACTERS) return null;
 
-  const detected = detectQuestionLanguage(
-    text.slice(0, LANGUAGE_SAMPLE_CHARACTERS)
-  );
-  if (!detected || !isReadAloudLanguage(detected.code)) return null;
+  const language = expectedLanguage ?? spokenLanguageOf(text);
+  if (!language) return null;
 
   return {
     text,
-    language: detected.code,
-    voice: chosenVoiceKey(detected.code, voiceChoices),
+    language,
+    voice: chosenVoiceKey(language, voiceChoices),
   };
+};
+
+export const expectedAnswerLanguageOf = (
+  chatMessages: Message[]
+): ReverbLanguage | null => {
+  const expected = answerLanguageOf(chatMessages)?.code;
+  return expected && isReadAloudLanguage(expected) ? expected : null;
 };

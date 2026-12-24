@@ -4,9 +4,11 @@ import {
   READ_ALOUD_VOICES,
 } from '../constants/read-aloud';
 import {
+  expectedAnswerLanguageOf,
   isReadAloudLanguage,
   readAloudPlanFor,
 } from '../utils/read-aloud/readAloudPlan';
+import type { Message } from '../database/chatRepository';
 
 const answer = (content: string) => ({
   role: 'assistant' as const,
@@ -200,4 +202,73 @@ describe('the stray-script rule', () => {
       expect(plan?.language).toBe(language);
     }
   );
+});
+
+describe('readAloudPlanFor while the answer is still being written', () => {
+  const OPENING = 'To brew good tea, use a fresh, high-quality';
+
+  it('reads the first words in the language the answer is expected in', () => {
+    expect(readAloudPlanFor(answer(OPENING), {}, 'en')).toEqual(
+      expect.objectContaining({ language: 'en', voice: READ_ALOUD_VOICES.en })
+    );
+  });
+
+  it('speaks the expected language with the voice chosen for it', () => {
+    const plan = readAloudPlanFor(
+      answer('Aby zaparzyć dobrą herbatę,'),
+      { pl: 'pl_male_standard' },
+      'pl'
+    );
+    expect(plan).toEqual(
+      expect.objectContaining({ language: 'pl', voice: 'pl_male_standard' })
+    );
+  });
+
+  it('still offers nothing before a single spoken character arrived', () => {
+    expect(readAloudPlanFor(answer(''), {}, 'en')).toBeNull();
+  });
+});
+
+describe('expectedAnswerLanguageOf', () => {
+  const asked = (...questions: string[]): Message[] =>
+    questions.map(
+      (content, i) =>
+        ({
+          id: i + 1,
+          role: 'user',
+          content,
+          chatId: 1,
+          timestamp: i,
+        }) as Message
+    );
+
+  it('expects English after an English question', () => {
+    expect(
+      expectedAnswerLanguageOf(
+        asked('How do I brew good tea? Answer in four sentences.')
+      )
+    ).toBe('en');
+  });
+
+  it('expects Polish after a Polish question', () => {
+    expect(
+      expectedAnswerLanguageOf(
+        asked('Jak zaparzyć dobrą herbatę? Odpowiedz w czterech zdaniach.')
+      )
+    ).toBe('pl');
+  });
+
+  it('leaves the language to the answer when the question asks for another one', () => {
+    expect(
+      expectedAnswerLanguageOf(
+        asked('Przetłumacz na niemiecki: dzień dobry, jak się masz?')
+      )
+    ).toBeNull();
+  });
+
+  it('leaves the language to the answer when the question is in a language Reverb does not speak', () => {
+    expect(
+      expectedAnswerLanguageOf(asked('Hoe zet ik een goede kop thee?'))
+    ).toBeNull();
+  });
 });

@@ -110,6 +110,7 @@ const EMOJI =
   /[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{25A0}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0020}-\u{E007F}]|\u{FE0E}|\u{FE0F}|\u{200D}|\u{20E3}/gu;
 const LINE_ENDS_WITH_PUNCTUATION = /[.!?…:;,)"'»”]$/;
 const DOUBLED_PERIOD = /(?<![.…])\.\.(?!\.)/g;
+const TYPOGRAPHIC_HYPHEN = /[\u2010\u2011]/g;
 const PUNCTUATION_GAP = /\s+([.,;:!?])(?![\p{L}\p{N}])/gu;
 
 const closeLine = (line: string): string => {
@@ -229,6 +230,7 @@ export const cleanForSpeech = (
     codeSpans
   )
     .replace(EMOJI, ' ')
+    .replace(TYPOGRAPHIC_HYPHEN, '-')
     .split('\n')
     .map(closeLine)
     .filter(Boolean)
