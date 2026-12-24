@@ -21,6 +21,7 @@ import { useModelSwitch } from './useModelSwitch';
 import { sendWasRefused } from './send/sendRefusal';
 import { useSendChatMessage } from './useSendChatMessage';
 import { useBiggerModelWarmUp } from './useBiggerModelWarmUp';
+import { useDocumentReaderWarmUp } from './useDocumentReaderWarmUp';
 import { useChatScreenLayout } from './useChatScreenLayout';
 import { useChatScreenActions } from './useChatScreenActions';
 import Animated, {
@@ -291,6 +292,7 @@ export default function ChatScreen({
   );
 
   useBiggerModelWarmUp(model);
+  useDocumentReaderWarmUp(model, enabledSources.length > 0);
 
   const sendChatMessage = useSendChatMessage({
     chatId,
