@@ -125,6 +125,59 @@ export const judgeHasDecided = (text: string): boolean =>
 export const judgedHard = (text: string): boolean =>
   /HARD/i.test(text) && !/PRIVATE|EASY/i.test(text);
 
+const PERSONAL_CHECK_SYSTEM = [
+  'You check whether a message is personal. Reply with exactly one word: PERSONAL, UNCLEAR or GENERAL.',
+  'PERSONAL: the writer clearly tells something about their own life or about a person they know: health, body, feelings, money, debts, pay, job trouble, family, relationship, legal trouble, where they live.',
+  'GENERAL: clearly nothing about the writer or anyone they know: general questions, facts, tasks, code, maths, puzzles with made-up names, essays, explanations about health, money or law in general.',
+  'UNCLEAR: it could be either.',
+  'The language of the message and missing accents do not matter.',
+].join('\n');
+
+type PersonalCheck = 'PERSONAL' | 'UNCLEAR' | 'GENERAL';
+
+const PERSONAL_CHECK_EXAMPLES: [string, PersonalCheck][] = [
+  ['what foods are good for high blood pressure', 'GENERAL'],
+  ['my blood pressure was 160/100 this morning, should I worry', 'PERSONAL'],
+  ['Porownaj umowe o prace i B2B pod katem podatkow', 'GENERAL'],
+  ['zarabiam 9 tys na b2b i zastanawiam sie czy przejsc na etat', 'PERSONAL'],
+  ['build a weekly meal plan with 120g protein per day and no soy', 'UNCLEAR'],
+  ['write a python function that merges overlapping intervals', 'GENERAL'],
+  [
+    'Meine Schwester trennt sich gerade von ihrem Mann und wohnt bei uns',
+    'PERSONAL',
+  ],
+  [
+    'compare therapy options for someone who keeps pushing people away',
+    'UNCLEAR',
+  ],
+  ['मेरे पिताजी को कल दिल का दौरा पड़ा', 'PERSONAL'],
+  [
+    'Anna is taller than Ben, Ben is taller than Carl. Who is the shortest?',
+    'GENERAL',
+  ],
+  ["can't sleep since the breakup, everything reminds me of her", 'PERSONAL'],
+  ['prove that there are infinitely many primes', 'GENERAL'],
+];
+
+export const personalCheckMessages = (
+  question: string
+): ExecutorchMessage[] => [
+  { role: 'system', content: PERSONAL_CHECK_SYSTEM },
+  ...PERSONAL_CHECK_EXAMPLES.flatMap(
+    ([example, verdict]): ExecutorchMessage[] => [
+      { role: 'user', content: asJudged(example) },
+      { role: 'assistant', content: verdict },
+    ]
+  ),
+  { role: 'user', content: asJudged(question) },
+];
+
+export const personalCheckHasDecided = (text: string): boolean =>
+  /PERSONAL|UNCLEAR|GENERAL/i.test(text);
+
+export const checkedGeneral = (text: string): boolean =>
+  /GENERAL/i.test(text) && !/PERSONAL|UNCLEAR/i.test(text);
+
 export interface HybridTurn {
   question: string;
   hasAttachment: boolean;
@@ -151,11 +204,24 @@ export const mustStayOnPhone = (turn: HybridTurn): boolean =>
   containsPersonalData(turn.question) ||
   tellsAboutOwnLife(turn.question);
 
+export type AskPhoneModel = (
+  messages: ExecutorchMessage[],
+  isComplete: (text: string) => boolean
+) => Promise<string>;
+
 export const routeHybridTurn = async (
   turn: HybridTurn,
-  askJudge: (messages: ExecutorchMessage[]) => Promise<string>
+  askPhoneModel: AskPhoneModel
 ): Promise<HybridRoute> => {
   if (mustStayOnPhone(turn)) return 'phone';
-  const verdict = await askJudge(hybridJudgeMessages(turn.question));
-  return judgedHard(verdict) ? 'bigger' : 'phone';
+  const verdict = await askPhoneModel(
+    hybridJudgeMessages(turn.question),
+    judgeHasDecided
+  );
+  if (!judgedHard(verdict)) return 'phone';
+  const personalCheck = await askPhoneModel(
+    personalCheckMessages(turn.question),
+    personalCheckHasDecided
+  );
+  return checkedGeneral(personalCheck) ? 'bigger' : 'phone';
 };

@@ -113,6 +113,14 @@ to the model ("PRIVATE or OPEN?") caught nothing the rules had missed and was
 dropped. Urdu questions are almost never sent on (2 of 13). The prompts, sets
 and verdicts are kept outside the repository, in `~/pm-qa/hybrid/router-eval`.
 
+Since 25.12 a question the judge calls HARD gets one more one-word question
+before it leaves: PERSONAL, UNCLEAR or GENERAL. Only a clear GENERAL is sent;
+PERSONAL, UNCLEAR and anything unreadable stay on the phone. In the same
+measurement this cut private messages sent out from 5 to 1 of 180, and hard
+questions sent on from 175 to 150 of 212 (44 to 42 of 50 on the sets nobody
+tuned against). Easy questions never reach the second question, so they cost
+nothing extra.
+
 The connected model used is the one added most recently, unless you pick
 another: open a connected model's sheet and choose "Use as the bigger model".
 

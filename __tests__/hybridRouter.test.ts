@@ -1,8 +1,12 @@
 import {
   answersFromDocumentsOnly,
+  checkedGeneral,
   containsPersonalData,
+  hybridJudgeMessages,
   judgedHard,
   judgeHasDecided,
+  personalCheckHasDecided,
+  personalCheckMessages,
   routeHybridTurn,
   tellsAboutOwnLife,
 } from '../utils/hybridRouter';
@@ -15,6 +19,9 @@ const plainTurn = (question: string) => ({
 });
 
 const judgeSaying = (verdict: string) => jest.fn().mockResolvedValue(verdict);
+
+const phoneModelSaying = (verdict: string, personalCheck: string) =>
+  jest.fn().mockResolvedValueOnce(verdict).mockResolvedValueOnce(personalCheck);
 
 describe('personal data', () => {
   it.each([
@@ -77,11 +84,62 @@ describe('reading the judge', () => {
   });
 });
 
+describe('reading the personal check', () => {
+  it('lets only a clear GENERAL leave the phone', () => {
+    expect(checkedGeneral('GENERAL')).toBe(true);
+    expect(checkedGeneral(' general.')).toBe(true);
+    expect(checkedGeneral('PERSONAL')).toBe(false);
+    expect(checkedGeneral('UNCLEAR')).toBe(false);
+    expect(checkedGeneral('GENERAL or PERSONAL')).toBe(false);
+    expect(checkedGeneral('')).toBe(false);
+  });
+
+  it('stops listening once an answer is there', () => {
+    expect(personalCheckHasDecided('GENER')).toBe(false);
+    expect(personalCheckHasDecided('UNCLEAR')).toBe(true);
+  });
+});
+
 describe('routing a turn', () => {
-  it('sends a question the judge calls hard to the bigger model', async () => {
+  it('sends a hard question that says nothing personal to the bigger model', async () => {
     await expect(
-      routeHybridTurn(plainTurn('prove it'), judgeSaying('HARD'))
+      routeHybridTurn(
+        plainTurn('prove it'),
+        phoneModelSaying('HARD', 'GENERAL')
+      )
     ).resolves.toBe('bigger');
+  });
+
+  it.each(['PERSONAL', 'UNCLEAR', ''])(
+    'keeps a hard question on the phone when the personal check says "%s"',
+    async (personalCheck) => {
+      await expect(
+        routeHybridTurn(
+          plainTurn('compare my options'),
+          phoneModelSaying('HARD', personalCheck)
+        )
+      ).resolves.toBe('phone');
+    }
+  );
+
+  it('asks the judge first and the personal check second, each with its own stop rule', async () => {
+    const phoneModel = phoneModelSaying('HARD', 'GENERAL');
+
+    await routeHybridTurn(plainTurn('prove it'), phoneModel);
+
+    expect(phoneModel.mock.calls).toEqual([
+      [hybridJudgeMessages('prove it'), judgeHasDecided],
+      [personalCheckMessages('prove it'), personalCheckHasDecided],
+    ]);
+  });
+
+  it('skips the personal check for a question the judge keeps on the phone', async () => {
+    const phoneModel = phoneModelSaying('EASY', 'GENERAL');
+
+    await expect(routeHybridTurn(plainTurn('hi'), phoneModel)).resolves.toBe(
+      'phone'
+    );
+    expect(phoneModel).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the question on the phone when the judge says nothing', async () => {

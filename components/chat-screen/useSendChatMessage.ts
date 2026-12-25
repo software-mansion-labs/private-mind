@@ -18,7 +18,6 @@ import {
 } from './biggerModelOfferedTo';
 import {
   answersFromDocumentsOnly,
-  judgeHasDecided,
   mustStayOnPhone,
   routeHybridTurn,
 } from '../../utils/hybridRouter';
@@ -166,10 +165,8 @@ export const useSendChatMessage = ({
         useLLMStore.getState().showQuestionAhead(userInput, targetChatId);
       }
       const route = judgeIsAsked
-        ? await routeHybridTurn(hybridTurn, (messages) =>
-            useLLMStore
-              .getState()
-              .generateUtility(messages, { isComplete: judgeHasDecided })
+        ? await routeHybridTurn(hybridTurn, (messages, isComplete) =>
+            useLLMStore.getState().generateUtility(messages, { isComplete })
           )
         : 'phone';
       const turn = [
