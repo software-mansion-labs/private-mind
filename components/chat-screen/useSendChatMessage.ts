@@ -8,6 +8,19 @@ import { LFMEmbeddings } from '../../utils/lfmEmbeddings';
 import { useChatStore } from '../../store/chatStore';
 import { useLLMStore } from '../../store/llmStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
+import {
+  biggerModelIsOutOfReach,
+  warmUpBiggerModel,
+} from '../../utils/biggerModelReach';
+import {
+  biggerModelOfferedTo,
+  documentReaderOfferedTo,
+} from './biggerModelOfferedTo';
+import {
+  answersFromDocumentsOnly,
+  mustStayOnPhone,
+  routeHybridTurn,
+} from '../../utils/hybridRouter';
 import type { MessagesHandle } from './Messages';
 import { dismissKeyboardAfterUiUpdates } from '../../utils/afterUiUpdates';
 import { createSourceBuilder } from './send/createSourceBuilder';
@@ -40,6 +53,9 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .map((attachment) => attachment.name)
     .filter(Boolean)
     .join(', ') || undefined;
+
+const withinReach = (biggerModel: Model | null): Model | null =>
+  biggerModel && !biggerModelIsOutOfReach(biggerModel) ? biggerModel : null;
 
 let sendBeingPrepared = false;
 
@@ -121,14 +137,53 @@ export const useSendChatMessage = ({
         runWithModelOffloaded,
         enableSource,
       });
-      const generation = sendChatMessage(
+      const hasImage =
+        !!imagePath ||
+        !!attachments?.some((attachment) => attachment.type === 'image');
+      const usesSources = enabledSources.length > 0;
+      const usesWeb = useWebSearchStore.getState().isEnabled(targetChatId);
+      const documentReader = answersFromDocumentsOnly({
+        hasImage,
+        hasDocument: !!documentNamesOf(attachments),
+        usesSources,
+        usesWeb,
+      })
+        ? withinReach(documentReaderOfferedTo(pinned.pinnedModel))
+        : null;
+      const biggerModel = withinReach(biggerModelOfferedTo(pinned.pinnedModel));
+      const hybridTurn = {
+        question: userInput,
+        hasAttachment: !!imagePath || !!attachments?.length,
+        usesSources,
+        usesWeb,
+      };
+      const judgeIsAsked =
+        !documentReader && !!biggerModel && !mustStayOnPhone(hybridTurn);
+      if (documentReader) void warmUpBiggerModel(documentReader);
+      if (judgeIsAsked) {
+        void warmUpBiggerModel(biggerModel);
+        useLLMStore.getState().showQuestionAhead(userInput, targetChatId);
+      }
+      const route = judgeIsAsked
+        ? await routeHybridTurn(hybridTurn, (messages, isComplete) =>
+            useLLMStore.getState().generateUtility(messages, { isComplete })
+          )
+        : 'phone';
+      const turn = [
         userInput,
         targetChatId,
         buildSources,
         settings,
         persistedImagePath,
-        documentNamesOf(attachments)
-      );
+        documentNamesOf(attachments),
+      ] as const;
+      const answersElsewhere =
+        documentReader ?? (route === 'bigger' ? biggerModel : null);
+      const generation = answersElsewhere
+        ? useLLMStore
+            .getState()
+            .sendThroughBiggerModel(answersElsewhere, ...turn)
+        : sendChatMessage(...turn);
       if (isNewChat && targetChatId !== chatId) {
         router.replace(`/chat/${targetChatId}`);
       }

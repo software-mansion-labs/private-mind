@@ -18,6 +18,12 @@ import {
 import { Glass } from '../Glass';
 import ShieldIcon from '../../assets/icons/shield-check.svg';
 import { pressedOpacity } from '../../styles/pressable';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
+import { hostedPill } from '../../constants/hosted-models';
+import {
+  labelForQuestionsThatMayLeave,
+  useQuestionsThatMayLeavePhone,
+} from '../../hooks/useQuestionsThatMayLeavePhone';
 import { usePrivacySheetStore } from '../../store/privacySheetStore';
 import { Feedback } from '../../utils/Feedback';
 
@@ -29,6 +35,14 @@ interface Props {
 
 export default function OnDevicePill({ reveal }: Props) {
   const { styles } = useThemedStyles(createStyles);
+  const hostedPlace = useHostedPlace();
+  const mayLeaveLabel = labelForQuestionsThatMayLeave(
+    useQuestionsThatMayLeavePhone()
+  );
+  const staysOnDevice = !hostedPlace && !mayLeaveLabel;
+  const label = hostedPlace
+    ? hostedPill(hostedPlace)
+    : (mayLeaveLabel ?? ON_DEVICE_PILL);
   const openPrivacySheet = usePrivacySheetStore(
     (state) => state.openPrivacySheet
   );
@@ -53,17 +67,19 @@ export default function OnDevicePill({ reveal }: Props) {
           accessibilityHint="Shows how your chats stay private"
           testID="on-device-pill"
         >
-          <ShieldIcon
-            width={TITLE_SHIELD_WIDTH}
-            height={TITLE_SHIELD_HEIGHT}
-            style={styles.shield}
-          />
+          {staysOnDevice && (
+            <ShieldIcon
+              width={TITLE_SHIELD_WIDTH}
+              height={TITLE_SHIELD_HEIGHT}
+              style={styles.shield}
+            />
+          )}
           <Text
             style={styles.text}
             numberOfLines={1}
             maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE}
           >
-            {ON_DEVICE_PILL}
+            {label}
           </Text>
         </Pressable>
       </Glass>

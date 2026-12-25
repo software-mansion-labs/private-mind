@@ -571,3 +571,5 @@ export class LLMEngine {
     return { role: message.role, content: [image, text] } as ChatMessage;
   }
 }
+
+export type LLMEngineSurface = Pick<LLMEngine, keyof LLMEngine>;

@@ -8,6 +8,12 @@ jest.mock('../context/ThemeContext', () => ({
 }));
 
 import ChatTitle from '../components/chat-screen/ChatTitle';
+import { MIXED_CHAT_LABEL } from '../constants/hosted-models';
+import type { Message } from '../database/chatRepository';
+import type { Model } from '../database/modelRepository';
+import { useLLMStore } from '../store/llmStore';
+import { useModelStore } from '../store/modelStore';
+import { hostedModelRecord } from '../utils/hostedModel';
 
 const TITLE = 'What are the latest space exploration news?';
 const MAX_WIDTH = 266;
@@ -94,5 +100,46 @@ describe('ChatTitle', () => {
     expect(getByRole('button').props.accessibilityLabel).toBe(
       'Lisbon weekend. Private, runs on this device. Chat options'
     );
+  });
+});
+
+describe('the privacy shield', () => {
+  const connected = {
+    ...hostedModelRecord('http://10.0.0.2:11434/v1', 'gemma3:27b'),
+    id: 7,
+  } as Model;
+  const answerFrom = (modelName: string) =>
+    ({
+      id: 2,
+      chatId: 1,
+      role: 'assistant',
+      content: 'hi',
+      modelName,
+    }) as Message;
+
+  afterEach(() => {
+    useModelStore.setState({ models: [] });
+    useLLMStore.setState({ activeChatMessages: [] });
+  });
+
+  it('stands beside the title while every answer came from the phone', () => {
+    useModelStore.setState({ models: [connected] });
+    useLLMStore.setState({ activeChatMessages: [answerFrom('LFM 3 1.7B')] });
+
+    const { getByTestId } = renderMeasured();
+
+    expect(getByTestId('chat-title-shield', HIDDEN)).toBeTruthy();
+  });
+
+  it('goes away once an answer in the chat came from a connected model', () => {
+    useModelStore.setState({ models: [connected] });
+    useLLMStore.setState({
+      activeChatMessages: [answerFrom(connected.modelName)],
+    });
+
+    const { queryByTestId, getByLabelText } = renderMeasured();
+
+    expect(queryByTestId('chat-title-shield', HIDDEN)).toBeNull();
+    expect(getByLabelText(new RegExp(MIXED_CHAT_LABEL))).toBeTruthy();
   });
 });

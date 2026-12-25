@@ -49,6 +49,15 @@ import { hasReadAloudRam } from '../../../utils/read-aloud/readAloudSupport';
 import { readAloudLanguageLabel } from '../../../utils/read-aloud/readAloudVoices';
 import { useReadAloudVoicesLanguageStore } from '../../../store/readAloudVoicesLanguageStore';
 import { Theme } from '../../../styles/colors';
+import ArrowUpRightIcon from '../../../assets/icons/arrow-up-right.svg';
+import { useModelStore } from '../../../store/modelStore';
+import { isHostedModel, runsOnOwnNetwork } from '../../../utils/hostedModel';
+import {
+  AUTO_HYBRID_DESCRIPTION,
+  AUTO_HYBRID_LABEL,
+  DOCUMENTS_TO_COMPUTER_DESCRIPTION,
+  DOCUMENTS_TO_COMPUTER_LABEL,
+} from '../../../constants/hosted-models';
 import { SETTINGS_ROW_LABEL } from '../../../constants/copy/share';
 import { space } from '../../../constants/design-system';
 import {
@@ -72,6 +81,24 @@ const SettingsScreen = () => {
   );
   const setShowPerformanceMetrics = useSettingsStore(
     (state) => state.setShowPerformanceMetrics
+  );
+  const sendsHardQuestionsToBiggerModel = useSettingsStore(
+    (state) => state.sendsHardQuestionsToBiggerModel
+  );
+  const setSendsHardQuestionsToBiggerModel = useSettingsStore(
+    (state) => state.setSendsHardQuestionsToBiggerModel
+  );
+  const hasConnectedModel = useModelStore((state) =>
+    state.models.some(isHostedModel)
+  );
+  const sendsDocumentsToOwnComputer = useSettingsStore(
+    (state) => state.sendsDocumentsToOwnComputer
+  );
+  const setSendsDocumentsToOwnComputer = useSettingsStore(
+    (state) => state.setSendsDocumentsToOwnComputer
+  );
+  const hasModelOnOwnNetwork = useModelStore((state) =>
+    state.models.some(runsOnOwnNetwork)
   );
   const themePreference = useSettingsStore((state) => state.themePreference);
   const setThemePreference = useSettingsStore(
@@ -180,6 +207,38 @@ const SettingsScreen = () => {
             onValueChange={setShowPerformanceMetrics}
             testID="settings-speed-stats-switch"
           />
+          {hasConnectedModel && (
+            <SettingsToggleRow
+              label={AUTO_HYBRID_LABEL}
+              description={AUTO_HYBRID_DESCRIPTION}
+              icon={
+                <ArrowUpRightIcon
+                  width={20}
+                  height={20}
+                  style={styles.rowIcon}
+                />
+              }
+              value={sendsHardQuestionsToBiggerModel}
+              onValueChange={setSendsHardQuestionsToBiggerModel}
+              testID="settings-auto-hybrid-switch"
+            />
+          )}
+          {hasModelOnOwnNetwork && (
+            <SettingsToggleRow
+              label={DOCUMENTS_TO_COMPUTER_LABEL}
+              description={DOCUMENTS_TO_COMPUTER_DESCRIPTION}
+              icon={
+                <ArrowUpRightIcon
+                  width={20}
+                  height={20}
+                  style={styles.rowIcon}
+                />
+              }
+              value={sendsDocumentsToOwnComputer}
+              onValueChange={setSendsDocumentsToOwnComputer}
+              testID="settings-documents-to-computer-switch"
+            />
+          )}
           <SettingsToggleRow
             label="Tools (experimental)"
             description={TOOLS_DESCRIPTION}

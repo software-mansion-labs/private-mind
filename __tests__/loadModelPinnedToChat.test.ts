@@ -9,7 +9,7 @@ const loadModel = jest.fn(async () => {});
 const state = { model: null as Model | null, loadModel };
 
 jest.mock('../store/llmStore', () => ({
-  useLLMStore: { getState: jest.fn() },
+  useLLMStore: { getState: jest.fn(), subscribe: jest.fn(() => jest.fn()) },
 }));
 
 const gemma = { id: 2, modelName: 'Gemma 4 - 2B' } as Model;
@@ -76,5 +76,21 @@ describe('retryWithPinnedModel', () => {
 
     expect(loadModel).not.toHaveBeenCalled();
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a model to be selected again after the last load failed', async () => {
+    state.model = null;
+    const residentAtRetry: (Model | null)[] = [];
+    loadModel.mockImplementation(async () => {
+      await Promise.resolve();
+      state.model = gemma;
+    });
+    const retry = jest.fn(async () => {
+      residentAtRetry.push(state.model);
+    });
+
+    await retryWithPinnedModel(gemma, retry);
+
+    expect(residentAtRetry).toEqual([gemma]);
   });
 });

@@ -62,6 +62,8 @@
 	<string>Private Mind looks up a contact on this phone when you ask it to text, email or call someone. Nothing leaves the device.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Private Mind uses the camera only to take a photo you attach to a chat. Photos never leave your device.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Private Mind connects to a model running on your own Mac when you add one. Chats with that model are sent to that Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>This app requires access to the microphone to record audio.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

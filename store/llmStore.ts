@@ -1,3 +1,4 @@
+import { useAnsweringModelStore } from './answeringModelStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   type ConversationMemory,
@@ -18,7 +19,26 @@ import {
   withTemplateThinkOpener,
 } from '../utils/thinking';
 import { create } from 'zustand';
-import { LLMEngine, type ToolPrefix } from '../utils/llmEngine';
+import {
+  LLMEngine,
+  type LLMEngineSurface,
+  type ToolPrefix,
+} from '../utils/llmEngine';
+import { HostedLLMEngine, hostedFailureOf } from '../utils/hostedLLMEngine';
+import {
+  noteBiggerModelAnswered,
+  noteBiggerModelOutOfReach,
+} from '../utils/biggerModelReach';
+import { readHostedApiKey } from '../utils/hostedCredentials';
+import {
+  hostedPlaceOf,
+  hostedSourceOf,
+  isHostedModel,
+} from '../utils/hostedModel';
+import {
+  hostedFailureCopy,
+  phoneAnswersInsteadCopy,
+} from '../constants/hosted-models';
 import { preferDownloadedCopy } from '../utils/downloadedCopy';
 import { Model } from '../database/modelRepository';
 import { SQLiteDatabase } from 'expo-sqlite';
@@ -27,6 +47,7 @@ import {
   getChatDigest,
   getChatMessages,
   markMessageCutShort,
+  deleteMessage,
   markMessageStopped,
   MEMORY_CUT_SHORT,
   Message,
@@ -175,6 +196,13 @@ export interface LLMStore {
   activeChatDigestChatId: number | null;
   generationError: { chatId: number; message: string } | null;
   retryArmedForChatId: number | null;
+  biggerModelOffer: BiggerModelOffer | null;
+  askBiggerModel: (biggerModel: Model) => Promise<void>;
+  showQuestionAhead: (question: string, chatId: number) => void;
+  sendThroughBiggerModel: (
+    biggerModel: Model,
+    ...turn: Parameters<LLMStore['sendChatMessage']>
+  ) => Promise<boolean>;
   memoryStalls: Record<number, number>;
 
   setDB: (db: SQLiteDatabase) => void;
@@ -225,7 +253,7 @@ export interface LLMStore {
   refreshActiveChatMessages: () => Promise<void>;
 }
 
-let llmInstance: LLMEngine | null = null;
+let llmInstance: LLMEngineSurface | null = null;
 let instanceRunsOnMlx = false;
 let modelOffloadChain: Promise<void> = Promise.resolve();
 let modelLoadChain: Promise<void> = Promise.resolve();
@@ -288,7 +316,7 @@ type LLMGenerationConfig = ReturnType<typeof getGenerationConfigForModel>;
 let appliedGenerationConfig: string | null = null;
 
 const applyGenerationConfig = (
-  instance: LLMEngine,
+  instance: LLMEngineSurface,
   generationConfig: LLMGenerationConfig | undefined
 ) => {
   if (!generationConfig) return;
@@ -309,7 +337,7 @@ type FailedGenerationRequest = {
 };
 
 let failedGenerationRequest: FailedGenerationRequest | null = null;
-let instanceBehindFailedTurn: LLMEngine | null = null;
+let instanceBehindFailedTurn: LLMEngineSurface | null = null;
 
 let appIsAway = false;
 let appIsInBackground = false;
@@ -329,6 +357,13 @@ const withoutAbandonedAnswer = (
         message.chatId === chatId
       )
   );
+
+export interface BiggerModelOffer {
+  chatId: number;
+  messageId: number;
+}
+
+let requestBehindLastAnswer: FailedGenerationRequest | null = null;
 
 const armRetry = (
   set: (partial: Partial<LLMStore>) => void,
@@ -466,12 +501,26 @@ const utilityRunResult = (run: UtilityRun, result: unknown): string => {
   if (run.completed) return run.text;
   return typeof result === 'string' ? result : '';
 };
-let warmingUp: LLMEngine | null = null;
+let warmingUp: LLMEngineSurface | null = null;
 let warmupStopRequested = false;
 let modelWarmup: Promise<void> = Promise.resolve();
 let sendAbortController: AbortController | null = null;
 let messageLocalIdSeq = 0;
 const nextMessageLocalId = () => (messageLocalIdSeq += 1);
+
+let questionShownAhead: Message | null = null;
+
+const takeQuestionShownAhead = (
+  chatId: number,
+  question: string
+): Message | null => {
+  const shown = questionShownAhead;
+  if (!shown || shown.chatId !== chatId || shown.content !== question) {
+    return null;
+  }
+  questionShownAhead = null;
+  return shown;
+};
 
 const buildAssistantPlaceholder = (
   chatId: number,
@@ -599,7 +648,7 @@ const unloadLLM = () => {
   return true;
 };
 
-const interruptQuietly = (instance: LLMEngine) => {
+const interruptQuietly = (instance: LLMEngineSurface) => {
   try {
     instance.interrupt();
   } catch (error) {
@@ -615,6 +664,49 @@ const unloadLLMWhenIdle = (): Promise<void> => {
     if (llmInstance === target) unloadLLM();
   });
 };
+
+interface ParkedModel {
+  instance: LLMEngineSurface;
+  files: Model;
+  runsOnMlx: boolean;
+}
+
+let parkedOnDeviceModel: ParkedModel | null = null;
+let keepsOnDeviceModelForReturn = false;
+
+const releaseParkedModel = () => {
+  const parked = parkedOnDeviceModel;
+  if (!parked) return;
+  parkedOnDeviceModel = null;
+  parked.instance.delete();
+  if (parked.runsOnMlx) releaseMlxCache();
+};
+
+const parkLoadedModelWhenIdle = (): Promise<void> => {
+  const target = llmInstance;
+  const files = instanceFiles;
+  if (!target || !files) return Promise.resolve();
+  interruptQuietly(target);
+  return withExclusiveRunner(async () => {
+    if (llmInstance !== target) return;
+    releaseParkedModel();
+    parkedOnDeviceModel = {
+      instance: target,
+      files,
+      runsOnMlx: instanceRunsOnMlx,
+    };
+    llmInstance = null;
+    instanceFiles = null;
+    instanceRunsOnMlx = false;
+    appliedGenerationConfig = null;
+  });
+};
+
+const shouldParkLoadedModelFor = (next: Model) =>
+  keepsOnDeviceModelForReturn &&
+  isHostedModel(next) &&
+  !!instanceFiles &&
+  !isHostedModel(instanceFiles);
 
 export const BACKGROUND_RELEASE_DELAY_MS = 5_000;
 
@@ -662,7 +754,7 @@ const rememberedToolPrefixFor = async (
   }
 };
 
-const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
+const primeToolPrefixWhenIdle = (instance: LLMEngineSurface) => {
   const prefix = instance.toolPrefix();
   if (!toolPromptLayout.stablePrefix || !prefix) return;
   utilityChain = utilityChain
@@ -679,7 +771,7 @@ const primeToolPrefixWhenIdle = (instance: LLMEngine) => {
 };
 
 const warmUpModel = (
-  instance: LLMEngine,
+  instance: LLMEngineSurface,
   modelName?: string
 ): Promise<void> => {
   if (appIsInBackground) return Promise.resolve();
@@ -724,6 +816,7 @@ const releaseModelOnceIdleInBackground = (get: () => LLMStore) => {
       return;
     }
     void unloadLLMWhenIdle();
+    releaseParkedModel();
   }, BACKGROUND_RELEASE_DELAY_MS);
 };
 
@@ -733,7 +826,7 @@ export const modelLoadFailedCopy = (modelName: string) =>
 export const modelNeedsUpdateCopy = (modelName: string) =>
   `${modelName} needs a one-time update. Connect to the internet and tap Update.`;
 
-const rememberContextCapacityOf = (model: Model, engine: LLMEngine) => {
+const rememberContextCapacityOf = (model: Model, engine: LLMEngineSurface) => {
   try {
     rememberModelContextCapacity(model.id, engine.getMaxContextLength());
   } catch (error) {
@@ -756,7 +849,24 @@ const loadModelInstance = async (
   ) {
     return;
   }
-  await unloadLLMWhenIdle();
+  const parked = parkedOnDeviceModel;
+  if (parked && sameFiles(model, parked.files) && !hardReload) {
+    await unloadLLMWhenIdle();
+    parkedOnDeviceModel = null;
+    llmInstance = parked.instance;
+    instanceFiles = parked.files;
+    instanceRunsOnMlx = parked.runsOnMlx;
+    resetStreamState();
+    set({ isLoading: false, model });
+    applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
+    return;
+  }
+  if (shouldParkLoadedModelFor(model)) {
+    await parkLoadedModelWhenIdle();
+  } else {
+    await unloadLLMWhenIdle();
+    if (!isHostedModel(model)) releaseParkedModel();
+  }
 
   resetStreamState();
   set({ isLoading: true, model });
@@ -813,67 +923,70 @@ const loadModelInstance = async (
     instanceRunsOnMlx = runsOnMlxDelegate(model);
     instanceFiles = model;
     if (downloadedWeights) await noteModelLoadStarting(model.modelPath);
-    llmInstance = await LLMEngine.load(
-      {
-        modelSource: fromDisk(model.modelPath),
-        tokenizerSource: fromDisk(model.tokenizerPath),
-        tokenizerConfigSource: fromDisk(model.tokenizerConfigPath),
-        vision: model.vision,
-      },
-      (token) => {
-        if (warmingUp) {
-          if (!warmupStopRequested) {
-            warmupStopRequested = true;
-            interruptQuietly(warmingUp);
-          }
-          return;
+    const onToken = (token: string) => {
+      if (warmingUp) {
+        if (!warmupStopRequested) {
+          warmupStopRequested = true;
+          interruptQuietly(warmingUp);
         }
-        generationSawToken = true;
-        if (streamingUtilityRun) {
-          if (utilityRunShouldStop(streamingUtilityRun, token) && llmInstance) {
-            interruptQuietly(llmInstance);
-          }
-          return;
-        }
-        if (suppressUtilityStreaming) return;
-        if (streamStopRequested) return;
-
-        const isFirstToken = streamTokenCount === 0;
-
-        if (isFirstToken && !get().isBenchmarking) {
-          Feedback.firstToken();
-        }
-
-        /* Temporary solution to handle interrupt during prefill, needs to be fixed in the
-        react-native-executorch library
-        */
-        if (isFirstToken) {
-          const snapshot = get();
-          if (!snapshot.isProcessingPrompt && !snapshot.isGenerating) {
-            streamStopRequested = true;
-            llmInstance?.interrupt();
-            return;
-          }
-          streamFirstTokenTime = performance.now();
-        }
-
-        streamTokenCount += 1;
-        if (
-          benchmarkTokenBudget !== null &&
-          (llmInstance?.getGeneratedTokenCount() ?? 0) >= benchmarkTokenBudget
-        ) {
-          llmInstance?.interrupt();
-        }
-        if (benchmarkTokenBudget === null && stopsARepetitionLoop(token)) {
-          return;
-        }
-        streamBuffer += gatedText(streamedTextOf(token));
-        if (!streamFlushScheduled) {
-          streamFlushScheduled = true;
-          requestAnimationFrame(flushStream);
-        }
+        return;
       }
-    );
+      generationSawToken = true;
+      if (streamingUtilityRun) {
+        if (utilityRunShouldStop(streamingUtilityRun, token) && llmInstance) {
+          interruptQuietly(llmInstance);
+        }
+        return;
+      }
+      if (suppressUtilityStreaming) return;
+      if (streamStopRequested) return;
+
+      const isFirstToken = streamTokenCount === 0;
+
+      if (isFirstToken && !get().isBenchmarking) {
+        Feedback.firstToken();
+      }
+
+      /* Temporary solution to handle interrupt during prefill, needs to be fixed in the
+      react-native-executorch library
+      */
+      if (isFirstToken) {
+        const snapshot = get();
+        if (!snapshot.isProcessingPrompt && !snapshot.isGenerating) {
+          streamStopRequested = true;
+          llmInstance?.interrupt();
+          return;
+        }
+        streamFirstTokenTime = performance.now();
+      }
+
+      streamTokenCount += 1;
+      if (
+        benchmarkTokenBudget !== null &&
+        (llmInstance?.getGeneratedTokenCount() ?? 0) >= benchmarkTokenBudget
+      ) {
+        llmInstance?.interrupt();
+      }
+      if (benchmarkTokenBudget === null && stopsARepetitionLoop(token)) {
+        return;
+      }
+      streamBuffer += gatedText(streamedTextOf(token));
+      if (!streamFlushScheduled) {
+        streamFlushScheduled = true;
+        requestAnimationFrame(flushStream);
+      }
+    };
+    llmInstance = isHostedModel(model)
+      ? await loadHostedEngine(model, onToken)
+      : await LLMEngine.load(
+          {
+            modelSource: fromDisk(model.modelPath),
+            tokenizerSource: fromDisk(model.tokenizerPath),
+            tokenizerConfigSource: fromDisk(model.tokenizerConfigPath),
+            vision: model.vision,
+          },
+          onToken
+        );
     await noteModelLoadSettled();
 
     applyGenerationConfig(llmInstance, getGenerationConfigForModel(model));
@@ -892,11 +1005,54 @@ const loadModelInstance = async (
     if (!fileStillUsable) return;
     Toast.show({
       type: 'defaultToast',
-      text1: needsUpdate(model)
-        ? modelNeedsUpdateCopy(model.modelName)
-        : modelLoadFailedCopy(model.modelName),
+      text1: isHostedModel(model)
+        ? phoneAnswersIfBiggerModelFails
+          ? phoneAnswersInsteadCopy(hostedFailureOf(e))
+          : hostedFailureCopyFor(model, e)
+        : needsUpdate(model)
+          ? modelNeedsUpdateCopy(model.modelName)
+          : modelLoadFailedCopy(model.modelName),
     });
   }
+};
+
+let phoneAnswersIfBiggerModelFails = false;
+let lastHostedLoadError: unknown = null;
+
+const showWhetherModelIsReasoning = (isReasoning: boolean) => {
+  if (useAnsweringModelStore.getState().isReasoning !== isReasoning) {
+    useAnsweringModelStore.setState({ isReasoning });
+  }
+};
+
+const loadHostedEngine = async (
+  model: Model,
+  onToken: (token: string) => void
+) => {
+  try {
+    const source = hostedSourceOf(model);
+    const apiKey = await readHostedApiKey(source.baseUrl);
+    const engine = await HostedLLMEngine.load(
+      { ...source, apiKey },
+      onToken,
+      showWhetherModelIsReasoning
+    );
+    noteBiggerModelAnswered(model);
+    return engine;
+  } catch (error) {
+    lastHostedLoadError = error;
+    if (hostedFailureOf(error) === 'unreachable') {
+      noteBiggerModelOutOfReach(model);
+    }
+    throw error;
+  }
+};
+
+const hostedFailureCopyFor = (model: Model, error: unknown): string => {
+  const place = hostedPlaceOf(model);
+  return place
+    ? hostedFailureCopy(hostedFailureOf(error), place)
+    : GENERATION_FAILED;
 };
 
 const STOPPED_BY_USER = 'Stopped by the user';
@@ -1096,7 +1252,7 @@ const tidyVisibleAnswer = (response: string): string =>
 
 const runUtilityGeneration = async (
   set: StoreSet,
-  instance: LLMEngine,
+  instance: LLMEngineSurface,
   messages: ExecutorchMessage[],
   model: Model | null,
   run: UtilityRun
@@ -1410,6 +1566,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
   activeChatDigestChatId: null,
   generationError: null,
   retryArmedForChatId: null,
+  biggerModelOffer: null,
   memoryStalls: {},
 
   setDB: (db) => set({ db }),
@@ -1564,8 +1721,18 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     isRetry = false
   ) => {
     const { db, model: selectedModel } = get();
+    const shownAhead = takeQuestionShownAhead(chatId, newMessage);
+    const dropQuestionShownAhead = () => {
+      if (!shownAhead) return;
+      set((state) => ({
+        activeChatMessages: state.activeChatMessages.filter(
+          (message) => message !== shownAhead
+        ),
+      }));
+    };
     if (!db || !selectedModel) {
       console.warn('LLM not ready or DB not set');
+      dropQuestionShownAhead();
       return false;
     }
     let currentModel = selectedModel;
@@ -1575,13 +1742,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       get().isBenchmarking
     ) {
       console.warn('A turn is already in flight, rejecting the send');
+      dropQuestionShownAhead();
       return false;
     }
     const turnStartedAt = performance.now();
     abandonBackgroundUtility();
-    const activeChatMessages = isRetry
-      ? withoutAbandonedAnswer(get().activeChatMessages, chatId)
-      : get().activeChatMessages;
+    const activeChatMessages = (
+      isRetry
+        ? withoutAbandonedAnswer(get().activeChatMessages, chatId)
+        : get().activeChatMessages
+    ).filter((message) => message !== shownAhead);
     appWasAwayDuringTurn = appIsAway;
     turnHeldUntilForeground = null;
 
@@ -1589,9 +1759,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     sendAbortController = abortController;
     const stillOurs = () => sendAbortController === abortController;
 
-    const tempUserId = -Date.now();
-    const userMessage: Message = {
-      id: tempUserId,
+    const userMessage: Message = shownAhead ?? {
+      id: -Date.now(),
       localId: nextMessageLocalId(),
       role: 'user',
       content: newMessage,
@@ -1600,6 +1769,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       imagePath,
       documentName,
     };
+    const tempUserId = userMessage.id;
     const assistantPlaceholder = buildAssistantPlaceholder(
       chatId,
       currentModel
@@ -1607,6 +1777,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
 
     set((state) => ({
       generationError: null,
+      biggerModelOffer: null,
       memoryStalls: withoutMemoryStall(state.memoryStalls, chatId),
     }));
     updateChatStateForGeneration(set, 'start', {
@@ -1623,7 +1794,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       {
         showToUser = true,
         unload = showToUser,
-      }: { showToUser?: boolean; unload?: boolean } = {}
+        message = GENERATION_FAILED,
+      }: { showToUser?: boolean; unload?: boolean; message?: string } = {}
     ) => {
       if (unload) void unloadLLMWhenIdle();
       updateChatStateForGeneration(set, 'failed', {
@@ -1656,7 +1828,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         return;
       }
       if (get().activeChatId === chatId) {
-        set({ generationError: { chatId, message: GENERATION_FAILED } });
+        set({ generationError: { chatId, message } });
       }
     };
 
@@ -1832,7 +2004,16 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       return true;
     }
     if (!readyModel) {
-      markGenerationFailed(new Error('No model was ready after the load'));
+      if (!isRetry && !userMessagePersisted) {
+        await persistUserMessage().catch((error) =>
+          console.error('Failed to keep the unanswered message', error)
+        );
+      }
+      markGenerationFailed(new Error('No model was ready after the load'), {
+        message: isHostedModel(currentModel)
+          ? hostedFailureCopyFor(currentModel, lastHostedLoadError)
+          : GENERATION_FAILED,
+      });
       return true;
     }
     if (readyModel.id !== currentModel.id) {
@@ -1848,6 +2029,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     }
 
     const openingWelcomeOfThisTurn = async (): Promise<string | null> => {
+      if (isHostedModel(get().model)) return null;
       await waitForSettingsHydration();
       const beforeThisQuestion = isRetry
         ? activeChatMessages.slice(
@@ -2135,7 +2317,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
       } catch (error) {
         if (abortController.signal.aborted || !stillOurs()) throw error;
-        if (appWasAwayDuringTurn) throw error;
+        if (appWasAwayDuringTurn || isHostedModel(currentModel)) throw error;
         console.warn(
           'Chat generation failed, retrying with a reduced prompt',
           error
@@ -2591,7 +2773,25 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           updateChatStateForGeneration(set, 'complete');
         }
         armRetry(set, null);
-        set({ generationError: null });
+        const offersBiggerModel =
+          !stoppedByUser && !openingWelcome && !isHostedModel(currentModel);
+        requestBehindLastAnswer = offersBiggerModel
+          ? {
+              newMessage,
+              chatId,
+              buildSources,
+              settings,
+              imagePath,
+              documentName,
+              reusePersistedUser: true,
+            }
+          : null;
+        set({
+          generationError: null,
+          biggerModelOffer: offersBiggerModel
+            ? { chatId, messageId: assistantMessageId }
+            : null,
+        });
         promptReviewAfterAnswer(
           {
             stoppedByUser,
@@ -2663,7 +2863,12 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
     } catch (e) {
       if (stillOurs()) {
         const wasInterrupted = !get().isGenerating && !get().isProcessingPrompt;
-        markGenerationFailed(e, { showToUser: !wasInterrupted });
+        markGenerationFailed(e, {
+          showToUser: !wasInterrupted,
+          ...(isHostedModel(currentModel) && {
+            message: hostedFailureCopyFor(currentModel, e),
+          }),
+        });
         if (wasInterrupted) await markTurnStoppedByUser();
       }
     } finally {
@@ -2691,6 +2896,139 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       request.imagePath,
       request.documentName,
       request.reusePersistedUser
+    );
+  },
+
+  askBiggerModel: async (biggerModel) => {
+    const request = requestBehindLastAnswer;
+    const offer = get().biggerModelOffer;
+    const onDeviceModel = get().model;
+    if (
+      !request ||
+      !offer ||
+      !onDeviceModel ||
+      !isHostedModel(biggerModel) ||
+      get().isGenerating ||
+      get().isProcessingPrompt ||
+      get().activeChatId !== request.chatId
+    ) {
+      return;
+    }
+    const { db } = get();
+    const replaced = get().activeChatMessages.find(
+      (message) => message.id === offer.messageId
+    );
+    if (!db || !replaced) return;
+    requestBehindLastAnswer = null;
+    set({ biggerModelOffer: null });
+    keepsOnDeviceModelForReturn = true;
+    try {
+      await get().loadModel(biggerModel);
+      if (get().model?.id === biggerModel.id) {
+        set((state) => ({
+          activeChatMessages: state.activeChatMessages.filter(
+            (message) => message.id !== offer.messageId
+          ),
+        }));
+        await get().sendChatMessage(
+          request.newMessage,
+          request.chatId,
+          request.buildSources,
+          request.settings,
+          request.imagePath,
+          request.documentName,
+          true
+        );
+      }
+    } finally {
+      keepsOnDeviceModelForReturn = false;
+      const biggerModelAnswered = get().activeChatMessages.some(
+        (message) =>
+          message.role === 'assistant' &&
+          message.chatId === request.chatId &&
+          message.id > offer.messageId
+      );
+      if (biggerModelAnswered) {
+        try {
+          await deleteMessage(db, offer.messageId);
+        } catch (error) {
+          console.error('Failed to drop the replaced answer', error);
+        }
+      } else {
+        armRetry(set, null);
+        requestBehindLastAnswer = request;
+        set((state) => ({
+          biggerModelOffer: offer,
+          activeChatMessages:
+            state.activeChatId === request.chatId
+              ? [
+                  ...withoutAbandonedAnswer(
+                    state.activeChatMessages,
+                    request.chatId
+                  ).filter((message) => message.id !== replaced.id),
+                  replaced,
+                ]
+              : state.activeChatMessages,
+        }));
+      }
+      await get().loadModel(onDeviceModel);
+    }
+  },
+
+  showQuestionAhead: (question, chatId) => {
+    const shown: Message = {
+      id: -Date.now(),
+      localId: nextMessageLocalId(),
+      role: 'user',
+      content: question,
+      chatId,
+      timestamp: Date.now(),
+    };
+    questionShownAhead = shown;
+    set((state) => ({
+      activeChatMessages: [...state.activeChatMessages, shown],
+    }));
+  },
+
+  sendThroughBiggerModel: async (biggerModel, ...turn) => {
+    const onDeviceModel = get().model;
+    if (!onDeviceModel || !isHostedModel(biggerModel)) {
+      return get().sendChatMessage(...turn);
+    }
+    const [
+      newMessage,
+      chatId,
+      buildSources,
+      settings,
+      imagePath,
+      documentName,
+    ] = turn;
+    let biggerModelAnswered = false;
+    let questionReachedTheChat = false;
+    keepsOnDeviceModelForReturn = true;
+    phoneAnswersIfBiggerModelFails = true;
+    try {
+      await get().loadModel(biggerModel);
+      if (get().model?.id === biggerModel.id) {
+        questionReachedTheChat = true;
+        await get().sendChatMessage(...turn);
+        biggerModelAnswered = !get().generationError;
+      }
+    } finally {
+      phoneAnswersIfBiggerModelFails = false;
+      keepsOnDeviceModelForReturn = false;
+      await get().loadModel(onDeviceModel);
+    }
+    if (biggerModelAnswered) return true;
+    armRetry(set, null);
+    return get().sendChatMessage(
+      newMessage,
+      chatId,
+      buildSources,
+      settings,
+      imagePath,
+      documentName,
+      questionReachedTheChat
     );
   },
 
