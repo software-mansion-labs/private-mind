@@ -387,7 +387,7 @@ describe('the clock tools on an iPhone, where Private Mind sets the alarm itself
     ).resolves.toBe('Done: Private Mind removed the 16:00 alarm.');
   });
 
-  it('offers the tools on an older iOS and answers with why nothing was set', async () => {
+  it('offers setting alarms on an older iOS and answers with why nothing was set', async () => {
     const tools = createActionTools(
       makeDeps({ clock: undefined, noClockReason: OLDER_IOS })
     );
@@ -397,8 +397,32 @@ describe('the clock tools on an iPhone, where Private Mind sets the alarm itself
     await expect(
       toolNamed(tools, 'set_reminder').execute({ time: '18:30' })
     ).resolves.toBe(OLDER_IOS);
-    expect(
-      toolNamed(tools, 'remove_alarm').confirmation!({ time: '16:00' })
-    ).toEqual({ error: OLDER_IOS });
+  });
+
+  it('does not offer removing an alarm it could never have set, so a refusal cannot read as done', () => {
+    const names = createActionTools(
+      makeDeps({ clock: undefined, noClockReason: OLDER_IOS })
+    ).map((tool) => tool.schema.name);
+    expect(names).toContain('set_reminder');
+    expect(names).not.toContain('remove_alarm');
+  });
+
+  it('says there is no such alarm when the removal finds none', async () => {
+    const deps = makeDeps({
+      clockName: 'Private Mind',
+      removalFailsOnlyWithoutAnAlarm: true,
+      clock: {
+        setTimer: jest.fn(async () => true),
+        setAlarm: jest.fn(async () => true),
+        dismissAlarm: jest.fn(async () => false),
+      },
+    });
+    await expect(
+      toolNamed(createActionTools(deps), 'remove_alarm').execute({
+        time: '22:30',
+      })
+    ).resolves.toBe(
+      'Failed: there is no 22:30 alarm in Private Mind, so nothing was removed.'
+    );
   });
 });

@@ -51,6 +51,7 @@ const mapUrlFor = (place: string): string => {
 
 const IPHONE_CLOCK = {
   clockName: 'Private Mind',
+  removalFailsOnlyWithoutAnAlarm: true,
   noClockReason:
     'Alarms and timers from Private Mind need iOS 26 or newer, and this iPhone runs an older version, so nothing was set. Say so in one sentence and suggest setting it in the Clock app.',
 };

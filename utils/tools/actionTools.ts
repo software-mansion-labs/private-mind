@@ -25,6 +25,7 @@ export interface ActionToolDeps {
   clockExists?: boolean;
   clockName?: string;
   noClockReason?: string;
+  removalFailsOnlyWithoutAnAlarm?: boolean;
   now?: () => Date;
 }
 
@@ -333,7 +334,9 @@ const removeAlarmTool = (deps: ActionToolDeps): ChatTool => {
       return outcome(
         await clock.dismissAlarm(time.hour, time.minute),
         `${name} removed the ${clockTextOfTime(time)} alarm.`,
-        `${name} did not take the request to remove the alarm.`
+        deps.removalFailsOnlyWithoutAnAlarm
+          ? `there is no ${clockTextOfTime(time)} alarm in ${name}, so nothing was removed.`
+          : `${name} did not take the request to remove the alarm.`
       );
     },
   };
@@ -449,7 +452,11 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
 export const createActionTools = (deps: ActionToolDeps): ChatTool[] => [
   ...(deps.clockExists === false
     ? []
-    : [timerTool(deps), reminderTool(deps), removeAlarmTool(deps)]),
+    : [
+        timerTool(deps),
+        reminderTool(deps),
+        ...(deps.clock ? [removeAlarmTool(deps)] : []),
+      ]),
   copyTool(deps),
   openLinkTool(deps),
   openMapTool(deps),
