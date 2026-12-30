@@ -115,11 +115,31 @@ and verdicts are kept outside the repository, in `~/pm-qa/hybrid/router-eval`.
 
 Since 25.12 a question the judge calls HARD gets one more one-word question
 before it leaves: PERSONAL, UNCLEAR or GENERAL. Only a clear GENERAL is sent;
-PERSONAL, UNCLEAR and anything unreadable stay on the phone. In the same
-measurement this cut private messages sent out from 5 to 1 of 180, and hard
-questions sent on from 175 to 150 of 212 (44 to 42 of 50 on the sets nobody
-tuned against). Easy questions never reach the second question, so they cost
-nothing extra.
+PERSONAL, UNCLEAR and anything unreadable stay on the phone.
+
+Since 30.12 both questions are turns of one conversation. Its opening (the
+instructions and 14 examples, each showing both answers) is read once and
+kept in the model's memory; a question then adds only its own few tokens, and
+"Personal?" a few more. Read from scratch, the two prompts took 2.0-2.6 s
+each on a Galaxy S26 and about 3 s each on an iPhone 17. With the opening
+kept, the S26 takes 0.28 s for the first answer and 0.34 s for the second
+(280 questions over Wi-Fi), the iPhone 17 about 0.35 s each.
+
+Every answer the phone writes takes the model's memory, so the opening is
+read again in the background afterwards (3-9 s of work, depending on the
+phone and how warm it is). A question sent before that finishes waits for
+it. Nothing is kept while hard questions stay on the phone.
+
+All 848 labelled messages through the app's own engine (iOS simulator):
+
+| Sorting                        | Private sent out | Hard sent on | Easy sent on |
+| ------------------------------ | ---------------- | ------------ | ------------ |
+| Two separate prompts (25.12)   | 5 of 324         | 214 of 262   | 3 of 262     |
+| One conversation, opening kept | 4 of 324         | 235 of 262   | 8 of 262     |
+
+The same messages scored on a Mac build of the model had shown 1 and 0
+private messages sent; the engine in the app is less strict than that for
+both layouts.
 
 The connected model used is the one added most recently, unless you pick
 another: open a connected model's sheet and choose "Use as the bigger model".

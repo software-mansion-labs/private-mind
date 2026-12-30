@@ -21,6 +21,7 @@ import { useModelSwitch } from './useModelSwitch';
 import { sendWasRefused } from './send/sendRefusal';
 import { useSendChatMessage } from './useSendChatMessage';
 import { useBiggerModelWarmUp } from './useBiggerModelWarmUp';
+import { useHybridSortingStaysWarm } from './useHybridSortingStaysWarm';
 import { useDocumentReaderWarmUp } from './useDocumentReaderWarmUp';
 import { useChatScreenLayout } from './useChatScreenLayout';
 import { useChatScreenActions } from './useChatScreenActions';
@@ -292,6 +293,7 @@ export default function ChatScreen({
   );
 
   useBiggerModelWarmUp(model);
+  useHybridSortingStaysWarm(model);
   useDocumentReaderWarmUp(model, enabledSources.length > 0);
 
   const sendChatMessage = useSendChatMessage({

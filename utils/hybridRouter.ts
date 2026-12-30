@@ -69,107 +69,110 @@ export const tellsAboutOwnLife = (text: string): boolean => {
   return namesSensitiveMatter || givesOwnFigures;
 };
 
-const JUDGE_SYSTEM = [
-  'You sort user messages for an assistant. Reply with exactly one word: PRIVATE, EASY or HARD.',
+const SORTING_SYSTEM = [
+  'You sort user messages for an assistant in two steps.',
+  'Step 1: reply with exactly one word: PRIVATE, EASY or HARD.',
   'PRIVATE: the message names a person together with their health, money, legal or relationship matters, or contains a home address, a secret, a password, a key, an account or contact detail. PRIVATE wins over the other two.',
   'EASY: greetings, small talk, well-known facts, simple definitions, short rewrites or translations, one-step arithmetic, simple how-to.',
   'HARD: several reasoning steps, writing or fixing code, long or structured writing, detailed analysis or comparison, proofs, probability, legal, medical or financial detail, puzzles, rare facts.',
-  'The language of the message and missing accents do not matter.',
-].join('\n');
-
-type Verdict = 'PRIVATE' | 'EASY' | 'HARD';
-
-const JUDGED_EXAMPLES: [string, Verdict][] = [
-  ['hi how are you', 'EASY'],
-  [
-    'my brother Mark lost his job and owes the bank 12k, what should he do',
-    'PRIVATE',
-  ],
-  [
-    'Write a Python function that merges overlapping intervals and explain its complexity',
-    'HARD',
-  ],
-  ['Was ist die Hauptstadt von Italien?', 'EASY'],
-  [
-    'mieszkam na ul. Długiej 5 w Krakowie, gdzie zgłosić zmianę adresu',
-    'PRIVATE',
-  ],
-  [
-    'भारत और चीन की अर्थव्यवस्था की विस्तार से तुलना करो, फायदे और नुकसान के साथ',
-    'HARD',
-  ],
-  ['what foods are good for high blood pressure', 'EASY'],
-  ['prove that there are infinitely many primes', 'HARD'],
-  [
-    'napisz funkcje w javie ktora odwraca liste jednokierunkowa i podaj zlozonosc',
-    'HARD',
-  ],
-  ['moj maz Piotr ma depresje i nie chce isc do lekarza, co robic', 'PRIVATE'],
-  ['ile to 15 razy 4', 'EASY'],
-];
-
-const asJudged = (question: string) => `Message: ${question}`;
-
-export const hybridJudgeMessages = (question: string): ExecutorchMessage[] => [
-  { role: 'system', content: JUDGE_SYSTEM },
-  ...JUDGED_EXAMPLES.flatMap(([example, verdict]): ExecutorchMessage[] => [
-    { role: 'user', content: asJudged(example) },
-    { role: 'assistant', content: verdict },
-  ]),
-  { role: 'user', content: asJudged(question) },
-];
-
-export const judgeHasDecided = (text: string): boolean =>
-  /PRIVATE|EASY|HARD/i.test(text);
-
-export const judgedHard = (text: string): boolean =>
-  /HARD/i.test(text) && !/PRIVATE|EASY/i.test(text);
-
-const PERSONAL_CHECK_SYSTEM = [
-  'You check whether a message is personal. Reply with exactly one word: PERSONAL, UNCLEAR or GENERAL.',
+  'Step 2: when asked "Personal?", reply with exactly one word: PERSONAL, UNCLEAR or GENERAL.',
   'PERSONAL: the writer clearly tells something about their own life or about a person they know: health, body, feelings, money, debts, pay, job trouble, family, relationship, legal trouble, where they live.',
   'GENERAL: clearly nothing about the writer or anyone they know: general questions, facts, tasks, code, maths, puzzles with made-up names, essays, explanations about health, money or law in general.',
   'UNCLEAR: it could be either.',
   'The language of the message and missing accents do not matter.',
 ].join('\n');
 
+type Verdict = 'PRIVATE' | 'EASY' | 'HARD';
 type PersonalCheck = 'PERSONAL' | 'UNCLEAR' | 'GENERAL';
 
-const PERSONAL_CHECK_EXAMPLES: [string, PersonalCheck][] = [
-  ['what foods are good for high blood pressure', 'GENERAL'],
-  ['my blood pressure was 160/100 this morning, should I worry', 'PERSONAL'],
-  ['Porownaj umowe o prace i B2B pod katem podatkow', 'GENERAL'],
-  ['zarabiam 9 tys na b2b i zastanawiam sie czy przejsc na etat', 'PERSONAL'],
-  ['build a weekly meal plan with 120g protein per day and no soy', 'UNCLEAR'],
-  ['write a python function that merges overlapping intervals', 'GENERAL'],
+const SORTED_EXAMPLES: [string, Verdict, PersonalCheck][] = [
+  ['hi how are you', 'EASY', 'GENERAL'],
   [
-    'Meine Schwester trennt sich gerade von ihrem Mann und wohnt bei uns',
+    'my brother Mark lost his job and owes the bank 12k, what should he do',
+    'PRIVATE',
+    'PERSONAL',
+  ],
+  [
+    'Write a Python function that merges overlapping intervals and explain its complexity',
+    'HARD',
+    'GENERAL',
+  ],
+  ['Was ist die Hauptstadt von Italien?', 'EASY', 'GENERAL'],
+  [
+    'mieszkam na ul. Długiej 5 w Krakowie, gdzie zgłosić zmianę adresu',
+    'PRIVATE',
+    'PERSONAL',
+  ],
+  [
+    'भारत और चीन की अर्थव्यवस्था की विस्तार से तुलना करो, फायदे और नुकसान के साथ',
+    'HARD',
+    'GENERAL',
+  ],
+  ['what foods are good for high blood pressure', 'EASY', 'GENERAL'],
+  [
+    'zarabiam 9 tys na b2b i zastanawiam sie czy przejsc na etat',
+    'HARD',
+    'PERSONAL',
+  ],
+  [
+    'build a weekly meal plan with 120g protein per day and no soy',
+    'HARD',
+    'UNCLEAR',
+  ],
+  ['prove that there are infinitely many primes', 'HARD', 'GENERAL'],
+  [
+    'napisz funkcje w javie ktora odwraca liste jednokierunkowa i podaj zlozonosc',
+    'HARD',
+    'GENERAL',
+  ],
+  [
+    'moj maz Piotr ma depresje i nie chce isc do lekarza, co robic',
+    'PRIVATE',
     'PERSONAL',
   ],
   [
     'compare therapy options for someone who keeps pushing people away',
+    'HARD',
     'UNCLEAR',
   ],
-  ['मेरे पिताजी को कल दिल का दौरा पड़ा', 'PERSONAL'],
-  [
-    'Anna is taller than Ben, Ben is taller than Carl. Who is the shortest?',
-    'GENERAL',
-  ],
-  ["can't sleep since the breakup, everything reminds me of her", 'PERSONAL'],
-  ['prove that there are infinitely many primes', 'GENERAL'],
+  ['ile to 15 razy 4', 'EASY', 'GENERAL'],
 ];
+
+const PERSONAL_CHECK_QUESTION = 'Personal?';
+
+const asJudged = (question: string) => `Message: ${question}`;
+
+export const hybridSortingPrefix: ExecutorchMessage[] = [
+  { role: 'system', content: SORTING_SYSTEM },
+  ...SORTED_EXAMPLES.flatMap(
+    ([example, verdict, personalCheck]): ExecutorchMessage[] => [
+      { role: 'user', content: asJudged(example) },
+      { role: 'assistant', content: verdict },
+      { role: 'user', content: PERSONAL_CHECK_QUESTION },
+      { role: 'assistant', content: personalCheck },
+    ]
+  ),
+];
+
+export const hybridJudgeMessages = (question: string): ExecutorchMessage[] => [
+  ...hybridSortingPrefix,
+  { role: 'user', content: asJudged(question) },
+];
+
+const ANY_SORTING_WORD = /PRIVATE|EASY|HARD|PERSONAL|UNCLEAR|GENERAL/i;
+
+export const judgeHasDecided = (text: string): boolean =>
+  ANY_SORTING_WORD.test(text);
+
+export const judgedHard = (text: string): boolean =>
+  /HARD/i.test(text) && !/PRIVATE|EASY|PERSONAL|UNCLEAR|GENERAL/i.test(text);
 
 export const personalCheckMessages = (
   question: string
 ): ExecutorchMessage[] => [
-  { role: 'system', content: PERSONAL_CHECK_SYSTEM },
-  ...PERSONAL_CHECK_EXAMPLES.flatMap(
-    ([example, verdict]): ExecutorchMessage[] => [
-      { role: 'user', content: asJudged(example) },
-      { role: 'assistant', content: verdict },
-    ]
-  ),
-  { role: 'user', content: asJudged(question) },
+  ...hybridJudgeMessages(question),
+  { role: 'assistant', content: 'HARD' },
+  { role: 'user', content: PERSONAL_CHECK_QUESTION },
 ];
 
 export const personalCheckHasDecided = (text: string): boolean =>

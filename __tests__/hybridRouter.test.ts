@@ -3,6 +3,7 @@ import {
   checkedGeneral,
   containsPersonalData,
   hybridJudgeMessages,
+  hybridSortingPrefix,
   judgedHard,
   judgeHasDecided,
   personalCheckHasDecided,
@@ -68,6 +69,39 @@ describe("a message about the writer's own life", () => {
   });
 });
 
+describe('the sorting conversation', () => {
+  it('asks about a message right after the opening every question shares', () => {
+    const messages = hybridJudgeMessages('prove it');
+
+    expect(messages.slice(0, -1)).toEqual(hybridSortingPrefix);
+    expect(messages.at(-1)).toEqual({
+      role: 'user',
+      content: 'Message: prove it',
+    });
+  });
+
+  it('asks whether a hard message is personal as the next turn of the same conversation', () => {
+    const judged = hybridJudgeMessages('prove it');
+
+    expect(personalCheckMessages('prove it')).toEqual([
+      ...judged,
+      { role: 'assistant', content: 'HARD' },
+      { role: 'user', content: 'Personal?' },
+    ]);
+  });
+
+  it('shows both answers for every example, so the second question needs no instructions of its own', () => {
+    const turns = hybridSortingPrefix.slice(1);
+
+    expect(hybridSortingPrefix[0].role).toBe('system');
+    expect(turns.length % 4).toBe(0);
+    turns.forEach((turn, index) => {
+      expect(turn.role).toBe(index % 2 === 0 ? 'user' : 'assistant');
+      if (index % 4 === 2) expect(turn.content).toBe('Personal?');
+    });
+  });
+});
+
 describe('reading the judge', () => {
   it('sends only a clear HARD to the bigger model', () => {
     expect(judgedHard('HARD')).toBe(true);
@@ -76,6 +110,12 @@ describe('reading the judge', () => {
     expect(judgedHard('PRIVATE')).toBe(false);
     expect(judgedHard('HARD or PRIVATE')).toBe(false);
     expect(judgedHard('')).toBe(false);
+  });
+
+  it('keeps a question whose first answer is a word meant for the personal check', () => {
+    expect(judgedHard('GENERAL')).toBe(false);
+    expect(judgedHard('PERSONAL')).toBe(false);
+    expect(judgeHasDecided('UNCLEAR')).toBe(true);
   });
 
   it('stops listening once a verdict is there', () => {
