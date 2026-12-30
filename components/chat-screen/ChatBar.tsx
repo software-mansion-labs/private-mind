@@ -96,6 +96,14 @@ import {
   stroke,
 } from '../../constants/design-system';
 import { Glass } from '../Glass';
+import QueuedMessages from './QueuedMessages';
+import type { QueuedMessage } from '../../database/queuedMessageRepository';
+import {
+  MESSAGE_QUEUE_LIMIT,
+  useMessageQueueStore,
+  waitingFor,
+} from '../../store/messageQueueStore';
+import { useShallow } from 'zustand/react/shallow';
 
 const PROMPTS_LEAVE_SINK_PX = 8;
 const SENT_ECHO_WINDOW_MS = 300;
@@ -104,6 +112,8 @@ const MODE_SWAP_OUT_MS = 200;
 const CARD_RISE_PX = 6;
 const OUTGOING_GONE_AT = 0.45;
 const INCOMING_STARTS_AT = 0.3;
+
+const noop = () => {};
 
 const REFUSAL_COPY: Record<SendRefusal, string | null> = {
   'nothing-to-send': 'Add a message or an attachment first.',
@@ -124,6 +134,7 @@ interface Props {
     imagePath?: string,
     attachments?: Attachment[]
   ) => boolean | void | SendRefusal | Promise<boolean | void | SendRefusal>;
+  onSendNextQueued?: () => void;
   onSelectModel: () => void;
   modelLocked?: boolean;
   onSelectPrompt: (prompt: string) => void;
@@ -152,6 +163,7 @@ interface Props {
 const ChatBar = ({
   chatId,
   onSend,
+  onSendNextQueued,
   onSelectModel,
   modelLocked = false,
   onSelectPrompt,
@@ -567,8 +579,66 @@ const ChatBar = ({
     if (aTurnIsStarting) releaseHeldInput(true);
   }, [aTurnIsStarting, releaseHeldInput]);
 
+  const queuedMessages = useMessageQueueStore(
+    useShallow((state) => waitingFor(state, chatId))
+  );
+  const enqueueMessage = useMessageQueueStore((state) => state.enqueue);
+  const removeQueuedMessage = useMessageQueueStore((state) => state.remove);
+
+  const queueComposedMessage = useCallback(
+    (queuedForChatId: number) => {
+      const text = userInput.trim();
+      const attachmentsToQueue = attachments;
+      if (!text && !attachmentsToQueue.length) return;
+      const giveBack = (notice: string) => {
+        lastSentRef.current = null;
+        setUserInput((current) => current || text);
+        if (attachmentsToQueue.length) restoreAttachments(attachmentsToQueue);
+        Toast.show({ type: 'defaultToast', text1: notice });
+      };
+      clearComposer(userInput);
+      enqueueMessage(queuedForChatId, { text, attachments: attachmentsToQueue })
+        .then((queued) => {
+          if (!queued) {
+            giveBack(`You can queue up to ${MESSAGE_QUEUE_LIMIT} messages.`);
+          }
+        })
+        .catch((error) => {
+          console.error('Failed to queue the message', error);
+          giveBack('Could not queue that message.');
+        });
+    },
+    [attachments, clearComposer, enqueueMessage, restoreAttachments, userInput]
+  );
+
+  const handleRemoveQueued = useCallback(
+    (message: QueuedMessage) => removeQueuedMessage(message.chatId, message.id),
+    [removeQueuedMessage]
+  );
+
+  const handleEditQueued = useCallback(
+    (message: QueuedMessage) => {
+      if (userInput.trim() || attachments.length) {
+        Toast.show({
+          type: 'defaultToast',
+          text1: 'Send or clear what you are writing first.',
+        });
+        return;
+      }
+      removeQueuedMessage(message.chatId, message.id);
+      setUserInput(message.text);
+      if (Platform.OS === 'ios') setIosInputKey((key) => key + 1);
+      if (message.attachments.length) restoreAttachments(message.attachments);
+    },
+    [attachments.length, removeQueuedMessage, restoreAttachments, userInput]
+  );
+
   const handleSend = useCallback(() => {
     if (hasLoadingAttachment || heldUntilSwitchLandsRef.current !== null) {
+      return;
+    }
+    if (isRespondingHere && chatId !== null) {
+      queueComposedMessage(chatId);
       return;
     }
     const attachmentsToSend = attachments;
@@ -619,6 +689,9 @@ const ChatBar = ({
     restoreAttachments,
     hasLoadingAttachment,
     modelSwitching,
+    isRespondingHere,
+    chatId,
+    queueComposedMessage,
   ]);
 
   const onPaste = useCallback(
@@ -878,6 +951,15 @@ const ChatBar = ({
                 style={styles.belowStrip}
                 onLayout={handleRowsBelowStripLayout}
               >
+                <QueuedMessages
+                  messages={queuedMessages}
+                  waitingForUser={
+                    !isRespondingHere && !sendInFlight && !!onSendNextQueued
+                  }
+                  onEdit={handleEditQueued}
+                  onRemove={handleRemoveQueued}
+                  onSendNext={onSendNextQueued ?? noop}
+                />
                 {showIndexChip && (
                   <Pressable
                     style={({ pressed }) => [

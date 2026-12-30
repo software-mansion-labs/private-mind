@@ -12,6 +12,7 @@ import ComposerActionButton, {
   type ComposerAction,
 } from './ComposerActionButton';
 import MicIcon from '../../assets/icons/mic.svg';
+import PauseIcon from '../../assets/icons/pause_icon.svg';
 import PlusIcon from '../../assets/icons/plus.svg';
 import LightBulbIcon from '../../assets/icons/light_bulb.svg';
 import WebIcon from '../../assets/icons/web.svg';
@@ -102,8 +103,10 @@ const ChatBarActions = ({
   const isResponding = isGenerating || isProcessingPrompt || awaitingTurnStart;
   const hasComposedInput = !!userInput || hasAttachments;
   const isSendable = hasComposedInput;
+  const queuesBehindResponse =
+    (isGenerating || isProcessingPrompt) && hasComposedInput;
   const action = composerAction(
-    isResponding,
+    isResponding && !queuesBehindResponse,
     Boolean(sendPending || sendInFlight || isSendable)
   );
   const guardedAction: PrimaryAction = action === 'speech' ? 'voice' : action;
@@ -120,6 +123,11 @@ const ChatBarActions = ({
 
     Feedback.sheetOpen();
     onAttach();
+  };
+
+  const handleStopWhileQueueing = () => {
+    Feedback.interrupt();
+    onInterrupt();
   };
 
   const renderButton = () => {
@@ -140,12 +148,25 @@ const ChatBarActions = ({
 
     return (
       <View style={styles.rightActions}>
-        {action === 'send' && hasAttachments && !userInput && !sendPending && (
+        {action === 'send' &&
+          hasAttachments &&
+          !userInput &&
+          !sendPending &&
+          !queuesBehindResponse && (
+            <CircleButton
+              icon={MicIcon}
+              onPress={onSpeechInput}
+              {...composerControlColors(theme)}
+              color={theme.text.onChatBar}
+            />
+          )}
+        {queuesBehindResponse && (
           <CircleButton
-            icon={MicIcon}
-            onPress={onSpeechInput}
+            icon={PauseIcon}
+            onPress={handleStopWhileQueueing}
             {...composerControlColors(theme)}
             color={theme.text.onChatBar}
+            testID="stop-btn"
           />
         )}
         <ComposerActionButton

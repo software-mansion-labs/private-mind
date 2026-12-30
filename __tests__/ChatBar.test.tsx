@@ -254,9 +254,12 @@ jest.mock('../components/chat-screen/ChatBarActions', () => {
         <Text>+</Text>
       </Pressable>
       {isGenerating || isProcessingPrompt || (sendInFlight && !sendPending) ? (
-        <Pressable testID="interrupt-btn" onPress={onInterrupt}>
-          <Text>Stop</Text>
-        </Pressable>
+        <>
+          <Pressable testID="interrupt-btn" onPress={onInterrupt}>
+            <Text>Stop</Text>
+          </Pressable>
+          {!!userInput && <Pressable testID="queue-btn" onPress={onSend} />}
+        </>
       ) : userInput || hasAttachments || sendInFlight ? (
         <>
           {hasAttachments && !userInput && (
@@ -302,6 +305,7 @@ import { useEmbeddingModelStore } from '../store/embeddingModelStore';
 import { AudioManager } from 'react-native-audio-api';
 import Toast from 'react-native-toast-message';
 import { useSettingsStore } from '../store/settingsStore';
+import { useMessageQueueStore } from '../store/messageQueueStore';
 import {
   forgetModelContextCapacities,
   rememberModelContextCapacity,
@@ -1872,5 +1876,85 @@ describe('web search toggle and the embedding download sheet', () => {
 
     expect(onWebSearchToggle).toHaveBeenCalledTimes(2);
     expect(mockPresentDownloadSheet).not.toHaveBeenCalled();
+  });
+});
+
+describe('queueing behind a running response', () => {
+  const respondingHere = () =>
+    mockUseLLMStore.mockImplementation(
+      (selector?: (state: Partial<LLMStore>) => unknown) => {
+        const state = {
+          isGenerating: true,
+          isProcessingPrompt: false,
+          generatingForChatId: defaultProps.chatId,
+          interrupt: jest.fn(),
+          loadModel: jest.fn(),
+          model: null,
+        };
+        return selector ? selector(state) : state;
+      }
+    );
+
+  beforeEach(() => {
+    let nextId = 1;
+    useMessageQueueStore.setState({
+      queues: {},
+      handingOver: {},
+      db: {
+        runAsync: jest
+          .fn()
+          .mockImplementation(async () => ({ lastInsertRowId: nextId++ })),
+      } as never,
+    });
+  });
+
+  it('queues what the user sends while the model is still answering', async () => {
+    respondingHere();
+    const onSend = jest.fn();
+    renderBar({ onSend });
+
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Ask anything'),
+      'And in Polish?'
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('queue-btn'));
+    });
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByText('Queued · 1')).toBeTruthy();
+    expect(screen.getByText('And in Polish?')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Ask anything').props.value).toBe('');
+  });
+
+  it('puts a queued message back into the input for editing', async () => {
+    respondingHere();
+    renderBar();
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Ask anything'),
+      'And in Polish?'
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('queue-btn'));
+    });
+
+    fireEvent.press(screen.getByTestId('queued-message-edit'));
+
+    expect(screen.queryByTestId('queued-messages')).toBeNull();
+    expect(screen.getByPlaceholderText('Ask anything').props.value).toBe(
+      'And in Polish?'
+    );
+  });
+
+  it('asks the screen for the next message once the queue waits for the user', async () => {
+    const onSendNextQueued = jest.fn();
+    await useMessageQueueStore
+      .getState()
+      .enqueue(defaultProps.chatId, { text: 'left waiting', attachments: [] });
+    renderBar({ onSendNextQueued } as never);
+
+    fireEvent.press(screen.getByTestId('queued-send-next'));
+
+    expect(onSendNextQueued).toHaveBeenCalledTimes(1);
   });
 });
