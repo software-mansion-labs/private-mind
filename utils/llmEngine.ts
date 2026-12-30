@@ -148,6 +148,12 @@ interface ToolSession {
   messageEnds: number[];
 }
 
+interface KeptPrefix {
+  history: ChatMessage[];
+  enableThinking: boolean | undefined;
+  tokens: number;
+}
+
 const toolDefinitionsOf = (tools: ToolSchema[]) =>
   tools.map((tool) => ({
     type: 'function',
@@ -305,6 +311,7 @@ export class LLMEngine {
     preprocessor: ChatPreprocessor;
   } | null = null;
   private toolSession: ToolSession | null = null;
+  private keptPrefix: KeptPrefix | null = null;
   private lastToolPrefix: ToolPrefix | null = null;
 
   private constructor(
@@ -371,12 +378,25 @@ export class LLMEngine {
     {
       maxNewTokens,
       tools,
-    }: { maxNewTokens?: number; tools?: ToolSchema[] } = {}
+      keptPrefixLength,
+    }: {
+      maxNewTokens?: number;
+      tools?: ToolSchema[];
+      keptPrefixLength?: number;
+    } = {}
   ): Promise<string> {
     this.generatedTokens = 0;
     this.promptTokens = 0;
     this.reusedPromptTokens = 0;
     this.stalled = false;
+    if (keptPrefixLength) {
+      return this.generateAfterKeptPrefix(
+        messages,
+        keptPrefixLength,
+        maxNewTokens
+      );
+    }
+    this.keptPrefix = null;
     if (tools?.length && !messages.some((message) => message.mediaPath)) {
       return this.generateWithTools(messages, tools, maxNewTokens);
     }
@@ -497,6 +517,95 @@ export class LLMEngine {
     }
   }
 
+  private async restoreKeptPrefix(
+    lead: ChatMessage[]
+  ): Promise<{ tokens: number; reused: boolean }> {
+    const enableThinking = enableThinkingFrom(this.templateFlags);
+    const kept = this.keptPrefix;
+    this.toolSession = null;
+    if (
+      kept &&
+      kept.enableThinking === enableThinking &&
+      kept.history.length === lead.length &&
+      sharedMessagePrefix(kept.history, lead) === lead.length
+    ) {
+      this.runner.reset(kept.tokens);
+      return { tokens: kept.tokens, reused: true };
+    }
+    this.keptPrefix = null;
+    this.runner.reset(0);
+    try {
+      const prompt = this.preprocessor.process(lead, lead.length, {
+        addGenPrompt: false,
+        enableThinking,
+      });
+      const tokens = (await prefillTurn(this.runner, prompt))?.numTokens ?? 0;
+      if (tokens === 0 || this.runner.getKVCacheState().pos !== tokens) {
+        throw new Error('Prefill stopped before the end of the kept prefix');
+      }
+      this.keptPrefix = { history: lead, enableThinking, tokens };
+      return { tokens, reused: false };
+    } finally {
+      this.preprocessor.clear();
+    }
+  }
+
+  private async generateAfterKeptPrefix(
+    messages: ExecutorchMessage[],
+    keptPrefixLength: number,
+    maxNewTokens?: number
+  ): Promise<string> {
+    const history = await Promise.all(
+      messages.map((message) => this.toChatMessage(message))
+    );
+    const lead = history.slice(0, keptPrefixLength);
+    const { tokens, reused } = await this.restoreKeptPrefix(lead);
+    this.reusedPromptTokens = reused ? tokens : 0;
+    const countToken = (token: string) => {
+      this.generatedTokens += 1;
+      this.onToken(token);
+    };
+    try {
+      const prompt = this.preprocessor.process(
+        history,
+        history.length - lead.length,
+        {
+          addGenPrompt: true,
+          enableThinking: enableThinkingFrom(this.templateFlags),
+        }
+      );
+      const { response, stats, stalled } = await generateTurn(
+        this.runner,
+        prompt,
+        {
+          config: maxNewTokens
+            ? { ...this.sampling, maxNewTokens }
+            : this.sampling,
+          stopTokens: this.stopTokens,
+          stall: this.stall,
+          onToken: countToken,
+        }
+      );
+      this.generatedTokens = stats.numTokens;
+      this.promptTokens = tokens + stats.prefill.numTokens;
+      this.stalled = stalled;
+      return response;
+    } catch (error) {
+      this.keptPrefix = null;
+      throw error;
+    } finally {
+      this.preprocessor.clear();
+    }
+  }
+
+  async primeKeptPrefix(messages: ExecutorchMessage[]): Promise<number> {
+    const lead = await Promise.all(
+      messages.map((message) => this.toChatMessage(message))
+    );
+    const { tokens, reused } = await this.restoreKeptPrefix(lead);
+    return reused ? 0 : tokens;
+  }
+
   toolPrefix(): ToolPrefix | null {
     return this.lastToolPrefix;
   }
@@ -506,6 +615,7 @@ export class LLMEngine {
     if (this.toolSession?.key === key) return 0;
     const history = [toToolChatMessage(prefix.system)];
     this.lastToolPrefix = prefix;
+    this.keptPrefix = null;
     this.runner.reset(0);
     try {
       const prompt = preprocessor.process(history, 1, {

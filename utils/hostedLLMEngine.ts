@@ -356,4 +356,8 @@ export class HostedLLMEngine implements LLMEngineSurface {
   async primeToolPrefix(): Promise<number> {
     return 0;
   }
+
+  async primeKeptPrefix(): Promise<number> {
+    return 0;
+  }
 }

@@ -464,6 +464,7 @@ let utilityChain: Promise<void> = Promise.resolve();
 export interface UtilityOptions {
   background?: boolean;
   isComplete?: (text: string) => boolean;
+  keptPrefixLength?: number;
 }
 
 interface UtilityRun extends UtilityOptions {
@@ -768,6 +769,32 @@ const primeToolPrefixWhenIdle = (instance: LLMEngineSurface) => {
       () => undefined,
       () => undefined
     );
+};
+
+let utilityPrefixKeptWarm: ExecutorchMessage[] | null = null;
+
+const primeUtilityPrefixWhenIdle = (instance: LLMEngineSurface) => {
+  const prefix = utilityPrefixKeptWarm;
+  if (!prefix || appIsInBackground) return;
+  utilityChain = utilityChain
+    .then(() =>
+      withExclusiveRunner(async (isCancelled) => {
+        if (llmInstance !== instance || isCancelled()) return;
+        instance.setChatTemplateFlags(
+          chatTemplateFlagsFor(useLLMStore.getState().model, false)
+        );
+        await instance.primeKeptPrefix(prefix);
+      })
+    )
+    .then(
+      () => undefined,
+      () => undefined
+    );
+};
+
+export const keepUtilityPrefixWarm = (prefix: ExecutorchMessage[] | null) => {
+  utilityPrefixKeptWarm = prefix;
+  if (llmInstance) primeUtilityPrefixWhenIdle(llmInstance);
 };
 
 const warmUpModel = (
@@ -1280,7 +1307,11 @@ const runUtilityGeneration = async (
         );
       }
       instance.setChatTemplateFlags(chatTemplateFlagsFor(model, false));
-      const result = await instance.generate(prepared);
+      const result = await (run.keptPrefixLength
+        ? instance.generate(prepared, {
+            keptPrefixLength: run.keptPrefixLength,
+          })
+        : instance.generate(prepared));
       reportPromptEstimateAccuracy(prepared, instance, 'utility');
       return utilityRunResult(run, result);
     } catch (error) {
@@ -2851,6 +2882,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
               });
             }
           });
+        }
+        if (llmInstance && !keepsTheToolPrefixCached) {
+          primeUtilityPrefixWhenIdle(llmInstance);
         }
       } else if (stillOurs()) {
         const wasInterrupted = !get().isGenerating && !get().isProcessingPrompt;

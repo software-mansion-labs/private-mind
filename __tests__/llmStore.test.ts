@@ -3,6 +3,7 @@ import {
   MODEL_WARMUP_TIMEOUT_MS,
   holdBackgroundUtilityUntil,
   holdNextTurnUntil,
+  keepUtilityPrefixWarm,
   useLLMStore,
   FIRST_TOKEN_TIMEOUT_MS,
   modelNeedsUpdateCopy,
@@ -116,6 +117,7 @@ const makeMockInstance = () => ({
   getGeneratedTokenCount: jest.fn(() => 10),
   lastGenerationStalled: jest.fn(() => false),
   setChatTemplateFlags: jest.fn(),
+  primeKeptPrefix: jest.fn(async () => 0),
 });
 
 let mockInstance = makeMockInstance();
@@ -5302,5 +5304,82 @@ describe('time to first token is measured from the moment the message was sent',
       .map(([, message]) => message as Message)
       .find((message) => message.role === 'assistant');
     expect(answer?.timeToFirstToken).toBe(WAIT_BEFORE_GENERATION_MS);
+  });
+});
+
+describe('a utility prompt whose opening stays in the model memory', () => {
+  const settings = { systemPrompt: 'be helpful' };
+  const opening: LLMMessage[] = [
+    { role: 'system', content: 'Sort messages.' },
+    { role: 'user', content: 'Message: hi' },
+    { role: 'assistant', content: 'EASY' },
+  ];
+  const settled = async () => {
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+  };
+
+  beforeEach(async () => {
+    await loadModel();
+    mockPersistMessage.mockResolvedValue(42);
+    useLLMStore.setState({ activeChatId: 1, activeChatMessages: [] });
+    mockInstance.generate.mockResolvedValue('EASY');
+  });
+
+  afterEach(() => {
+    keepUtilityPrefixWarm(null);
+  });
+
+  it('tells the engine how much of the prompt to keep', async () => {
+    const question = [...opening, { role: 'user' as const, content: 'hello' }];
+
+    await useLLMStore
+      .getState()
+      .generateUtility(question, { keptPrefixLength: opening.length });
+
+    expect(mockInstance.generate).toHaveBeenLastCalledWith(question, {
+      keptPrefixLength: opening.length,
+    });
+  });
+
+  it('reads the opening as soon as it is asked to keep it', async () => {
+    keepUtilityPrefixWarm(opening);
+    await settled();
+
+    expect(mockInstance.primeKeptPrefix).toHaveBeenCalledWith(opening);
+  });
+
+  it('reads the opening again once an answer has taken the model memory', async () => {
+    keepUtilityPrefixWarm(opening);
+    await settled();
+    mockInstance.primeKeptPrefix.mockClear();
+    mockInstance.generate.mockResolvedValue('Four.');
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is two plus two?', 1, noSources, settings);
+    await settled();
+
+    expect(mockInstance.primeKeptPrefix).toHaveBeenCalledWith(opening);
+  });
+
+  it('reads nothing after an answer when no opening is kept', async () => {
+    mockInstance.generate.mockResolvedValue('Four.');
+
+    await useLLMStore
+      .getState()
+      .sendChatMessage('What is two plus two?', 1, noSources, settings);
+    await settled();
+
+    expect(mockInstance.primeKeptPrefix).not.toHaveBeenCalled();
+  });
+
+  it('leaves the opening alone while the app is in the background', async () => {
+    useLLMStore.getState().appWentToBackground();
+
+    keepUtilityPrefixWarm(opening);
+    await settled();
+
+    expect(mockInstance.primeKeptPrefix).not.toHaveBeenCalled();
+    useLLMStore.getState().appReturnedToForeground();
   });
 });
