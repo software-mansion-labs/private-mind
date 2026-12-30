@@ -50,11 +50,15 @@ export const findRecentImages = async (now: number): Promise<RecentImage[]> => {
   return found.filter((image): image is RecentImage => image !== null);
 };
 
+export const savePastedImage = (dataUri: string): string => {
+  const file = new File(Paths.cache, `pasted-${Date.now()}.png`);
+  file.create({ overwrite: true });
+  file.write(dataUri.replace(DATA_URI_PREFIX, ''), { encoding: 'base64' });
+  return file.uri;
+};
+
 export const saveCopiedImage = async (): Promise<string | null> => {
   const copied = await Clipboard.getImageAsync({ format: 'png' });
   if (!copied?.data) return null;
-  const file = new File(Paths.cache, `pasted-${Date.now()}.png`);
-  file.create({ overwrite: true });
-  file.write(copied.data.replace(DATA_URI_PREFIX, ''), { encoding: 'base64' });
-  return file.uri;
+  return savePastedImage(copied.data);
 };

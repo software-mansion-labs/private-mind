@@ -1,5 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ClipboardPasteButton,
+  isPasteButtonAvailable,
+  type PasteEventPayload,
+} from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
@@ -15,16 +20,61 @@ const THUMB_RADIUS = 7;
 const ICON_SIZE = 16;
 const DISMISS_ICON_SIZE = 12;
 const DISMISS_HIT_SLOP = 10;
+const PASTE_BUTTON_WIDTH = 96;
+const PASTE_IMAGE_OPTIONS = { format: 'png' } as const;
+const PASTE_CONTENT_TYPES = ['image'] as const;
 
 interface Props {
   image: RecentImage;
   onAttach: () => void;
+  onPasted: (dataUri: string) => void;
   onDismiss: () => void;
 }
 
-const RecentImageChip = ({ image, onAttach, onDismiss }: Props) => {
+const RecentImageChip = ({ image, onAttach, onPasted, onDismiss }: Props) => {
   const { styles, theme } = useThemedStyles(createStyles);
   const label = recentImageLabel(image.kind);
+  const pastesThroughSystemButton =
+    image.kind === 'clipboard' && isPasteButtonAvailable;
+
+  const handleSystemPaste = (pasted: PasteEventPayload) => {
+    if (pasted.type === 'image') onPasted(pasted.data);
+  };
+
+  const dismiss = (
+    <Pressable
+      style={({ pressed }) => [styles.dismiss, pressed && pressedOpacity]}
+      onPress={onDismiss}
+      hitSlop={DISMISS_HIT_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel="Dismiss suggestion"
+      testID="recent-image-dismiss"
+    >
+      <CloseIcon
+        width={DISMISS_ICON_SIZE}
+        height={DISMISS_ICON_SIZE}
+        style={{ color: theme.text.onChatBarMuted }}
+      />
+    </Pressable>
+  );
+
+  if (pastesThroughSystemButton) {
+    return (
+      <View
+        style={[styles.chip, styles.systemPasteChip]}
+        testID="recent-image-chip"
+      >
+        <ClipboardPasteButton
+          style={styles.systemPaste}
+          acceptedContentTypes={[...PASTE_CONTENT_TYPES]}
+          imageOptions={PASTE_IMAGE_OPTIONS}
+          onPress={handleSystemPaste}
+          testID="recent-image-system-paste"
+        />
+        {dismiss}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.chip} testID="recent-image-chip">
@@ -56,20 +106,7 @@ const RecentImageChip = ({ image, onAttach, onDismiss }: Props) => {
           {label}
         </Text>
       </Pressable>
-      <Pressable
-        style={({ pressed }) => [styles.dismiss, pressed && pressedOpacity]}
-        onPress={onDismiss}
-        hitSlop={DISMISS_HIT_SLOP}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss suggestion"
-        testID="recent-image-dismiss"
-      >
-        <CloseIcon
-          width={DISMISS_ICON_SIZE}
-          height={DISMISS_ICON_SIZE}
-          style={{ color: theme.text.onChatBarMuted }}
-        />
-      </Pressable>
+      {dismiss}
     </View>
   );
 };
@@ -91,6 +128,14 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.text.onChatBar,
       marginBottom: space.two,
       maxWidth: '100%',
+    },
+    systemPasteChip: {
+      borderWidth: 0,
+      paddingLeft: 0,
+    },
+    systemPaste: {
+      width: PASTE_BUTTON_WIDTH,
+      height: THUMB_SIZE,
     },
     attach: {
       flexDirection: 'row',
