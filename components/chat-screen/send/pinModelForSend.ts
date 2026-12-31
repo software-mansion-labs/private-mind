@@ -2,13 +2,18 @@ import type { Model } from '../../../database/modelRepository';
 import type { Attachment } from '../../../hooks/useAttachment';
 import { requiresUpdate } from '../../../utils/modelUpdate';
 import { useCpuSupportStore } from '../../../store/cpuSupportStore';
-import { holdNextTurnUntil, useLLMStore } from '../../../store/llmStore';
+import {
+  holdNextTurnUntil,
+  isModelInMemory,
+  useLLMStore,
+} from '../../../store/llmStore';
 import { useReadAloudStore } from '../../../store/readAloudStore';
 import {
   beginLoadingPinnedModel,
   loadModelPinnedToChat,
 } from '../loadModelPinnedToChat';
 import type { SendRefusal } from './sendRefusal';
+import { hasHeadroomToLoad } from '../../../utils/memoryHeadroom';
 
 export interface PinModelForSendParams {
   chatId: number;
@@ -28,6 +33,12 @@ export interface PinnedModel {
 
 const loadsAnotherModel = (pinnedModel: Model | undefined): boolean =>
   !!pinnedModel && useLLMStore.getState().model?.id !== pinnedModel.id;
+
+const fitsInMemory = (pinnedModel: Model | undefined): boolean => {
+  if (!isModelInMemory()) return hasHeadroomToLoad(pinnedModel);
+  if (!loadsAnotherModel(pinnedModel)) return true;
+  return hasHeadroomToLoad(pinnedModel, useLLMStore.getState().model);
+};
 
 export const pinModelForSend = async ({
   chatId,
@@ -58,13 +69,14 @@ export const pinModelForSend = async ({
   const readAloudStopped = useReadAloudStore.getState().stop();
   const llm = useLLMStore.getState();
   const busy = llm.isGenerating || llm.isProcessingPrompt;
-  if (busy && llm.generatingForChatId !== chatId) {
-    llm.interrupt();
-  } else if (busy || isGenerating) {
-    return 'busy';
-  }
+  const answeringAnotherChat = busy && llm.generatingForChatId !== chatId;
+  if (!answeringAnotherChat && (busy || isGenerating)) return 'busy';
   holdNextTurnUntil(readAloudStopped);
   if (loadsAnotherModel(pinnedModel)) await readAloudStopped;
+  if (!isModelLoading && !fitsInMemory(pinnedModel)) {
+    return 'no-memory-for-model';
+  }
+  if (answeringAnotherChat) useLLMStore.getState().interrupt();
   if (!llm.model && !isModelLoading) {
     const started =
       !!pinnedModel && (await beginLoadingPinnedModel(pinnedModel));

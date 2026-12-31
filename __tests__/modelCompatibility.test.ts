@@ -5,6 +5,7 @@ import {
   isModelCompatible,
   getDeviceMemoryGB,
   getAppMemoryBudgetGB,
+  hasMemoryForDictation,
   hasMemoryForWebSearch,
   isMemoryConstrained,
   isHighMemoryDevice,
@@ -13,6 +14,11 @@ import {
   requiredDeviceRamGB,
 } from '../utils/modelCompatibility';
 import { Model } from '../database/modelRepository';
+import { getAvailableMemoryBytes } from '../modules/memory-probe';
+
+jest.mock('../modules/memory-probe', () => ({
+  getAvailableMemoryBytes: jest.fn(() => null),
+}));
 
 const setPlatform = (os: string) => {
   Object.defineProperty(Platform, 'OS', { get: () => os, configurable: true });
@@ -320,6 +326,50 @@ describe('hasMemoryForWebSearch', () => {
       throw new Error('no such thing');
     });
     expect(hasMemoryForWebSearch(gemma)).toBe(true);
+  });
+});
+
+describe('hasMemoryForDictation', () => {
+  const mockAvailableBytes = getAvailableMemoryBytes as jest.Mock;
+  const lfm3 = { modelName: 'LFM 3 - 1.7B', modelSize: 1.27 };
+
+  afterEach(() => mockAvailableBytes.mockReturnValue(null));
+
+  it('refuses dictation on iOS when the process limit leaves less than Whisper grows to', () => {
+    setPlatform('ios');
+    mockAvailableBytes.mockReturnValue(gb(0.56));
+    expect(hasMemoryForDictation(lfm3)).toBe(false);
+  });
+
+  it('allows it on iOS when a 6 GB phone still has room next to the same model', () => {
+    setPlatform('ios');
+    mockAvailableBytes.mockReturnValue(gb(1.2));
+    expect(hasMemoryForDictation(lfm3)).toBe(true);
+  });
+
+  it('trusts the live iOS reading over the RAM figure', () => {
+    setPlatform('ios');
+    mockGetTotalMemorySync.mockReturnValue(gb(12));
+    mockAvailableBytes.mockReturnValue(gb(0.5));
+    expect(hasMemoryForDictation(lfm3)).toBe(false);
+  });
+
+  it('refuses it on a 4 GB Android phone already holding a 1B model', () => {
+    setPlatform('android');
+    mockGetTotalMemorySync.mockReturnValue(gb(3.74));
+    expect(hasMemoryForDictation({ modelSize: 1.16 })).toBe(false);
+  });
+
+  it('allows it on an 8 GB Android phone with the same model', () => {
+    setPlatform('android');
+    mockGetTotalMemorySync.mockReturnValue(gb(8));
+    expect(hasMemoryForDictation({ modelSize: 1.16 })).toBe(true);
+  });
+
+  it('keeps the model when no model cost is known', () => {
+    setPlatform('android');
+    mockGetTotalMemorySync.mockReturnValue(gb(3.74));
+    expect(hasMemoryForDictation(null)).toBe(true);
   });
 });
 

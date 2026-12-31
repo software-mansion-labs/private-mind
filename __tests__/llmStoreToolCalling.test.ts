@@ -7,6 +7,9 @@ import { createChatTools, type ChatToolSet } from '../utils/tools/chatTools';
 import { useToolConfirmationStore } from '../store/toolConfirmationStore';
 import { getLocales } from 'expo-localization';
 import { estimatePromptTokens } from '../constants/context-window';
+import { toolPromptLayout } from '../constants/tool-calling';
+import * as memoryHeadroom from '../utils/memoryHeadroom';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('../modules/memory-probe', () => ({
   isPhysFootprintAvailable: () => false,
@@ -66,6 +69,8 @@ const makeInstance = () => ({
   getPromptTokensCount: jest.fn(() => 0),
   lastGenerationStalled: jest.fn(() => false),
   setChatTemplateFlags: jest.fn(),
+  toolPrefix: jest.fn((): unknown => null),
+  primeToolPrefix: jest.fn(async (_prefix: unknown) => 0),
 });
 
 const flushFrame = () =>
@@ -543,5 +548,96 @@ describe('sendChatMessage with tools', () => {
       expect(useToolConfirmationStore.getState().pending).toBeNull();
       expect(useLLMStore.getState().isGenerating).toBe(false);
     });
+  });
+});
+
+describe('priming the tool prefix', () => {
+  const PREFIX = {
+    system: { role: 'system', content: 'tools' },
+    tools: [],
+    enableThinking: false,
+  };
+  const TOOL_PREFIX_KEY = 'llm.toolPrefix.v1';
+  const settle = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    await flushFrame();
+  };
+  const sendToolAnswer = async () => {
+    instance.generate.mockImplementationOnce(streamed('Done.'));
+    await useLLMStore
+      .getState()
+      .sendChatMessage(
+        'What is 17*23?',
+        1,
+        sourcesWith({ ...toolSet(), allowed: ['calculate'] }),
+        settings
+      );
+    await settle();
+  };
+  const loadAgain = async () => {
+    instance = makeInstance();
+    await useLLMStore.getState().loadModel(model, true);
+    await settle();
+  };
+  const withHeadroom = (has: boolean) =>
+    jest.spyOn(memoryHeadroom, 'hasHeadroomFor').mockReturnValue(has);
+
+  beforeEach(async () => {
+    toolPromptLayout.stablePrefix = true;
+    await AsyncStorage.clear();
+    instance.toolPrefix.mockReturnValue(PREFIX);
+  });
+
+  afterEach(() => {
+    toolPromptLayout.stablePrefix = false;
+  });
+
+  it('primes the tool prefix after a finished tool-enabled answer when there is headroom', async () => {
+    const headroom = withHeadroom(true);
+
+    await sendToolAnswer();
+
+    expect(headroom).toHaveBeenCalledWith('toolPrefix');
+    expect(instance.primeToolPrefix).toHaveBeenCalledWith(PREFIX);
+  });
+
+  it('does not prime the tool prefix after an answer when headroom is missing, and still keeps the answer', async () => {
+    const headroom = withHeadroom(false);
+
+    await sendToolAnswer();
+
+    expect(headroom).toHaveBeenCalledWith('toolPrefix');
+    expect(instance.primeToolPrefix).not.toHaveBeenCalled();
+    expect(persistedAnswer()).toMatchObject({ content: 'Done.' });
+    expect(useLLMStore.getState().isGenerating).toBe(false);
+  });
+
+  it('primes the remembered tool prefix on model load when there is headroom, without the plain warm-up', async () => {
+    await AsyncStorage.setItem(
+      TOOL_PREFIX_KEY,
+      JSON.stringify({ ...PREFIX, modelName: model.modelName })
+    );
+    withHeadroom(true);
+
+    await loadAgain();
+
+    expect(instance.primeToolPrefix).toHaveBeenCalledWith(
+      expect.objectContaining({ modelName: model.modelName })
+    );
+    expect(instance.generate).not.toHaveBeenCalled();
+  });
+
+  it('skips priming the remembered tool prefix on model load when headroom is missing, and does not run the plain warm-up', async () => {
+    await AsyncStorage.setItem(
+      TOOL_PREFIX_KEY,
+      JSON.stringify({ ...PREFIX, modelName: model.modelName })
+    );
+    withHeadroom(false);
+
+    await loadAgain();
+
+    expect(instance.primeToolPrefix).not.toHaveBeenCalled();
+    expect(instance.generate).not.toHaveBeenCalled();
+    expect(useLLMStore.getState().isLoading).toBe(false);
   });
 });

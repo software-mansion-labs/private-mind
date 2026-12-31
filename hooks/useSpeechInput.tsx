@@ -7,6 +7,7 @@ import {
   useSTTStore,
   type SpeechToTextModule,
 } from '../store/sttStore';
+import { releaseLLMIfDictationWontFit } from '../store/llmStore';
 
 interface Options {
   onAudioData?: (data: number[]) => void;
@@ -80,6 +81,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
       });
       await AudioManager.setAudioSessionActivity(true);
       await closeOpenStream();
+      await releaseLLMIfDictationWontFit();
       await stt.ensureLoaded();
 
       if (isStartCanceled.current) {

@@ -15,8 +15,12 @@ import { WEB_SKIP_COPY } from '../constants/web-copy';
 import { useCpuSupportStore } from '../store/cpuSupportStore';
 import { useSettingsStore } from '../store/settingsStore';
 import * as conversationRecall from '../utils/recall/recallEmbeddings';
+import * as memoryHeadroom from '../utils/memoryHeadroom';
+import * as pinModel from '../components/chat-screen/send/pinModelForSend';
 
 const mockStopReadAloud = jest.fn();
+const mockWebSearchReady = { current: true };
+const mockPhoneCanSearch = { current: true };
 const mockHoldNextTurnUntil = jest.fn();
 jest.mock('../store/readAloudStore', () => ({
   useReadAloudStore: { getState: () => ({ stop: mockStopReadAloud }) },
@@ -48,11 +52,11 @@ jest.mock('../utils/messageSources', () => ({
 jest.mock('../utils/web/runWebSearch', () => ({ runWebSearch: jest.fn() }));
 jest.mock('../constants/model-profiles', () => ({
   ...jest.requireActual('../constants/model-profiles'),
-  isWebSearchReady: () => true,
+  isWebSearchReady: () => mockWebSearchReady.current,
 }));
 jest.mock('../utils/modelCompatibility', () => ({
   ...jest.requireActual('../utils/modelCompatibility'),
-  hasMemoryForWebSearch: () => true,
+  hasMemoryForWebSearch: () => mockPhoneCanSearch.current,
 }));
 jest.mock('../utils/web/scrape/webViewScrapeProvider', () => ({
   webViewScrapeProvider: { releaseHost: jest.fn() },
@@ -60,11 +64,11 @@ jest.mock('../utils/web/scrape/webViewScrapeProvider', () => ({
 jest.mock('../utils/network', () => ({ isDeviceOnline: async () => true }));
 jest.mock('../constants/model-profiles', () => ({
   ...jest.requireActual('../constants/model-profiles'),
-  isWebSearchReady: () => true,
+  isWebSearchReady: () => mockWebSearchReady.current,
 }));
 jest.mock('../utils/modelCompatibility', () => ({
   ...jest.requireActual('../utils/modelCompatibility'),
-  hasMemoryForWebSearch: () => true,
+  hasMemoryForWebSearch: () => mockPhoneCanSearch.current,
   isMemoryConstrained: () => false,
 }));
 const mockAddChat = jest.fn(async (_title: string, _modelId: number) => 9);
@@ -97,6 +101,8 @@ jest.mock('react-native-toast-message', () => ({
 jest.mock('../store/embeddingModelStore', () => ({
   useEmbeddingModelStore: { getState: () => ({ status: 'idle' }) },
 }));
+const mockModelInMemory = { current: true };
+
 jest.mock('../store/llmStore', () => {
   const state = {
     isGenerating: false,
@@ -132,6 +138,7 @@ jest.mock('../store/llmStore', () => {
     useLLMStore: store,
     holdNextTurnUntil: (released: Promise<unknown>) =>
       mockHoldNextTurnUntil(released),
+    isModelInMemory: () => mockModelInMemory.current && state.model !== null,
   };
 });
 
@@ -983,5 +990,230 @@ describe('a photo for the model that will answer', () => {
       'file:///photo.jpg',
       undefined
     );
+  });
+});
+
+describe('a send that the free memory cannot carry', () => {
+  const shortOn = (
+    ...steps: Parameters<typeof memoryHeadroom.hasHeadroomFor>[0][]
+  ) =>
+    jest
+      .spyOn(memoryHeadroom, 'hasHeadroomFor')
+      .mockImplementation((step) => !steps.includes(step));
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockWebSearchReady.current = true;
+    mockPhoneCanSearch.current = true;
+  });
+
+  it('refuses a web search turn when headroom for web search is short, before touching any model', async () => {
+    const state = mockedState();
+    state.model = null;
+    const pin = jest.spyOn(pinModel, 'pinModelForSend');
+    webEnabledByChat[1] = true;
+    shortOn('webSearch');
+
+    expect(await useSend(1)('cena rtx 5080')).toBe('no-memory-for-web-search');
+    expect(pin).not.toHaveBeenCalled();
+    expect(state.loadModel).not.toHaveBeenCalled();
+    expect(state.sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  const visionModel = { id: 1, modelName: 'Test VL', vision: true } as Model;
+
+  it('refuses a turn with an image when headroom for images is short, before touching any model', async () => {
+    const state = mockedState();
+    const pin = jest.spyOn(pinModel, 'pinModelForSend');
+    shortOn('image');
+
+    expect(
+      await useSend(1, false, undefined, visionModel)('look', '/tmp/photo.jpg')
+    ).toBe('no-memory-for-image');
+    expect(pin).not.toHaveBeenCalled();
+    expect(state.sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('leaves an image on a model without vision to the image-unsupported refusal', async () => {
+    mockedState();
+    shortOn('image');
+
+    expect(await useSend(1)('look', '/tmp/photo.jpg')).toBe(
+      'image-unsupported'
+    );
+  });
+
+  it('sends a plain turn even when every feature is short of headroom', async () => {
+    const state = mockedState();
+    shortOn('image', 'documents', 'webSearch');
+
+    expect(await useSend(1)('hello')).toBe(true);
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a web search turn when headroom is ample', async () => {
+    const state = mockedState();
+    webEnabledByChat[1] = true;
+    shortOn();
+
+    expect(await useSend(1)('cena rtx 5080')).toBe(true);
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers a photo turn when only web search is short, since a photo turn does not search', async () => {
+    const state = mockedState();
+    webEnabledByChat[1] = true;
+    shortOn('webSearch');
+
+    expect(
+      await useSend(1, false, undefined, visionModel)('look', '/tmp/photo.jpg')
+    ).toBe(true);
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the missing vision, not web memory, for a photo to a text model in a web chat', async () => {
+    webEnabledByChat[1] = true;
+    shortOn('webSearch');
+
+    expect(await useSend(1)('look', '/tmp/photo.jpg')).toBe(
+      'image-unsupported'
+    );
+  });
+
+  it('answers in a web chat when only web search is short and the model cannot search', async () => {
+    const state = mockedState();
+    webEnabledByChat[1] = true;
+    shortOn('webSearch');
+    mockWebSearchReady.current = false;
+
+    expect(await useSend(1)('cena rtx 5080')).toBe(true);
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers in a web chat when only web search is short and the phone is too small to search', async () => {
+    const state = mockedState();
+    webEnabledByChat[1] = true;
+    shortOn('webSearch');
+    mockPhoneCanSearch.current = false;
+
+    expect(await useSend(1)('cena rtx 5080')).toBe(true);
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the next message after a memory refusal', async () => {
+    webEnabledByChat[1] = true;
+    const short = shortOn('webSearch');
+    const send = useSend(1);
+
+    expect(await send('cena rtx 5080')).toBe('no-memory-for-web-search');
+    short.mockImplementation(() => true);
+    expect(await send('cena rtx 5080')).toBe(true);
+  });
+});
+
+describe('a send that has no memory to start the pinned model', () => {
+  const sizedModel = { id: 1, modelName: 'Test LLM', modelSize: 4 } as Model;
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockModelInMemory.current = true;
+  });
+
+  it('refuses with no-memory-for-model and starts no load when nothing is loaded', async () => {
+    const state = mockedState();
+    state.model = null;
+    const gate = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
+      .mockReturnValue(false);
+
+    expect(await useSend(1, false, undefined, sizedModel)('hello')).toBe(
+      'no-memory-for-model'
+    );
+    expect(gate).toHaveBeenCalledWith(sizedModel);
+    expect(state.loadModel).not.toHaveBeenCalled();
+    expect(state.sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('refuses with no-memory-for-model when dictation released the selected model', async () => {
+    const state = mockedState();
+    mockModelInMemory.current = false;
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(false);
+
+    expect(await useSend(1, false, undefined, sizedModel)('hello')).toBe(
+      'no-memory-for-model'
+    );
+    expect(state.sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  const loadedModel = { id: 2, modelName: 'Gemma 4 - 2B' };
+
+  it('refuses a switch the freed memory cannot carry, instead of answering with the loaded model', async () => {
+    const state = mockedState();
+    state.model = loadedModel;
+    const gate = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
+      .mockReturnValue(false);
+
+    expect(await useSend(1, false, undefined, sizedModel)('hello')).toBe(
+      'no-memory-for-model'
+    );
+    expect(gate).toHaveBeenCalledWith(sizedModel, loadedModel);
+    expect(state.loadModel).not.toHaveBeenCalled();
+    expect(state.sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('leaves another chat answering when the switch this send needs cannot fit', async () => {
+    const state = mockedState();
+    state.model = loadedModel;
+    state.isGenerating = true;
+    state.generatingForChatId = 4;
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(false);
+
+    expect(await useSend(7, false, undefined, sizedModel)('hello')).toBe(
+      'no-memory-for-model'
+    );
+    expect(state.interrupt).not.toHaveBeenCalled();
+  });
+
+  it('switches to the chat’s model when the freed memory carries it', async () => {
+    const state = mockedState();
+    state.model = loadedModel;
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(true);
+
+    expect(await useSend(1, false, undefined, sizedModel)('hello')).toBe(true);
+    expect(state.loadModel).toHaveBeenCalledWith(sizedModel);
+  });
+
+  it('starts the load when nothing is loaded and the memory is there', async () => {
+    const state = mockedState();
+    state.model = null;
+    jest.spyOn(memoryHeadroom, 'hasHeadroomToLoad').mockReturnValue(true);
+
+    await useSend(1, false, undefined, sizedModel)('hello');
+
+    expect(state.loadModel).toHaveBeenCalled();
+  });
+
+  it('does not consult the gate when a model is already loaded', async () => {
+    const state = mockedState();
+    const gate = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
+      .mockReturnValue(false);
+
+    expect(await useSend(1, false, undefined, sizedModel)('hello')).toBe(true);
+    expect(gate).not.toHaveBeenCalled();
+    expect(state.sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not consult the gate while a model is already loading', async () => {
+    const state = mockedState();
+    state.model = null;
+    const gate = jest
+      .spyOn(memoryHeadroom, 'hasHeadroomToLoad')
+      .mockReturnValue(false);
+
+    await useSend(1, true, undefined, sizedModel)('hello');
+
+    expect(gate).not.toHaveBeenCalled();
   });
 });

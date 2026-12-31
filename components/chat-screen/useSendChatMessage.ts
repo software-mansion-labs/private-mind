@@ -8,11 +8,14 @@ import { LFMEmbeddings } from '../../utils/lfmEmbeddings';
 import { useChatStore } from '../../store/chatStore';
 import { useLLMStore } from '../../store/llmStore';
 import { useWebSearchStore } from '../../store/webSearchStore';
+import { isWebSearchReady } from '../../constants/model-profiles';
+import { hasMemoryForWebSearch } from '../../utils/modelCompatibility';
 import type { MessagesHandle } from './Messages';
 import { dismissKeyboardAfterUiUpdates } from '../../utils/afterUiUpdates';
 import { createSourceBuilder } from './send/createSourceBuilder';
 import { pinModelForSend } from './send/pinModelForSend';
 import { prepareChatForSend } from './send/prepareChatForSend';
+import { memoryRefusalForTurn } from './send/memoryRefusal';
 import type { SendRefusal } from './send/sendRefusal';
 
 interface UseSendChatMessageOptions {
@@ -40,6 +43,16 @@ const documentNamesOf = (attachments?: Attachment[]): string | undefined =>
     .map((attachment) => attachment.name)
     .filter(Boolean)
     .join(', ') || undefined;
+
+const searchesTheWebThisTurn = (
+  chatId: number,
+  model: Model | undefined,
+  imagePath?: string
+): boolean =>
+  !imagePath &&
+  useWebSearchStore.getState().isEnabled(chatId) &&
+  isWebSearchReady(model) &&
+  hasMemoryForWebSearch(model);
 
 let sendBeingPrepared = false;
 
@@ -69,6 +82,14 @@ export const useSendChatMessage = ({
     if (sendBeingPrepared) return 'busy';
     sendBeingPrepared = true;
     try {
+      const memoryRefusal = memoryRefusalForTurn({
+        hasImage: !!imagePath && !!model?.vision,
+        usesDocuments:
+          enabledSources.length > 0 || !!documentNamesOf(attachments),
+        usesWebSearch: searchesTheWebThisTurn(chatId, model, imagePath),
+      });
+      if (memoryRefusal) return memoryRefusal;
+
       const pinned = await pinModelForSend({
         chatId,
         model,
