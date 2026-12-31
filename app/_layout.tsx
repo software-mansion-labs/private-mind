@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SQLiteProvider } from 'expo-sqlite';
 import { initDatabase } from '../database/db';
@@ -31,7 +31,12 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Stack } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider as NavigationThemeProvider,
+} from 'expo-router';
 import { VectorStoreProvider } from '../context/VectorStoreContext';
 import * as SplashScreen from 'expo-splash-screen';
 import SplashScreenAnimation from '../components/SplashScreenAnimation';
@@ -186,6 +191,22 @@ function RootNavigator() {
   );
 }
 
+function AppNavigationTheme({ children }: { children: React.ReactNode }) {
+  const { theme, isDark } = useTheme();
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: { ...base.colors, background: theme.bg.softPrimary },
+    };
+  }, [isDark, theme.bg.softPrimary]);
+  return (
+    <NavigationThemeProvider value={navigationTheme}>
+      {children}
+    </NavigationThemeProvider>
+  );
+}
+
 function ThemedStatusBar() {
   const { isDark } = useTheme();
   return <StatusBar style={isDark ? 'light' : 'dark'} />;
@@ -212,7 +233,9 @@ export default function Layout() {
                   <KeyboardProvider>
                     <BottomSheetModalProvider>
                       <ErrorReportContextTracker />
-                      <RootNavigator />
+                      <AppNavigationTheme>
+                        <RootNavigator />
+                      </AppNavigationTheme>
                       <ModelUpdateSheet />
                       <PrivacySheet />
                       {Platform.OS === 'android' && <ThemedStatusBar />}
