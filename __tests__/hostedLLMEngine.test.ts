@@ -1,6 +1,7 @@
 import { fetch } from 'expo/fetch';
 import {
   HOSTED_FIRST_TOKEN_TIMEOUT_MS,
+  HOSTED_OWN_NETWORK_SILENCE_TIMEOUT_MS,
   HOSTED_SILENCE_TIMEOUT_MS,
 } from '../constants/hosted-models';
 import {
@@ -133,14 +134,58 @@ describe('when the Mac goes silent without closing the connection', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('fails a started answer after the silence limit', async () => {
+  it('hands a started answer back after the shorter silence limit of the own network', async () => {
     const engine = await loadEngine();
     fetchMock.mockImplementationOnce(silentAfter([bytes(delta('one'))]));
-    const outcome = expect(engine.generate(question)).rejects.toThrow(
-      'stopped answering'
+    const settled = jest.fn();
+    engine.generate(question).catch(settled);
+    await jest.advanceTimersByTimeAsync(
+      HOSTED_OWN_NETWORK_SILENCE_TIMEOUT_MS - 1
     );
-    await jest.advanceTimersByTimeAsync(HOSTED_SILENCE_TIMEOUT_MS);
-    await outcome;
+    expect(settled).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledWith(
+      expect.objectContaining({ failure: 'wentSilent' })
+    );
+  });
+
+  it('rides out a pause shorter than the own-network silence limit', async () => {
+    const engine = await loadEngine();
+    let release: (value: unknown) => void = () => {};
+    const steps = [
+      async () => ({ done: false, value: bytes(delta('one')) }),
+      () => new Promise((resolve) => (release = resolve)),
+    ];
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      body: { getReader: () => ({ read: () => steps.shift()?.() }) },
+    });
+    const answer = engine.generate(question);
+    await jest.advanceTimersByTimeAsync(
+      HOSTED_OWN_NETWORK_SILENCE_TIMEOUT_MS - 1
+    );
+    release({ done: false, value: bytes(delta(' two') + 'data: [DONE]\n\n') });
+    await expect(answer).resolves.toBe('one two');
+  });
+
+  it('gives a model reached over the internet the longer silence limit', async () => {
+    const engine = await HostedLLMEngine.load(
+      {
+        ...source,
+        baseUrl: 'https://example.com/v1',
+        answersBeforeAsked: false,
+      },
+      () => {}
+    );
+    fetchMock.mockImplementationOnce(silentAfter([bytes(delta('one'))]));
+    const settled = jest.fn();
+    engine.generate(question).catch(settled);
+    await jest.advanceTimersByTimeAsync(HOSTED_SILENCE_TIMEOUT_MS - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledWith(
+      expect.objectContaining({ failure: 'wentSilent' })
+    );
   });
 
   it('leaves a large model longer to load before the first token', async () => {
@@ -203,7 +248,9 @@ it('keeps waiting while the model is still reasoning before it answers', async (
     });
 
     const answer = engine.generate(question);
-    await jest.advanceTimersByTimeAsync(HOSTED_SILENCE_TIMEOUT_MS - 1);
+    await jest.advanceTimersByTimeAsync(
+      HOSTED_OWN_NETWORK_SILENCE_TIMEOUT_MS - 1
+    );
     release({
       done: false,
       value: bytes(delta('done') + 'data: [DONE]\n\n'),

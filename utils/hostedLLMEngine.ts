@@ -5,6 +5,7 @@ import {
   HOSTED_DEFAULT_MAX_TOKENS,
   HOSTED_FIRST_TOKEN_TIMEOUT_MS,
   HOSTED_OWN_NETWORK_CONNECT_TIMEOUT_MS,
+  HOSTED_OWN_NETWORK_SILENCE_TIMEOUT_MS,
   HOSTED_SILENCE_TIMEOUT_MS,
   type HostedFailure,
 } from '../constants/hosted-models';
@@ -225,7 +226,10 @@ export class HostedLLMEngine implements LLMEngineSurface {
       }, limitMs);
     };
     expectTokenWithin(HOSTED_FIRST_TOKEN_TIMEOUT_MS);
-    const stillWorking = () => expectTokenWithin(HOSTED_SILENCE_TIMEOUT_MS);
+    const silenceLimitMs = this.source.answersBeforeAsked
+      ? HOSTED_OWN_NETWORK_SILENCE_TIMEOUT_MS
+      : HOSTED_SILENCE_TIMEOUT_MS;
+    const stillWorking = () => expectTokenWithin(silenceLimitMs);
     try {
       await this.streamCompletion(
         messages,
