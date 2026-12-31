@@ -1,4 +1,4 @@
-const SAYS_I_DID_IT =
+const CLAIMS_IN_FIRST_PERSON =
   /\bi(?:'ve| have)? (?:set|removed|deleted|cancell?ed|sent|moved|added|changed|created|scheduled|started)\b|(?:ustawił(?:em|am)|usunąłem|usunęłam|skasował(?:em|am)|wysłał(?:em|am)|przesunąłem|przesunęłam|przestawił(?:em|am)|dodał(?:em|am)|zmienił(?:em|am)|wyłączył(?:em|am)|włączył(?:em|am))|(?:^|[\s.!])ustawiam (?:alarm|budzik|przypomnienie|minutnik)/iu;
 
 const SAYS_IT_WAS_DONE =
@@ -28,5 +28,5 @@ const saysThePhoneWasChanged = (sentence: string): boolean =>
 
 export const claimsAnActionRan = (text: string): boolean =>
   !SAYS_IT_WAS_NOT_DONE.test(text) &&
-  (SAYS_I_DID_IT.test(text) ||
+  (CLAIMS_IN_FIRST_PERSON.test(text) ||
     text.split(SENTENCE_BREAK).some(saysThePhoneWasChanged));
