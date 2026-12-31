@@ -165,7 +165,38 @@ describe('action tools', () => {
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
     expect(reminder.schema.parameters.required).toEqual(['time']);
     await reminder.execute({ time: '16:30' });
-    expect(deps.clock.setAlarm).toHaveBeenCalledWith(16, 30, 'Reminder');
+    expect(deps.clock.setAlarm).toHaveBeenCalledWith(16, 30, 'Alarm');
+  });
+
+  it.each([{}, { text: 'Alarm' }, { text: 'budzik' }, { text: 'Reminder' }])(
+    'calls it an alarm on the card when the note %j names no task',
+    async (note) => {
+      const deps = makeDeps();
+      const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+      const args = { time: '19:00', ...note };
+      expect(reminder.confirmation!(args)).toEqual({
+        title: 'Set an alarm?',
+        detail: '19:00, Monday, 7 December 2026',
+        confirmLabel: 'Set alarm',
+      });
+      expect(reminder.labelFor!(args)).toBe('Alarm');
+      expect(reminder.preview!(args)).toBe('19:00');
+      await expect(reminder.execute(args)).resolves.toBe(
+        'Done: an alarm will ring at 19:00 on Monday, 7 December 2026 in the Clock app.'
+      );
+    }
+  );
+
+  it('keeps calling it a reminder when the note says what to remember', () => {
+    const reminder = toolNamed(createActionTools(makeDeps()), 'set_reminder');
+    const args = { time: '19:00', text: 'Leki' };
+    expect(reminder.confirmation!(args)).toEqual({
+      title: 'Set a reminder?',
+      detail: '19:00, Monday, 7 December 2026 · Leki',
+      confirmLabel: 'Set reminder',
+    });
+    expect(reminder.labelFor!(args)).toBe('Reminder');
+    expect(reminder.preview!(args)).toBeUndefined();
   });
 
   it('accepts a dated time within 24 hours', async () => {

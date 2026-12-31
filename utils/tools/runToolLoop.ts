@@ -437,7 +437,7 @@ export const runToolLoop = async <R extends ToolRoundResult>({
       const startedAt = now();
       const use: ToolUse = {
         name: call.name,
-        label: tool.label,
+        label: tool.labelFor?.(call.arguments) ?? tool.label,
         argument: previewOf(tool, call),
         status: 'running',
         ms: 0,

@@ -47,7 +47,9 @@ const linkPreview = (url: string): string => {
   return host ? `${host}\n${preview}` : preview;
 };
 const DEFAULT_TIMER_LABEL = 'Timer';
-const DEFAULT_REMINDER_LABEL = 'Reminder';
+const PLAIN_ALARM_LABEL = 'Alarm';
+const NOTES_NAMING_NO_TASK =
+  /^(?:alarm|budzik|pobudka|wake[ -]?up|wecker|alarma|reminder|przypomnienie)$/i;
 
 const MERIDIEM_TIME = /^(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)$/i;
 const WEB_ADDRESS = /^https?:\/\/[^\s/?#]+\.[^\s/?#]+\S*$/i;
@@ -206,7 +208,13 @@ const ringMomentOf = (raw: string, now: Date): Date | null => {
 const describeRingMoment = (moment: Date) =>
   `${clockTextOf(moment)} on ${describeDay(moment)}`;
 
-type ReminderPlan = { moment: Date; text: string } | { error: string };
+type ReminderPlan =
+  { moment: Date; text: string; remindsOfATask: boolean } | { error: string };
+
+const taskNamedBy = (args: Record<string, unknown>): string | undefined => {
+  const note = stringArgument(args, 'text')?.trim();
+  return note && !NOTES_NAMING_NO_TASK.test(note) ? note : undefined;
+};
 
 const planReminder = (
   args: Record<string, unknown>,
@@ -224,8 +232,12 @@ const planReminder = (
     return {
       error: `Error: a Clock alarm only rings within 24 hours, and ${describeRingMoment(moment)} is later. Use add_calendar_event for that day.`,
     };
-  const text = stringArgument(args, 'text') ?? DEFAULT_REMINDER_LABEL;
-  return { moment, text };
+  const task = taskNamedBy(args);
+  return {
+    moment,
+    text: task ?? PLAIN_ALARM_LABEL,
+    remindsOfATask: task !== undefined,
+  };
 };
 
 const reminderTool = (deps: ActionToolDeps): ChatTool => {
@@ -233,6 +245,11 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
   const { clock, name, missing } = clockOf(deps);
   return {
     label: 'Reminder',
+    labelFor: (args) => (taskNamedBy(args) ? 'Reminder' : PLAIN_ALARM_LABEL),
+    preview: (args) =>
+      taskNamedBy(args)
+        ? undefined
+        : (stringArgument(args, 'time') ?? undefined),
     kind: 'action',
     schema: {
       name: 'set_reminder',
@@ -252,9 +269,17 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
       if (!clock) return { error: missing };
       const plan = planReminder(args, now());
       if ('error' in plan) return plan;
+      const when = `${clockTextOf(plan.moment)}, ${describeDay(plan.moment)}`;
+      if (!plan.remindsOfATask) {
+        return {
+          title: 'Set an alarm?',
+          detail: when,
+          confirmLabel: 'Set alarm',
+        };
+      }
       return {
         title: 'Set a reminder?',
-        detail: `${clockTextOf(plan.moment)}, ${describeDay(plan.moment)} · ${plan.text}`,
+        detail: `${when} · ${plan.text}`,
         confirmLabel: 'Set reminder',
       };
     },
@@ -269,7 +294,9 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
       );
       return outcome(
         set,
-        `an alarm "${plan.text}" will ring at ${describeRingMoment(plan.moment)} in ${name}.`,
+        plan.remindsOfATask
+          ? `an alarm "${plan.text}" will ring at ${describeRingMoment(plan.moment)} in ${name}.`
+          : `an alarm will ring at ${describeRingMoment(plan.moment)} in ${name}.`,
         `${name} did not accept the alarm.`
       );
     },
