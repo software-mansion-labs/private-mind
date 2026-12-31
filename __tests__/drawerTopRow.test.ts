@@ -64,3 +64,26 @@ describe('drawerTopRow', () => {
     });
   });
 });
+
+describe('drawerTopRow under a notice', () => {
+  const NOTICES_PUSH = 92;
+
+  it('moves down by exactly what the notices push, staying beside the header', () => {
+    const resting = drawerTopRow(20, [], 951);
+    const pushed = drawerTopRow(20 + NOTICES_PUSH, [], 951, NOTICES_PUSH);
+
+    expect(pushed.topPadding).toBe(resting.topPadding + NOTICES_PUSH);
+    expect(pushed.headerHeight).toBe(resting.headerHeight + NOTICES_PUSH);
+  });
+
+  it('no longer makes room for the status corner it has moved below', () => {
+    const pushed = drawerTopRow(
+      82 + NOTICES_PUSH,
+      [OPEN_PORTRAIT_STATUS],
+      OPEN_PORTRAIT_WIDTH,
+      NOTICES_PUSH
+    );
+
+    expect(pushed.trailingEdge).toBeNull();
+  });
+});

@@ -26,6 +26,7 @@ import { WEB_SEARCH_ENABLED } from '../../constants/web';
 import { useTurnInFlight } from '../../hooks/useTurnInFlight';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import LivePane from '../../components/chat-screen/LivePane';
+import { OnFoldSide } from '../../components/fold/FoldSide';
 import SidebarToggleButton from '../../components/drawer/SidebarToggleButton';
 import {
   BesideSidebarInsets,
@@ -36,6 +37,7 @@ import {
 const DRAWER_BELOW_SCREEN = -1;
 const DRAWER_ABOVE_SCREEN = 3;
 const SIDEBAR_BESIDE_SCREEN = 0;
+const SIDEBAR_FOLD_SIDE = 'left';
 
 const RAISED_SCREEN_EDGE_WIDTH = 0.5;
 
@@ -135,15 +137,17 @@ const DrawerWithSidebar = () => {
           target={drawerProgress}
           onScreenDisplacedChange={setScreenDisplaced}
         />
-        <HideableSidebar hidden={sidebar.available && !sidebar.visible}>
-          <DrawerEntrance>
-            <CustomDrawer
-              {...props}
-              searchExpansion={searchExpansion}
-              onSearchingChange={setSearching}
-            />
-          </DrawerEntrance>
-        </HideableSidebar>
+        <OnFoldSide side={SIDEBAR_FOLD_SIDE}>
+          <HideableSidebar hidden={sidebar.available && !sidebar.visible}>
+            <DrawerEntrance>
+              <CustomDrawer
+                {...props}
+                searchExpansion={searchExpansion}
+                onSearchingChange={setSearching}
+              />
+            </DrawerEntrance>
+          </HideableSidebar>
+        </OnFoldSide>
         {sidebar.available ? (
           <View pointerEvents="none" style={styles.edgeBesideChat} />
         ) : (
