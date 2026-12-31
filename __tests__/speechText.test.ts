@@ -18,6 +18,12 @@ describe('cleanForSpeech', () => {
     );
   });
 
+  it('reads typographic hyphens as plain ones, which the voice model knows', () => {
+    expect(
+      cleanForSpeech('A low\u2011temperature, sub\u2010freezing room.')
+    ).toBe('A low-temperature, sub-freezing room.');
+  });
+
   it('keeps arithmetic asterisks', () => {
     expect(cleanForSpeech('2 * 3 * 4 is 24.')).toBe('2 * 3 * 4 is 24.');
   });

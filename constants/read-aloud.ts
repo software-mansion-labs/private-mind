@@ -177,3 +177,9 @@ export const VOICE_CLIP_MIN_RMS = 0.005;
 export const VOICE_FILE_MAX_BYTES = 30 * 1024 * 1024;
 export const OPENER_MIN_CHARACTERS = 20;
 export const SENTENCE_LOOKAHEAD_CHARACTERS = 8;
+
+export const LIVE_SPEECH = true;
+export const READ_ALOUD_LIVE_SLOT = -2;
+export const LIVE_SEGMENT_MIN_CHARACTERS = 5;
+export const LIVE_CLAUSE_MIN_CHARACTERS = 24;
+export const LIVE_UNBROKEN_MAX_CHARACTERS = 90;
