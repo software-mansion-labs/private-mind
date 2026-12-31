@@ -2,7 +2,11 @@ import React, { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
-import { space, textStyles } from '../../constants/design-system';
+import {
+  BUTTON_MAX_WIDTH,
+  space,
+  textStyles,
+} from '../../constants/design-system';
 import { COMPOSER_CARD_RADIUS } from './attachments/constants';
 import PrimaryButton from '../PrimaryButton';
 import SecondaryButton from '../SecondaryButton';
@@ -51,7 +55,11 @@ export default function ToolConfirmationCard({
       </View>
       <View style={styles.actions}>
         <PrimaryButton text={pending.confirmLabel} onPress={handleConfirm} />
-        <SecondaryButton text="Cancel" onPress={handleCancel} />
+        <SecondaryButton
+          text="Cancel"
+          onPress={handleCancel}
+          style={styles.cancel}
+        />
       </View>
     </View>
   );
@@ -86,5 +94,10 @@ const createStyles = (theme: Theme) =>
     },
     actions: {
       gap: space.two,
+    },
+    cancel: {
+      width: '100%',
+      maxWidth: BUTTON_MAX_WIDTH,
+      alignSelf: 'center',
     },
   });

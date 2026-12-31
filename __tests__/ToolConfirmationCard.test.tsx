@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import ToolConfirmationCard from '../components/chat-screen/ToolConfirmationCard';
 import { useToolConfirmationStore } from '../store/toolConfirmationStore';
@@ -19,7 +20,22 @@ const ask = (messageLocalId: number) => {
   return answer;
 };
 
+const widthCapOfButton = (label: string) => {
+  let node = screen.getByText(label).parent;
+  while (node && StyleSheet.flatten(node.props.style)?.maxWidth === undefined) {
+    node = node.parent;
+  }
+  return StyleSheet.flatten(node?.props.style)?.maxWidth;
+};
+
 describe('ToolConfirmationCard', () => {
+  it('keeps Cancel as wide as the confirm button on a wide screen', () => {
+    render(<ToolConfirmationCard messageLocalId={3} />);
+    void ask(3);
+    expect(widthCapOfButton('Start timer')).toBeGreaterThan(0);
+    expect(widthCapOfButton('Cancel')).toBe(widthCapOfButton('Start timer'));
+  });
+
   it('shows what will happen on the message that asked', () => {
     render(<ToolConfirmationCard messageLocalId={3} />);
     void ask(3);
