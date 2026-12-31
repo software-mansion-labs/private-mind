@@ -8,6 +8,7 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
 
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
+  private var hasHinge = false
 
   public override func application(
     _ application: UIApplication,
@@ -20,7 +21,45 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    observeHinge()
+    return launched
+  }
+
+  public override func application(
+    _ application: UIApplication,
+    supportedInterfaceOrientationsFor window: UIWindow?
+  ) -> UIInterfaceOrientationMask {
+    let configured = super.application(application, supportedInterfaceOrientationsFor: window)
+    guard isPhoneWithoutHinge else { return configured }
+    let portraitOnly = configured.intersection([.portrait, .portraitUpsideDown])
+    return portraitOnly.isEmpty ? .portrait : portraitOnly
+  }
+
+  private var isPhoneWithoutHinge: Bool {
+    UIDevice.current.userInterfaceIdiom == .phone && !hasHinge
+  }
+
+  private func observeHinge() {
+    guard #available(iOS 27.1, *) else { return }
+    NotificationCenter.default.addObserver(
+      forName: UIWindow.didBecomeKeyNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] notification in
+      guard let window = notification.object as? UIWindow,
+        !window.interactions.contains(where: { $0 is UIHingeInteraction })
+      else { return }
+      window.addInteraction(UIHingeInteraction { [weak self, weak window] _, update in
+        self?.setHasHinge(update.hinge != nil, in: window)
+      })
+    }
+  }
+
+  private func setHasHinge(_ value: Bool, in window: UIWindow?) {
+    guard value != hasHinge else { return }
+    hasHinge = value
+    window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
   }
 
   // Linking API

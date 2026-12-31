@@ -20,6 +20,9 @@ import { useModelUpdateSheetStore } from '../../store/modelUpdateSheetStore';
 import { useSourceStore } from '../../store/sourceStore';
 import useOnboardingRedirect from '../../hooks/useOnboardingRedirect';
 import NoModelWelcome from '../../components/NoModelWelcome';
+import NativeHeaderHost from '../../components/chat-screen/NativeHeaderHost';
+import { usesNativeHeader } from '../../constants/native-header';
+import { useHeaderBarItems } from '../../hooks/useHeaderBarItems';
 
 let coldStartRedirectPending = true;
 
@@ -96,25 +99,42 @@ export default function App() {
   const willRedirect = downloadedModels.length > 0 && !redirectFailed;
 
   useLayoutEffect(() => {
+    if (usesNativeHeader()) return;
     navigation.setOptions({
       headerRight: () =>
         willRedirect ? <NewChatHeaderButton noOp glass /> : null,
     });
   }, [navigation, willRedirect]);
 
+  const barItems = useHeaderBarItems({
+    showNewChat: willRedirect,
+    newChatIsNoOp: true,
+  });
+
+  const screen = (
+    <View style={styles.container}>
+      <NewChatBackground />
+      {!willRedirect && (
+        <NoModelWelcome
+          onChooseModel={openModels}
+          onImportChat={handleImport}
+          playSwarm={isFocused && welcomeIsUncovered}
+        />
+      )}
+    </View>
+  );
+
+  if (!usesNativeHeader()) return screen;
+
   return (
-    <>
-      <View style={styles.container}>
-        <NewChatBackground />
-        {!willRedirect && (
-          <NoModelWelcome
-            onChooseModel={openModels}
-            onImportChat={handleImport}
-            playSwarm={isFocused && welcomeIsUncovered}
-          />
-        )}
-      </View>
-    </>
+    <NativeHeaderHost
+      title={null}
+      leftItems={barItems.leftItems}
+      rightItems={barItems.rightItems}
+      tintColor={barItems.tintColor}
+    >
+      {screen}
+    </NativeHeaderHost>
   );
 }
 

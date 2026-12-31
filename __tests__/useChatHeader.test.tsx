@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { render, renderHook, screen } from '@testing-library/react-native';
 
@@ -41,6 +41,7 @@ jest.mock('../store/chatStore', () => ({
 }));
 
 import useChatHeader from '../hooks/useChatHeader';
+import MeasuredHeaderTitle from '../components/chat-screen/MeasuredHeaderTitle';
 import OnDevicePill from '../components/chat-screen/OnDevicePill';
 import { headerTitleMaxWidth } from '../constants/chat-screen';
 
@@ -54,7 +55,69 @@ const renderChatHeader = () =>
 
 beforeEach(() => mockSetOptions.mockClear());
 
-describe('useChatHeader', () => {
+const runOn = (os: typeof Platform.OS) => {
+  const original = Platform.OS;
+  beforeAll(() => {
+    Platform.OS = os;
+  });
+  afterAll(() => {
+    Platform.OS = original;
+  });
+};
+
+describe('the native header on iOS', () => {
+  runOn('ios');
+
+  it('hands the drawer toggle and new chat to the native header', () => {
+    const { result } = renderChatHeader();
+
+    expect(result.current.nativeHeader?.leftItems).toEqual([
+      expect.objectContaining({ identifier: 'drawer-toggle' }),
+    ]);
+    expect(result.current.nativeHeader?.rightItems).toEqual([
+      expect.objectContaining({ identifier: 'new-chat-header-button' }),
+    ]);
+  });
+
+  it('titles the header buttons so iOS can show them in the overflow menu and the vertical bar', () => {
+    const { result } = renderChatHeader();
+
+    expect(result.current.nativeHeader?.leftItems[0]).toMatchObject({
+      title: 'Chats',
+    });
+    expect(result.current.nativeHeader?.rightItems[0]).toMatchObject({
+      title: 'New chat',
+    });
+  });
+
+  it('leaves the JS drawer header alone', () => {
+    renderChatHeader();
+
+    expect(mockSetOptions).not.toHaveBeenCalled();
+  });
+
+  it('shows the on-device pill as the title of a chat not saved yet', () => {
+    const { result } = renderHook(() =>
+      useChatHeader({ chatId: 42, isEmpty: true, hideTitle: true })
+    );
+
+    const slot = result.current.nativeHeader?.title as React.ReactElement<{
+      children: React.ReactElement;
+    }>;
+    expect(slot.type).toBe(MeasuredHeaderTitle);
+    expect(slot.props.children.type).toBe(OnDevicePill);
+  });
+});
+
+describe('the JS header on Android', () => {
+  runOn('android');
+
+  it('keeps the native header off', () => {
+    const { result } = renderChatHeader();
+
+    expect(result.current.nativeHeader).toBeNull();
+  });
+
   it('caps the title container at the width left beside the buttons', () => {
     renderChatHeader();
 
@@ -67,7 +130,7 @@ describe('useChatHeader', () => {
     );
   });
 
-  it('does not leave the title to the slot React Navigation reserves on iOS', () => {
+  it('does not leave the title to the slot React Navigation reserves', () => {
     renderChatHeader();
 
     const { headerTitleContainerStyle } = mockSetOptions.mock.calls[0]![0];
@@ -78,7 +141,9 @@ describe('useChatHeader', () => {
   });
 });
 
-describe('the title in a chat not saved yet', () => {
+describe('the JS header title in a chat not saved yet', () => {
+  runOn('android');
+
   const headerTitleOf = (hideTitle: boolean) => {
     renderHook(() =>
       useChatHeader({
@@ -92,7 +157,7 @@ describe('the title in a chat not saved yet', () => {
   };
 
   it('shows the on-device pill in place of a title', () => {
-    expect(headerTitleOf(true)).toEqual(<OnDevicePill reveal={undefined} />);
+    expect((headerTitleOf(true) as React.ReactElement).type).toBe(OnDevicePill);
   });
 
   it('keeps the title in a saved chat', () => {

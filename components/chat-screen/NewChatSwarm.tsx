@@ -6,7 +6,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Keyboard, StyleSheet, useWindowDimensions } from 'react-native';
+import { Keyboard, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useContentDimensions } from '../../hooks/useContentDimensions';
 import Animated, {
   Easing,
   FadeOut,
@@ -151,7 +153,8 @@ const NewChatSwarm = ({
   badgeReveal,
 }: Props) => {
   const { theme } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width } = useContentDimensions();
+  const { left: leadingInset, right: trailingInset } = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [dotsDone, setDotsDone] = useState(false);
   const [bloomDone, setBloomDone] = useState(false);
@@ -276,7 +279,7 @@ const NewChatSwarm = ({
         heading && outline && headingAnchor
           ? {
               heading,
-              left: headingAnchor.left,
+              left: headingAnchor.left - leadingInset,
               baseline: headingAnchor.baseline - geometry.canvasTop,
               em: headingAnchor.width / outline.advance,
             }
@@ -287,6 +290,7 @@ const NewChatSwarm = ({
     heading,
     headingAnchor,
     headingClearance,
+    leadingInset,
     logoCenterY,
     outline,
     screenHeight,
@@ -328,7 +332,13 @@ const NewChatSwarm = ({
           />
         </Animated.View>
         {!dotsDone && !measuringHeading && (
-          <Animated.View style={[styles.canvas, canvasFrame]}>
+          <Animated.View
+            style={[
+              styles.canvas,
+              { left: leadingInset, right: trailingInset },
+              canvasFrame,
+            ]}
+          >
             <ParticleSwarm
               look={look}
               durationSeconds={durationSeconds}

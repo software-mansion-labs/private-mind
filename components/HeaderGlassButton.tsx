@@ -4,16 +4,13 @@ import { Glass } from './Glass';
 import { GLASS_BUTTON_SIZE, HEADER_EDGE_PX } from '../constants/header-actions';
 
 type Props = PropsWithChildren<{
-  edge: 'leading' | 'trailing';
+  edge?: 'leading' | 'trailing';
 }>;
 
 const HeaderGlassButton = ({ edge, children }: Props) => (
   <Glass
     radius={GLASS_BUTTON_SIZE / 2}
-    style={[
-      styles.circle,
-      edge === 'leading' ? styles.leading : styles.trailing,
-    ]}
+    style={[styles.circle, edge && styles[edge]]}
   >
     {children}
   </Glass>
