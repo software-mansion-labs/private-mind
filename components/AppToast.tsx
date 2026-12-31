@@ -1,7 +1,17 @@
-import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
-import Toast, { ToastConfig } from 'react-native-toast-message';
+import Toast, {
+  type ToastConfig,
+  type ToastShowParams,
+} from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Theme } from '../styles/colors';
@@ -13,13 +23,60 @@ import { fontFamily, fontSizes } from '../styles/fontStyles';
 import { openAppSettings } from '../utils/openAppSettings';
 import { pressedOpacity } from '../styles/pressable';
 import { Glass } from './Glass';
+import { useWindowSideInsets } from './safe-area/SideSafeArea';
+import { useFoldDivisions } from '../hooks/useFoldDivisions';
+import { useModalCoversTheChat } from '../hooks/useModalCoversTheChat';
+import { useChatPaneSides } from '../hooks/useChatPaneSides';
+import { useChatHeaderStore } from '../store/chatHeaderStore';
+import {
+  columnFold,
+  DEFAULT_FOLD_SIDE,
+  spanBesideFold,
+  SYSTEM_MODAL_FOLD_SIDE,
+  type FoldSide,
+  type Frame,
+  type Span,
+} from '../constants/fold';
 
 const NAV_HEADER_HEIGHT = Platform.OS === 'ios' ? 44 : 56;
+const NAV_BAR_SPACE_BELOW_ITEMS = 10;
 const TOAST_HEADER_GAP = 2;
 const CLOSE_HIT_SLOP = 12;
 
-export const toastTopOffset = (safeAreaTop: number) =>
-  safeAreaTop + NAV_HEADER_HEIGHT + TOAST_HEADER_GAP;
+export const toastTopOffset = (
+  safeAreaTop: number,
+  headerBottom: number | null = null
+) =>
+  headerBottom === null
+    ? safeAreaTop + NAV_HEADER_HEIGHT + TOAST_HEADER_GAP
+    : headerBottom - NAV_BAR_SPACE_BELOW_ITEMS + TOAST_HEADER_GAP;
+
+const TOAST_MAX_WIDTH = 440;
+
+interface ToastPlace {
+  windowWidth: number;
+  sides: { left: number; right: number };
+  divisions: readonly Frame[];
+  side: FoldSide;
+  paneLeft: number;
+  paneRight: number;
+}
+
+export const toastSpan = ({
+  windowWidth,
+  sides,
+  divisions,
+  side,
+  paneLeft,
+  paneRight,
+}: ToastPlace): Span => {
+  const fold = columnFold(divisions, windowWidth);
+  if (fold) return spanBesideFold(fold, side, windowWidth, sides);
+  return {
+    from: Math.max(sides.left, paneLeft),
+    to: windowWidth - sides.right - paneRight,
+  };
+};
 
 interface ToastActionProps {
   label: string;
@@ -56,6 +113,29 @@ const ToastAction = ({ label, testID, onPress }: ToastActionProps) => {
 const AppToast: React.FC = () => {
   const { styles, theme } = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const sides = useWindowSideInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const { left: paneLeft, right: paneRight } = useChatPaneSides();
+  const divisions = useFoldDivisions();
+  const modalCoversTheChat = useModalCoversTheChat();
+  const chatHeaderBottom = useChatHeaderStore((state) => state.bottom);
+  const [askedSide, setAskedSide] = useState<FoldSide | null>(null);
+  const placeAsAsked = useCallback(
+    (shown: ToastShowParams) => setAskedSide(shown.props?.foldSide ?? null),
+    []
+  );
+  const sideInFront = modalCoversTheChat
+    ? SYSTEM_MODAL_FOLD_SIDE
+    : DEFAULT_FOLD_SIDE;
+  const side = askedSide ?? sideInFront;
+  const span = toastSpan({
+    windowWidth,
+    sides,
+    divisions,
+    side,
+    paneLeft,
+    paneRight,
+  });
 
   const toastConfig: ToastConfig = {
     defaultToast: ({ text1, props }) => (
@@ -107,7 +187,23 @@ const AppToast: React.FC = () => {
 
   const renderToast = () => {
     return (
-      <Toast config={toastConfig} topOffset={toastTopOffset(insets.top)} />
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { left: span.from, right: windowWidth - span.to },
+        ]}
+        pointerEvents="box-none"
+        testID="toast-area"
+      >
+        <Toast
+          config={toastConfig}
+          topOffset={toastTopOffset(
+            insets.top,
+            modalCoversTheChat ? null : chatHeaderBottom
+          )}
+          onShow={placeAsAsked}
+        />
+      </View>
     );
   };
 
@@ -124,6 +220,7 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     toastContainer: {
       width: '90%',
+      maxWidth: TOAST_MAX_WIDTH,
       padding: space.four,
       flexDirection: 'row',
     },

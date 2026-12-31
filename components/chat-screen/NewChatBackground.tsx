@@ -1,5 +1,14 @@
 import React from 'react';
-import { Image, Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import {
+  Image,
+  Platform,
+  StyleSheet,
+  ViewStyle,
+  useWindowDimensions,
+} from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useSidebar } from '../drawer/SidebarContext';
+import { useHeaderHostShift } from './HeaderHost';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme, isDarkTheme, withAlpha } from '../../styles/colors';
 
@@ -81,18 +90,36 @@ const DARK_IMAGE = toBackgroundImage(IRIS_DARK);
 
 export const NewChatBackground = React.memo(() => {
   const { styles } = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const reachBehindNotices = { top: -useHeaderHostShift() };
+  const { available: besideSidebar, paneShare, paneInset } = useSidebar();
+  const reachPaneEdgeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -paneInset.get() }],
+  }));
+  const fitPaneStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: paneShare.get() }],
+  }));
 
   return (
-    <View
-      style={styles.paint}
+    <Animated.View
+      style={[
+        besideSidebar
+          ? [styles.windowWide, { width: windowWidth }]
+          : styles.fill,
+        reachBehindNotices,
+        reachPaneEdgeStyle,
+      ]}
       pointerEvents="none"
-      renderToHardwareTextureAndroid
-      shouldRasterizeIOS
     >
+      <Animated.View
+        style={[styles.paint, fitPaneStyle]}
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
+      />
       {supportsSoftLightBlend && (
         <Image source={GRAIN} resizeMode="repeat" style={styles.grain} />
       )}
-    </View>
+    </Animated.View>
   );
 });
 
@@ -111,10 +138,19 @@ const createStyles = (theme: Theme) => {
   const look = dark ? IRIS_DARK : IRIS_LIGHT;
   const paint: ViewStyle = {
     ...FILL,
+    transformOrigin: 'left',
     backgroundColor: look.base,
     backgroundImage: dark ? DARK_IMAGE : LIGHT_IMAGE,
   };
   return StyleSheet.create({
+    fill: FILL,
+    // Resizing the paint redraws its gradients on the main thread, so beside a sidebar it keeps the window's width and is scaled to the pane.
+    windowWide: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+    },
     paint,
     grain: {
       ...FILL,
