@@ -57,6 +57,13 @@ the oldest text silently. The app sends up to 16384. Start Ollama with:
 OLLAMA_CONTEXT_LENGTH=16384 ollama serve
 ```
 
+### Ollama: several phones at once
+
+Ollama answers one question at a time, so a second phone waits for the first
+answer to finish before its own starts. Add `OLLAMA_NUM_PARALLEL=4` to the same
+command to let four phones be answered together; each parallel answer reserves
+its own context memory.
+
 ## What does not work yet
 
 - Images and tool calls are not sent to connected models.
