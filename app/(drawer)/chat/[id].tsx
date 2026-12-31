@@ -1,5 +1,6 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import ChatBackdrop from '../../../components/chat-screen/ChatBackdrop';
 import ChatScreen from '../../../components/chat-screen/ChatScreen';
 import { useState } from 'react';
 import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -8,9 +9,14 @@ import { useModelStore } from '../../../store/modelStore';
 import { Model } from '../../../database/modelRepository';
 import { Message } from '../../../database/chatRepository';
 import { UNSET_CHAT_MODEL, useChatStore } from '../../../store/chatStore';
-import useChatHeader from '../../../hooks/useChatHeader';
+import useChatHeader, {
+  type NativeChatHeader,
+} from '../../../hooks/useChatHeader';
+import { usesNativeHeader } from '../../../constants/native-header';
+import type { HeaderBarButtonItem } from 'react-native-screens';
 import { useLeaveWhenNoModelsLeft } from '../../../hooks/useLeaveWhenNoModelsLeft';
 import { useChatBackGuard } from '../../../hooks/useChatBackGuard';
+import NativeHeaderHost from '../../../components/chat-screen/NativeHeaderHost';
 import {
   CHAT_ENTRY_ACTION,
   CHAT_ENTRY_ANIMATION,
@@ -25,13 +31,47 @@ export default function ChatScreenWrapper() {
   }>();
 
   const key = `${id}-${modelId || 'default'}`;
+  const [nativeHeader, setNativeHeader] = useState<NativeChatHeader | null>(
+    null
+  );
 
-  return <ChatScreenInner key={key} />;
+  const [startsAsNewChat] = useState(() => {
+    const { phantomChat, getChatById } = useChatStore.getState();
+    const chatId = parseInt(id, 10);
+    return phantomChat?.id === chatId && !getChatById(chatId);
+  });
+
+  if (!usesNativeHeader()) {
+    return (
+      <ChatBackdrop startsBehindNewChat={startsAsNewChat}>
+        <ChatScreenInner key={key} />
+      </ChatBackdrop>
+    );
+  }
+
+  return (
+    <NativeHeaderHost
+      title={nativeHeader?.title ?? null}
+      leftItems={nativeHeader?.leftItems ?? NO_ITEMS}
+      rightItems={nativeHeader?.rightItems ?? NO_ITEMS}
+      tintColor={nativeHeader?.tintColor}
+    >
+      <ChatBackdrop startsBehindNewChat={startsAsNewChat}>
+        <ChatScreenInner key={key} onNativeHeaderChange={setNativeHeader} />
+      </ChatBackdrop>
+    </NativeHeaderHost>
+  );
 }
+
+const NO_ITEMS: HeaderBarButtonItem[] = [];
 
 export { default as ErrorBoundary } from '../../../components/ScreenErrorFallback';
 
-function ChatScreenInner() {
+interface ChatScreenInnerProps {
+  onNativeHeaderChange?: (header: NativeChatHeader | null) => void;
+}
+
+function ChatScreenInner({ onNativeHeaderChange }: ChatScreenInnerProps) {
   const { id: rawId } = useLocalSearchParams<{ id: string }>();
   const {
     modelId,
@@ -82,12 +122,13 @@ function ChatScreenInner() {
   const shouldExitOnBack = isPhantom && isEmpty;
 
   const heroReveal = useSharedValue(useReducedMotion() ? 1 : 0);
-  const { MenuElements, titleBottom } = useChatHeader({
-    chatId: chatId,
-    isEmpty,
-    hideTitle: isPhantom || isEmpty,
-    pillReveal: heroReveal,
-  });
+  const { MenuElements, titleBottom, nativeHeader, headingOffset } =
+    useChatHeader({
+      chatId: chatId,
+      isEmpty,
+      hideTitle: isPhantom || isEmpty,
+      pillReveal: heroReveal,
+    });
 
   useFocusEffect(
     useCallback(() => {
@@ -118,6 +159,10 @@ function ChatScreenInner() {
     loadChats();
   };
 
+  useLayoutEffect(() => {
+    onNativeHeaderChange?.(nativeHeader);
+  }, [nativeHeader, onNativeHeaderChange]);
+
   return (
     <>
       <ChatScreen
@@ -131,6 +176,7 @@ function ChatScreenInner() {
         headerTitleBottom={titleBottom}
         opensModelSheet={entryAction === CHAT_ENTRY_ACTION.PickModel}
         heroReveal={heroReveal}
+        headingOffset={headingOffset}
       />
       {MenuElements}
     </>

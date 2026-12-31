@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { BUTTON_FILLS_COLUMN } from '../../constants/design-system';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
@@ -20,6 +21,7 @@ import {
   WIDE_INTRO_ART_MAX_WIDTH,
 } from '../../constants/onboarding';
 import { useOnboardingLayout } from '../../hooks/useOnboardingLayout';
+import { useWindowSideInsets } from '../safe-area/SideSafeArea';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 
 interface Props {
@@ -41,6 +43,7 @@ function OnboardingIntroPanel({ onPressStart }: Props) {
     columnRight,
   } = useOnboardingLayout();
   const [blockHeight, setBlockHeight] = useState(0);
+  const windowSides = useWindowSideInsets();
 
   const handleBlockLayout = useCallback((event: LayoutChangeEvent) => {
     setBlockHeight(event.nativeEvent.layout.height);
@@ -49,7 +52,9 @@ function OnboardingIntroPanel({ onPressStart }: Props) {
   const artMaxWidth = isWide ? WIDE_INTRO_ART_MAX_WIDTH : INTRO_ART_MAX_WIDTH;
   const edgeClearance = CARD_INSET + theme.insets.bottom;
   const blockTop = edgeClearance + blockHeight;
-  const artAreaWidth = isSplit ? width - panelWidth : width;
+  const artAreaWidth =
+    (isSplit ? width - panelWidth : width - windowSides.right) -
+    windowSides.left;
   const artZoneBottom = isSplit
     ? edgeClearance
     : blockTop + ILLUSTRATION_CLEARANCE;
@@ -72,8 +77,11 @@ function OnboardingIntroPanel({ onPressStart }: Props) {
         pointerEvents="none"
         style={[
           styles.artZone,
-          { bottom: artZoneBottom },
-          isSplit && { right: panelWidth },
+          {
+            bottom: artZoneBottom,
+            left: windowSides.left,
+            right: isSplit ? panelWidth : windowSides.right,
+          },
         ]}
       >
         <INTRO_ART
@@ -133,7 +141,11 @@ function OnboardingIntroPanel({ onPressStart }: Props) {
             2 * INTRO_STAGGER_MS
           )}
         >
-          <PrimaryButton text="Get Started" onPress={onPressStart} />
+          <PrimaryButton
+            text="Get Started"
+            onPress={onPressStart}
+            style={BUTTON_FILLS_COLUMN}
+          />
         </Animated.View>
       </View>
     </View>
@@ -150,8 +162,6 @@ const createStyles = (theme: Theme) =>
     artZone: {
       position: 'absolute',
       top: 0,
-      left: 0,
-      right: 0,
       alignItems: 'center',
       justifyContent: 'center',
     },

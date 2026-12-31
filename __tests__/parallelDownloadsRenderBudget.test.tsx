@@ -26,6 +26,7 @@ jest.mock('expo-router', () => ({
 
 jest.mock('expo-router/react-navigation', () => ({
   getDefaultHeaderHeight: () => 56,
+  HeaderHeightContext: require('react').createContext(undefined),
 }));
 
 const mockRenders = {

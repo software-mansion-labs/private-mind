@@ -1,4 +1,5 @@
 import {
+  cornerReserve,
   HEADER_TITLE_GAP_PX,
   headerTitleMaxWidth,
 } from '../constants/chat-screen';
@@ -31,6 +32,37 @@ describe('headerTitleMaxWidth', () => {
   it('keeps the title clear of a landscape notch inset', () => {
     expect(
       headerTitleMaxWidth(IPHONE_17_PRO_WIDTH, { left: 59, right: 0 })
-    ).toBe(headerTitleMaxWidth(IPHONE_17_PRO_WIDTH, NO_INSET) - 2 * 59);
+    ).toBe(headerTitleMaxWidth(IPHONE_17_PRO_WIDTH, NO_INSET) - 59);
+  });
+
+  it('gives up only the rail width once, since the header centres the title between its insets', () => {
+    const IPHONE_DUO_COVER_WIDTH = 466;
+    const RAIL = 84;
+    expect(
+      headerTitleMaxWidth(IPHONE_DUO_COVER_WIDTH, { left: 0, right: RAIL })
+    ).toBe(headerTitleMaxWidth(IPHONE_DUO_COVER_WIDTH - RAIL, NO_INSET));
+  });
+
+  it('ends the title before the trailing button the open iPhone Duo pushes left of its status corner', () => {
+    const OPEN_PORTRAIT_WIDTH = 669;
+    const STATUS_CORNER_WIDTH = 144;
+    const titleLeft = HEADER_EDGE_PX + GLASS_BUTTON_SIZE + HEADER_TITLE_GAP_PX;
+    const newChatLeft =
+      OPEN_PORTRAIT_WIDTH - STATUS_CORNER_WIDTH - GLASS_BUTTON_SIZE;
+    const titleRight =
+      titleLeft +
+      headerTitleMaxWidth(
+        OPEN_PORTRAIT_WIDTH,
+        NO_INSET,
+        undefined,
+        STATUS_CORNER_WIDTH
+      );
+    expect(titleRight).toBeLessThanOrEqual(newChatLeft - HEADER_TITLE_GAP_PX);
+  });
+
+  it('reserves the status corner on whichever side it sits', () => {
+    expect(cornerReserve({ x: 525, width: 144 }, 669)).toBe(144);
+    expect(cornerReserve({ x: 0, width: 144 }, 669)).toBe(144);
+    expect(cornerReserve(null, 669)).toBe(0);
   });
 });

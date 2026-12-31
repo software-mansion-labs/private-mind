@@ -4,7 +4,6 @@ import {
   Keyboard,
   Platform,
   StyleSheet,
-  useWindowDimensions,
   type TextInputInstance,
 } from 'react-native';
 import Animated, {
@@ -20,9 +19,10 @@ import DrawerMenu from './DrawerMenu';
 import { useCollapseOnScroll } from '../../hooks/useCollapseOnScroll';
 import { useSearchExpansion } from './useSearchExpansion';
 import { Feedback } from '../../utils/Feedback';
+import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
+import { useSidebar } from './SidebarContext';
 import {
   ANDROID_KEYBOARD_RESHOW_DELAY,
-  getDrawerWidth,
   SEARCH_COLLAPSE_DURATION,
   SEARCH_FOCUS_DELAY,
 } from '../../constants/drawer-layout';
@@ -43,9 +43,10 @@ const CustomDrawer = ({
 }: Props) => {
   const isFirstRender = useRef(true);
   const { styles } = useThemedStyles(createStyles);
-  const status = useDrawerStatus();
-  const { width: screenWidth } = useWindowDimensions();
-  const drawerWidth = getDrawerWidth(screenWidth);
+  const drawerStatus = useDrawerStatus();
+  const sidebar = useSidebar();
+  const status = sidebar.visible ? 'open' : drawerStatus;
+  const { contentWidth, listWidth, leadingInset } = useDrawerGeometry();
 
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState('');
@@ -67,7 +68,7 @@ const CustomDrawer = ({
     useSearchExpansion(searchExpansion);
 
   const contentStyle = useAnimatedStyle(() => ({
-    width: searchExpansion.get() > 0 ? screenWidth : drawerWidth,
+    width: searchExpansion.get() > 0 ? contentWidth : listWidth,
   }));
 
   const cancelClearSearch = useCallback(() => {
@@ -185,7 +186,7 @@ const CustomDrawer = ({
 
   return (
     <Animated.View
-      style={[styles.container, contentStyle]}
+      style={[styles.container, { marginLeft: leadingInset }, contentStyle]}
       accessibilityViewIsModal={searching}
     >
       <DrawerMenu

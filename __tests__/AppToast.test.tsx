@@ -13,6 +13,7 @@ jest.mock('react-native-toast-message', () =>
   jest.requireActual('../node_modules/react-native-toast-message/lib')
 );
 jest.mock('../utils/openAppSettings', () => ({ openAppSettings: jest.fn() }));
+jest.mock('expo-router', () => ({ useSegments: () => [] }));
 
 const showToast = (props?: { settings: boolean }) => {
   const screen = render(<AppToast />);

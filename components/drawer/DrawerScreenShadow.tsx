@@ -6,6 +6,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { isDarkTheme, Theme, withAlpha } from '../../styles/colors';
+import {
+  cornerRadiusStyle,
+  type CornerRadii,
+} from '../../modules/display-corners';
 
 const CASTER_INSET = 2;
 
@@ -13,14 +17,14 @@ interface Props {
   progress: SharedValue<number>;
   searchExpansion: SharedValue<number>;
   drawerWidth: number;
-  cornerRadius: number;
+  cornerRadii: CornerRadii;
 }
 
 const DrawerScreenShadow = ({
   progress,
   searchExpansion,
   drawerWidth,
-  cornerRadius,
+  cornerRadii,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -36,7 +40,7 @@ const DrawerScreenShadow = ({
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.caster,
-        { borderRadius: Math.max(cornerRadius - CASTER_INSET, 0) },
+        cornerRadiusStyle(cornerRadii, CASTER_INSET),
         animatedStyle,
       ]}
     />
