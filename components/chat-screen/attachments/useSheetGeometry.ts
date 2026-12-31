@@ -1,13 +1,14 @@
-import { Dimensions, Platform, useWindowDimensions } from 'react-native';
+import { Dimensions, Platform } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { useDerivedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bottomBarPadding } from '../../../constants/design-system';
+import { useContentDimensions } from '../../../hooks/useContentDimensions';
 import { CAMERA_ASPECT, COMPOSER, GUTTER, SHEET_TOP_GAP } from './constants';
 
 export function useSheetGeometry(panelWindowHeight?: number) {
   const insets = useSafeAreaInsets();
-  const { width, height: appWindowHeight } = useWindowDimensions();
+  const { width, height: appWindowHeight } = useContentDimensions();
   const keyboard = useReanimatedKeyboardAnimation();
 
   const height =

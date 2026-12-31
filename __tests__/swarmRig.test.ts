@@ -35,6 +35,7 @@ const fakeRoot = () => {
 const look = (changes: Partial<SwarmLook> = {}): SwarmLook => ({
   width: 390,
   height: 570,
+  centerX: 195,
   centerY: 285,
   radius: 95,
   dotSize: 1.7,

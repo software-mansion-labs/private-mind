@@ -1,10 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
 } from 'react-native-reanimated';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 import { Theme } from '../styles/colors';
 import { space, textStyles } from '../constants/design-system';
@@ -18,6 +19,8 @@ import { useHeadingAnchor } from './chat-screen/useHeadingAnchor';
 const WELCOME_HEADING = 'Welcome!';
 import NewChatSwarm, {
   SWARM_CLEARANCE_WITH_DESCRIPTION,
+  useNewChatStartedWhileAway,
+  useSwarmOncePerNewChat,
 } from './chat-screen/NewChatSwarm';
 
 const IMPORT_BUTTON_HEIGHT = 44;
@@ -29,16 +32,30 @@ interface Props {
   onChooseModel: () => void;
   onImportChat: () => void;
   playSwarm: boolean;
+  arrival: number;
 }
 
-const NoModelWelcome = ({ onChooseModel, onImportChat, playSwarm }: Props) => {
-  const { styles } = useThemedStyles(createStyles);
+const NoModelWelcome = ({
+  onChooseModel,
+  onImportChat,
+  playSwarm,
+  arrival,
+}: Props) => {
+  const { left: leadingInset, right: trailingInset } = useSafeAreaInsets();
+  const { styles } = useThemedStyles(createStyles, leadingInset, trailingInset);
   const [screenHeight, setScreenHeight] = useState(0);
   const containerRef = useRef<ViewInstance>(null);
   const heading = useHeadingAnchor(containerRef, screenHeight);
+  const swarmStillToPlay = useSwarmOncePerNewChat(playSwarm, arrival);
   const opacityBeforeSwarm = useReducedMotion() ? 1 : 0;
   const headingReveal = useSharedValue(opacityBeforeSwarm);
   const badgeReveal = useSharedValue(opacityBeforeSwarm);
+  const swarmQueuedForReturn = useNewChatStartedWhileAway(playSwarm, arrival);
+  useLayoutEffect(() => {
+    if (!swarmQueuedForReturn) return;
+    headingReveal.set(opacityBeforeSwarm);
+    badgeReveal.set(opacityBeforeSwarm);
+  }, [badgeReveal, headingReveal, opacityBeforeSwarm, swarmQueuedForReturn]);
   const revealStyle = useAnimatedStyle(() => ({
     opacity: headingReveal.get(),
   }));
@@ -56,8 +73,9 @@ const NoModelWelcome = ({ onChooseModel, onImportChat, playSwarm }: Props) => {
     >
       {screenHeight > 0 && (
         <>
-          {playSwarm && (
+          {swarmStillToPlay && (
             <NewChatSwarm
+              key={arrival}
               screenHeight={screenHeight}
               headingClearance={SWARM_CLEARANCE_WITH_DESCRIPTION}
               heading={WELCOME_HEADING}
@@ -95,7 +113,7 @@ const NoModelWelcome = ({ onChooseModel, onImportChat, playSwarm }: Props) => {
           </Animated.Text>
         </>
       )}
-      <View style={styles.actions}>
+      <View style={styles.actions} testID="no-model-welcome-actions">
         <PrimaryButton
           text="Choose a model"
           onPress={onChooseModel}
@@ -115,15 +133,19 @@ const NoModelWelcome = ({ onChooseModel, onImportChat, playSwarm }: Props) => {
 
 export default NoModelWelcome;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (
+  theme: Theme,
+  leadingInset: number,
+  trailingInset: number
+) =>
   StyleSheet.create({
     container: {
       flex: 1,
     },
     hero: {
       position: 'absolute',
-      left: CONTENT_GUTTER,
-      right: CONTENT_GUTTER,
+      left: CONTENT_GUTTER + leadingInset,
+      right: CONTENT_GUTTER + trailingInset,
       alignItems: 'center',
       gap: space.four,
     },
@@ -134,8 +156,8 @@ const createStyles = (theme: Theme) =>
     },
     description: {
       position: 'absolute',
-      left: DESCRIPTION_GUTTER,
-      right: DESCRIPTION_GUTTER,
+      left: DESCRIPTION_GUTTER + leadingInset,
+      right: DESCRIPTION_GUTTER + trailingInset,
       ...textStyles.bodySecondaryRegular,
       fontSize: 16,
       lineHeight: 24,
@@ -144,8 +166,8 @@ const createStyles = (theme: Theme) =>
     },
     actions: {
       position: 'absolute',
-      left: space.four,
-      right: space.four,
+      left: space.four + leadingInset,
+      right: space.four + trailingInset,
       bottom: theme.insets.bottom + space.four,
       gap: ACTIONS_GAP,
     },

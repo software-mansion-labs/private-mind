@@ -1,17 +1,12 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { useSQLiteContext } from 'expo-sqlite';
 import ChatIcon from '../assets/icons/chat.svg';
 import { useThemedStyles } from '../hooks/useThemedStyles';
-import { Feedback } from '../utils/Feedback';
-import { startPhantomChat } from '../utils/startPhantomChat';
-import { useChatStore } from '../store/chatStore';
-import { useModelUpdateSheetStore } from '../store/modelUpdateSheetStore';
 import { pressedOpacity } from '../styles/pressable';
-import { useTurnInFlight } from '../hooks/useTurnInFlight';
-import { useSteadyFlag } from '../hooks/useSteadyFlag';
-import { showTurnInFlightNotice } from '../utils/turnInFlightNotice';
-import { TURN_IN_FLIGHT_HOLD_MS } from '../constants/header-actions';
+import {
+  useHeaderActionsBusy,
+  useNewChatAction,
+} from '../hooks/useHeaderActions';
 import HeaderActionIcon from './HeaderActionIcon';
 import HeaderGlassButton, { headerGlassButtonFill } from './HeaderGlassButton';
 import { space } from '../constants/design-system';
@@ -22,25 +17,9 @@ interface Props {
 }
 
 const NewChatHeaderButton = ({ noOp = false, glass = false }: Props) => {
-  const db = useSQLiteContext();
   const { styles, theme } = useThemedStyles(createStyles);
-
-  const turnInFlight = useTurnInFlight();
-  const looksBusy = useSteadyFlag(turnInFlight, TURN_IN_FLIGHT_HOLD_MS);
-
-  const handlePress = () => {
-    if (turnInFlight) {
-      showTurnInFlightNotice();
-      return;
-    }
-    Feedback.newChat();
-    useModelUpdateSheetStore.getState().enterNewChat();
-    if (noOp) {
-      useChatStore.getState().startBlankChat();
-      return;
-    }
-    startPhantomChat(db, 'replace');
-  };
+  const looksBusy = useHeaderActionsBusy();
+  const handlePress = useNewChatAction(noOp);
 
   const button = (
     <Pressable

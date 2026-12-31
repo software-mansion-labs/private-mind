@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BUTTON_FILLS_COLUMN } from '../../constants/design-system';
 import {
   BackHandler,
   LayoutChangeEvent,
@@ -26,6 +27,7 @@ import OnboardingSlide from './OnboardingSlide';
 import OnboardingSplitCaption from './OnboardingSplitCaption';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import { useOnboardingLayout } from '../../hooks/useOnboardingLayout';
+import { useWindowSideInsets } from '../safe-area/SideSafeArea';
 import {
   CARD_INSET,
   CONTENT_PADDING,
@@ -48,6 +50,7 @@ const lastIndex = ONBOARDING_SLIDES.length - 1;
 
 function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
   const { styles, theme } = useThemedStyles(createStyles);
+  const windowSides = useWindowSideInsets();
   const { width: screenWidth, height: windowHeight } = useWindowDimensions();
   const { isSplit, panelWidth, columnLeft, columnRight } =
     useOnboardingLayout();
@@ -229,7 +232,11 @@ function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
           />
         </View>
         {isLastSlide ? (
-          <PrimaryButton text={activeSlide.buttonLabel} onPress={handleNext} />
+          <PrimaryButton
+            text={activeSlide.buttonLabel}
+            onPress={handleNext}
+            style={BUTTON_FILLS_COLUMN}
+          />
         ) : (
           <SecondaryButton
             text={activeSlide.buttonLabel}
@@ -243,7 +250,10 @@ function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
       <Pressable
         style={({ pressed }) => [
           styles.skip,
-          { top: theme.insets.top + CARD_INSET },
+          {
+            top: theme.insets.top + CARD_INSET,
+            right: CARD_INSET + windowSides.right,
+          },
           pressed && pressedOpacity,
         ]}
         onPress={onSkip}
@@ -300,7 +310,6 @@ const createStyles = (theme: Theme) =>
     },
     skip: {
       position: 'absolute',
-      right: CARD_INSET,
       paddingHorizontal: 8,
       paddingVertical: 6,
     },
