@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BUTTON_FILLS_COLUMN } from '../../constants/design-system';
 import {
   BackHandler,
   LayoutChangeEvent,
@@ -231,7 +232,11 @@ function OnboardingCarousel({ onSkip, onComplete, onExitToIntro }: Props) {
           />
         </View>
         {isLastSlide ? (
-          <PrimaryButton text={activeSlide.buttonLabel} onPress={handleNext} />
+          <PrimaryButton
+            text={activeSlide.buttonLabel}
+            onPress={handleNext}
+            style={BUTTON_FILLS_COLUMN}
+          />
         ) : (
           <SecondaryButton
             text={activeSlide.buttonLabel}

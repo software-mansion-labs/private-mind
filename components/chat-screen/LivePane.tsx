@@ -4,12 +4,14 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSidebar } from '../drawer/SidebarContext';
 
 const LivePane = ({ children }: { children: ReactNode }) => {
-  const { available, engaged, paneWidth, contentWidth } = useSidebar();
+  const { available, engaged, paneWidth, contentWidth, railMirrorInset } =
+    useSidebar();
   const paneWideStyle = useAnimatedStyle(() => ({
     width: engaged.get() ? paneWidth.get() : '100%',
   }));
   const clearOfFoldAndRailStyle = useAnimatedStyle(() => ({
     width: engaged.get() ? contentWidth.get() : '100%',
+    marginRight: railMirrorInset.get(),
   }));
   // Without a sidebar the static clamp wins at once; the animated widths only catch up some frames after the window changes.
   const asWideAsParent = !available && styles.asWideAsParent;

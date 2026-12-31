@@ -26,7 +26,7 @@ import { Glass } from './Glass';
 import { useWindowSideInsets } from './safe-area/SideSafeArea';
 import { useFoldDivisions } from '../hooks/useFoldDivisions';
 import { useModalCoversTheChat } from '../hooks/useModalCoversTheChat';
-import { useChatPaneLeft } from '../hooks/useChatPaneLeft';
+import { useChatPaneSides } from '../hooks/useChatPaneSides';
 import { useChatHeaderStore } from '../store/chatHeaderStore';
 import {
   columnFold,
@@ -59,6 +59,7 @@ interface ToastPlace {
   divisions: readonly Frame[];
   side: FoldSide;
   paneLeft: number;
+  paneRight: number;
 }
 
 export const toastSpan = ({
@@ -67,12 +68,13 @@ export const toastSpan = ({
   divisions,
   side,
   paneLeft,
+  paneRight,
 }: ToastPlace): Span => {
   const fold = columnFold(divisions, windowWidth);
   if (fold) return spanBesideFold(fold, side, windowWidth, sides);
   return {
     from: Math.max(sides.left, paneLeft),
-    to: windowWidth - sides.right,
+    to: windowWidth - sides.right - paneRight,
   };
 };
 
@@ -113,7 +115,7 @@ const AppToast: React.FC = () => {
   const insets = useSafeAreaInsets();
   const sides = useWindowSideInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const paneLeft = useChatPaneLeft();
+  const { left: paneLeft, right: paneRight } = useChatPaneSides();
   const divisions = useFoldDivisions();
   const modalCoversTheChat = useModalCoversTheChat();
   const chatHeaderBottom = useChatHeaderStore((state) => state.bottom);
@@ -126,7 +128,14 @@ const AppToast: React.FC = () => {
     ? SYSTEM_MODAL_FOLD_SIDE
     : DEFAULT_FOLD_SIDE;
   const side = askedSide ?? sideInFront;
-  const span = toastSpan({ windowWidth, sides, divisions, side, paneLeft });
+  const span = toastSpan({
+    windowWidth,
+    sides,
+    divisions,
+    side,
+    paneLeft,
+    paneRight,
+  });
 
   const toastConfig: ToastConfig = {
     defaultToast: ({ text1, props }) => (

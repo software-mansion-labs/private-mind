@@ -99,7 +99,7 @@ const AttachmentOverlay = ({
 }: Props) => {
   const menuWidth = useAttachmentMenuWidth(gridWidth);
   const { styles } = useThemedStyles(createStyles);
-  const { offsetX: paneLeft } = useScreenWidth();
+  const { offsetX: paneLeft, trailingOffsetX: paneRight } = useScreenWidth();
   const barTop = sheetBottom - BOTTOM_BAR.inset - BOTTOM_BAR.controlSize;
   const gridRef = useRef<PhotoGridHandle>(null);
   const cameraRef = useRef<CameraSheetHandle>(null);
@@ -322,7 +322,7 @@ const AttachmentOverlay = ({
           />
           <View
             pointerEvents="box-none"
-            style={[styles.overChatPane, { left: paneLeft }]}
+            style={[styles.overChatPane, { left: paneLeft, right: paneRight }]}
           >
             <AnimatedPressable
               accessible={false}

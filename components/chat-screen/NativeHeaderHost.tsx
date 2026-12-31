@@ -135,7 +135,11 @@ const NativeHeaderHost = ({
     () => ({ shift: belowNotices, showBehindNotices }),
     [belowNotices]
   );
-  const { railInset, available: sidebarBesideChat } = useSidebar();
+  const {
+    railInset,
+    railMirrorInset,
+    available: sidebarBesideChat,
+  } = useSidebar();
   const drawerProgress = useDrawerProgress();
   const { panelWidth: drawerWidth } = useDrawerGeometry();
   const drawerAtRest = useDrawerAtRest();
@@ -173,7 +177,7 @@ const NativeHeaderHost = ({
     transform: [
       {
         translateX:
-          railInset.get() / 2 +
+          (railInset.get() - railMirrorInset.get()) / 2 +
           (headerHeldInWindow ? drawerProgress.get() * drawerWidth : 0),
       },
     ],

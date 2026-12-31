@@ -21,6 +21,7 @@ import {
   Text,
   View,
   type ViewInstance,
+  type ViewStyle,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { showCopiedToast } from '../../utils/copiedToast';
@@ -98,6 +99,7 @@ import {
 import { visibleMessageText } from '../../utils/messageText';
 import { pressedOpacity } from '../../styles/pressable';
 import { radius, space } from '../../constants/design-system';
+import { useSidebar } from '../drawer/SidebarContext';
 
 export interface MessagesHandle {
   onMessageSent: (options?: { questionAlreadyShown?: boolean }) => void;
@@ -300,6 +302,11 @@ const Messages = ({
   const contentHeight = useRef(0);
   const initialScrollSettlingUntil = useRef(0);
   const initialScrollTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const { railMirrorInset } = useSidebar();
+  const scrollBarAtScreenEdgeStyle = useAnimatedStyle(() => ({
+    marginRight: -railMirrorInset.get(),
+    paddingRight: railMirrorInset.get(),
+  }));
   const animatedContainerStyle = useAnimatedStyle(() => ({
     opacity: opacity.get(),
     transform: [{ translateY: revealTranslateY.get() }],
@@ -1419,7 +1426,7 @@ const Messages = ({
           onTouchEnd={handleScrollTouchEnd}
           onContentSizeChange={handleContentSizeChange}
           scrollEventThrottle={16}
-          style={styles.container}
+          style={[styles.scrollView, scrollBarAtScreenEdgeStyle as ViewStyle]}
         >
           {hasMessages && firstRenderedIndex === 0 && (
             <Reanimated.View style={onDeviceNoteStyle}>
@@ -1532,6 +1539,10 @@ const createStyles = (theme: Theme) => {
     container: {
       flex: 1,
       width: '100%',
+    },
+    scrollView: {
+      flex: 1,
+      alignSelf: 'stretch',
     },
     contentContainer: {
       paddingHorizontal: MESSAGE_LIST_SIDE_PADDING,
