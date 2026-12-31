@@ -346,6 +346,64 @@ describe('reporting the menu as active', () => {
   });
 });
 
+describe('the window changing under an open menu', () => {
+  const FOLDED = { width: 466, height: 678, scale: 3, fontScale: 1 };
+  const UNFOLDED = { width: 951, height: 669, scale: 3, fontScale: 1 };
+  const FOLDED_WITH_SHORTER_WINDOW = { ...FOLDED, height: 400 };
+
+  const showWindow = (window: typeof FOLDED) =>
+    jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue(window);
+
+  it('closes a menu whose anchor moved when the phone unfolds', () => {
+    showWindow(FOLDED);
+    const view = render(<Harness />);
+    fireEvent.press(screen.getByTestId('open-menu'));
+    expect(screen.getByText('menu:open')).toBeTruthy();
+
+    showWindow(UNFOLDED);
+    view.rerender(<Harness />);
+
+    expect(screen.getByText('menu:closed')).toBeTruthy();
+  });
+
+  it('tells the screen the menu is gone, so the chat is released', () => {
+    const onActiveChange = jest.fn();
+    showWindow(FOLDED);
+    const view = render(<Harness onActiveChange={onActiveChange} />);
+    fireEvent.press(screen.getByTestId('open-menu'));
+
+    showWindow(UNFOLDED);
+    view.rerender(<Harness onActiveChange={onActiveChange} />);
+
+    expect(onActiveChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('keeps the menu when only the height changes, as under a keyboard', () => {
+    showWindow(FOLDED);
+    const view = render(<Harness />);
+    fireEvent.press(screen.getByTestId('open-menu'));
+
+    showWindow(FOLDED_WITH_SHORTER_WINDOW);
+    view.rerender(<Harness />);
+
+    expect(screen.getByText('menu:open')).toBeTruthy();
+  });
+
+  it('opens again at the new width', () => {
+    showWindow(FOLDED);
+    const view = render(<Harness />);
+    fireEvent.press(screen.getByTestId('open-menu'));
+    showWindow(UNFOLDED);
+    view.rerender(<Harness />);
+
+    fireEvent.press(screen.getByTestId('open-menu'));
+
+    expect(screen.getByText('menu:open')).toBeTruthy();
+  });
+});
+
 describe('keeping the chat still while renaming', () => {
   const { useKeyboardOwnerStore } = jest.requireActual(
     '../store/keyboardOwnerStore'
