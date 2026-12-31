@@ -24,6 +24,11 @@ import {
   DEFAULT_CONVERSATION_MEMORY,
   sanitizeConversationMemory,
 } from '../constants/context-window';
+import {
+  DEFAULT_DICTATION_LANGUAGE,
+  type DictationLanguagePreference,
+  sanitizeDictationLanguage,
+} from '../utils/dictationLanguage';
 
 const RETIRED_READ_ALOUD_KEYS = [
   'readAloudEngine',
@@ -72,6 +77,8 @@ export interface SettingsStore {
   setHapticsEnabled: (enabled: boolean) => void;
   conversationMemory: ConversationMemory;
   setConversationMemory: (memory: ConversationMemory) => void;
+  dictationLanguage: DictationLanguagePreference;
+  setDictationLanguage: (language: DictationLanguagePreference) => void;
   toolCallingEnabled: boolean;
   setToolCallingEnabled: (enabled: boolean) => void;
   hasHydrated: boolean;
@@ -179,6 +186,8 @@ export const useSettingsStore = create<SettingsStore>()(
       conversationMemory: DEFAULT_CONVERSATION_MEMORY,
       setConversationMemory: (conversationMemory) =>
         set({ conversationMemory }),
+      dictationLanguage: DEFAULT_DICTATION_LANGUAGE,
+      setDictationLanguage: (dictationLanguage) => set({ dictationLanguage }),
       toolCallingEnabled: false,
       setToolCallingEnabled: (toolCallingEnabled) =>
         set({ toolCallingEnabled }),
@@ -204,6 +213,7 @@ export const useSettingsStore = create<SettingsStore>()(
         hapticsEnabled: state.hapticsEnabled,
         conversationMemory: state.conversationMemory,
         toolCallingEnabled: state.toolCallingEnabled,
+        dictationLanguage: state.dictationLanguage,
       }),
       merge: (persisted, current) => {
         const stored = withoutRetiredKeys(persisted);
@@ -218,6 +228,9 @@ export const useSettingsStore = create<SettingsStore>()(
             : DEFAULT_READ_ALOUD_QUALITY,
           conversationMemory: sanitizeConversationMemory(
             stored.conversationMemory
+          ),
+          dictationLanguage: sanitizeDictationLanguage(
+            stored.dictationLanguage
           ),
         };
       },

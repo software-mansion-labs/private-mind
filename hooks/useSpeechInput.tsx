@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import type { WhisperLanguage } from 'react-native-executorch';
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
 import { OnAudioReadyEventType } from 'react-native-audio-api/lib/typescript/events/types';
 import { useStableCallback } from './useStableCallback';
@@ -7,6 +8,8 @@ import {
   useSTTStore,
   type SpeechToTextModule,
 } from '../store/sttStore';
+import { chooseDictationLanguage } from '../utils/chooseDictationLanguage';
+import { sttModelKindFor } from '../utils/dictationLanguage';
 
 interface Options {
   onAudioData?: (data: number[]) => void;
@@ -49,12 +52,13 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
   }
 
   const stt = useSTTStore();
+  const openModule = useRef<SpeechToTextModule | null>(null);
 
   const handleAudioData = useStableCallback(
     async ({ buffer }: OnAudioReadyEventType) => {
       try {
         const channelData = buffer.getChannelData(0);
-        stt.module?.streamInsert(channelData);
+        openModule.current?.streamInsert(channelData);
         onAudioData?.(Array.from(channelData));
       } catch (error) {
         console.error('Error handling audio data:', error);
@@ -69,10 +73,17 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
 
     const claim = useSTTStore.getState().claimAudioSession();
     sessionClaim.current = claim;
+    openModule.current = null;
     let streamingModule: SpeechToTextModule | null = null;
     try {
       isStartCanceled.current = false;
       changeStatus('loading');
+
+      const language = await chooseDictationLanguage();
+      if (!language || isStartCanceled.current) {
+        changeStatus('idle');
+        return null;
+      }
 
       AudioManager.setAudioSessionOptions({
         iosCategory: 'playAndRecord',
@@ -80,7 +91,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
       });
       await AudioManager.setAudioSessionActivity(true);
       await closeOpenStream();
-      await stt.ensureLoaded();
+      await stt.ensureLoaded(sttModelKindFor(language));
 
       if (isStartCanceled.current) {
         releaseAudioSession(claim);
@@ -88,7 +99,8 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
       }
 
       streamingModule = useSTTStore.getState().module!;
-      const transcript = openTranscript(streamingModule);
+      openModule.current = streamingModule;
+      const transcript = openTranscript(streamingModule, language);
       changeStatus('listening');
       throwIfRecorderFailed(
         recorder.current!.onAudioReady(
@@ -124,17 +136,17 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
     try {
       changeStatus('processing');
       recorder.current!.stop();
-      stt.module?.streamStop();
+      openModule.current?.streamStop();
       releaseAudioSession(sessionClaim.current);
       return true;
     } catch (error) {
       console.error('Error finishing audio recording:', error);
-      closeAbandonedStream(stt.module);
+      closeAbandonedStream(openModule.current);
       releaseAudioSession(sessionClaim.current);
       changeStatus('idle');
       return false;
     }
-  }, [stt]);
+  }, [changeStatus]);
 
   const abandon = useCallback(() => {
     if (statusRef.current === 'idle') return;
@@ -144,7 +156,7 @@ export function useSpeechInput({ onAudioData }: Options = {}): Result {
     } catch (error) {
       console.error('Error stopping the recorder:', error);
     }
-    closeAbandonedStream(useSTTStore.getState().module);
+    closeAbandonedStream(openModule.current ?? useSTTStore.getState().module);
     releaseAudioSession(sessionClaim.current);
     changeStatus('idle');
   }, [changeStatus]);
@@ -198,8 +210,8 @@ interface OpenTranscript<T> {
 
 const reportedOnceRead = () => undefined;
 
-function openTranscript(module: SpeechToTextModule) {
-  const source = module.stream({ language: 'en' });
+function openTranscript(module: SpeechToTextModule, language: WhisperLanguage) {
+  const source = module.stream({ language });
   const firstUpdate = source.next();
   firstUpdate.catch(reportedOnceRead);
   return { source, firstUpdate };

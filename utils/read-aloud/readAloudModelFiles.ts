@@ -16,7 +16,7 @@ import { cancelFetchingSources } from '../cancelFetching';
 import { ensureStorageFor } from '../storageSpace';
 import { toLocalPath } from '../localPath';
 import { huggingFaceRepoUrl } from '../huggingFaceRepoUrl';
-import { whisperSources } from '../sttModelFiles';
+import { STT_MODEL_KINDS, whisperSources } from '../sttModelFiles';
 import { READ_ALOUD_MODEL_DOWNLOAD_INCOMPLETE_MESSAGE } from '../../constants/copy/read-aloud';
 import { gigabytesCopy, megabytesCopy } from '../../constants/copy/units';
 import {
@@ -223,7 +223,7 @@ const everyDownloadedModel = (): ReverbTtsModel<ReverbDefaultVoiceName>[] => {
 };
 
 const transcriberFilesOfItsOwn = (): string[] => {
-  const dictationFiles = whisperSources();
+  const dictationFiles = STT_MODEL_KINDS.flatMap(whisperSources);
   return voiceTranscriberSources().filter(
     (source) => !dictationFiles.includes(source)
   );

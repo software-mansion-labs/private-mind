@@ -16,9 +16,11 @@ import { downloadedCopyUri } from '../utils/downloadedCopy';
 import * as modelFileIntegrity from '../utils/modelFileIntegrity';
 import { fetchEmbeddingModelFiles } from '../utils/embeddingModel';
 import {
+  downloadedFilenameOf,
   fetchWhisperFiles,
   localWhisperModel,
   whisperModel,
+  whisperSources,
 } from '../utils/sttModelFiles';
 
 jest.mock('../utils/storageSpace', () => ({
@@ -165,7 +167,7 @@ describe('the document search model', () => {
 });
 
 describe('the dictation model', () => {
-  const modelSource = whisperModel().modelPath as string;
+  const modelSource = whisperModel('english').modelPath as string;
   let checkFile: jest.SpyInstance;
 
   beforeEach(() => {
@@ -184,7 +186,7 @@ describe('the dictation model', () => {
   it('is fetched again before loading when its fresh download arrives damaged', async () => {
     checkFile.mockResolvedValueOnce('damaged');
 
-    const model = await localWhisperModel(() => {});
+    const model = await localWhisperModel('english', () => {});
 
     expect(model.modelPath).toBe('/rne/whisper.pte');
     expect(checkFile).toHaveBeenCalledWith(modelSource);
@@ -195,7 +197,7 @@ describe('the dictation model', () => {
   it('is fetched again when downloaded ahead of time and the copy arrives damaged', async () => {
     checkFile.mockResolvedValueOnce('damaged');
 
-    await expect(fetchWhisperFiles(() => {})).resolves.toBe(true);
+    await expect(fetchWhisperFiles('english', () => {})).resolves.toBe(true);
 
     expect(fetchFromFetcher).toHaveBeenCalledTimes(2);
   });
@@ -203,22 +205,39 @@ describe('the dictation model', () => {
   it('fails the load when the copy is damaged twice', async () => {
     checkFile.mockResolvedValue('damaged');
 
-    await expect(localWhisperModel(() => {})).rejects.toBeInstanceOf(
+    await expect(localWhisperModel('english', () => {})).rejects.toBeInstanceOf(
       DamagedDownloadError
     );
     expect(fetchFromFetcher).toHaveBeenCalledTimes(2);
   });
 
   it('is not checked when it was already on the phone', async () => {
-    listDownloadedFiles.mockResolvedValue([
-      'file:///rne/whisper.pte',
-      'file:///rne/tokenizer.json',
-      'file:///rne/vad.pte',
-    ]);
+    listDownloadedFiles.mockResolvedValue(
+      whisperSources('english').map(
+        (source) => `file:///rne/${downloadedFilenameOf(source)}`
+      )
+    );
 
-    await localWhisperModel(() => {});
+    await localWhisperModel('english', () => {});
 
     expect(checkFile).not.toHaveBeenCalled();
     expect(fetchFromFetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('refetches the damaged multilingual weights and leaves the English ones alone', async () => {
+    const multilingualSource = whisperModel('multilingual').modelPath as string;
+    listDownloadedFiles.mockResolvedValue(
+      whisperSources('english').map(
+        (source) => `file:///rne/${downloadedFilenameOf(source)}`
+      )
+    );
+    checkFile.mockResolvedValueOnce('damaged');
+
+    await localWhisperModel('multilingual', () => {});
+
+    expect(checkFile).toHaveBeenCalledWith(multilingualSource);
+    expect(deleteResources).toHaveBeenCalledTimes(1);
+    expect(deleteResources).toHaveBeenCalledWith(multilingualSource);
+    expect(fetchFromFetcher).toHaveBeenCalledTimes(2);
   });
 });
