@@ -1064,7 +1064,21 @@ const MOVE_CUES = [
   'बदल',
 ];
 
+const REMIND_OR_WAKE_REQUESTS = [
+  'przypomnij',
+  'obudz',
+  'remind me',
+  'wake me',
+  'erinnere mich',
+  'weck mich',
+  'recuerdame',
+  'despiertame',
+  'rappelle moi',
+  'reveille moi',
+];
+
 const UNDOES = cuePattern(UNDO_CUES);
+const ASKS_TO_BE_REMINDED = cuePattern(REMIND_OR_WAKE_REQUESTS);
 const SETS_AGAIN = cuePattern(SET_AGAIN_CUES);
 const MOVES = cuePattern(MOVE_CUES);
 
@@ -1075,7 +1089,7 @@ const correctsTheTime = (folded: string): boolean =>
 
 const takeBackAnAlarm = (folded: string, cued: Set<string>) => {
   if (!cued.has('set_reminder')) return;
-  const undoes = UNDOES.test(folded);
+  const undoes = UNDOES.test(folded) && !ASKS_TO_BE_REMINDED.test(folded);
   const moves = MOVES.test(folded) || correctsTheTime(folded);
   if (!undoes && !moves) return;
   cued.add('remove_alarm');

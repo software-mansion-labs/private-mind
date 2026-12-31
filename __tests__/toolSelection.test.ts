@@ -675,6 +675,28 @@ describe('taking back an alarm in loose words', () => {
     expect(cuedToolNames(text)).toContain('remove_alarm');
   });
 
+  it.each([
+    'remind me to turn off the oven at 6',
+    'remind me at 8 to cancel Netflix',
+    'remind me to cancel the meeting tomorrow at 9',
+    'przypomnij mi o 18 żeby wyłączyć piekarnik',
+    'przypomnij mi o 9 usunąć konto',
+    'obudź mnie o 7 i wyłącz światło',
+    'wake me at 7 and turn off the lights',
+  ])('keeps setting a reminder whose task is to undo something: %j', (text) => {
+    const offered = offeredFor({ text });
+    expect(offered).toContain('set_reminder');
+    expect(offered).not.toContain('remove_alarm');
+  });
+
+  it.each(['usuń przypomnienie na 7:00', 'delete the reminder at 8'])(
+    'still removes when %j names the reminder itself',
+    (text) => {
+      expect(cuedToolNames(text)).toContain('remove_alarm');
+      expect(cuedToolNames(text)).not.toContain('set_reminder');
+    }
+  );
+
   it.each(['usuń go', 'wyłącz to'])(
     'offers nothing for %j when no alarm came before',
     (text) => {
