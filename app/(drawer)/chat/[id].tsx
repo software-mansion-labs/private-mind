@@ -14,6 +14,7 @@ import useChatHeader, {
 } from '../../../hooks/useChatHeader';
 import { usesNativeHeader } from '../../../constants/native-header';
 import type { HeaderBarButtonItem } from 'react-native-screens';
+import { useLeaveWhenNoModelsLeft } from '../../../hooks/useLeaveWhenNoModelsLeft';
 import { useChatBackGuard } from '../../../hooks/useChatBackGuard';
 import NativeHeaderHost from '../../../components/chat-screen/NativeHeaderHost';
 import {
@@ -151,6 +152,7 @@ function ChatScreenInner({ onNativeHeaderChange }: ChatScreenInnerProps) {
   );
 
   useChatBackGuard(shouldExitOnBack);
+  useLeaveWhenNoModelsLeft(phantomModelId);
 
   const handleSetModel = async (newModel: Model) => {
     await setChatModel(chatId, newModel.id);

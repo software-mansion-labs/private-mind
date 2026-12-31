@@ -22,6 +22,10 @@ jest.mock('../hooks/useChatHeader', () => ({
   },
 }));
 
+jest.mock('../hooks/useLeaveWhenNoModelsLeft', () => ({
+  useLeaveWhenNoModelsLeft: jest.fn(),
+}));
+
 jest.mock('../hooks/useChatBackGuard', () => ({
   useChatBackGuard: jest.fn(),
 }));
