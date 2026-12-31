@@ -1,5 +1,6 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import ChatBackdrop from '../../../components/chat-screen/ChatBackdrop';
 import ChatScreen from '../../../components/chat-screen/ChatScreen';
 import { useState } from 'react';
 import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -33,7 +34,19 @@ export default function ChatScreenWrapper() {
     null
   );
 
-  if (!usesNativeHeader()) return <ChatScreenInner key={key} />;
+  const [startsAsNewChat] = useState(() => {
+    const { phantomChat, getChatById } = useChatStore.getState();
+    const chatId = parseInt(id, 10);
+    return phantomChat?.id === chatId && !getChatById(chatId);
+  });
+
+  if (!usesNativeHeader()) {
+    return (
+      <ChatBackdrop startsBehindNewChat={startsAsNewChat}>
+        <ChatScreenInner key={key} />
+      </ChatBackdrop>
+    );
+  }
 
   return (
     <NativeHeaderHost
@@ -42,7 +55,9 @@ export default function ChatScreenWrapper() {
       rightItems={nativeHeader?.rightItems ?? NO_ITEMS}
       tintColor={nativeHeader?.tintColor}
     >
-      <ChatScreenInner key={key} onNativeHeaderChange={setNativeHeader} />
+      <ChatBackdrop startsBehindNewChat={startsAsNewChat}>
+        <ChatScreenInner key={key} onNativeHeaderChange={setNativeHeader} />
+      </ChatBackdrop>
     </NativeHeaderHost>
   );
 }

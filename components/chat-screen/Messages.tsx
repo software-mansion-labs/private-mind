@@ -69,6 +69,7 @@ import {
   SUPPORTS_USER_ACTION_MENU,
   MESSAGE_LIST_SIDE_PADDING,
 } from '../../constants/chat-screen';
+import { keyboardOnScreen } from '../../utils/keyboardOnScreen';
 import { messageRowKey } from '../../utils/messageRowKey';
 import {
   SCROLL_INDICATOR_INPUT_GAP,
@@ -760,7 +761,7 @@ const Messages = ({
     pinReleaseRef.current = false;
     clearReleaseSettle();
     setPinAnchor(null);
-    if (Keyboard.isVisible()) setLiftHeldUntilKeyboardHides(true);
+    if (keyboardOnScreen()) setLiftHeldUntilKeyboardHides(true);
   }, [clearReleaseSettle]);
 
   const noteFloorOutgrown = useCallback(() => {
@@ -771,7 +772,7 @@ const Messages = ({
   }, []);
 
   const settlePinRelease = useCallback(() => {
-    if (!pinReleaseRef.current || Keyboard.isVisible()) return;
+    if (!pinReleaseRef.current || keyboardOnScreen()) return;
     if (floorTrimAwaitsLayout.current) return;
     const offset = lastScrollOffset.current;
     if (floorIsOffscreen(offset, releaseTarget())) {
