@@ -8,6 +8,7 @@ import {
 } from '../database/chatRepository';
 import { isGreetingOnly } from './openingGreeting';
 import { questionForImage } from './imageQuestion';
+import { answerLanguageTurn } from './answerLanguageTurn';
 import { deviceLanguage } from './deviceLanguage';
 import { OPENING_WELCOME_INSTRUCTION } from '../constants/opening-greetings';
 import { Model } from '../database/modelRepository';
@@ -243,9 +244,6 @@ const MIRROR_UNKNOWN_LANGUAGE_OVER_SOURCES =
 const REQUESTED_LANGUAGE_INSTRUCTION =
   'The latest user message asks for a translation or names another language: write the translated words or the text it asks for in that language, and every other word of the answer in the language the message itself is written in.';
 
-const REQUESTED_LANGUAGE_ANCHOR =
-  ' (Write what the user asked for in the language they named; every other word in the language the user wrote in.)';
-
 const namedLanguageInstruction = (language: QuestionLanguage): string => {
   if (isRequestedLanguage(language)) return REQUESTED_LANGUAGE_INSTRUCTION;
   const inScript = language.script ? `, written in ${language.script}` : '';
@@ -283,15 +281,6 @@ export const focusedRetrySystemPrompt = (
     'The user message quotes lines taken from the sources retrieved for the question. They are the only material to answer from; do not add anything from memory.',
     languageInstruction(language),
   ].join('\n');
-
-export const answerLanguageAnchor = (
-  language: QuestionLanguage | null
-): string => {
-  if (isRequestedLanguage(language)) return REQUESTED_LANGUAGE_ANCHOR;
-  return language
-    ? ` (Answer in ${language.name}.)`
-    : ' (Answer in the same language as this message.)';
-};
 
 const CURRENT_DATE_HEADER =
   '\n\nCURRENT DATE — from the device clock, correct, and outranking any date found elsewhere:\n';
@@ -679,7 +668,12 @@ const isBareGreeting = (message: Message): boolean =>
   !message.documentName &&
   isGreetingOnly(message.content);
 
-const withoutAnsweredOpeningGreeting = <T extends Message>(
+const FIRST_SENTENCE = /[^.!?\n。！？।॥۔؟]+[.!?。！？।॥۔؟]*[^\p{L}\p{N}\n]*/u;
+
+const firstSentenceOf = (text: string): string =>
+  text.trim().match(FIRST_SENTENCE)?.[0].trim() || text.trim();
+
+const withOpeningWelcomeCutToFirstSentence = <T extends Message>(
   messages: T[]
 ): T[] => {
   const [opening, welcome, ...later] = messages;
@@ -688,7 +682,12 @@ const withoutAnsweredOpeningGreeting = <T extends Message>(
     isBareGreeting(opening) &&
     welcome?.role === 'assistant' &&
     later.some((message) => message.role === 'user');
-  return chatMovedOn ? later : messages;
+  if (!chatMovedOn) return messages;
+  return [
+    opening,
+    { ...welcome, content: firstSentenceOf(welcome.content) },
+    ...later,
+  ];
 };
 
 const withoutReasoning = <T extends Message>(message: T): T =>
@@ -839,15 +838,13 @@ export const prepareMessagesForLLM = (
   if (stableSystemPrefix)
     systemPrompt = `${stableBase}${dayFactsForTheWholeDay()}`;
 
-  const nonEventMessages = withoutAnsweredOpeningGreeting(
-    activeChatMessages.filter(
-      (msg): msg is Message & { role: Exclude<Message['role'], 'event'> } =>
-        msg.role !== 'event' && !isAbandonedQuestion(msg) && !wasCutShort(msg)
-    )
+  const nonEventMessages = activeChatMessages.filter(
+    (msg): msg is Message & { role: Exclude<Message['role'], 'event'> } =>
+      msg.role !== 'event' && !isAbandonedQuestion(msg) && !wasCutShort(msg)
   );
-  const messagesForLLM = nonEventMessages
-    .map(withoutReasoning)
-    .filter((msg) => msg.role !== 'assistant' || msg.content.trim() !== '');
+  const messagesForLLM = withOpeningWelcomeCutToFirstSentence(
+    nonEventMessages.map(withoutReasoning)
+  ).filter((msg) => msg.role !== 'assistant' || msg.content.trim() !== '');
 
   const filteredMessages: ExecutorchMessage[] = messagesForLLM.map((msg) => ({
     role: msg.role,
@@ -865,11 +862,11 @@ export const prepareMessagesForLLM = (
   }
 
   const lastMessage = messagesWithSystemPrompt.at(-1)!;
+  const languageTurn = answerLanguageTurn(language);
 
   if (turnInstructions) {
     lastMessage.content = `${lastMessage.content}\n\n${turnInstructions}`;
   }
-  lastMessage.content += answerLanguageAnchor(language);
 
   if (!usesTemplateThinkingSwitch(model)) {
     if (settings.thinkingEnabled) {
@@ -881,7 +878,7 @@ export const prepareMessagesForLLM = (
 
   const budgetSample = `${messagesWithSystemPrompt[0].content}${context.join(
     ' '
-  )}${lastMessage.content}`;
+  )}${lastMessage.content}${languageTurn.content}`;
   const conversationWindow = conversationWindowFor(model, {
     memory: conversationMemory,
     thinkingEnabled: settings.thinkingEnabled,
@@ -992,7 +989,10 @@ export const prepareMessagesForLLM = (
     ? `${CONVERSATION_DIGEST_PREFIX}${digest.trim()}`
     : '';
   const mandatoryChars =
-    systemChars + lastMessage.content.length + digestLine.length;
+    systemChars +
+    lastMessage.content.length +
+    languageTurn.content.length +
+    digestLine.length;
   const remainingChars = conversationBudgetChars - mandatoryChars;
   const greetingTurn =
     lastMessage.role === 'user' && !!question && isGreetingOnly(question);
@@ -1078,7 +1078,7 @@ export const prepareMessagesForLLM = (
       return { block, next, nextStart };
     };
     const baselineTokens = estimatePromptTokens(
-      [messagesWithSystemPrompt[0]!, ...baselineKept, lastMessage]
+      [messagesWithSystemPrompt[0]!, ...baselineKept, lastMessage, languageTurn]
         .map((msg) => msg.content)
         .join(' ')
     );
@@ -1094,6 +1094,7 @@ export const prepareMessagesForLLM = (
         },
         ...attempt.next,
         lastMessage,
+        languageTurn,
       ]
         .map((msg) => msg.content)
         .join(' ');
@@ -1119,7 +1120,7 @@ export const prepareMessagesForLLM = (
         }
       : messagesWithSystemPrompt[0];
 
-  const finalMessages = [systemMessage, ...kept, lastMessage];
+  const finalMessages = [systemMessage, ...kept, lastMessage, languageTurn];
 
   if (recallEnabled) {
     onConversationMemory?.({

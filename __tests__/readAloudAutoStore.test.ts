@@ -25,6 +25,7 @@ jest.mock('../utils/cpuSupport', () => ({
 jest.mock('../store/llmStore', () => {
   const { create } = jest.requireActual('zustand');
   return {
+    holdBackgroundUtilityUntil: jest.fn(),
     useLLMStore: create(() => ({
       isGenerating: false,
       isProcessingPrompt: false,

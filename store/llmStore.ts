@@ -53,11 +53,15 @@ import { needsUpdate, requiresUpdate } from '../utils/modelUpdate';
 import { onModelFilesReplaced } from '../utils/modelFilesReplaced';
 import { Feedback } from '../utils/Feedback';
 import {
-  answerLanguageAnchor,
   answerLanguageOf,
   focusedRetrySystemPrompt,
   prepareMessagesForLLM,
 } from '../utils/promptUtils';
+import {
+  questionTurnOf,
+  withAnswerLanguageTurn,
+  withoutAnswerLanguageTurn,
+} from '../utils/answerLanguageTurn';
 import {
   isRequestedLanguage,
   type QuestionLanguage,
@@ -229,6 +233,35 @@ let nextTurnHeldUntil: Promise<unknown> = Promise.resolve();
 
 export const holdNextTurnUntil = (released: Promise<unknown>): void => {
   nextTurnHeldUntil = released.catch(() => undefined);
+};
+
+const BACKGROUND_UTILITY_HOLD_LIMIT_MS = 15_000;
+let backgroundUtilityHold: Promise<void> | null = null;
+
+export const holdBackgroundUtilityUntil = (
+  released: Promise<unknown>
+): void => {
+  const hold: Promise<void> = released.then(
+    () => undefined,
+    () => undefined
+  );
+  backgroundUtilityHold = hold;
+  void hold.then(() => {
+    if (backgroundUtilityHold === hold) backgroundUtilityHold = null;
+  });
+};
+
+const awaitBackgroundUtilityRelease = async (
+  hold: Promise<void>
+): Promise<void> => {
+  let expire: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    hold,
+    new Promise((resolve) => {
+      expire = setTimeout(resolve, BACKGROUND_UTILITY_HOLD_LIMIT_MS);
+    }),
+  ]);
+  clearTimeout(expire);
 };
 let runnerChain: Promise<unknown> = Promise.resolve();
 let runnerEpoch = 0;
@@ -453,11 +486,16 @@ const buildAssistantPlaceholder = (
   localId: nextMessageLocalId(),
 });
 
+const noThinkTurnIndex = (messages: ExecutorchMessage[]): number => {
+  const lastUser = messages.findLastIndex((message) => message.role === 'user');
+  return lastUser === -1 ? messages.length - 1 : lastUser;
+};
+
 const withNoThink = (messages: ExecutorchMessage[]): ExecutorchMessage[] => {
   if (messages.length === 0) return messages;
-  const last = messages.length - 1;
+  const target = noThinkTurnIndex(messages);
   return messages.map((message, index) =>
-    index === last
+    index === target
       ? { ...message, content: `${message.content} /no_think` }
       : message
   );
@@ -1056,7 +1094,7 @@ const tidyVisibleAnswer = (response: string): string =>
     truncateAtRepeatedClause(withoutTrailingLoop(normalizeModelText(segment)))
   );
 
-const runUtilityGeneration = (
+const runUtilityGeneration = async (
   set: StoreSet,
   instance: LLMEngine,
   messages: ExecutorchMessage[],
@@ -1064,6 +1102,8 @@ const runUtilityGeneration = (
   run: UtilityRun
 ): Promise<string> => {
   set({ isUtilityGenerating: true });
+  const hold = run.background ? backgroundUtilityHold : null;
+  if (hold) await awaitBackgroundUtilityRelease(hold);
   return withExclusiveRunner(async (isCancelled) => {
     if (llmInstance !== instance || isCancelled() || run.abandoned) {
       set({ isUtilityGenerating: false });
@@ -1954,7 +1994,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
         }
       );
 
-      const lastPreparedMessage = messagesWithSystemPrompt.at(-1);
+      const lastPreparedMessage = questionTurnOf(messagesWithSystemPrompt);
       const lastPreparedContent =
         typeof lastPreparedMessage?.content === 'string'
           ? lastPreparedMessage.content
@@ -2191,7 +2231,9 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           ((last) =>
             typeof last?.content === 'string'
               ? last.content
-              : JSON.stringify(last?.content ?? ''))(effectivePrepared.at(-1))
+              : JSON.stringify(last?.content ?? ''))(
+            questionTurnOf(effectivePrepared)
+          )
         );
 
       const welcomeTakesNoNudge = openingWelcome !== null;
@@ -2201,26 +2243,29 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
       const answerRetries: AnswerRetry[] = [];
 
       const answerLanguage = answerLanguageOf(get().activeChatMessages);
-      const continuedRetry = (prompt: string): ExecutorchMessage[] => [
-        ...effectivePrepared,
-        { role: 'assistant', content: finalResponse as string },
-        {
-          role: 'user',
-          content: prompt + answerLanguageAnchor(answerLanguage),
-        },
-      ];
-      const focusedRetry = (lines: string[]): ExecutorchMessage[] => [
-        {
-          role: 'system',
-          content: focusedRetrySystemPrompt(answerLanguage),
-        },
-        {
-          role: 'user',
-          content:
-            focusedEvidencePrompt(currentQuestion ?? '', lines) +
-            answerLanguageAnchor(answerLanguage),
-        },
-      ];
+      const continuedRetry = (prompt: string): ExecutorchMessage[] =>
+        withAnswerLanguageTurn(
+          [
+            ...withoutAnswerLanguageTurn(effectivePrepared),
+            { role: 'assistant', content: finalResponse as string },
+            { role: 'user', content: prompt },
+          ],
+          answerLanguage
+        );
+      const focusedRetry = (lines: string[]): ExecutorchMessage[] =>
+        withAnswerLanguageTurn(
+          [
+            {
+              role: 'system',
+              content: focusedRetrySystemPrompt(answerLanguage),
+            },
+            {
+              role: 'user',
+              content: focusedEvidencePrompt(currentQuestion ?? '', lines),
+            },
+          ],
+          answerLanguage
+        );
       const evidenceRetry = (prompt: string): ExecutorchMessage[] => {
         const lines = evidenceLinesFor(currentQuestion, promptContext);
         return lines.length > 0 ? focusedRetry(lines) : continuedRetry(prompt);
@@ -2424,15 +2469,8 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           'Dangling list answer, retrying once with a continuation nudge'
         );
         updateChatStateForGeneration(set, 'generating');
-        const continuationPrompt =
-          DANGLING_LIST_CONTINUATION_PROMPT +
-          answerLanguageAnchor(answerLanguage);
         const continuationGeneration = await generateRefinement(
-          [
-            ...effectivePrepared,
-            { role: 'assistant', content: finalResponse },
-            { role: 'user', content: continuationPrompt },
-          ],
+          continuedRetry(DANGLING_LIST_CONTINUATION_PROMPT),
           get,
           {
             memory: conversationMemory,
@@ -2490,7 +2528,7 @@ export const useLLMStore = create<LLMStore>((set, get) => ({
           ),
           sourceDocuments ?? []
         );
-        const effectiveLast = effectivePrepared.at(-1);
+        const effectiveLast = questionTurnOf(effectivePrepared);
         const effectiveContent =
           typeof effectiveLast?.content === 'string'
             ? effectiveLast.content

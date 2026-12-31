@@ -1,4 +1,5 @@
 import { PopoverAnchor, POPOVER_WIDTH } from '../menu/Popover';
+import { NO_SIDE_INSETS, type SideInsets } from '../safe-area/insets';
 
 export const MENU_GAP = 8;
 export const MENU_GUTTER = 16;
@@ -41,16 +42,18 @@ export const chooseSide = (
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 
-const menuLeft = (target: MenuTarget, windowWidth: number) => {
+const menuLeft = (
+  target: MenuTarget,
+  windowWidth: number,
+  sides: SideInsets
+) => {
   const preferred =
     target.align === 'center'
       ? target.x + (target.width - POPOVER_WIDTH) / 2
       : target.x;
-  return clamp(
-    preferred,
-    MENU_GUTTER,
-    Math.max(MENU_GUTTER, windowWidth - POPOVER_WIDTH - MENU_GUTTER)
-  );
+  const leftmost = MENU_GUTTER + sides.left;
+  const rightmost = windowWidth - sides.right - POPOVER_WIDTH - MENU_GUTTER;
+  return clamp(preferred, leftmost, Math.max(leftmost, rightmost));
 };
 
 export const menuAnchor = (
@@ -58,9 +61,10 @@ export const menuAnchor = (
   window: Size,
   keyboardHeight: number,
   menuHeight: number,
-  topLimit = 0
+  topLimit = 0,
+  sides: SideInsets = NO_SIDE_INSETS
 ): PopoverAnchor => {
-  const left = menuLeft(target, window.width);
+  const left = menuLeft(target, window.width, sides);
   const liftsOverKeyboard = keyboardHeight > 0 && menuHeight > 0;
 
   if (side === 'above') {

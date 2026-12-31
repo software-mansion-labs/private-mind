@@ -163,3 +163,34 @@ describe('staying clear of the keyboard while renaming', () => {
     expect(anchor.bottom).toBe(800 - INSETS.top - tallMenu);
   });
 });
+
+describe('keeping the menu clear of a side rail', () => {
+  const RAIL = 84;
+  const DUO_OPEN = { width: 951, height: 669 };
+
+  it('stops short of a trailing rail', () => {
+    const anchor = menuAnchor(
+      { target: row(120, 900), side: 'below' },
+      DUO_OPEN,
+      0,
+      MENU_HEIGHT,
+      0,
+      { left: 0, right: RAIL }
+    );
+    expect(anchor.left).toBe(
+      DUO_OPEN.width - RAIL - POPOVER_WIDTH - MENU_GUTTER
+    );
+  });
+
+  it('starts past a leading rail', () => {
+    const anchor = menuAnchor(
+      { target: row(120, 0), side: 'below' },
+      WINDOW,
+      0,
+      MENU_HEIGHT,
+      0,
+      { left: RAIL, right: 0 }
+    );
+    expect(anchor.left).toBe(RAIL + MENU_GUTTER);
+  });
+});
