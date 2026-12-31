@@ -1,11 +1,7 @@
 import React, { useCallback, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useContentDimensions } from '../../hooks/useContentDimensions';
 import Reanimated, {
   useAnimatedRef,
   useReducedMotion,
@@ -92,9 +88,10 @@ export default function ReadAloudPlaybackControl({
   const resume = useReadAloudStore((state) => state.resume);
   const replay = useReadAloudStore((state) => state.replay);
   const dismiss = useReadAloudStore((state) => state.dismiss);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: contentWidth } = useContentDimensions();
+  const { right: trailingInset } = useSafeAreaInsets();
   const shellRef = useAnimatedRef<Reanimated.View>();
-  const maxPillWidth = windowWidth - 2 * space.four;
+  const maxPillWidth = contentWidth - 2 * space.four;
 
   const visible =
     phase !== 'idle' &&
@@ -143,7 +140,7 @@ export default function ReadAloudPlaybackControl({
       style={[
         styles.shell,
         { maxWidth: maxPillWidth },
-        { top: offset },
+        { top: offset, right: space.four + trailingInset },
         presenceStyle,
       ]}
       pointerEvents={visible ? 'box-none' : 'none'}

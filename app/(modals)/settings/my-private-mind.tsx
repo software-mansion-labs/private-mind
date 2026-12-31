@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -42,13 +42,14 @@ import {
   thisPhoneName,
 } from '../../../utils/shareUsageCard';
 import { postToNetwork } from '../../../utils/socialShare';
+import { useContentDimensions } from '../../../hooks/useContentDimensions';
 
 export default function MyPrivateMindScreen() {
   const router = useRouter();
   const db = useSQLiteContext();
   const headerHeight = useGlassScreenHeaderHeight(true);
   const { styles, theme } = useThemedStyles(createStyles, headerHeight);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth } = useContentDimensions();
   const cardRef = useRef<Svg>(null);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [sharing, setSharing] = useState(false);

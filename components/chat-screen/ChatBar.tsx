@@ -27,6 +27,7 @@ import Animated, {
   runOnJS,
   withTiming,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -145,6 +146,7 @@ interface Props {
   onSpeechInputChange?: (open: boolean) => void;
   promptsPaused?: boolean;
   promptsShown?: SharedValue<number>;
+  promptsRoom?: SharedValue<number>;
   thinkingEnabled: boolean;
   onThinkingToggle: () => void;
   webSearchEnabled?: boolean;
@@ -171,6 +173,7 @@ const ChatBar = ({
   onSpeechInputChange,
   promptsPaused = false,
   promptsShown,
+  promptsRoom,
   thinkingEnabled,
   onThinkingToggle,
   webSearchEnabled,
@@ -196,6 +199,17 @@ const ChatBar = ({
   );
 
   const speechShown = useSharedValue(0);
+  const suggestionsTop = useSharedValue(0);
+  const roomAbovePrompts = useDerivedValue(() =>
+    promptsRoom
+      ? promptsRoom.get() + suggestionsTop.get()
+      : Number.POSITIVE_INFINITY
+  );
+  const handleSuggestionsLayout = useCallback(
+    (event: LayoutChangeEvent) =>
+      suggestionsTop.set(event.nativeEvent.layout.y),
+    [suggestionsTop]
+  );
   const promptsLeaveStyle = useAnimatedStyle(() => {
     const shown =
       (promptsShown ? promptsShown.get() : 1) * (1 - speechShown.get());
@@ -878,9 +892,11 @@ const ChatBar = ({
           style={[styles.suggestionsContainer, promptsLeaveStyle]}
           pointerEvents={showSpeechInput ? 'none' : 'auto'}
           needsOffscreenAlphaCompositing
+          onLayout={handleSuggestionsLayout}
         >
           <PromptSuggestions
             onSelectPrompt={onSelectPrompt}
+            roomAbove={roomAbovePrompts}
             paused={promptsPaused || panel.mode !== 'closed'}
           />
         </Animated.View>
@@ -889,6 +905,7 @@ const ChatBar = ({
         radius={COMPOSER_CARD_RADIUS}
         interactive={false}
         fallbackTint={theme.bg.chatBar}
+        materialOnMount
       >
         <Animated.View style={[styles.cardSlot, cardHeightStyle]}>
           {model?.isDownloaded && (

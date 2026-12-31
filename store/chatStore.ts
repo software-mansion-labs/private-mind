@@ -44,6 +44,7 @@ interface ChatStore {
   enableSource: (chatId: number, sourceId: number) => Promise<void>;
   initPhantomChat: (phantomChatId: number, model?: Model) => Promise<void>;
   setPhantomChatSettings: (settings: ChatSettings) => Promise<void>;
+  movePhantomChatToModel: (model: Model) => Promise<void>;
 }
 
 export const UNSET_CHAT_MODEL = -1;
@@ -101,6 +102,24 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         },
       },
     }));
+  },
+
+  movePhantomChatToModel: async (model) => {
+    const db = get().db;
+    if (!db) return;
+    const defaultSettings = await getChatSettings(db, null);
+    const phantomChat = get().phantomChat;
+    if (!phantomChat) return;
+    set({
+      phantomChat: {
+        ...phantomChat,
+        modelId: model.id,
+        settings: {
+          ...(phantomChat.settings ?? defaultSettings),
+          systemPrompt: model.systemPrompt ?? defaultSettings.systemPrompt,
+        },
+      },
+    });
   },
 
   setPhantomChatSettings: async (newSettings) => {
