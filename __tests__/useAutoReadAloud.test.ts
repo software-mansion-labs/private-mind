@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import { useAutoReadAloud } from '../hooks/read-aloud/useAutoReadAloud';
 import { useLLMStore } from '../store/llmStore';
@@ -92,8 +93,19 @@ const streamAnswer = (content: string) =>
     });
   });
 
+let moveApp: (state: string) => void = () => {};
+const stopWatching = jest.fn();
+
 beforeEach(() => {
   jest.clearAllMocks();
+  moveApp = () => {};
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+    _type: string,
+    handler: (state: string) => void
+  ) => {
+    moveApp = handler;
+    return { remove: stopWatching };
+  }) as never);
   mockCloseLive.mockImplementation(() => false);
   useSettingsStore.setState({
     readAloudAuto: true,
@@ -208,6 +220,52 @@ describe('useAutoReadAloud', () => {
   });
 
   describe('live speech', () => {
+    describe('when the app leaves the screen', () => {
+      it('lets the voice model go in the background', () => {
+        renderHook(() => useAutoReadAloud(CHAT, false));
+
+        moveApp('background');
+
+        expect(mockReleaseLive).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the voice model while the app is only covered for a moment', () => {
+        renderHook(() => useAutoReadAloud(CHAT, false));
+
+        moveApp('inactive');
+
+        expect(mockReleaseLive).not.toHaveBeenCalled();
+      });
+
+      it('loads the voice model again when the app comes back', () => {
+        renderHook(() => useAutoReadAloud(CHAT, false));
+        mockPrewarmLive.mockClear();
+
+        moveApp('background');
+        moveApp('active');
+
+        expect(mockPrewarmLive).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not load the voice model on return while suspended', () => {
+        renderHook(() => useAutoReadAloud(CHAT, true));
+
+        moveApp('background');
+        moveApp('active');
+
+        expect(mockReleaseLive).toHaveBeenCalledTimes(1);
+        expect(mockPrewarmLive).not.toHaveBeenCalled();
+      });
+
+      it('stops watching the app when the chat screen closes', () => {
+        const { unmount } = renderHook(() => useAutoReadAloud(CHAT, false));
+
+        unmount();
+
+        expect(stopWatching).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('starts speaking while the answer is still being written and feeds it what has arrived', async () => {
       renderHook(() => useAutoReadAloud(CHAT, false));
       startTurn();

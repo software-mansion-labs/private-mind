@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   readAloudBlockedByModel,
   useReadAloudStore,
@@ -103,4 +103,16 @@ export const useAutoReadAloud = (chatId: number, suspended: boolean) => {
     if (enabled || !LIVE_SPEECH) return;
     useReadAloudStore.getState().releaseLive();
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !LIVE_SPEECH || !isReadAloudSupported()) return;
+    const appState = AppState.addEventListener('change', (state) => {
+      const readAloud = useReadAloudStore.getState();
+      if (state === 'background') readAloud.releaseLive();
+      if (state === 'active' && !suspended) {
+        readAloud.prewarmLive().catch(() => {});
+      }
+    });
+    return () => appState.remove();
+  }, [enabled, suspended]);
 };

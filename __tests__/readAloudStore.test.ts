@@ -2676,6 +2676,50 @@ describe('keeping the voice warm for live reading', () => {
     expect(run.module.dispose).toHaveBeenCalledTimes(1);
   });
 
+  describe('while the app is in the background', () => {
+    const appStateBefore = AppState.currentState;
+    const moveApp = (state: typeof AppState.currentState) => {
+      AppState.currentState = state;
+    };
+
+    afterEach(() => moveApp(appStateBefore));
+
+    it('lets the voice model go after a reading that ended in the background', async () => {
+      useSettingsStore.setState({ readAloudAuto: true });
+      const run = fakeRun();
+      mockCreate.mockResolvedValue(run.module);
+      moveApp('background');
+
+      await readToEnd(7, run);
+      await flush();
+
+      expect(run.module.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not load the voice model ahead of an answer', async () => {
+      useSettingsStore.setState({ readAloudAuto: true });
+      moveApp('background');
+
+      await store().prewarmLive();
+
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it('loads the voice model ahead of an answer once the app is back', async () => {
+      useSettingsStore.setState({ readAloudAuto: true });
+      mockCreate.mockResolvedValue(fakeRun().module);
+      moveApp('background');
+      await store().prewarmLive();
+      moveApp('active');
+
+      await store().prewarmLive();
+
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      store().releaseLive();
+      await flush();
+    });
+  });
+
   it('runs the voice model on its own thread, apart from the chat model', async () => {
     const run = fakeRun();
     mockCreate.mockResolvedValue(run.module);

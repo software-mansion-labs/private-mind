@@ -582,6 +582,9 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
     });
     return await module;
   };
+  const keepsVoiceLoaded = () =>
+    useSettingsStore.getState().readAloudAuto &&
+    AppState.currentState !== 'background';
   const releaseWarmReverb = () => {
     const released = warmReverb?.module;
     warmReverb = null;
@@ -960,7 +963,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
           READ_ALOUD_WIND_DOWN_TIMEOUT_MS
         );
       }
-      if (!useSettingsStore.getState().readAloudAuto) releaseWarmReverb();
+      if (!keepsVoiceLoaded()) releaseWarmReverb();
       const ownsSession =
         useSTTStore.getState().audioSessionOwner === session.audioClaim;
       if (session.audioActive && ownsSession) {
@@ -1201,8 +1204,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get, store) => {
         ready = { voice, files, speaker };
         readyVoice = ready;
       }
-      const keepsVoiceWarm = useSettingsStore.getState().readAloudAuto;
-      if (current || !keepsVoiceWarm) return;
+      if (current || !keepsVoiceLoaded()) return;
       await warmReverbFor(ready.files);
     },
 
