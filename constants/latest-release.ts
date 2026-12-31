@@ -6,14 +6,14 @@ export interface Release {
 }
 
 export const LATEST_RELEASE: Release = {
-  version: '1.4.5',
-  title: 'Tools and milestones',
+  version: '1.4.6',
+  title: 'Made for iPhone Duo',
   highlights: [
-    'Experimental tools for LFM 3: date, calculator, calendar, contacts and more, each group switchable in Settings → Tools',
-    'Read aloud starts sooner after an answer, and the next message no longer waits for it',
-    'Answers stay in the language you write in, and the chat remembers your first message',
-    'A small celebration at 10, 100 and 1,000 pages written on your phone',
-    'Cleaner web search results and a better layout with large font sizes',
+    'Private Mind now fits iPhone Duo: use it folded, or open it up and keep your chat list next to the conversation',
+    'Sheets, notices and menus stay clear of the fold and the rounded corners',
+    'A roomier layout on iPad and other large screens',
+    'The welcome animation starts reliably and runs smoother',
+    'No more flash of the wrong background colour when moving between screens',
   ],
   opensOnLaunch: true,
 };
