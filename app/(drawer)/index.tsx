@@ -13,6 +13,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import useDefaultHeader from '../../hooks/useDefaultHeader';
 import { StyleSheet, View } from 'react-native';
 import { NewChatBackground } from '../../components/chat-screen/NewChatBackground';
+import { useBackdropBehindNotices } from '../../components/chat-screen/HeaderHost';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { useImportChat } from '../../hooks/useImportChat';
 import { useModelStore } from '../../store/modelStore';
@@ -20,8 +21,21 @@ import { useModelUpdateSheetStore } from '../../store/modelUpdateSheetStore';
 import { useSourceStore } from '../../store/sourceStore';
 import useOnboardingRedirect from '../../hooks/useOnboardingRedirect';
 import NoModelWelcome from '../../components/NoModelWelcome';
+import NativeHeaderHost from '../../components/chat-screen/NativeHeaderHost';
+import { usesNativeHeader } from '../../constants/native-header';
+import { useHeaderBarItems } from '../../hooks/useHeaderBarItems';
+import { drawerShowsAnotherScreen } from '../../utils/drawerScreenShown';
+
+const WELCOME_BACKDROP = <NewChatBackground />;
+
+const WelcomeBackdrop = () => {
+  useBackdropBehindNotices(WELCOME_BACKDROP);
+  return WELCOME_BACKDROP;
+};
 
 let coldStartRedirectPending = true;
+
+const WELCOME_ROUTE = 'index';
 
 configureReanimatedLogger({
   strict: false,
@@ -80,14 +94,20 @@ export default function App() {
   onboardingRedirectRef.current = onboardingRedirect;
   const [isFocused, setIsFocused] = useState(false);
   const [returnedFromRedirect, setReturnedFromRedirect] = useState(false);
+  const [arrival, setArrival] = useState(0);
   useFocusEffect(
     useCallback(() => {
       setIsFocused(true);
       if (onboardingRedirectRef.current === 'redirected') {
         setReturnedFromRedirect(true);
       }
-      return () => setIsFocused(false);
-    }, [])
+      return () => {
+        setIsFocused(false);
+        if (drawerShowsAnotherScreen(WELCOME_ROUTE, navigation.getState())) {
+          setArrival((count) => count + 1);
+        }
+      };
+    }, [navigation])
   );
   const welcomeIsUncovered =
     onboardingRedirect === 'stayed' ||
@@ -96,25 +116,43 @@ export default function App() {
   const willRedirect = downloadedModels.length > 0 && !redirectFailed;
 
   useLayoutEffect(() => {
+    if (usesNativeHeader()) return;
     navigation.setOptions({
       headerRight: () =>
         willRedirect ? <NewChatHeaderButton noOp glass /> : null,
     });
   }, [navigation, willRedirect]);
 
+  const barItems = useHeaderBarItems({
+    showNewChat: willRedirect,
+    newChatIsNoOp: true,
+  });
+
+  const screen = (
+    <View style={styles.container}>
+      <WelcomeBackdrop />
+      {!willRedirect && (
+        <NoModelWelcome
+          onChooseModel={openModels}
+          onImportChat={handleImport}
+          playSwarm={isFocused && welcomeIsUncovered}
+          arrival={arrival}
+        />
+      )}
+    </View>
+  );
+
+  if (!usesNativeHeader()) return screen;
+
   return (
-    <>
-      <View style={styles.container}>
-        <NewChatBackground />
-        {!willRedirect && (
-          <NoModelWelcome
-            onChooseModel={openModels}
-            onImportChat={handleImport}
-            playSwarm={isFocused && welcomeIsUncovered}
-          />
-        )}
-      </View>
-    </>
+    <NativeHeaderHost
+      title={null}
+      leftItems={barItems.leftItems}
+      rightItems={barItems.rightItems}
+      tintColor={barItems.tintColor}
+    >
+      {screen}
+    </NativeHeaderHost>
   );
 }
 

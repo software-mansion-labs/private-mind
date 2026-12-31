@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   SharedValue,
   useAnimatedStyle,
@@ -9,6 +9,7 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { getDrawerFooterHeight } from '../../constants/drawer-layout';
 import { GlassScrollEdge } from '../chat-screen/GlassScrollEdge';
 import { DrawerFooter } from './DrawerFooter';
+import { useSidebar } from './SidebarContext';
 
 interface Props {
   onNavigate?: () => void;
@@ -32,6 +33,10 @@ export const DrawerFooterDock = ({
   const fadeStyle = useAnimatedStyle(() => ({
     opacity: opacityValue.get(),
   }));
+  const { engaged: sidebarEngaged, liveListWidth } = useSidebar();
+  const liveWidthStyle = useAnimatedStyle(() => ({
+    width: sidebarEngaged.get() ? liveListWidth.get() : width,
+  }));
 
   return (
     <Animated.View
@@ -45,12 +50,12 @@ export const DrawerFooterDock = ({
         anchor={getDrawerFooterHeight(theme.insets.bottom)}
         surface={theme.bg.drawer}
       />
-      <View style={[styles.footer, { width }]}>
+      <Animated.View style={[styles.footer, { width }, liveWidthStyle]}>
         <DrawerFooter
           onNavigate={onNavigate}
           newChatCollapse={newChatCollapse}
         />
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 };

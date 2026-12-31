@@ -16,6 +16,10 @@ import {
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useIsFocused } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import SideSafeArea, {
+  SideInsetsUsed,
+  useSideInsetPadding,
+} from '../safe-area/SideSafeArea';
 import { useKeyboardLift } from './useKeyboardLift';
 import { useModelSwitch } from './useModelSwitch';
 import { sendWasRefused } from './send/sendRefusal';
@@ -28,6 +32,7 @@ import Animated, {
   FadeInUp,
   FadeOutUp,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   type SharedValue,
@@ -51,6 +56,7 @@ import NewChatSwarm, {
 } from './NewChatSwarm';
 import { TopFade, topFadeHeight } from './TopFade';
 import { NewChatBackground } from './NewChatBackground';
+import { useBackdropBehindNotices } from './HeaderHost';
 import UserMessageActionMenu from './UserMessageActionMenu';
 import ModelUpdateBanner from './ModelUpdateBanner';
 import ReadAloudPlaybackControl from './ReadAloudPlaybackControl';
@@ -58,7 +64,6 @@ import ReadAloudDownloadSheet from '../bottomSheets/ReadAloudDownloadSheet';
 import { needsUpdate, requiresUpdate } from '../../utils/modelUpdate';
 import { space } from '../../constants/design-system';
 import ModelSelectSheet from '../bottomSheets/ModelSelectSheet';
-import { Theme } from '../../styles/colors';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useVectorStore } from '../../context/VectorStoreContext';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
@@ -96,7 +101,10 @@ interface Props {
   headerTitleBottom?: number;
   opensModelSheet?: boolean;
   heroReveal?: SharedValue<number>;
+  headingOffset?: number;
 }
+
+const NEW_CHAT_BACKDROP = <NewChatBackground />;
 
 export default function ChatScreen({
   chatId,
@@ -109,6 +117,7 @@ export default function ChatScreen({
   headerTitleBottom,
   opensModelSheet = false,
   heroReveal,
+  headingOffset = 0,
 }: Props) {
   const inputRef = useRef<{
     setInput: (text: string) => void;
@@ -133,6 +142,7 @@ export default function ChatScreen({
 
   const { styles, theme } = useThemedStyles(createStyles);
   const headerHeight = useHeaderHeight();
+  const sideInsetPadding = useSideInsetPadding();
 
   const keyboardLift = useKeyboardLift();
   const chatBarStickyStyle = useAnimatedStyle(() => ({
@@ -171,7 +181,6 @@ export default function ChatScreen({
     userActionMenu,
     setUserActionMenu,
     userActionMenuPosition,
-    gradientStyle,
     topFadeStyle,
     showGradient,
     fadeBottom,
@@ -181,6 +190,10 @@ export default function ChatScreen({
     headerTitleBottom,
     headerHeight,
   });
+  useBackdropBehindNotices(
+    showGradient ? NEW_CHAT_BACKDROP : null,
+    topFadeStyle
+  );
   const chatBarTopClearance = Math.max(
     headerHeight,
     topFadeHeight(topFadeAnchor)
@@ -202,6 +215,11 @@ export default function ChatScreen({
       barHeight.set(event.nativeEvent.layout.height);
     },
     [barHeight]
+  );
+  const roomBelowHeader = useDerivedValue(
+    () =>
+      rootFrame.height - barHeight.get() + keyboardLift.value - headerHeight,
+    [rootFrame.height, headerHeight]
   );
 
   const handleBarGrow = useCallback(() => {
@@ -402,17 +420,17 @@ export default function ChatScreen({
   const isFocused = useIsFocused();
   useStopReadAloudOnLeave(chatId);
   useAutoReadAloud(chatId, !isFocused || speechInputOpen);
-  const playSwarm = useSwarmOncePerNewChat(
-    showHero && isFocused,
-    phantomChatOpens
-  );
-  const heading = useHeadingAnchor(rootRef, rootFrame.height);
+  const givingWayToNewChat =
+    useLLMStore((state) => state.activeChatId === null) && !!chat;
+  const swarmMayPlay = showHero && isFocused && !givingWayToNewChat;
+  const playSwarm = useSwarmOncePerNewChat(swarmMayPlay, phantomChatOpens);
+  const heading = useHeadingAnchor(rootRef, rootFrame.height, headingOffset);
   const heroOpacityBeforeSwarm = useReducedMotion() ? 1 : 0;
   const headingReveal = useSharedValue(heroOpacityBeforeSwarm);
   const ownBadgeReveal = useSharedValue(heroOpacityBeforeSwarm);
   const badgeReveal = heroReveal ?? ownBadgeReveal;
   const swarmQueuedForReturn = useNewChatStartedWhileAway(
-    showHero && isFocused,
+    swarmMayPlay,
     phantomChatOpens
   );
   useLayoutEffect(() => {
@@ -433,14 +451,6 @@ export default function ChatScreen({
       collapsable={false}
       onLayout={handleRootLayout}
     >
-      {showGradient && (
-        <Animated.View
-          style={[StyleSheet.absoluteFill, gradientStyle]}
-          pointerEvents="none"
-        >
-          <NewChatBackground />
-        </Animated.View>
-      )}
       {playSwarm && (
         <NewChatSwarm
           key={phantomChatOpens}
@@ -453,7 +463,7 @@ export default function ChatScreen({
           badgeReveal={badgeReveal}
         />
       )}
-      <View style={styles.messagesLayer} pointerEvents="box-none">
+      <SideSafeArea style={styles.messagesLayer} pointerEvents="box-none">
         <Messages
           ref={messagesRef}
           chatHistory={messageHistory}
@@ -477,12 +487,13 @@ export default function ChatScreen({
           topInset={messagesTopInset}
           fadeBottom={fadeBottom}
         />
-      </View>
+      </SideSafeArea>
 
       {showHero && (
         <NewChatHero
           screenHeight={rootFrame.height}
           headerBottom={headerHeight}
+          headingOffset={headingOffset}
           barHeight={barHeight}
           keyboardLift={keyboardLift}
           onWhatsNewOpenChange={setWhatsNewOpen}
@@ -497,40 +508,44 @@ export default function ChatScreen({
         onLayout={handleBarLayout}
         style={[
           styles.chatBarSticky,
+          sideInsetPadding,
           rootFrame.height > 0 && {
             maxHeight: rootFrame.height - chatBarTopClearance,
           },
           chatBarStickyStyle,
         ]}
       >
-        <ChatBar
-          chatId={chatId}
-          onSend={handleSendMessage}
-          onSendNextQueued={sendNextQueued}
-          onSelectModel={handlePresentModelSheet}
-          modelLocked={!isPhantomChat}
-          onSelectPrompt={handleSelectPrompt}
-          ref={inputRef}
-          model={model}
-          pendingModel={pendingModel}
-          isVisionModel={answeringModel?.vision === true}
-          extraContentPadding={extraContentPadding}
-          thinkingEnabled={thinkingEnabled}
-          onThinkingToggle={handleThinkingToggle}
-          webSearchEnabled={webSearchEnabled}
-          onWebSearchToggle={
-            WEB_SEARCH_ENABLED ? handleWebSearchToggle : undefined
-          }
-          hasMessages={hasMessages}
-          disabled={isModelLoading && !isSwitching}
-          modelSwitching={isSwitching}
-          onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
-          onHeightChange={handleChatBarHeightChange}
-          onBarGrow={handleBarGrow}
-          onSpeechInputChange={setSpeechInputOpen}
-          promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
-          promptsShown={emptyStateShown}
-        />
+        <SideInsetsUsed>
+          <ChatBar
+            chatId={chatId}
+            onSend={handleSendMessage}
+            onSendNextQueued={sendNextQueued}
+            onSelectModel={handlePresentModelSheet}
+            modelLocked={!isPhantomChat}
+            onSelectPrompt={handleSelectPrompt}
+            ref={inputRef}
+            model={model}
+            pendingModel={pendingModel}
+            isVisionModel={answeringModel?.vision === true}
+            extraContentPadding={extraContentPadding}
+            thinkingEnabled={thinkingEnabled}
+            onThinkingToggle={handleThinkingToggle}
+            webSearchEnabled={webSearchEnabled}
+            onWebSearchToggle={
+              WEB_SEARCH_ENABLED ? handleWebSearchToggle : undefined
+            }
+            hasMessages={hasMessages}
+            disabled={isModelLoading && !isSwitching}
+            modelSwitching={isSwitching}
+            onAttachmentSheetStateChange={handleAttachmentSheetStateChange}
+            onHeightChange={handleChatBarHeightChange}
+            onBarGrow={handleBarGrow}
+            onSpeechInputChange={setSpeechInputOpen}
+            promptsPaused={modelSheetOpen || whatsNewOpen || !isPhantomChat}
+            promptsShown={emptyStateShown}
+            promptsRoom={roomBelowHeader}
+          />
+        </SideInsetsUsed>
       </Animated.View>
 
       {showGradient && !showsEmptyState && (
@@ -556,13 +571,16 @@ export default function ChatScreen({
           exiting={FadeOutUp}
           style={[
             styles.updateBannerOverlay,
+            sideInsetPadding,
             { top: headerHeight + space.two },
           ]}
           pointerEvents="box-none"
           onLayout={handleUpdateBannerLayout}
           testID="update-banner-overlay"
         >
-          <ModelUpdateBanner model={model} floating />
+          <SideInsetsUsed>
+            <ModelUpdateBanner model={model} floating />
+          </SideInsetsUsed>
         </Animated.View>
       )}
 
@@ -591,11 +609,10 @@ export default function ChatScreen({
   );
 }
 
-const createStyles = (theme: Theme) =>
+const createStyles = () =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.bg.softPrimary,
     },
     messagesLayer: {
       flex: 1,

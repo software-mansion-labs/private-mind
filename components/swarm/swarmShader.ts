@@ -290,6 +290,7 @@ const QUAD_EDGE_FEATHER_PX = 1.5;
 export interface SwarmLook {
   width: number;
   height: number;
+  centerX: number;
   centerY: number;
   radius: number;
   dotSize: number;
@@ -384,7 +385,7 @@ const drawnHeading = (look: SwarmLook) =>
 
 const lookUniform = (look: SwarmLook) => ({
   viewSize: d.vec2f(look.width, look.height),
-  center: d.vec2f(look.width / 2, look.centerY),
+  center: d.vec2f(look.centerX, look.centerY),
   radius: look.radius,
   dotSize: look.dotSize,
   drift: look.drift,

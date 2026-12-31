@@ -6,7 +6,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Keyboard, StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useContentDimensions } from '../../hooks/useContentDimensions';
 import Animated, {
   Easing,
   FadeOut,
@@ -24,6 +26,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { isDarkTheme } from '../../styles/colors';
 import { NEW_CHAT_REST_BOTTOM_FRACTION } from '../../constants/chat-screen';
+import { keyboardOnScreen } from '../../utils/keyboardOnScreen';
 import { useSplashFinished } from '../../utils/splashState';
 import ParticleSwarm from '../swarm/ParticleSwarm';
 import { HEADING_OUTLINES } from '../swarm/headingOutlines';
@@ -107,6 +110,14 @@ export const swarmGeometry = (
   };
 };
 
+export const swarmCenterX = (
+  canvasWidth: number,
+  headingInCanvas: { left: number; width: number } | null
+) =>
+  headingInCanvas
+    ? headingInCanvas.left + headingInCanvas.width / 2
+    : canvasWidth / 2;
+
 export const useSwarmOncePerNewChat = (
   active: boolean,
   newChatStarts: number
@@ -151,11 +162,12 @@ const NewChatSwarm = ({
   badgeReveal,
 }: Props) => {
   const { theme } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width } = useContentDimensions();
+  const { left: leadingInset, right: trailingInset } = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [dotsDone, setDotsDone] = useState(false);
   const [bloomDone, setBloomDone] = useState(false);
-  const [keyboardWasOpen] = useState(() => Keyboard.isVisible());
+  const [keyboardWasOpen] = useState(keyboardOnScreen);
   const skipped = reducedMotion || keyboardWasOpen;
   const dark = isDarkTheme(theme);
   const splashFinished = useSplashFinished();
@@ -264,19 +276,27 @@ const NewChatSwarm = ({
 
   const look = useMemo(() => {
     const geometry = swarmGeometry(screenHeight, headingClearance, logoCenterY);
+    const headingInCanvas =
+      outline && headingAnchor
+        ? {
+            left: headingAnchor.left - leadingInset,
+            width: headingAnchor.width,
+          }
+        : null;
     return {
       width,
       height: geometry.canvasHeight,
+      centerX: swarmCenterX(width, headingInCanvas),
       centerY: geometry.centerInCanvas,
       radius: geometry.radius,
       dotSize: DOT_SIZE,
       drift: DRIFT_DISTANCE * geometry.scale,
       ...(dark ? PALETTE_DARK : PALETTE_LIGHT),
       text:
-        heading && outline && headingAnchor
+        heading && outline && headingAnchor && headingInCanvas
           ? {
               heading,
-              left: headingAnchor.left,
+              left: headingInCanvas.left,
               baseline: headingAnchor.baseline - geometry.canvasTop,
               em: headingAnchor.width / outline.advance,
             }
@@ -287,6 +307,7 @@ const NewChatSwarm = ({
     heading,
     headingAnchor,
     headingClearance,
+    leadingInset,
     logoCenterY,
     outline,
     screenHeight,
@@ -328,7 +349,13 @@ const NewChatSwarm = ({
           />
         </Animated.View>
         {!dotsDone && !measuringHeading && (
-          <Animated.View style={[styles.canvas, canvasFrame]}>
+          <Animated.View
+            style={[
+              styles.canvas,
+              { left: leadingInset, right: trailingInset },
+              canvasFrame,
+            ]}
+          >
             <ParticleSwarm
               look={look}
               durationSeconds={durationSeconds}
