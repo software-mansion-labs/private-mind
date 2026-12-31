@@ -74,10 +74,16 @@ import { TEXT_SELECTION, Theme } from '../../styles/colors';
 import ChatBarActions from './ChatBarActions';
 import ChatSpeechInput from './ChatSpeechInput';
 import PromptSuggestions from './PromptSuggestions';
+import RecentImageChip from './RecentImageChip';
 import ModelUpdateBanner from './ModelUpdateBanner';
 import { useModelStore } from '../../store/modelStore';
 import { requiresUpdate } from '../../utils/modelUpdate';
 import AttachmentThumbnail from './AttachmentThumbnail';
+import { useRecentImageSuggestion } from '../../hooks/useRecentImageSuggestion';
+import {
+  saveCopiedImage,
+  savePastedImage,
+} from '../../utils/recentImageSource';
 import { AudioManager } from 'react-native-audio-api';
 import Toast from 'react-native-toast-message';
 import { useEmbeddingDownloadPrompt } from './useEmbeddingDownloadPrompt';
@@ -498,11 +504,55 @@ const ChatBar = ({
     );
   }, [detectedUrl, addUrlSource]);
 
+  const { suggestion: recentImage, turnDown: turnDownRecentImage } =
+    useRecentImageSuggestion(
+      isVisionModel && !!model?.isDownloaded && attachments.length === 0
+    );
+  const handleAttachRecentImage = useCallback(async () => {
+    if (!recentImage) return;
+    turnDownRecentImage();
+    try {
+      const uri = recentImage.uri ?? (await saveCopiedImage());
+      if (!uri) {
+        Toast.show({
+          type: 'defaultToast',
+          text1: 'There is no image to paste any more.',
+        });
+        return;
+      }
+      await addImages([{ id: `${recentImage.id}-${Date.now()}`, uri }]);
+    } catch (error) {
+      console.error('Failed to attach the suggested image', error);
+      Toast.show({
+        type: 'defaultToast',
+        text1: 'Could not attach that image.',
+      });
+    }
+  }, [addImages, recentImage, turnDownRecentImage]);
+
+  const handlePasteCopiedImage = useCallback(
+    async (dataUri: string) => {
+      turnDownRecentImage();
+      try {
+        const uri = savePastedImage(dataUri);
+        await addImages([{ id: `pasted-${Date.now()}`, uri }]);
+      } catch (error) {
+        console.error('Failed to attach the pasted image', error);
+        Toast.show({
+          type: 'defaultToast',
+          text1: 'Could not attach that image.',
+        });
+      }
+    },
+    [addImages, turnDownRecentImage]
+  );
+
   const [sendPending, setSendPending] = useState(false);
   const [sendInFlight, setSendInFlight] = useState(false);
 
   const clearComposer = useCallback(
     (sentText: string) => {
+      turnDownRecentImage();
       lastSentRef.current = sentText
         ? { text: sentText, at: Date.now() }
         : null;
@@ -516,7 +566,7 @@ const ChatBar = ({
       setUserInput('');
       clearAll({ cleanupSources: false });
     },
-    [clearAll]
+    [clearAll, turnDownRecentImage]
   );
 
   const releaseHeldInput = useCallback(
@@ -895,6 +945,14 @@ const ChatBar = ({
                 style={styles.belowStrip}
                 onLayout={handleRowsBelowStripLayout}
               >
+                {recentImage && (
+                  <RecentImageChip
+                    image={recentImage}
+                    onAttach={handleAttachRecentImage}
+                    onPasted={handlePasteCopiedImage}
+                    onDismiss={turnDownRecentImage}
+                  />
+                )}
                 {showIndexChip && (
                   <Pressable
                     style={({ pressed }) => [
