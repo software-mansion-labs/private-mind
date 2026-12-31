@@ -61,9 +61,29 @@ export const WEB_QUERY_INTENT_MAX_CHARS = 80;
 
 export const WEB_FAST_PLAN_MIN_TERMS = 2;
 
+export const WEB_ANSWER_SHAPE_MAX_PAGES = 4;
+export const WEB_REFINED_QUERY_MAX_TERMS = 8;
+export const WEB_SEARCH_DEEP_RESULTS = 10;
+export const WEB_DEEP_EXTRA_PAGES = 3;
+export const WEB_MODEL_SUFFICIENCY_CHECK = true;
+export const WEB_SUFFICIENCY_NOTES_CHARS = 1800;
+export const WEB_SUFFICIENCY_MAX_CHECKS = 3;
+export const WEB_DEEP_MAX_STEPS = 2;
+
+export const WEB_FOLLOW_LINKS = true;
+export const WEB_FOLLOW_MAX_LINKS = 3;
+export const WEB_PDF_MAX_BYTES = 6_000_000;
+
 export const URL_FETCH_TIMEOUT_MS = 12000;
 export const URL_FETCH_MAX_BYTES = 2_000_000;
 export const URL_PARSE_MAX_CHARS = 600_000;
+export const WEB_PAGE_LINKS_MAX = 200;
+export const WEB_PRODUCT_LIST_MAX_ITEMS = 10;
+export const WEB_PRODUCT_VARIANTS_MAX = 30;
+export const WEB_PRODUCT_LINE_MAX_CHARS = 1200;
+export const WEB_PRODUCT_ITEM_NAME_MAX_CHARS = 80;
+export const WEB_PRODUCT_ITEM_URL_MAX_CHARS = 100;
+export const WEB_PAGE_LINK_TEXT_MAX_CHARS = 80;
 export const URL_FETCH_USER_AGENT =
   'Mozilla/5.0 (compatible; PrivateMind/1.0; +on-device)';
 

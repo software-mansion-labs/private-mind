@@ -38,7 +38,11 @@ import { retrieveWebPassages } from '../utils/web/transientRetrieval';
 import type { WebSearchProgressEvent } from '../utils/web/runWebSearch';
 import { extractArticle } from '../utils/web/url/extractArticle';
 import { clearWebCaches } from '../utils/web/cache/webCache';
-import { WEB_SEARCH_MAX_RESULTS } from '../constants/web';
+import {
+  WEB_REFINED_QUERY_MAX_TERMS,
+  WEB_SEARCH_MAX_RESULTS,
+} from '../constants/web';
+import { refinedKeywordQuery } from '../utils/web/answerShape';
 import { sourcesPresentInContext } from '../utils/contextUtils';
 import { DEFAULT_PROFILE } from '../constants/model-profiles';
 
@@ -488,7 +492,8 @@ describe('runWebSearch', () => {
       provider,
       embeddings: fakeEmbeddings,
       embeddingModelReady: true,
-      generate: async () => {
+      generate: async (messages) => {
+        if (messages[0]?.content.startsWith('You check whether')) return 'YES';
         await delay(40);
         return '{"needs_search": true, "intent": "weather", "kind": "fact", "queries": ["warsaw weather"]}';
       },
@@ -1260,5 +1265,478 @@ describe('search region follows the question language', () => {
       today: '2026-07-20',
     });
     expect(provider.regions[0]).toBeUndefined();
+  });
+});
+
+describe('runWebSearch — looking for the kind of answer the question asks for', () => {
+  const question =
+    'In which year did Julia Rucklidge earn a Bachelor of Science from McGill University?';
+  const withoutYear =
+    'Julia Rucklidge is a professor of psychology who studies nutrition and mental health. '.repeat(
+      4
+    );
+  const withYear =
+    'Julia Rucklidge completed a Bachelor of Science at McGill University in 1992. '.repeat(
+      4
+    );
+  const urls = [1, 2, 3, 4].map((n) => `https://site${n}.example/rucklidge`);
+  const readerOf = (texts: Record<string, string>) => async (url: string) => ({
+    url,
+    title: 'Julia Rucklidge',
+    text: texts[url] ?? '',
+  });
+
+  it('reads past the first two pages on the lean path when none of them holds a year', async () => {
+    const fetchArticle = jest.fn(
+      readerOf({
+        [urls[0]!]: withoutYear,
+        [urls[1]!]: withoutYear,
+        [urls[2]!]: withYear,
+        [urls[3]!]: withoutYear,
+      })
+    );
+    const out = await runWebSearch({
+      query: question,
+      history: [],
+      provider: new MockProvider({
+        [question]: urls.map(bareResult),
+      }),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: noGen,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+
+    expect(fetchArticle.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(out.context.join('\n')).toContain('1992');
+    expect(out.telemetry.answerShape).toBe('year');
+    expect(out.telemetry.answerMissingAfterRound1).toBe(false);
+  });
+
+  it('stops after two pages when they already hold the year', async () => {
+    const fetchArticle = jest.fn(
+      readerOf({
+        [urls[0]!]: withYear,
+        [urls[1]!]: withoutYear,
+        [urls[2]!]: withoutYear,
+        [urls[3]!]: withoutYear,
+      })
+    );
+    await runWebSearch({
+      query: question,
+      history: [],
+      provider: new MockProvider({ [question]: urls.map(bareResult) }),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: noGen,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+
+    expect(fetchArticle).toHaveBeenCalledTimes(2);
+  });
+
+  it('searches again with the question’s keywords when no page holds the year', async () => {
+    const refined = refinedKeywordQuery(question, WEB_REFINED_QUERY_MAX_TERMS);
+    const refinedUrl = 'https://refined.example/rucklidge';
+    const provider = new MockProvider({
+      [question]: urls.slice(0, 2).map(bareResult),
+      [refined]: [bareResult(refinedUrl)],
+    });
+    const out = await runWebSearch({
+      query: question,
+      history: [],
+      provider,
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: noGen,
+      today: '2026-07-20',
+      fetchArticle: readerOf({
+        [urls[0]!]: withoutYear,
+        [urls[1]!]: withoutYear,
+        [refinedUrl]: withYear,
+      }),
+    });
+
+    expect(provider.calls).toEqual([question, refined]);
+    expect(out.telemetry.recovery).toEqual([
+      { kind: 'refine', query: refined },
+    ]);
+    expect(out.context.join('\n')).toContain('1992');
+  });
+
+  it('adds an English search for a question in another script and keeps its results', async () => {
+    const hindi = 'डोरिस सालसेडो को रॉल्फ़ शॉक पुरस्कार पहली बार किस साल मिला?';
+    const english = 'Doris Salcedo Rolf Schock Prize year';
+    const provider = new MockProvider({
+      [hindi]: [
+        {
+          title: 'डोरिस सालसेडो',
+          url: 'https://hi.example/salcedo',
+          snippet: 'डोरिस सालसेडो एक कलाकार हैं',
+        },
+      ],
+      [english]: [
+        {
+          title: 'Doris Salcedo',
+          url: 'https://en.example/salcedo',
+          snippet: 'Doris Salcedo received the Rolf Schock Prize in 2017.',
+        },
+      ],
+    });
+    const out = await runWebSearch({
+      query: hindi,
+      history: [],
+      provider,
+      embeddings: null,
+      embeddingModelReady: false,
+      generate: async (messages) =>
+        messages[0]?.content.includes('English web search query')
+          ? `${english}\n`
+          : '',
+      today: '2026-07-20',
+      fetchArticle: readerOf({
+        'https://en.example/salcedo':
+          'Doris Salcedo received the Rolf Schock Prize in Visual Arts in 2017. '.repeat(
+            4
+          ),
+      }),
+    });
+
+    expect(provider.calls.slice(0, 2)).toEqual([hindi, english]);
+    expect(out.telemetry.englishQuery).toBe(english);
+    expect(out.telemetry.answerMissingAfterRound1).toBe(false);
+    expect(out.context.join('\n')).toContain('2017');
+  });
+});
+
+describe('runWebSearch — searching past the first five results when the model finds no answer', () => {
+  class DeepProvider implements WebSearchProvider {
+    readonly id = 'deep';
+    calls: string[] = [];
+    constructor(private readonly map: Record<string, WebSearchResult[]>) {}
+    isReady() {
+      return true;
+    }
+    async search(query: string, options?: { maxResults?: number }) {
+      this.calls.push(query);
+      return (this.map[query] ?? []).slice(0, options?.maxResults ?? 5);
+    }
+  }
+  const question = 'Who designed the Spiral Tower of Lindenhof?';
+  const urls = Array.from(
+    { length: 10 },
+    (_, n) => `https://site${n + 1}.example/tower`
+  );
+  const filler =
+    'The Spiral Tower of Lindenhof is a landmark visited by many tourists every summer. '.repeat(
+      4
+    );
+  const answer =
+    'The Spiral Tower of Lindenhof was designed by architect Mira Okonkwo. '.repeat(
+      4
+    );
+  const reader = (answerUrl: string) =>
+    jest.fn(async (url: string) => ({
+      url,
+      title: 'Spiral Tower',
+      text: url === answerUrl ? answer : filler,
+    }));
+  const judgeSaying =
+    (...verdicts: string[]) =>
+    async (messages: { content: string }[]) =>
+      messages[0]?.content.startsWith('You check whether')
+        ? (verdicts.shift() ?? 'YES')
+        : '';
+  const run = (
+    generate: (messages: { content: string }[]) => Promise<string>,
+    fetchArticle: ReturnType<typeof reader>,
+    query = question
+  ) =>
+    runWebSearch({
+      query,
+      history: [],
+      provider: new DeepProvider({ [query]: urls.map(bareResult) }),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+
+  it('reads results six to ten when the model says the first pages do not answer', async () => {
+    const fetchArticle = reader(urls[7]!);
+    const out = await run(judgeSaying('NO', 'NO', 'YES'), fetchArticle);
+
+    expect(fetchArticle.mock.calls.map(([url]) => url)).toContain(urls[7]);
+    expect(out.telemetry.sufficiency).toEqual(['no', 'no', 'yes']);
+    expect(out.telemetry.deeperPages).toBeGreaterThan(0);
+    expect(out.context.join('\n')).toContain('Mira Okonkwo');
+  });
+
+  it('stops at the first pages when the model says they answer', async () => {
+    const fetchArticle = reader(urls[0]!);
+    const out = await run(judgeSaying('YES'), fetchArticle);
+
+    expect(out.telemetry.sufficiency).toEqual(['yes']);
+    expect(out.telemetry.deeperPages).toBeUndefined();
+    expect(fetchArticle.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it('treats a reply that is neither yes nor no as enough, so it never loops on noise', async () => {
+    const fetchArticle = reader(urls[0]!);
+    const out = await run(judgeSaying('maybe'), fetchArticle);
+
+    expect(out.telemetry.sufficiency).toEqual(['unclear']);
+    expect(out.telemetry.deeperPages).toBeUndefined();
+  });
+
+  it('asks the model at most three times and then searches again with keywords', async () => {
+    const out = await run(judgeSaying('NO', 'NO', 'NO', 'NO'), reader('none'));
+
+    expect(out.telemetry.sufficiency).toEqual(['no', 'no', 'no']);
+    expect(out.telemetry.deeperPages).toBe(6);
+    expect(out.telemetry.recovery[0]?.kind).toBe('refine');
+  });
+
+  it('does not ask the model when the question asks for a year', async () => {
+    const generate = jest.fn(judgeSaying('NO'));
+    await run(
+      generate,
+      reader('none'),
+      'In which year was the Spiral Tower of Lindenhof designed?'
+    );
+
+    expect(
+      generate.mock.calls.some(([messages]) =>
+        messages[0]?.content.startsWith('You check whether')
+      )
+    ).toBe(false);
+  });
+});
+
+describe('runWebSearch — following a link on a page that does not hold the answer', () => {
+  class FollowProvider implements WebSearchProvider {
+    readonly id = 'follow';
+    constructor(private readonly results: WebSearchResult[]) {}
+    isReady() {
+      return true;
+    }
+    async search() {
+      return this.results;
+    }
+  }
+  const homeUrl = 'https://verde.example/';
+  const menuUrl = 'https://verde.example/menu';
+  const homeText =
+    'Trattoria Verde is a family restaurant in the old town with a garden terrace and a wine cellar. '.repeat(
+      3
+    );
+  const menuText =
+    'Menu: margherita 32 zl, lasagne 41 zl, tiramisu 24 zl, house lemonade 12 zl. '.repeat(
+      3
+    );
+  const towerQuestion = 'Who designed the Spiral Tower of Lindenhof?';
+  const towerUrl = 'https://tower.example/visit';
+  const historyUrl = 'https://tower.example/spiral-tower-lindenhof-history';
+  const towerText =
+    'The Spiral Tower of Lindenhof is a landmark visited by many tourists every summer. '.repeat(
+      4
+    );
+  const historyText =
+    'The Spiral Tower of Lindenhof was designed by architect Mira Okonkwo. '.repeat(
+      4
+    );
+
+  const pagesByUrl: Record<string, ExtractedArticleLike> = {
+    [homeUrl]: {
+      title: 'Trattoria Verde',
+      text: homeText,
+      links: [
+        { url: 'https://verde.example/menu', text: 'Menu' },
+        { url: 'https://facebook.com/verde', text: 'Menu on Facebook' },
+        { url: 'https://verde.example/login', text: 'Log in' },
+      ],
+    },
+    [menuUrl]: { title: 'Menu', text: menuText },
+    [towerUrl]: {
+      title: 'Spiral Tower',
+      text: towerText,
+      links: [
+        {
+          url: historyUrl,
+          text: 'Spiral Tower of Lindenhof design history',
+        },
+      ],
+    },
+    [historyUrl]: { title: 'History', text: historyText },
+  };
+  interface ExtractedArticleLike {
+    title: string;
+    text: string;
+    links?: { url: string; text: string }[];
+  }
+  const reader = () =>
+    jest.fn(async (url: string) => ({
+      url,
+      ...(pagesByUrl[url] ?? { title: 'Other', text: '' }),
+    }));
+  const run = (
+    query: string,
+    results: WebSearchResult[],
+    fetchArticle: ReturnType<typeof reader>,
+    generate: (messages: { content: string }[]) => Promise<string> = noGen
+  ) =>
+    runWebSearch({
+      query,
+      history: [],
+      provider: new FollowProvider(results),
+      embeddings: null,
+      embeddingModelReady: false,
+      generate,
+      today: '2026-07-20',
+      fetchArticle,
+    });
+  const fetchedUrls = (fetchArticle: ReturnType<typeof reader>) =>
+    fetchArticle.mock.calls.map(([url]) => url);
+
+  it('opens the menu link when the question asks for a menu the page does not show', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl)],
+      fetchArticle
+    );
+
+    expect(fetchedUrls(fetchArticle)).toContain(menuUrl);
+    expect(fetchedUrls(fetchArticle)).not.toContain(
+      'https://facebook.com/verde'
+    );
+    expect(fetchedUrls(fetchArticle)).not.toContain(
+      'https://verde.example/login'
+    );
+    expect(out.context.join('\n')).toContain('tiramisu');
+  });
+
+  it('reports every link it opened with its source, text, outcome and kind', async () => {
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl)],
+      reader()
+    );
+
+    expect(out.telemetry.followed).toEqual([
+      { from: homeUrl, url: menuUrl, text: 'Menu', ok: true, kind: 'page' },
+    ]);
+  });
+
+  it('marks a linked PDF as a pdf and records a link that could not be read', async () => {
+    const pdfUrl = 'https://verde.example/menu.pdf';
+    const fetchArticle = jest.fn(async (url: string) => {
+      if (url === pdfUrl) throw new Error('Fetch failed: 404 Not Found');
+      return {
+        url,
+        title: 'Trattoria Verde',
+        text: homeText,
+        links: [{ url: pdfUrl, text: 'Menu (PDF)' }],
+      };
+    });
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl)],
+      fetchArticle as ReturnType<typeof reader>
+    );
+
+    expect(out.telemetry.followed).toEqual([
+      {
+        from: homeUrl,
+        url: pdfUrl,
+        text: 'Menu (PDF)',
+        ok: false,
+        kind: 'pdf',
+      },
+    ]);
+  });
+
+  it('puts the opened page right after the page it was linked from', async () => {
+    const otherUrl = 'https://other.example/verde';
+    pagesByUrl[otherUrl] = {
+      title: 'Verde review',
+      text: 'A review of Trattoria Verde and its terrace in the old town of the city. '.repeat(
+        3
+      ),
+    };
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl), bareResult(otherUrl)],
+      reader()
+    );
+    delete pagesByUrl[otherUrl];
+
+    const order = out.sourceDocuments.map((doc) => doc.url);
+    expect(order.indexOf(menuUrl)).toBe(order.indexOf(homeUrl) + 1);
+  });
+
+  it('opens a linked page when the model finds no answer on the first one', async () => {
+    const fetchArticle = reader();
+    const verdicts = ['NO', 'YES'];
+    const out = await run(
+      towerQuestion,
+      [bareResult(towerUrl)],
+      fetchArticle,
+      async (messages) =>
+        messages[0]?.content.startsWith('You check whether')
+          ? (verdicts.shift() ?? 'YES')
+          : ''
+    );
+
+    expect(fetchedUrls(fetchArticle)).toContain(historyUrl);
+    expect(out.telemetry.followed?.[0]).toMatchObject({
+      from: towerUrl,
+      url: historyUrl,
+      ok: true,
+    });
+    expect(out.context.join('\n')).toContain('Mira Okonkwo');
+  });
+
+  it('does not follow anything when the answer is already on the page', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      towerQuestion,
+      [bareResult(towerUrl)],
+      fetchArticle,
+      async (messages) =>
+        messages[0]?.content.startsWith('You check whether') ? 'YES' : ''
+    );
+
+    expect(fetchedUrls(fetchArticle)).toEqual([towerUrl]);
+    expect(out.telemetry.followed).toBeUndefined();
+  });
+
+  it('does not follow a menu link when the page read is already the menu', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(menuUrl)],
+      fetchArticle
+    );
+
+    expect(fetchedUrls(fetchArticle)).toEqual([menuUrl]);
+    expect(out.telemetry.followed).toBeUndefined();
+  });
+
+  it('never opens a link it already tried', async () => {
+    const fetchArticle = reader();
+    const out = await run(
+      'What is on the menu at Trattoria Verde?',
+      [bareResult(homeUrl), bareResult(menuUrl)],
+      fetchArticle
+    );
+
+    expect(
+      fetchedUrls(fetchArticle).filter((url) => url === menuUrl)
+    ).toHaveLength(1);
+    expect(out.telemetry.followed).toBeUndefined();
   });
 });

@@ -1,5 +1,6 @@
 import type {
   StructuredProduct,
+  StructuredProductItem,
   WebContext,
   WebSearchResult,
   WebSourceDocument,
@@ -7,6 +8,9 @@ import type {
 import {
   WEB_CONTENT_MAX_CHARS,
   WEB_CONTENT_MIN_CHARS,
+  WEB_PRODUCT_ITEM_NAME_MAX_CHARS,
+  WEB_PRODUCT_ITEM_URL_MAX_CHARS,
+  WEB_PRODUCT_LINE_MAX_CHARS,
   WEB_SNIPPET_MAX_CHARS,
 } from '../../constants/web';
 import { sourceBlock } from '../contextUtils';
@@ -31,10 +35,59 @@ import { neutralizeDelimiters } from './security/untrustedContent';
 import { VERIFIED_PRODUCT_MARKER } from './figureGrounding';
 import type { WebIntentKind } from './intentKind';
 
+const formatProductItem = (item: StructuredProductItem): string => {
+  const name = item.name
+    ? `"${truncate(item.name, WEB_PRODUCT_ITEM_NAME_MAX_CHARS)}"`
+    : null;
+  const price = item.price
+    ? `${item.price}${item.currency ? ` ${item.currency}` : ''}`
+    : null;
+  const url =
+    item.url && item.url.length <= WEB_PRODUCT_ITEM_URL_MAX_CHARS
+      ? item.url
+      : null;
+  return [[name, price].filter(Boolean).join(': '), item.availability, url]
+    .filter(Boolean)
+    .join(', ');
+};
+
+const joinWithinBudget = (
+  head: string,
+  entries: string[],
+  separator: string
+): string => {
+  const kept: string[] = [];
+  let length = head.length;
+  for (const entry of entries) {
+    length += entry.length + separator.length;
+    if (length > WEB_PRODUCT_LINE_MAX_CHARS) break;
+    kept.push(entry);
+  }
+  return `${head}${kept.join(separator)}`;
+};
+
 const formatVerifiedProduct = (
   product: StructuredProduct | undefined
 ): string => {
-  if (!product?.price) return '';
+  if (!product) return '';
+  const heading = product.name ? `name="${product.name}", ` : '';
+  if (product.items?.length) {
+    const line = joinWithinBudget(
+      `${heading}items: `,
+      product.items.map(formatProductItem),
+      ' | '
+    );
+    return `${VERIFIED_PRODUCT_MARKER} ${neutralizeDelimiters(line)}\n`;
+  }
+  if (product.variants?.length && !product.price) {
+    const line = joinWithinBudget(
+      `${heading}variants (no prices listed): `,
+      product.variants,
+      ' | '
+    );
+    return `${VERIFIED_PRODUCT_MARKER} ${neutralizeDelimiters(line)}\n`;
+  }
+  if (!product.price) return '';
   const parts = [
     product.name ? `name="${product.name}"` : null,
     `price=${product.price}${product.currency ? ` ${product.currency}` : ''}`,

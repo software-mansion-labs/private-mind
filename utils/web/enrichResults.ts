@@ -64,6 +64,7 @@ export const enrichWebResults = async (
           ...result,
           content: text,
           product: article.product,
+          ...(article.links?.length ? { links: article.links } : {}),
         });
       }
       return usable;
