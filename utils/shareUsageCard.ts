@@ -25,6 +25,7 @@ import {
   tokensPerSecond,
   usageShareMessage,
 } from '../constants/copy/share';
+import { milestoneHeadlineCopy } from '../constants/copy/milestone';
 import { APP_STORE_URL, GOOGLE_PLAY_URL } from '../constants/store-links';
 import { type UsageSummary, formatCount, formatPages } from './usageStats';
 
@@ -121,3 +122,8 @@ export const shareCardContent = (
       ? tokensPerSecond(summary.bestTokensPerSecond)
       : NO_VALUE,
 });
+
+export const milestoneHeadline = (
+  pages: number,
+  deviceName: string | null = thisPhoneName()
+): string => milestoneHeadlineCopy(deviceName, formatCount(pages));
