@@ -1,4 +1,7 @@
-import { verticalBarSide } from '../hooks/useVerticalBarSide';
+import {
+  railOfSplitPaneAwayFromStatusRail,
+  verticalBarSide,
+} from '../hooks/useVerticalBarSide';
 
 const FOLDED_WIDTH = 466;
 const FOLDED_STATUS_RAIL = { x: 382, y: 0, width: 84, height: 174 };
@@ -70,5 +73,34 @@ describe('verticalBarSide', () => {
         { left: 0, right: 84 }
       )
     ).toBe('right');
+  });
+});
+
+describe('railOfSplitPaneAwayFromStatusRail', () => {
+  const DUO_SCREEN_WIDTH = 951;
+  const DUO_SPLIT_PANE_WIDTH = 469;
+
+  it('puts the rail on the left of a Duo split pane that gets no status rail of its own', () => {
+    expect(
+      railOfSplitPaneAwayFromStatusRail(
+        DUO_SPLIT_PANE_WIDTH,
+        DUO_SCREEN_WIDTH,
+        false
+      )
+    ).toBe('left');
+  });
+
+  it('finds no rail when the app fills the screen', () => {
+    expect(
+      railOfSplitPaneAwayFromStatusRail(
+        DUO_SCREEN_WIDTH,
+        DUO_SCREEN_WIDTH,
+        false
+      )
+    ).toBeNull();
+  });
+
+  it('finds no rail in iPad Split View, which keeps a top bar', () => {
+    expect(railOfSplitPaneAwayFromStatusRail(507, 1032, true)).toBeNull();
   });
 });
