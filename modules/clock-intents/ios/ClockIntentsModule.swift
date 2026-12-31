@@ -2,7 +2,7 @@ import ExpoModulesCore
 
 final class AlarmsNotAllowedException: Exception {
   override var reason: String {
-    "the user has not allowed Private Mind to set alarms. They can allow it in Settings > Private Mind > Alarms"
+    "the user has not allowed Private Mind to set alarms. Alarms can be allowed in Settings > Private Mind > Alarms"
   }
 }
 

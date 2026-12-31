@@ -18,20 +18,38 @@ export const hasClockApp = (): boolean => {
   }
 };
 
-export const setClockTimer = async (
+const NATIVE_CAUSE_MARKER = '→ Caused by: ';
+
+const withOnlyTheReason = async (work: () => Promise<boolean>) => {
+  try {
+    return await work();
+  } catch (error) {
+    const message = String((error as Error)?.message ?? error);
+    throw new Error(message.split(NATIVE_CAUSE_MARKER).pop(), { cause: error });
+  }
+};
+
+export const setClockTimer = (
   seconds: number,
   label: string
-): Promise<boolean> => (await nativeModule?.setTimer(seconds, label)) ?? false;
+): Promise<boolean> =>
+  withOnlyTheReason(
+    async () => (await nativeModule?.setTimer(seconds, label)) ?? false
+  );
 
-export const setClockAlarm = async (
+export const setClockAlarm = (
   hour: number,
   minute: number,
   label: string
 ): Promise<boolean> =>
-  (await nativeModule?.setAlarm(hour, minute, label)) ?? false;
+  withOnlyTheReason(
+    async () => (await nativeModule?.setAlarm(hour, minute, label)) ?? false
+  );
 
-export const dismissClockAlarm = async (
+export const dismissClockAlarm = (
   hour: number,
   minute: number
 ): Promise<boolean> =>
-  (await nativeModule?.dismissAlarm(hour, minute)) ?? false;
+  withOnlyTheReason(
+    async () => (await nativeModule?.dismissAlarm(hour, minute)) ?? false
+  );

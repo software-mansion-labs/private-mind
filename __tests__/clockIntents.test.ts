@@ -26,4 +26,23 @@ describe('clock intents', () => {
   it('reports a timer as not set when there is no native module', async () => {
     await expect(loadWith(null).setClockTimer(60, 'Tea')).resolves.toBe(false);
   });
+
+  it('reports only the reason when the phone refuses a clock request', async () => {
+    const refusing = async () => {
+      throw new Error(
+        "Calling the 'setAlarm' function has failed\n→ Caused by: alarms need iOS 26 or newer"
+      );
+    };
+    const clock = loadWith({
+      setTimer: refusing,
+      setAlarm: refusing,
+      dismissAlarm: refusing,
+    });
+    const onlyTheReason = /^alarms need iOS 26 or newer$/;
+    await expect(clock.setClockTimer(60, 'Tea')).rejects.toThrow(onlyTheReason);
+    await expect(clock.setClockAlarm(7, 30, 'Up')).rejects.toThrow(
+      onlyTheReason
+    );
+    await expect(clock.dismissClockAlarm(7, 30)).rejects.toThrow(onlyTheReason);
+  });
 });
