@@ -6,14 +6,14 @@ export interface Release {
 }
 
 export const LATEST_RELEASE: Release = {
-  version: '1.4.3',
-  title: 'Smoother listening',
+  version: '1.4.5',
+  title: 'Tools and milestones',
   highlights: [
-    'The read-aloud bar now shows the voice download and moves with the speech',
-    'The read-aloud bar no longer turns see-through on iPhone',
-    'The voice keeps downloading when you send a message meanwhile',
-    'A smaller, faster app on Android, with steadier model downloads and fewer crashes',
-    'Steadier attachment menu, sheets and keyboard in chat',
+    'Experimental tools for LFM 3: date, calculator, calendar, contacts and more, each group switchable in Settings → Tools',
+    'Read aloud starts sooner after an answer, and the next message no longer waits for it',
+    'Answers stay in the language you write in, and the chat remembers your first message',
+    'A small celebration at 10, 100 and 1,000 pages written on your phone',
+    'Cleaner web search results and a better layout with large font sizes',
   ],
   opensOnLaunch: true,
 };
