@@ -1,11 +1,5 @@
 import React, { RefObject } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  useWindowDimensions,
-  type TextInputInstance,
-} from 'react-native';
+import { View, Text, StyleSheet, type TextInputInstance } from 'react-native';
 import { Pressable } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
@@ -30,8 +24,14 @@ import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
 import {
   DRAWER_HORIZONTAL_PADDING,
   DRAWER_SEARCH_BAR_HEIGHT,
-  getDrawerWidth,
 } from '../../constants/drawer-layout';
+import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
+import { useWindowControlsInset } from '../../hooks/useWindowControlsInset';
+import { useSidebar } from './SidebarContext';
+import {
+  SIDEBAR_TOGGLE_GAP,
+  SIDEBAR_TOGGLE_SIZE,
+} from '../../constants/sidebar';
 
 const BACK_ICON_SIZE = 20;
 const ICON_FADE_OUT_END = 0.6;
@@ -50,6 +50,7 @@ interface Props {
   inputRef?: RefObject<TextInputInstance | null>;
   progress?: SharedValue<number>;
   expansion?: SharedValue<number>;
+  trailingEdge?: number | null;
 }
 
 export const DrawerTopBar = ({
@@ -62,6 +63,7 @@ export const DrawerTopBar = ({
   inputRef,
   progress,
   expansion,
+  trailingEdge = null,
 }: Props) => {
   const { styles } = useThemedStyles(createStyles);
 
@@ -69,18 +71,41 @@ export const DrawerTopBar = ({
   const value = progress ?? fallbackProgress;
   const expansionValue = expansion ?? fallbackProgress;
 
-  const { width: screenWidth } = useWindowDimensions();
-  const collapsedPillWidth =
-    getDrawerWidth(screenWidth) - DRAWER_HORIZONTAL_PADDING * 2;
-  const expandedPillWidth = screenWidth - DRAWER_HORIZONTAL_PADDING * 2;
+  const { listWidth, contentWidth, leadingInset } = useDrawerGeometry();
+  const windowControlsInset = useWindowControlsInset();
+  const afterWindowControls = { marginLeft: windowControlsInset };
+  const rowInsets = DRAWER_HORIZONTAL_PADDING * 2 + windowControlsInset;
+  const widthBeforeStatus =
+    trailingEdge === null ? Infinity : trailingEdge - leadingInset - rowInsets;
+  const collapsedPillWidth = Math.min(listWidth - rowInsets, widthBeforeStatus);
+  const expandedPillWidth = Math.min(
+    contentWidth - rowInsets,
+    widthBeforeStatus
+  );
 
-  const pillStyle = useAnimatedStyle(() => ({
-    width: interpolate(
-      expansionValue.get(),
-      [0, 1],
-      [collapsedPillWidth, expandedPillWidth]
-    ),
-  }));
+  const { engaged: sidebarEngaged, liveListWidth } = useSidebar();
+  const stopsAtStatus = trailingEdge !== null;
+  const pillStyle = useAnimatedStyle(() => {
+    if (sidebarEngaged.get()) {
+      const besideList =
+        liveListWidth.get() -
+        rowInsets -
+        SIDEBAR_TOGGLE_SIZE -
+        SIDEBAR_TOGGLE_GAP;
+      return {
+        width: stopsAtStatus
+          ? Math.min(besideList, widthBeforeStatus)
+          : besideList,
+      };
+    }
+    return {
+      width: interpolate(
+        expansionValue.get(),
+        [0, 1],
+        [collapsedPillWidth, expandedPillWidth]
+      ),
+    };
+  });
 
   const searchIconStyle = useAnimatedStyle(() => {
     const t = value.get();
@@ -129,7 +154,9 @@ export const DrawerTopBar = ({
   if (!searching) {
     return (
       <View style={styles.bar}>
-        <Animated.View style={[styles.pillSlot, pillStyle]}>
+        <Animated.View
+          style={[styles.pillSlot, afterWindowControls, pillStyle]}
+        >
           <Glass radius={DRAWER_SEARCH_BAR_HEIGHT / 2} style={styles.glass}>
             <Pressable
               onPress={onOpenSearch}
@@ -157,7 +184,7 @@ export const DrawerTopBar = ({
 
   return (
     <View style={styles.bar}>
-      <Animated.View style={[styles.pillSlot, pillStyle]}>
+      <Animated.View style={[styles.pillSlot, afterWindowControls, pillStyle]}>
         <Glass radius={DRAWER_SEARCH_BAR_HEIGHT / 2} style={styles.glass}>
           <SearchField
             surfaceStyle={styles.clearSurface}

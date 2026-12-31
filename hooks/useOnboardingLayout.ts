@@ -4,6 +4,11 @@ import {
   WIDE_COLUMN_MAX_WIDTH,
   WIDE_LAYOUT_MIN_WIDTH,
 } from '../constants/onboarding';
+import { useWindowSideInsets } from '../components/safe-area/SideSafeArea';
+import {
+  NO_SIDE_INSETS,
+  type SideInsets,
+} from '../components/safe-area/insets';
 
 export interface OnboardingLayout {
   screenWidth: number;
@@ -17,13 +22,17 @@ export interface OnboardingLayout {
 
 export function onboardingLayout(
   screenWidth: number,
-  screenHeight: number
+  screenHeight: number,
+  sides: SideInsets = NO_SIDE_INSETS
 ): OnboardingLayout {
-  const isWide = Math.min(screenWidth, screenHeight) >= WIDE_LAYOUT_MIN_WIDTH;
-  const isSplit = isWide && screenWidth > screenHeight;
+  const contentWidth = screenWidth - sides.left - sides.right;
+  const isWide = Math.min(contentWidth, screenHeight) >= WIDE_LAYOUT_MIN_WIDTH;
+  const isSplit = contentWidth > screenHeight;
   const panelWidth = isSplit ? screenWidth / 2 : screenWidth;
+  const panelLeadingInset = isSplit ? 0 : sides.left;
+  const usablePanelWidth = panelWidth - panelLeadingInset - sides.right;
   const columnInset = isWide
-    ? Math.max((panelWidth - WIDE_COLUMN_MAX_WIDTH) / 2, CARD_INSET)
+    ? Math.max((usablePanelWidth - WIDE_COLUMN_MAX_WIDTH) / 2, CARD_INSET)
     : CARD_INSET;
 
   return {
@@ -32,12 +41,13 @@ export function onboardingLayout(
     isWide,
     isSplit,
     panelWidth,
-    columnLeft: screenWidth - panelWidth + columnInset,
-    columnRight: columnInset,
+    columnLeft: screenWidth - panelWidth + panelLeadingInset + columnInset,
+    columnRight: sides.right + columnInset,
   };
 }
 
 export function useOnboardingLayout(): OnboardingLayout {
   const { width, height } = useWindowDimensions();
-  return onboardingLayout(width, height);
+  const sides = useWindowSideInsets();
+  return onboardingLayout(width, height, sides);
 }

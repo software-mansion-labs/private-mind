@@ -1,11 +1,14 @@
 import {
   RefObject,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import type { HostInstance, TextLayoutEvent, ViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSidebar } from '../drawer/SidebarContext';
 
 type TextLayoutLine = TextLayoutEvent['nativeEvent']['lines'][number];
 
@@ -27,7 +30,8 @@ const sameAnchor = (a: MeasuredAnchor, b: MeasuredAnchor) =>
 
 export const useHeadingAnchor = (
   container: RefObject<ViewInstance | null>,
-  containerHeight: number
+  containerHeight: number,
+  horizontalShift = 0
 ) => {
   const textRef = useRef<HostInstance>(null);
   const singleLine = useRef<TextLayoutLine | null | undefined>(undefined);
@@ -52,13 +56,13 @@ export const useHeadingAnchor = (
       host,
       (x, y, width) =>
         settle({
-          left: x + (width - line.width) / 2,
+          left: x + (width - line.width) / 2 + horizontalShift,
           baseline: y + line.y + line.ascender,
           width: line.width,
         }),
       () => settle(null)
     );
-  }, [container, settle]);
+  }, [container, horizontalShift, settle]);
 
   const onTextLayout = useCallback(
     (event: TextLayoutEvent) => {
@@ -69,7 +73,25 @@ export const useHeadingAnchor = (
     [measure]
   );
 
-  useLayoutEffect(measure, [containerHeight, measure]);
+  const { left: leadingInset, right: trailingInset } = useSafeAreaInsets();
+  useLayoutEffect(measure, [
+    containerHeight,
+    leadingInset,
+    trailingInset,
+    measure,
+  ]);
+
+  const { onSettled: onPaneWidthSettled } = useSidebar();
+  useEffect(() => {
+    let nextFrame: number | null = null;
+    const stopListening = onPaneWidthSettled(() => {
+      nextFrame = requestAnimationFrame(measure);
+    });
+    return () => {
+      stopListening();
+      if (nextFrame !== null) cancelAnimationFrame(nextFrame);
+    };
+  }, [measure, onPaneWidthSettled]);
 
   return { textRef, anchor, onTextLayout };
 };
