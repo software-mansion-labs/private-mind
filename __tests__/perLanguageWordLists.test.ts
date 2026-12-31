@@ -40,7 +40,10 @@ const SUFFIXED = new RegExp(
   'gm'
 );
 
-const NOT_A_LANGUAGE = new Set(['LFM_2_5_EMBEDDING_MODEL_ID']);
+const NOT_A_LANGUAGE = new Set([
+  'LFM_2_5_EMBEDDING_MODEL_ID',
+  'CLIPBOARD_IMAGE_ID',
+]);
 
 interface Site {
   names: string[];
