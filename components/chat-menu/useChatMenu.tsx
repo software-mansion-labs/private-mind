@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Keyboard, useWindowDimensions } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ interface MenuChat {
 interface OpenMenu {
   chat: MenuChat;
   placement: MenuPlacement;
+  measuredAtWindowWidth: number;
 }
 
 interface Options {
@@ -30,7 +31,7 @@ export const useChatMenu = ({
 }: Options = {}) => {
   const router = useRouter();
   const pathname = usePathname();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -49,16 +50,24 @@ export const useChatMenu = ({
       setMenu({
         chat,
         placement: { target, side: chooseSide(target, windowHeight, insets) },
+        measuredAtWindowWidth: windowWidth,
       });
       setIsOpen(true);
     },
-    [onActiveChange, windowHeight, insets]
+    [onActiveChange, windowWidth, windowHeight, insets]
   );
 
   const closeMenu = useCallback(() => {
     setIsOpen(false);
     onActiveChange?.(false);
   }, [onActiveChange]);
+
+  const anchorMovedAway =
+    isOpen && menu !== null && menu.measuredAtWindowWidth !== windowWidth;
+
+  useEffect(() => {
+    if (anchorMovedAway) closeMenu();
+  }, [anchorMovedAway, closeMenu]);
 
   const closeForAction = useCallback(
     async (action: () => Promise<void>) => {
