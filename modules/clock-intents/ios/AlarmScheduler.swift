@@ -58,15 +58,8 @@ enum AlarmScheduler {
   static func dismissAlarm(hour: Int, minute: Int) throws -> Bool {
     let manager = AlarmManager.shared
     let matching = try manager.alarms.filter { alarm in
-      switch alarm.schedule {
-      case .relative(let relative)?:
-        return relative.time.hour == hour && relative.time.minute == minute
-      case .fixed(let date)?:
-        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return parts.hour == hour && parts.minute == minute
-      default:
-        return false
-      }
+      guard case .relative(let relative)? = alarm.schedule else { return false }
+      return relative.time.hour == hour && relative.time.minute == minute
     }
     for alarm in matching {
       try manager.cancel(id: alarm.id)
