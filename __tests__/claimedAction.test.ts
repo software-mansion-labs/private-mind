@@ -25,4 +25,26 @@ describe('claimsAnActionRan', () => {
   ])('reads %j as no claim', (text) => {
     expect(claimsAnActionRan(text)).toBe(false);
   });
+
+  it.each([
+    'The law has been changed several times.',
+    'The capital has been moved to Canberra.',
+    'Rząd przesunął termin składania PIT.',
+    'Parlament zmienił ustawę w 2019 roku.',
+    'The company was founded after the rules have been changed.',
+  ])('reads %j, a statement about the world, as no claim', (text) => {
+    expect(claimsAnActionRan(text)).toBe(false);
+  });
+
+  it.each([
+    'It has been set.',
+    'Your alarm has been set for 7.',
+    'The message has been sent to Anna.',
+    'Został usunięty.',
+    'Usunął alarm na 6:10.',
+    'Przypomnienie zostało ustawione.',
+    'Done, I have added it.',
+  ])('still reads %j as a claim about the phone', (text) => {
+    expect(claimsAnActionRan(text)).toBe(true);
+  });
 });

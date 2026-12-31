@@ -1003,11 +1003,25 @@ const asksToReadMail = (folded: string): boolean =>
   ASKS_TO_READ.test(folded) &&
   !ASKS_TO_WRITE.test(folded);
 
-const looksForANearbyPlace = (folded: string, cued: Set<string>): boolean =>
-  ASKS_FOR_A_NEARBY_PLACE.test(folded) ||
-  (SAYS_NEAREST.test(folded) &&
-    !cued.has('read_calendar') &&
-    !cued.has('add_calendar_event'));
+const NEAREST_OF_A_KIND = cuePattern(['nearest', 'closest']);
+const ASKS_WHEN =
+  /(?<![\p{L}\p{M}\p{N}])(?:when|kiedy|wann|cuando)(?![\p{L}\p{M}\p{N}])/u;
+const NAMES_THE_SKY_OR_THE_CALENDAR =
+  /(?<![\p{L}\p{M}\p{N}])(?:stars?|planets?|galax(?:y|ies)|moon|eclipse|holidays?|weekend|future|(?:pelni|gwiazd|planet|galaktyk|ksiezyc|zacmieni|swiet[oa]|przyszlos)\p{L}*)(?![\p{L}\p{M}\p{N}])/u;
+
+const nearestOfSomethingThatIsNoPlace = (folded: string): boolean =>
+  (NEAREST_OF_A_KIND.test(folded) || SAYS_NEAREST.test(folded)) &&
+  (ASKS_WHEN.test(folded) || NAMES_THE_SKY_OR_THE_CALENDAR.test(folded));
+
+const looksForANearbyPlace = (folded: string, cued: Set<string>): boolean => {
+  if (nearestOfSomethingThatIsNoPlace(folded)) return false;
+  return (
+    ASKS_FOR_A_NEARBY_PLACE.test(folded) ||
+    (SAYS_NEAREST.test(folded) &&
+      !cued.has('read_calendar') &&
+      !cued.has('add_calendar_event'))
+  );
+};
 const CORRECTS_PREVIOUS_TURN = cuePattern(CORRECTION_CUES);
 
 const UNDO_CUES = [

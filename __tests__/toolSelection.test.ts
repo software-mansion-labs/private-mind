@@ -525,6 +525,27 @@ describe('requests that name no tool word', () => {
   });
 
   it.each([
+    'Jaka jest najbliższa pełnia?',
+    'Kiedy najbliższa pełnia?',
+    'What is the nearest star?',
+    'Which planet is closest to the Sun?',
+    'When is the nearest holiday?',
+    'Jaka jest najbliższa gwiazda?',
+    'Kiedy jest najbliższy weekend?',
+  ])('keeps the map out of %j, where nearest names no place', (question) => {
+    expect(offeredFor({ text: question })).not.toContain('open_map');
+  });
+
+  it.each([
+    'Najbliższa apteka',
+    'nearest Starbucks',
+    'What is the closest pharmacy?',
+    'Jaka jest najbliższa stacja benzynowa?',
+  ])('still offers the map for the place in %j', (question) => {
+    expect(offeredFor({ text: question })).toContain('open_map');
+  });
+
+  it.each([
     'Kiedy jest moje najbliższe spotkanie?',
     'Co mam w kalendarzu w najbliższy piątek?',
   ])('keeps the map out of %j, where nearest means next', (question) => {
