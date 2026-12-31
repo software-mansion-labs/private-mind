@@ -43,6 +43,7 @@ import {
 } from '../constants/default-benchmark';
 import { BenchmarkResultPerformanceNumbers } from '../database/benchmarkRepository';
 import type { LLMMessage as ExecutorchMessage } from '../types/llmMessage';
+import { withLateSystemTurnsFolded } from '../utils/systemTurnPlacement';
 import {
   calculatePerformanceMetrics,
   timeToFirstTokenSince,
@@ -118,6 +119,7 @@ import {
   runsOnMlxDelegate,
 } from '../constants/default-models';
 import {
+  acceptsOnlyLeadingSystemTurn,
   chatTemplateFlagsFor,
   usesTemplateThinkingSwitch,
 } from '../constants/model-profiles';
@@ -633,6 +635,14 @@ const modelIsInUse = (get: () => LLMStore) =>
 
 export const MODEL_WARMUP_TIMEOUT_MS = 3_000;
 
+const messagesInTemplateOrder = (
+  model: Model | null | undefined,
+  messages: ExecutorchMessage[]
+): ExecutorchMessage[] =>
+  acceptsOnlyLeadingSystemTurn(model)
+    ? withLateSystemTurnsFolded(messages)
+    : messages;
+
 const WARMUP_MESSAGES: ExecutorchMessage[] = [
   { role: 'system', content: 'Reply in one word.' },
   { role: 'user', content: 'hi' },
@@ -1124,7 +1134,9 @@ const runUtilityGeneration = async (
         );
       }
       instance.setChatTemplateFlags(chatTemplateFlagsFor(model, false));
-      const result = await instance.generate(prepared);
+      const result = await instance.generate(
+        messagesInTemplateOrder(model, prepared)
+      );
       reportPromptEstimateAccuracy(prepared, instance, 'utility');
       return utilityRunResult(run, result);
     } catch (error) {
@@ -1286,10 +1298,13 @@ const generateLLMResponse = (
     startToolTurnHold();
     let finalResponse: Awaited<ReturnType<typeof instance.generate>>;
     try {
-      finalResponse = await instance.generate(messages, {
-        maxNewTokens: answerTokenLimit,
-        tools: toolGeneration?.tools,
-      });
+      finalResponse = await instance.generate(
+        messagesInTemplateOrder(get().model, messages),
+        {
+          maxNewTokens: answerTokenLimit,
+          tools: toolGeneration?.tools,
+        }
+      );
     } catch (error) {
       toolCallGate = null;
       throw error;

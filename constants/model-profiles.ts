@@ -29,9 +29,12 @@ export interface ModelProfile {
   webSearchMinDeviceMemoryGB?: number;
   thinkingSwitch: ThinkingSwitch;
   toolCalling: boolean;
+  systemTurns: SystemTurnPlacement;
 }
 
 export type ThinkingSwitch = 'suffix' | 'template';
+
+export type SystemTurnPlacement = 'anywhere' | 'first-only';
 
 export const GENERATION_RESERVE_SHARE = 0.25;
 export const GENERATION_RESERVE_MIN_TOKENS = 256;
@@ -82,11 +85,13 @@ export const DEFAULT_PROFILE: ModelProfile = {
   webSearchReady: true,
   thinkingSwitch: 'suffix',
   toolCalling: false,
+  systemTurns: 'anywhere',
 };
 
 export const WEB_PLANNER_MATRIX: Record<string, WebPlannerMode> = {
   'Qwen 3 - 0.6B': 'verbatim',
   'Qwen 3 - 1.7B': 'verbatim',
+  'Qwen 3.5 - 0.8B': 'verbatim',
   'Qwen 2.5 - 0.5B': 'verbatim',
   'Qwen 2.5 - 1.5B': 'llm',
   'Qwen 2.5 - 3B': 'llm',
@@ -175,6 +180,7 @@ export const WEB_ANSWER_EVIDENCE: Record<string, string> = {
 
 export const PROFILE_BY_FAMILY: Record<string, Partial<ModelProfile>> = {
   'LFM 3': { thinkingSwitch: 'template', toolCalling: true },
+  'Qwen 3.5': { systemTurns: 'first-only' },
 };
 
 export const PROFILE_BY_MODEL: Record<string, Partial<ModelProfile>> = {
@@ -246,6 +252,10 @@ export const isToolCallingReady = (
 export const usesTemplateThinkingSwitch = (
   model: ProfileTarget | null | undefined
 ): boolean => getModelProfile(model).thinkingSwitch === 'template';
+
+export const acceptsOnlyLeadingSystemTurn = (
+  model: ProfileTarget | null | undefined
+): boolean => getModelProfile(model).systemTurns === 'first-only';
 
 export const chatTemplateFlagsFor = (
   model: ProfileTarget | null | undefined,

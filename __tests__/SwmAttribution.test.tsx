@@ -25,7 +25,7 @@ import {
   FAMILY_SWM_ROLES,
 } from '../constants/family-descriptions';
 import { huggingFaceRepoUrl } from '../utils/huggingFaceRepoUrl';
-import bundledCatalog from '../catalog/model-catalog-v2.json';
+import bundledCatalog from '../catalog/model-catalog-v3.json';
 
 const GEMMA_URL =
   'https://huggingface.co/software-mansion/gemma-4-E2B-it-ExecuTorch';
