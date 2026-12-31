@@ -7,6 +7,7 @@ import { useSettingsStore } from '../store/settingsStore';
 import type { Model } from '../database/modelRepository';
 import { useLLMStore } from '../store/llmStore';
 import type { Message } from '../database/chatRepository';
+import { TOOL_GROUPS } from '../constants/tool-groups';
 
 const answer = (content: string, tools: string[]): Message =>
   ({
@@ -75,4 +76,66 @@ describe('chatToolsForTurn with the stable tool catalog', () => {
     expect(turn?.allowed).toContain('calculate');
     expect(turn!.tools.length).toBeGreaterThan(turn!.allowed!.length);
   });
+});
+
+describe('chatToolsForTurn with tool groups switched off', () => {
+  const lfm3 = { modelName: 'LFM 3 - 1.7B', id: 1 } as unknown as Model;
+  const turnFor = (question: string) =>
+    chatToolsForTurn({
+      question,
+      chatId: 7,
+      model: lfm3,
+      thinkingEnabled: false,
+      webSearchEnabled: false,
+      searchWeb: async () => '',
+    });
+  const offeredNames = (question: string) => {
+    const turn = turnFor(question);
+    return [
+      ...(turn?.tools.map((tool) => tool.schema.name) ?? []),
+      ...(turn?.allowed ?? []),
+    ];
+  };
+
+  beforeEach(() => {
+    useSettingsStore.setState({
+      toolCallingEnabled: true,
+      disabledToolGroups: [],
+    });
+    useLLMStore.setState({ activeChatId: 7, activeChatMessages: [] });
+  });
+
+  afterEach(() => {
+    toolPromptLayout.stablePrefix = false;
+    useSettingsStore.setState({ disabledToolGroups: [] });
+  });
+
+  it.each([false, true])(
+    'never offers a tool of a disabled group (stable catalog: %s)',
+    (stablePrefix) => {
+      toolPromptLayout.stablePrefix = stablePrefix;
+      expect(offeredNames('What is 17 times 23?')).toContain('calculate');
+
+      useSettingsStore
+        .getState()
+        .setToolGroupEnabled('date-time-calculator', false);
+
+      const names = offeredNames('What is 17 times 23? What time is it?');
+      expect(names).not.toContain('calculate');
+      expect(names).not.toContain('get_current_datetime');
+    }
+  );
+
+  it.each([false, true])(
+    'sends no tools when every group is off (stable catalog: %s)',
+    (stablePrefix) => {
+      toolPromptLayout.stablePrefix = stablePrefix;
+      useSettingsStore.setState({
+        disabledToolGroups: TOOL_GROUPS.map((group) => group.id),
+      });
+
+      expect(turnFor('What is 17 times 23?')).toBeUndefined();
+      expect(turnFor('Set a timer for 5 minutes')).toBeUndefined();
+    }
+  );
 });

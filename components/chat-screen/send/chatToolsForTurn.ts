@@ -8,8 +8,10 @@ import { useLLMStore } from '../../../store/llmStore';
 import { useSettingsStore } from '../../../store/settingsStore';
 import {
   createChatTools,
+  type ChatTool,
   type ChatToolSet,
 } from '../../../utils/tools/chatTools';
+import { toolsOfGroups } from '../../../constants/tool-groups';
 import {
   CONVERSATION_SEARCH_POOL,
   describeConversationHits,
@@ -98,6 +100,13 @@ const convertCurrencyOnline = async (
 ) =>
   (await resolveCurrencyQuote(`${amount} ${from} to ${to}`, { signal }))?.text;
 
+const withoutDisabledToolGroups = (tools: ChatTool[]): ChatTool[] => {
+  const disabled = toolsOfGroups(
+    useSettingsStore.getState().disabledToolGroups
+  );
+  return tools.filter((tool) => !disabled.has(tool.schema.name));
+};
+
 const noDocumentsInThisChat = async () =>
   'No documents are attached to this chat.';
 
@@ -125,6 +134,7 @@ export const chatToolsForTurn = (
     messages: deviceMessages(),
     phone: devicePhoneControls(),
   });
+  const offered = withoutDisabledToolGroups(all.tools);
   const previousAnswer = previousAnswerIn(params.chatId);
   const tools = selectToolsForTurn(
     params.question,
@@ -144,13 +154,13 @@ export const chatToolsForTurn = (
         (use) => use.status === 'ok'
       ),
     },
-    all.tools
+    offered
   );
   if (tools.length === 0) return undefined;
   if (toolPromptLayout.stablePrefix) {
     return {
       ...all,
-      tools: inCatalogOrder(all.tools),
+      tools: inCatalogOrder(offered),
       allowed: tools.map((tool) => tool.schema.name),
     };
   }
