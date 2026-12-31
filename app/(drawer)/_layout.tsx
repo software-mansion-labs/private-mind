@@ -25,9 +25,17 @@ import WebScrapeSheet from '../../components/bottomSheets/WebScrapeSheet';
 import { WEB_SEARCH_ENABLED } from '../../constants/web';
 import { useTurnInFlight } from '../../hooks/useTurnInFlight';
 import { CAPPED_TEXT_MAX_SCALE } from '../../constants/font-scale';
+import LivePane from '../../components/chat-screen/LivePane';
+import SidebarToggleButton from '../../components/drawer/SidebarToggleButton';
+import {
+  BesideSidebarInsets,
+  SidebarProvider,
+  useSidebar,
+} from '../../components/drawer/SidebarContext';
 
 const DRAWER_BELOW_SCREEN = -1;
 const DRAWER_ABOVE_SCREEN = 3;
+const SIDEBAR_BESIDE_SCREEN = 0;
 
 const RAISED_SCREEN_EDGE_WIDTH = 0.5;
 
@@ -44,7 +52,41 @@ const renderHeaderTitle = (props: ComponentProps<typeof HeaderTitle>) => (
   <HeaderTitle {...props} maxFontSizeMultiplier={CAPPED_TEXT_MAX_SCALE} />
 );
 
-const DrawerLayout = () => {
+interface HideableSidebarProps {
+  hidden: boolean;
+  children: React.ReactNode;
+}
+
+const HideableSidebar = ({ hidden, children }: HideableSidebarProps) => (
+  <View
+    style={sidebarStyles.fill}
+    accessibilityElementsHidden={hidden}
+    importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+    pointerEvents={hidden ? 'none' : 'auto'}
+  >
+    {children}
+  </View>
+);
+
+const renderBesideSidebar = ({ children }: { children: React.ReactNode }) => (
+  <BesideSidebarInsets>
+    {usesNativeHeader() ? children : <LivePane>{children}</LivePane>}
+  </BesideSidebarInsets>
+);
+
+const sidebarStyles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+});
+
+const DrawerLayout = () => (
+  <SidebarProvider>
+    <DrawerWithSidebar />
+  </SidebarProvider>
+);
+
+const DrawerWithSidebar = () => {
   const { width } = useWindowDimensions();
   const { styles, theme } = useThemedStyles(createStyles);
   const turnInFlight = useTurnInFlight();
@@ -54,14 +96,37 @@ const DrawerLayout = () => {
   const drawerProgress = useSharedValue(0);
   const cornerRadii = useDisplayCornerRadii();
   const { panelWidth: drawerWidth } = useDrawerGeometry();
+  const sidebar = useSidebar();
+  const raisedScreen = screenDisplaced && !sidebar.available;
+  const {
+    engaged: sidebarEngaged,
+    panelWidth: sidebarPanelWidth,
+    edge: sidebarEdge,
+  } = sidebar;
 
-  const expandingDrawerStyle = useAnimatedStyle(() => ({
-    width: Math.round(
-      interpolate(searchExpansion.get(), [0, 1], [drawerWidth, width])
-    ),
-    zIndex:
-      searchExpansion.get() > 0 ? DRAWER_ABOVE_SCREEN : DRAWER_BELOW_SCREEN,
-  }));
+  // The drawer library animates `width` on this view too; min and max keep the sidebar's width ours.
+  const drawerPanelStyle = useAnimatedStyle(() => {
+    if (sidebarEngaged.get()) {
+      const panelWidth = sidebarPanelWidth.get();
+      return {
+        width: panelWidth,
+        minWidth: panelWidth,
+        maxWidth: panelWidth,
+        marginLeft: sidebarEdge.get() - panelWidth,
+        zIndex: SIDEBAR_BESIDE_SCREEN,
+      };
+    }
+    return {
+      width: Math.round(
+        interpolate(searchExpansion.get(), [0, 1], [drawerWidth, width])
+      ),
+      minWidth: 0,
+      maxWidth: width,
+      marginLeft: 0,
+      zIndex:
+        searchExpansion.get() > 0 ? DRAWER_ABOVE_SCREEN : DRAWER_BELOW_SCREEN,
+    };
+  });
 
   const renderDrawerContent = useCallback(
     (props: DrawerContentComponentProps) => (
@@ -70,50 +135,67 @@ const DrawerLayout = () => {
           target={drawerProgress}
           onScreenDisplacedChange={setScreenDisplaced}
         />
-        <DrawerEntrance>
-          <CustomDrawer
-            {...props}
+        <HideableSidebar hidden={sidebar.available && !sidebar.visible}>
+          <DrawerEntrance>
+            <CustomDrawer
+              {...props}
+              searchExpansion={searchExpansion}
+              onSearchingChange={setSearching}
+            />
+          </DrawerEntrance>
+        </HideableSidebar>
+        {sidebar.available ? (
+          <View pointerEvents="none" style={styles.edgeBesideChat} />
+        ) : (
+          <DrawerScreenShadow
+            progress={drawerProgress}
             searchExpansion={searchExpansion}
-            onSearchingChange={setSearching}
+            drawerWidth={drawerWidth}
+            cornerRadii={cornerRadii}
           />
-        </DrawerEntrance>
+        )}
+      </>
+    ),
+    [
+      drawerProgress,
+      searchExpansion,
+      drawerWidth,
+      cornerRadii,
+      sidebar.available,
+      sidebar.visible,
+      styles.edgeBesideChat,
+    ]
+  );
+
+  return (
+    <View style={styles.root}>
+      {!sidebar.available && (
         <DrawerScreenShadow
           progress={drawerProgress}
           searchExpansion={searchExpansion}
           drawerWidth={drawerWidth}
           cornerRadii={cornerRadii}
         />
-      </>
-    ),
-    [drawerProgress, searchExpansion, drawerWidth, cornerRadii]
-  );
-
-  return (
-    <View style={styles.root}>
-      <DrawerScreenShadow
-        progress={drawerProgress}
-        searchExpansion={searchExpansion}
-        drawerWidth={drawerWidth}
-        cornerRadii={cornerRadii}
-      />
+      )}
       <Drawer
         drawerContent={renderDrawerContent}
+        screenLayout={renderBesideSidebar}
         screenOptions={{
           overlayColor: 'transparent',
           sceneStyle: [
             {
               backgroundColor: theme.bg.softPrimary,
               ...cornerRadiusStyle(
-                screenDisplaced ? cornerRadii : STRAIGHT_CORNERS
+                raisedScreen ? cornerRadii : STRAIGHT_CORNERS
               ),
               borderCurve: 'continuous',
               // Removing borderWidth hides the children on Android RN < 0.88 (facebook/react-native#57789).
               borderWidth: 0,
               overflow: 'hidden',
             },
-            screenDisplaced && getRaisedScreenEdge(theme),
+            raisedScreen && getRaisedScreenEdge(theme),
           ],
-          swipeEnabled: !turnInFlight && !searching,
+          swipeEnabled: !turnInFlight && !searching && !sidebar.available,
           swipeEdgeWidth: width,
           drawerStyle: [
             {
@@ -121,9 +203,9 @@ const DrawerLayout = () => {
               overflow: 'hidden',
               backgroundColor: theme.bg.drawer,
             },
-            expandingDrawerStyle as ViewStyle,
+            drawerPanelStyle as ViewStyle,
           ],
-          drawerType: 'back',
+          drawerType: sidebar.available ? 'permanent' : 'back',
           headerShadowVisible: false,
           headerShown: true,
           headerStyle: {
@@ -156,6 +238,7 @@ const DrawerLayout = () => {
           }}
         />
       </Drawer>
+      <SidebarToggleButton />
       {WEB_SEARCH_ENABLED && <WebScrapeSheet />}
     </View>
   );
@@ -168,5 +251,13 @@ const createStyles = (theme: Theme) =>
     root: {
       flex: 1,
       backgroundColor: theme.bg.drawer,
+    },
+    edgeBesideChat: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      right: 0,
+      width: 1,
+      backgroundColor: theme.border.group,
     },
   });

@@ -22,10 +22,13 @@ import {
 } from '../../constants/drawer-layout';
 import { radius, space } from '../../constants/design-system';
 import { useStartNewChat } from './useStartNewChat';
-import { dimmedOpacity, pressedOpacity } from '../../styles/pressable';
+import { pressedOpacity } from '../../styles/pressable';
+import { useDimmedStyle } from '../../hooks/useDimmedStyle';
+import { useTurnLooksInFlight } from '../../hooks/useTurnInFlight';
 import HeaderGlassButton, { headerGlassButtonFill } from '../HeaderGlassButton';
 import CollapsibleLabel from '../CollapsibleLabel';
 import { Feedback } from '../../utils/Feedback';
+import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
 
 const NEW_CHAT_ICON_SIZE = 18;
 const NEW_CHAT_PADDING_LEFT = 14;
@@ -34,6 +37,7 @@ const NEW_CHAT_COLLAPSED_PADDING =
   (DRAWER_FOOTER_BUTTON_HEIGHT - NEW_CHAT_ICON_SIZE) / 2;
 const NEW_CHAT_LABEL_GAP = space.two;
 const ESTIMATED_LABEL_WIDTH = 71;
+const LOOKS_DISABLED = { disabled: true } as const;
 
 interface Props {
   onNavigate?: () => void;
@@ -62,8 +66,14 @@ export const DrawerFooter = ({ onNavigate, newChatCollapse }: Props) => {
   const router = useRouter();
 
   const { startNewChat, turnInFlight } = useStartNewChat(onNavigate);
+  const looksLocked = useTurnLooksInFlight();
+  const lockedDimStyle = useDimmedStyle(looksLocked);
 
   const openSettings = () => {
+    if (turnInFlight) {
+      showTurnInFlightNotice();
+      return;
+    }
     Feedback.navigate();
     router.push('/settings');
   };
@@ -76,42 +86,44 @@ export const DrawerFooter = ({ onNavigate, newChatCollapse }: Props) => {
           testID="drawer-settings"
           accessibilityRole="button"
           accessibilityLabel="Settings"
+          accessibilityState={looksLocked ? LOOKS_DISABLED : undefined}
           hitSlop={15}
           style={({ pressed }) => [
             headerGlassButtonFill,
             pressed && pressedOpacity,
           ]}
         >
-          <SettingsIcon width={20} height={20} style={styles.settingsIcon} />
+          <Animated.View style={lockedDimStyle}>
+            <SettingsIcon width={20} height={20} style={styles.settingsIcon} />
+          </Animated.View>
         </Pressable>
       </HeaderGlassButton>
 
-      <Pressable
-        onPress={startNewChat}
-        testID="drawer-new-chat"
-        accessibilityRole="button"
-        accessibilityLabel="New chat"
-        style={({ pressed }) => [
-          styles.newChat,
-          pressed && pressedOpacity,
-          turnInFlight && dimmedOpacity,
-        ]}
-      >
-        <Animated.View style={[styles.newChatContent, newChatContentStyle]}>
-          <ChatIcon
-            width={NEW_CHAT_ICON_SIZE}
-            height={NEW_CHAT_ICON_SIZE}
-            style={styles.newChatIcon}
-          />
-          <CollapsibleLabel
-            text="New chat"
-            collapse={collapse}
-            gap={NEW_CHAT_LABEL_GAP}
-            estimatedWidth={ESTIMATED_LABEL_WIDTH}
-            textStyle={styles.newChatLabel}
-          />
-        </Animated.View>
-      </Pressable>
+      <Animated.View style={lockedDimStyle}>
+        <Pressable
+          onPress={startNewChat}
+          testID="drawer-new-chat"
+          accessibilityRole="button"
+          accessibilityLabel="New chat"
+          accessibilityState={looksLocked ? LOOKS_DISABLED : undefined}
+          style={({ pressed }) => [styles.newChat, pressed && pressedOpacity]}
+        >
+          <Animated.View style={[styles.newChatContent, newChatContentStyle]}>
+            <ChatIcon
+              width={NEW_CHAT_ICON_SIZE}
+              height={NEW_CHAT_ICON_SIZE}
+              style={styles.newChatIcon}
+            />
+            <CollapsibleLabel
+              text="New chat"
+              collapse={collapse}
+              gap={NEW_CHAT_LABEL_GAP}
+              estimatedWidth={ESTIMATED_LABEL_WIDTH}
+              textStyle={styles.newChatLabel}
+            />
+          </Animated.View>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 };

@@ -9,6 +9,13 @@ export interface SideInsets {
 
 export const NO_SIDE_INSETS: SideInsets = { left: 0, right: 0 };
 
+const INSET_MEASUREMENT_NOISE = 0.5;
+
+export const insetsMoved = (from: EdgeInsets, to: EdgeInsets) =>
+  (['top', 'right', 'bottom', 'left'] as const).some(
+    (edge) => Math.abs(from[edge] - to[edge]) >= INSET_MEASUREMENT_NOISE
+  );
+
 export const withTopInsetFloor = (insets: EdgeInsets): EdgeInsets =>
   insets.top >= TOP_INSET_FLOOR ? insets : { ...insets, top: TOP_INSET_FLOOR };
 

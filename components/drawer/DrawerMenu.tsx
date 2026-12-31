@@ -53,6 +53,11 @@ import { scrollIndicatorProps } from '../../constants/scroll-indicator';
 import { space } from '../../constants/design-system';
 import { useDrawerGeometry } from '../../hooks/useDrawerGeometry';
 import { useDrawerTopRow } from '../../hooks/useDrawerTopRow';
+import {
+  useTurnInFlight,
+  useTurnLooksInFlight,
+} from '../../hooks/useTurnInFlight';
+import { showTurnInFlightNotice } from '../../utils/turnInFlightNotice';
 
 interface Props {
   searching: boolean;
@@ -119,6 +124,8 @@ const DrawerMenu = ({
 
   const chats = useChatStore((state) => state.chats);
   const interrupt = useLLMStore((state) => state.interrupt);
+  const turnInFlight = useTurnInFlight();
+  const switchingLooksLocked = useTurnLooksInFlight();
 
   const { openMenu, openChatId, MenuElements } = useChatMenu({
     onActiveChange: onMenuActiveChange,
@@ -191,11 +198,15 @@ const DrawerMenu = ({
 
   const openChat = useCallback(
     (chatId: number) => {
+      if (turnInFlight) {
+        if (chatId !== activeChat?.id) showTurnInFlightNotice();
+        return;
+      }
       interrupt();
       router.replace(`/chat/${chatId}`);
       onNavigate?.();
     },
-    [interrupt, router, onNavigate]
+    [turnInFlight, activeChat?.id, interrupt, router, onNavigate]
   );
 
   const openChatMenu = useCallback(
@@ -215,13 +226,21 @@ const DrawerMenu = ({
       ) : (
         <DrawerChatRow
           chat={item.chat}
-          active={pathname === `/chat/${item.chat.id}`}
+          active={item.chat.id === activeChat?.id}
           highlighted={openChatId === item.chat.id}
+          locked={switchingLooksLocked && item.chat.id !== activeChat?.id}
           onOpen={openChat}
           onOpenMenu={openChatMenu}
         />
       ),
-    [styles, pathname, openChatId, openChat, openChatMenu]
+    [
+      styles,
+      activeChat?.id,
+      openChatId,
+      switchingLooksLocked,
+      openChat,
+      openChatMenu,
+    ]
   );
 
   return (

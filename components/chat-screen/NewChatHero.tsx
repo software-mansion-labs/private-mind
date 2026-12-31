@@ -12,6 +12,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOffsetAlongFold } from '../../hooks/useOffsetAlongFold';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { space, textStyles } from '../../constants/design-system';
@@ -72,11 +73,12 @@ const NewChatHero = ({
   const { styles } = useThemedStyles(
     createStyles,
     screenHeight - restBottom,
-    left + headingOffset,
-    right - headingOffset
+    left,
+    right
   );
 
   const heroHeight = useSharedValue(0);
+  const towardTitle = useOffsetAlongFold(headingOffset);
 
   const pushStyle = useAnimatedStyle(() => ({
     transform: [
@@ -86,6 +88,7 @@ const NewChatHero = ({
           restBottom
         ),
       },
+      { translateX: towardTitle.get() },
     ],
   }));
 
