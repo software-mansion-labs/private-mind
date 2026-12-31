@@ -19,6 +19,8 @@ struct AskPrivateMindIntent: AppIntent {
     link.host = ""
     link.path = "/"
     link.queryItems = [URLQueryItem(name: "ask", value: question)]
+    link.percentEncodedQuery = link.percentEncodedQuery?
+      .replacingOccurrences(of: "+", with: "%2B")
     if let url = link.url {
       await UIApplication.shared.open(url)
     }
