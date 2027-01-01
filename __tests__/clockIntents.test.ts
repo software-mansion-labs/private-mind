@@ -45,4 +45,25 @@ describe('clock intents', () => {
     );
     await expect(clock.dismissClockAlarm(7, 30)).rejects.toThrow(onlyTheReason);
   });
+
+  it('names the switched-off permission and where it is, without saying who switched it off', async () => {
+    const refusing = async () => {
+      throw new Error(
+        "Calling the 'setAlarm' function has failed\n→ Caused by: the user has not allowed Private Mind to set alarms. Alarms can be allowed in Settings > Private Mind > Alarms"
+      );
+    };
+    const clock = loadWith({
+      setTimer: refusing,
+      setAlarm: refusing,
+      dismissAlarm: refusing,
+    });
+    const permissionIsOff =
+      /^alarm permission for Private Mind is off on this iPhone, so nothing was set\. .*Settings app, on the Private Mind page\.$/;
+    await expect(clock.setClockAlarm(7, 30, 'Up')).rejects.toThrow(
+      permissionIsOff
+    );
+    await expect(clock.setClockTimer(60, 'Tea')).rejects.toThrow(
+      permissionIsOff
+    );
+  });
 });

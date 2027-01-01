@@ -206,11 +206,13 @@ describe('action tools', () => {
     expect(deps.clock.setAlarm).toHaveBeenCalledWith(8, 0, 'Bank');
   });
 
-  it('refuses a later day instead of ringing tomorrow, and points at the calendar', async () => {
+  it('refuses a later day instead of ringing tomorrow, and says when to ask again', async () => {
     const deps = makeDeps();
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
     const refusal = {
-      error: expect.stringContaining('Use add_calendar_event'),
+      error: expect.stringMatching(
+        /no alarm was set\. An alarm can be set at most 24 hours ahead.*ask again within 24 hours of that time or have it saved as a calendar event/
+      ),
     };
     expect(
       reminder.confirmation!({ time: 'friday 09:00', text: 'Czynsz' })

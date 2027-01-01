@@ -20,12 +20,23 @@ export const hasClockApp = (): boolean => {
 
 const NATIVE_CAUSE_MARKER = '→ Caused by: ';
 
+const ALARM_PERMISSION_REFUSAL = 'not allowed Private Mind to set alarms';
+const ALARM_PERMISSION_IS_OFF =
+  'alarm permission for Private Mind is off on this iPhone, so nothing was set. Tell the user exactly that, and that it is turned on in the Settings app, on the Private Mind page.';
+
+const reasonToTell = (nativeReason: string | undefined) =>
+  nativeReason?.includes(ALARM_PERMISSION_REFUSAL)
+    ? ALARM_PERMISSION_IS_OFF
+    : nativeReason;
+
 const withOnlyTheReason = async (work: () => Promise<boolean>) => {
   try {
     return await work();
   } catch (error) {
     const message = String((error as Error)?.message ?? error);
-    throw new Error(message.split(NATIVE_CAUSE_MARKER).pop(), { cause: error });
+    throw new Error(reasonToTell(message.split(NATIVE_CAUSE_MARKER).pop()), {
+      cause: error,
+    });
   }
 };
 

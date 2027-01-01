@@ -208,6 +208,9 @@ const ringMomentOf = (raw: string, now: Date): Date | null => {
 const describeRingMoment = (moment: Date) =>
   `${clockTextOf(moment)} on ${describeDay(moment)}`;
 
+const alarmTooFarAhead = (moment: Date) =>
+  `Error: no alarm was set. An alarm can be set at most 24 hours ahead, and ${describeRingMoment(moment)} is further away. Tell the user exactly that, and that they can ask again within 24 hours of that time or have it saved as a calendar event instead.`;
+
 type ReminderPlan =
   { moment: Date; text: string; remindsOfATask: boolean } | { error: string };
 
@@ -230,7 +233,7 @@ const planReminder = (
     };
   if (moment.getTime() - now.getTime() > ALARM_HORIZON_MS)
     return {
-      error: `Error: a Clock alarm only rings within 24 hours, and ${describeRingMoment(moment)} is later. Use add_calendar_event for that day.`,
+      error: alarmTooFarAhead(moment),
     };
   const task = taskNamedBy(args);
   return {
