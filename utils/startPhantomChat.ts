@@ -16,6 +16,7 @@ type NavTarget = {
   readonly params: {
     readonly modelId: string;
     readonly entryAction?: ChatEntryAction;
+    readonly draft?: string;
   };
 };
 
@@ -51,7 +52,8 @@ export const startPhantomChat = async (
   db: SQLiteDatabase,
   mode: NavMode = 'push',
   explicitModel?: Model,
-  entryAction?: ChatEntryAction
+  entryAction?: ChatEntryAction,
+  draft?: string
 ) => {
   const { downloadedModels } = useModelStore.getState();
   if (!explicitModel && downloadedModels.length === 0) {
@@ -74,9 +76,11 @@ export const startPhantomChat = async (
 
   const target = {
     pathname: `/chat/${nextChatId}`,
-    params: entryAction
-      ? { modelId: String(model.id), entryAction }
-      : { modelId: String(model.id) },
+    params: {
+      modelId: String(model.id),
+      ...(entryAction ? { entryAction } : {}),
+      ...(draft ? { draft } : {}),
+    },
   } as const;
 
   if (mode === 'replace-immediately') {

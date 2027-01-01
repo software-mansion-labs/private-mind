@@ -77,10 +77,12 @@ function ChatScreenInner({ onNativeHeaderChange }: ChatScreenInnerProps) {
     modelId,
     entryAnimation,
     entryAction,
+    draft,
   }: {
     modelId: string;
     entryAnimation?: ChatEntryAnimation;
     entryAction?: ChatEntryAction;
+    draft?: string;
   } = useLocalSearchParams();
   const { activeChatMessages, activeChatId } = useLLMStore();
   const { getChatById, setChatModel, loadChats, phantomChat } = useChatStore();
@@ -175,6 +177,7 @@ function ChatScreenInner({ onNativeHeaderChange }: ChatScreenInnerProps) {
         revealFromTop={shouldPlayBranchEntryAnimation}
         headerTitleBottom={titleBottom}
         opensModelSheet={entryAction === CHAT_ENTRY_ACTION.PickModel}
+        initialDraft={draft}
         heroReveal={heroReveal}
         headingOffset={headingOffset}
       />
