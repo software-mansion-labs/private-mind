@@ -19,6 +19,7 @@ import {
   clearPhantomChat,
 } from '../database/sourcesRepository';
 import { noteChatCreated } from '../utils/reviewPrompt';
+import { useMessageQueueStore } from './messageQueueStore';
 import { useWebSearchStore } from './webSearchStore';
 
 interface ChatStore {
@@ -231,6 +232,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     await deleteChat(db, id);
 
     useWebSearchStore.getState().clearEnabled(id);
+    useMessageQueueStore.getState().clearChat(id);
 
     set((state) => ({
       chats: state.chats.filter((chat) => chat.id !== id),

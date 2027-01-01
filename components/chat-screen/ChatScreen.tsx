@@ -23,6 +23,7 @@ import SideSafeArea, {
 import { useKeyboardLift } from './useKeyboardLift';
 import { useModelSwitch } from './useModelSwitch';
 import { sendWasRefused } from './send/sendRefusal';
+import { useQueuedMessages } from './useQueuedMessages';
 import { useSendChatMessage } from './useSendChatMessage';
 import { useChatScreenLayout } from './useChatScreenLayout';
 import { useChatScreenActions } from './useChatScreenActions';
@@ -347,6 +348,8 @@ export default function ChatScreen({
     }
   );
 
+  const sendNextQueued = useQueuedMessages(chatId, handleSendMessage);
+
   const {
     handleThinkingToggle,
     thinkingEnabled,
@@ -516,6 +519,7 @@ export default function ChatScreen({
           <ChatBar
             chatId={chatId}
             onSend={handleSendMessage}
+            onSendNextQueued={sendNextQueued}
             onSelectModel={handlePresentModelSheet}
             modelLocked={!isPhantomChat}
             onSelectPrompt={handleSelectPrompt}

@@ -446,3 +446,35 @@ describe('action button', () => {
     expect(screen.getByTestId('stop-btn')).toBeTruthy();
   });
 });
+
+describe('queueing behind a running response', () => {
+  it('keeps only Stop while nothing is typed', () => {
+    renderActions({ isGenerating: true });
+    expect(screen.getByTestId('stop-btn')).toBeTruthy();
+    expect(screen.queryByTestId('send-btn')).toBeNull();
+  });
+
+  it('offers Send next to Stop once the user has typed the next message', () => {
+    const onSend = jest.fn();
+    const onInterrupt = jest.fn();
+    renderActions({
+      isGenerating: true,
+      userInput: 'And in Polish?',
+      onSend,
+      onInterrupt,
+    });
+
+    fireEvent.press(screen.getByTestId('send-btn'));
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onInterrupt).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('stop-btn'));
+    expect(onInterrupt).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the same while the turn is still being prepared', () => {
+    renderActions({ isProcessingPrompt: true, userInput: 'next' });
+    expect(screen.getByTestId('stop-btn')).toBeTruthy();
+    expect(screen.getByTestId('send-btn')).toBeTruthy();
+  });
+});

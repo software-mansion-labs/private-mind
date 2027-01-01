@@ -1,10 +1,12 @@
 import { type SQLiteDatabase } from 'expo-sqlite';
 import { useChatStore } from '../store/chatStore';
+import { useMessageQueueStore } from '../store/messageQueueStore';
 import { useLLMStore } from '../store/llmStore';
 import { useModelStore } from '../store/modelStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSourceStore } from '../store/sourceStore';
 import { initSourceLinkingBoundary } from '../utils/sourceLinkingBoundary';
+import { createQueuedMessagesTable } from './queuedMessageRepository';
 import { migrateLegacyVectorStore } from './vectorStoreMigration';
 import { restoreTruncatedChatTitles } from './chatTitleMigration';
 import {
@@ -445,6 +447,8 @@ export const initDatabase = async (db: SQLiteDatabase) => {
     );
   `);
 
+  await createQueuedMessagesTable(db);
+
   const resolved = await resolveModelCatalog();
   setActiveCatalog(resolved.models);
 
@@ -452,6 +456,7 @@ export const initDatabase = async (db: SQLiteDatabase) => {
   const retired = await runMigrations(db);
 
   useChatStore.getState().setDB(db);
+  useMessageQueueStore.getState().setDB(db);
   useModelStore.getState().setDB(db);
   await useModelStore.getState().discardRetiredModels(retired);
   await useModelStore.getState().loadUpdateConsent();
