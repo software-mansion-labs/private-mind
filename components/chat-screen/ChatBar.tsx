@@ -651,7 +651,9 @@ const ChatBar = ({
     if (hasLoadingAttachment || heldUntilSwitchLandsRef.current !== null) {
       return;
     }
-    if (isRespondingHere && chatId !== null) {
+    const aTurnIsUnderWayHere =
+      isRespondingHere || (sendInFlight && !sendPending);
+    if (aTurnIsUnderWayHere && chatId !== null) {
       queueComposedMessage(chatId);
       return;
     }
@@ -704,6 +706,8 @@ const ChatBar = ({
     hasLoadingAttachment,
     modelSwitching,
     isRespondingHere,
+    sendInFlight,
+    sendPending,
     chatId,
     queueComposedMessage,
   ]);

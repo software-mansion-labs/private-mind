@@ -1927,6 +1927,56 @@ describe('queueing behind a running response', () => {
     expect(screen.getByPlaceholderText('Ask anything').props.value).toBe('');
   });
 
+  it('queues what the user sends while the first message is still being sorted', async () => {
+    const stillBeingSorted = new Promise<boolean>(() => {});
+    const onSend = jest.fn().mockReturnValue(stillBeingSorted);
+    renderBar({ onSend });
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Ask anything'),
+      'Prove it'
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('send-btn'));
+    });
+
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Ask anything'),
+      'And in Polish?'
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('queue-btn'));
+    });
+
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Queued · 1')).toBeTruthy();
+    expect(screen.getByText('And in Polish?')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Ask anything').props.value).toBe('');
+  });
+
+  it('keeps a message sent before the chat exists out of the queue', async () => {
+    const stillBeingSorted = new Promise<boolean>(() => {});
+    const onSend = jest.fn().mockReturnValue(stillBeingSorted);
+    renderBar({ onSend, chatId: null } as never);
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Ask anything'),
+      'Prove it'
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('send-btn'));
+    });
+
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Ask anything'),
+      'And in Polish?'
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('queue-btn'));
+    });
+
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('queued-messages')).toBeNull();
+  });
+
   it('puts a queued message back into the input for editing', async () => {
     respondingHere();
     renderBar();
