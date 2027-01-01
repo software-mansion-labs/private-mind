@@ -23,14 +23,21 @@ import ChatIcon from '../../assets/icons/chat.svg';
 import TrashIcon from '../../assets/icons/trash.svg';
 import EditIcon from '../../assets/icons/edit.svg';
 import CrossCircleIcon from '../../assets/icons/cross-circle.svg';
+import ArrowUpRightIcon from '../../assets/icons/arrow-up-right.svg';
 import BenchmarkIcon from '../../assets/icons/benchmark.svg';
 import ChevronRightIcon from '../../assets/icons/chevron-right.svg';
 import { FAMILY_PROVIDERS } from '../../constants/family-descriptions';
 import { isModelCompatible } from '../../utils/modelCompatibility';
+import { biggerModelAmong, isHostedModel } from '../../utils/hostedModel';
 import { getModelFamily } from '../../utils/modelFamily';
 import { modelSpecParts } from '../../utils/modelMeta';
 import { startPhantomChat } from '../../utils/startPhantomChat';
 import { useModelStore } from '../../store/modelStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import {
+  BIGGER_MODEL_CHOSEN,
+  USE_AS_BIGGER_MODEL_LABEL,
+} from '../../constants/hosted-models';
 import { useDeleteModelFiles } from '../../hooks/useDeleteModelFiles';
 import { useConfirm } from '../../hooks/useConfirm';
 import { Model } from '../../database/modelRepository';
@@ -59,13 +66,16 @@ interface Action {
   onPress: () => void;
 }
 
+const CONNECTED_MODEL_META = 'Runs outside this phone';
+
 const modelMeta = (model: Model) =>
   [
     model.source === 'built-in'
       ? FAMILY_PROVIDERS[getModelFamily(model)]
       : null,
     model.source === 'remote' ? 'From a link' : null,
-    model.source === 'local' ? 'From device' : null,
+    isHostedModel(model) ? CONNECTED_MODEL_META : null,
+    model.source === 'local' && !isHostedModel(model) ? 'From device' : null,
     ...modelSpecParts(model, 'B params'),
   ]
     .filter(Boolean)
@@ -120,6 +130,23 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
   const db = useSQLiteContext();
 
   const removeModel = useModelStore((state) => state.removeModel);
+  const models = useModelStore((state) => state.models);
+  const chosenBiggerModelId = useSettingsStore(
+    (state) => state.chosenBiggerModelId
+  );
+  const setChosenBiggerModelId = useSettingsStore(
+    (state) => state.setChosenBiggerModelId
+  );
+  const biggerModel = biggerModelAmong(models, chosenBiggerModelId);
+
+  const chooseAsBiggerModel = (model: Model) => {
+    setChosenBiggerModelId(model.id);
+    bottomSheetModalRef.current?.dismiss();
+    Toast.show({
+      type: 'defaultToast',
+      text1: BIGGER_MODEL_CHOSEN(model.modelName),
+    });
+  };
   const { deleteModelFiles, ConfirmElement: DeleteFilesConfirm } =
     useDeleteModelFiles();
   const { confirm, ConfirmElement: RemoveModelConfirm } = useConfirm();
@@ -152,7 +179,16 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
           ),
       });
     }
-    if (model.source !== 'built-in') {
+    if (isHostedModel(model) && biggerModel && biggerModel.id !== model.id) {
+      actions.push({
+        key: 'use-as-bigger-model',
+        label: USE_AS_BIGGER_MODEL_LABEL,
+        icon: ArrowUpRightIcon,
+        tone: 'neutral',
+        onPress: () => chooseAsBiggerModel(model),
+      });
+    }
+    if (model.source !== 'built-in' && !isHostedModel(model)) {
       actions.push({
         key: 'edit',
         label: 'Edit model',
@@ -198,8 +234,9 @@ const ModelManagementSheet = ({ bottomSheetModalRef }: Props) => {
   const removeFromApp = async (model: Model) => {
     const confirmed = await confirm({
       title: 'Remove model from the app?',
-      message:
-        model.source === 'local'
+      message: isHostedModel(model)
+        ? `${model.modelName} will be removed from the app. Nothing changes on the computer or service it runs on.`
+        : model.source === 'local'
           ? `${model.modelName} will be removed from the app. The original files on your device will not be touched.`
           : `${model.modelName} and its stored external URLs will be removed. You can add it again manually.`,
       confirmLabel: 'Remove',

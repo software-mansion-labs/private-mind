@@ -117,6 +117,8 @@ PODS:
   - ExpoRouter (58.0.35):
     - ExpoModulesCore
     - RNScreens
+  - ExpoSecureStore (58.0.4):
+    - ExpoModulesCore
   - ExpoSharing (58.0.24):
     - ExpoModulesCore
   - ExpoSplashScreen (58.0.15):
@@ -2805,6 +2807,7 @@ DEPENDENCIES:
   - ExpoModulesWorkletsAdapter (from `../node_modules/expo-modules-core`)
   - ExpoPasteInput (from `../node_modules/expo-paste-input/ios`)
   - ExpoRouter (from `../node_modules/expo-router/ios`)
+  - ExpoSecureStore (from `../node_modules/expo-secure-store/ios`)
   - ExpoSharing (from `../node_modules/expo-sharing/ios`)
   - ExpoSplashScreen (from `../node_modules/expo-splash-screen/ios`)
   - ExpoSQLite (from `../node_modules/expo-sqlite/ios`)
@@ -2993,6 +2996,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-paste-input/ios"
   ExpoRouter:
     :path: "../node_modules/expo-router/ios"
+  ExpoSecureStore:
+    :path: "../node_modules/expo-secure-store/ios"
   ExpoSharing:
     :path: "../node_modules/expo-sharing/ios"
   ExpoSplashScreen:
@@ -3259,6 +3264,7 @@ SPEC CHECKSUMS:
   ExpoModulesWorkletsAdapter: f79f8f7ce07fe279663d4889f3d8ca35c476224d
   ExpoPasteInput: e8eba5274ad513ba3e02ceb71ad6524bf2e46ce1
   ExpoRouter: 5c4e6a5462dbeb0f6abe2e6e9760d10551611a5e
+  ExpoSecureStore: d2b79661c39643665b44a2fb1369031badb9fccd
   ExpoSharing: 6a075312411fc3beaeb9a829b29f2656fd764411
   ExpoSplashScreen: 8faa4bb34aa5deee97b024ac1060167cf2b25305
   ExpoSQLite: 96217f885f8118f34baa81854b01be127f2a783d

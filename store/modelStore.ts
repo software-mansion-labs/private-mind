@@ -1,3 +1,4 @@
+import { forgetHostedApiKeyNoModelUses } from '../utils/hostedCredentials';
 import { SQLiteDatabase } from 'expo-sqlite';
 import { create } from 'zustand';
 import {
@@ -1058,6 +1059,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
       await get().removeModelFiles(modelId);
       await removeModelFiles(db, modelId);
       await get().loadModels();
+      await forgetHostedApiKeyNoModelUses(model, get().models);
     } catch (err) {
       console.error('Failed to remove model:', err);
     }

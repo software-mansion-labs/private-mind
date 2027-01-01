@@ -9,6 +9,8 @@ type MockLLMState = {
   isRefining?: boolean;
   isSearchingWeb?: boolean;
   webSearchTrace?: unknown[];
+  biggerModelOffer?: { chatId: number; messageId: number } | null;
+  askBiggerModel?: jest.Mock;
 };
 
 type MockLLMSelector<T = MockLLMState> = (state: MockLLMState) => T;
@@ -133,6 +135,9 @@ import { useLLMStore } from '../store/llmStore';
 import { useWebSearchStore } from '../store/webSearchStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useToolConfirmationStore } from '../store/toolConfirmationStore';
+import { useModelStore } from '../store/modelStore';
+import { hostedModelRecord } from '../utils/hostedModel';
+import type { Model } from '../database/modelRepository';
 
 const mockUseLLMStore = useLLMStore as unknown as jest.Mock;
 const mockUseWebSearchStore = useWebSearchStore as unknown as jest.Mock;
@@ -744,5 +749,56 @@ describe('live web-search trace', () => {
     renderItem({ content: '', isLastMessage: false });
 
     expect(screen.queryByTestId('web-search-block')).toBeNull();
+  });
+});
+
+describe('asking a bigger model', () => {
+  const connected = {
+    ...hostedModelRecord('http://10.0.0.2:11434/v1', 'gemma3:27b'),
+    id: 7,
+  } as Model;
+  const offer = { chatId: 1, messageId: 1 };
+
+  afterEach(() => {
+    useModelStore.setState({ models: [] });
+  });
+
+  it('is offered under the answer the phone just wrote when a model is connected', () => {
+    const askBiggerModel = jest.fn();
+    useModelStore.setState({ models: [connected] });
+    setLLMState({
+      isGenerating: false,
+      isProcessingPrompt: false,
+      biggerModelOffer: offer,
+      askBiggerModel,
+    });
+    renderItem({ showActions: true });
+
+    fireEvent.press(screen.getByTestId('ask-bigger-model'));
+
+    expect(askBiggerModel).toHaveBeenCalledWith(connected);
+  });
+
+  it('is not offered when no model is connected', () => {
+    setLLMState({
+      isGenerating: false,
+      isProcessingPrompt: false,
+      biggerModelOffer: offer,
+    });
+    renderItem({ showActions: true });
+
+    expect(screen.queryByTestId('ask-bigger-model')).toBeNull();
+  });
+
+  it('is not offered under an older answer', () => {
+    useModelStore.setState({ models: [connected] });
+    setLLMState({
+      isGenerating: false,
+      isProcessingPrompt: false,
+      biggerModelOffer: { chatId: 1, messageId: 99 },
+    });
+    renderItem({ showActions: true });
+
+    expect(screen.queryByTestId('ask-bigger-model')).toBeNull();
   });
 });

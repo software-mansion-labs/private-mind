@@ -6915,6 +6915,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-secure-store@npm:~58.0.4":
+  version: 58.0.4
+  resolution: "expo-secure-store@npm:58.0.4"
+  peerDependencies:
+    expo: "*"
+  checksum: 3efa42e284c125f4e0c52f1fccec01f9403d209b0e6538d274687f0f5328aed3d63e541dd0268354a2e97a7a6563163665164209bbf92a9ea51ad54c4983bd03
+  languageName: node
+  linkType: hard
+
 "expo-server@npm:^58.1.1":
   version: 58.1.1
   resolution: "expo-server@npm:58.1.1"
@@ -11029,6 +11038,7 @@ __metadata:
     expo-media-library: ~58.0.15
     expo-paste-input: ^0.2.2
     expo-router: ~58.0.35
+    expo-secure-store: ~58.0.4
     expo-sharing: ~58.0.24
     expo-splash-screen: ~58.0.15
     expo-sqlite: ~58.0.18

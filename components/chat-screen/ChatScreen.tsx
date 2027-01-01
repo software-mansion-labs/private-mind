@@ -24,6 +24,9 @@ import { useKeyboardLift } from './useKeyboardLift';
 import { useModelSwitch } from './useModelSwitch';
 import { sendWasRefused } from './send/sendRefusal';
 import { useSendChatMessage } from './useSendChatMessage';
+import { useBiggerModelWarmUp } from './useBiggerModelWarmUp';
+import { useHybridSortingStaysWarm } from './useHybridSortingStaysWarm';
+import { useDocumentReaderWarmUp } from './useDocumentReaderWarmUp';
 import { useChatScreenLayout } from './useChatScreenLayout';
 import { useChatScreenActions } from './useChatScreenActions';
 import Animated, {
@@ -60,6 +63,7 @@ import UserMessageActionMenu from './UserMessageActionMenu';
 import ModelUpdateBanner from './ModelUpdateBanner';
 import ReadAloudPlaybackControl from './ReadAloudPlaybackControl';
 import ReadAloudDownloadSheet from '../bottomSheets/ReadAloudDownloadSheet';
+import { useAnsweringModelStore } from '../../store/answeringModelStore';
 import { needsUpdate, requiresUpdate } from '../../utils/modelUpdate';
 import { space } from '../../constants/design-system';
 import ModelSelectSheet from '../bottomSheets/ModelSelectSheet';
@@ -306,6 +310,10 @@ export default function ChatScreen({
     [handleModelSwitchSheetState]
   );
 
+  useBiggerModelWarmUp(model);
+  useHybridSortingStaysWarm(model);
+  useDocumentReaderWarmUp(model, enabledSources.length > 0);
+
   const sendChatMessage = useSendChatMessage({
     chatId,
     model,
@@ -415,6 +423,12 @@ export default function ChatScreen({
     !speechInputOpen &&
     rootFrame.height > 0;
   const isFocused = useIsFocused();
+
+  useEffect(() => {
+    if (!isFocused) return;
+    useAnsweringModelStore.setState({ model: answeringModel ?? null });
+  }, [answeringModel, isFocused]);
+
   useStopReadAloudOnLeave(chatId);
   useAutoReadAloud(chatId, !isFocused || speechInputOpen);
   const givingWayToNewChat =

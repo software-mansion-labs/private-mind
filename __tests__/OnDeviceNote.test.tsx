@@ -1,7 +1,8 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import type { SharedValue } from 'react-native-reanimated';
-import type { Message } from '../database/chatRepository';
+import type { Chat, Message } from '../database/chatRepository';
+import type { Model } from '../database/modelRepository';
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({
@@ -29,6 +30,22 @@ import {
   LEARN_MORE,
   ON_DEVICE_NOTE,
 } from '../components/chat-screen/OnDeviceNote';
+
+import {
+  DOCUMENT_QUESTIONS_LEAVE_NOTE,
+  HARD_QUESTIONS_LEAVE_NOTE,
+} from '../constants/hosted-models';
+import { useAnsweringModelStore } from '../store/answeringModelStore';
+import { useChatStore } from '../store/chatStore';
+import { useLLMStore } from '../store/llmStore';
+import { useModelStore } from '../store/modelStore';
+import { useSettingsStore } from '../store/settingsStore';
+
+const onPhone = { id: 1, modelPath: 'file:///models/small.pte' } as Model;
+const onComputer = {
+  id: 2,
+  modelPath: 'hosted:http://192.168.1.20:11434/v1',
+} as Model;
 
 const message = (id: number): Message =>
   ({
@@ -65,6 +82,52 @@ describe('the on-device note', () => {
     const { getByText } = renderMessages(history(2));
 
     expect(getByText(`${ON_DEVICE_NOTE} ${LEARN_MORE}`)).toBeTruthy();
+  });
+
+  describe('with a model connected on the own network', () => {
+    beforeEach(() => {
+      useSettingsStore.setState(useSettingsStore.getInitialState());
+      useModelStore.setState({ models: [onPhone, onComputer] });
+      useAnsweringModelStore.setState({ model: onPhone });
+      useChatStore.setState({
+        chats: [{ id: 1, enabledSources: [5] } as Chat],
+      });
+      useLLMStore.setState({ activeChatId: 1 });
+    });
+
+    afterEach(() => {
+      useModelStore.setState({ models: [] });
+      useAnsweringModelStore.setState({ model: null });
+      useChatStore.setState({ chats: [] });
+      useLLMStore.setState({ activeChatId: null });
+    });
+
+    it('says the computer answers questions about the documents of the chat', () => {
+      const { getByText } = renderMessages(history(2));
+
+      expect(
+        getByText(`${DOCUMENT_QUESTIONS_LEAVE_NOTE} ${LEARN_MORE}`)
+      ).toBeTruthy();
+    });
+
+    it('says hard questions can leave once the person switched that on', () => {
+      useChatStore.setState({ chats: [{ id: 1 } as Chat] });
+      useSettingsStore.getState().setSendsHardQuestionsToBiggerModel(true);
+
+      const { getByText } = renderMessages(history(2));
+
+      expect(
+        getByText(`${HARD_QUESTIONS_LEAVE_NOTE} ${LEARN_MORE}`)
+      ).toBeTruthy();
+    });
+
+    it('keeps the on-device promise in a chat without documents', () => {
+      useChatStore.setState({ chats: [{ id: 1 } as Chat] });
+
+      const { getByText } = renderMessages(history(2));
+
+      expect(getByText(`${ON_DEVICE_NOTE} ${LEARN_MORE}`)).toBeTruthy();
+    });
   });
 
   it('waits until a long chat is scrolled back to its first message', () => {

@@ -1,6 +1,10 @@
 import { type Model } from '../database/modelRepository';
 import { getModelFamily } from '../utils/modelFamily';
 import type { SourceRoom } from './context-window';
+import {
+  HOSTED_CONTEXT_WINDOW_TOKENS,
+  HOSTED_MODEL_FAMILY,
+} from './hosted-models';
 import { MAX_RELEVANT_CHUNKS } from './retrieval';
 import {
   WEB_FETCH_TOP_N_CONTENT,
@@ -175,6 +179,12 @@ export const WEB_ANSWER_EVIDENCE: Record<string, string> = {
 
 export const PROFILE_BY_FAMILY: Record<string, Partial<ModelProfile>> = {
   'LFM 3': { thinkingSwitch: 'template', toolCalling: true },
+  [HOSTED_MODEL_FAMILY]: {
+    thinkingSwitch: 'template',
+    contextWindowTokens: HOSTED_CONTEXT_WINDOW_TOKENS,
+    webPlanner: 'llm',
+    webSearchReady: true,
+  },
 };
 
 export const PROFILE_BY_MODEL: Record<string, Partial<ModelProfile>> = {

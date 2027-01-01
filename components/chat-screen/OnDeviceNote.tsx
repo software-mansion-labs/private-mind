@@ -1,5 +1,17 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { useHostedPlace } from '../../hooks/useHostedPlace';
+import {
+  DOCUMENT_QUESTIONS_LEAVE_NOTE,
+  HARD_QUESTIONS_LEAVE_NOTE,
+  hostedNote,
+  MIXED_CHAT_NOTE,
+} from '../../constants/hosted-models';
+import { useAnswersLeftPhone } from '../../hooks/useAnswersLeftPhone';
+import {
+  QuestionsThatMayLeavePhone,
+  useQuestionsThatMayLeavePhone,
+} from '../../hooks/useQuestionsThatMayLeavePhone';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { Theme } from '../../styles/colors';
 import { fontFamily, fontSizes, lineHeights } from '../../styles/fontStyles';
@@ -17,8 +29,24 @@ export const ON_DEVICE_NOTE =
   'Everything happens on your device, even offline.';
 export const LEARN_MORE = 'Learn\u00a0more';
 
+const noteForQuestionsThatMayLeave = (
+  questions: QuestionsThatMayLeavePhone
+): string => {
+  if (questions === 'documents') return DOCUMENT_QUESTIONS_LEAVE_NOTE;
+  if (questions === 'hardQuestions') return HARD_QUESTIONS_LEAVE_NOTE;
+  return ON_DEVICE_NOTE;
+};
+
 export default function OnDeviceNote() {
   const { styles } = useThemedStyles(createStyles);
+  const hostedPlace = useHostedPlace();
+  const answersLeftPhone = useAnswersLeftPhone();
+  const questionsThatMayLeave = useQuestionsThatMayLeavePhone();
+  const note = hostedPlace
+    ? hostedNote(hostedPlace)
+    : answersLeftPhone
+      ? MIXED_CHAT_NOTE
+      : noteForQuestionsThatMayLeave(questionsThatMayLeave);
   const openPrivacySheet = usePrivacySheetStore(
     (state) => state.openPrivacySheet
   );
@@ -31,7 +59,7 @@ export default function OnDeviceNote() {
       }}
       style={({ pressed }) => [styles.note, pressed && pressedOpacity]}
       accessibilityRole="button"
-      accessibilityLabel={`${ON_DEVICE_NOTE} ${LEARN_MORE}`}
+      accessibilityLabel={`${note} ${LEARN_MORE}`}
       accessibilityHint="Shows how your chats stay private"
       testID="on-device-note"
     >
@@ -41,7 +69,7 @@ export default function OnDeviceNote() {
         style={styles.shield}
       />
       <Text style={styles.text}>
-        {ON_DEVICE_NOTE} <Text style={styles.link}>{LEARN_MORE}</Text>
+        {note} <Text style={styles.link}>{LEARN_MORE}</Text>
       </Text>
     </Pressable>
   );

@@ -45,6 +45,12 @@ export interface SettingsStore {
   setCustomSystemPrompt: (prompt: string) => void;
   showPerformanceMetrics: boolean;
   setShowPerformanceMetrics: (show: boolean) => void;
+  sendsHardQuestionsToBiggerModel: boolean;
+  setSendsHardQuestionsToBiggerModel: (enabled: boolean) => void;
+  sendsDocumentsToOwnComputer: boolean;
+  setSendsDocumentsToOwnComputer: (enabled: boolean) => void;
+  chosenBiggerModelId: number | null;
+  setChosenBiggerModelId: (modelId: number | null) => void;
   dismissedWhatsNewVersion: string | null;
   dismissWhatsNew: (version: string) => void;
   themePreference: ThemePreference;
@@ -90,6 +96,15 @@ export const useSettingsStore = create<SettingsStore>()(
       showPerformanceMetrics: false,
       setShowPerformanceMetrics: (showPerformanceMetrics) =>
         set({ showPerformanceMetrics }),
+      sendsHardQuestionsToBiggerModel: false,
+      setSendsHardQuestionsToBiggerModel: (sendsHardQuestionsToBiggerModel) =>
+        set({ sendsHardQuestionsToBiggerModel }),
+      sendsDocumentsToOwnComputer: true,
+      setSendsDocumentsToOwnComputer: (sendsDocumentsToOwnComputer) =>
+        set({ sendsDocumentsToOwnComputer }),
+      chosenBiggerModelId: null,
+      setChosenBiggerModelId: (chosenBiggerModelId) =>
+        set({ chosenBiggerModelId }),
       dismissedWhatsNewVersion: null,
       dismissWhatsNew: (dismissedWhatsNewVersion) =>
         set({ dismissedWhatsNewVersion }),
@@ -190,6 +205,9 @@ export const useSettingsStore = create<SettingsStore>()(
       partialize: (state) => ({
         customSystemPrompt: state.customSystemPrompt,
         showPerformanceMetrics: state.showPerformanceMetrics,
+        sendsHardQuestionsToBiggerModel: state.sendsHardQuestionsToBiggerModel,
+        sendsDocumentsToOwnComputer: state.sendsDocumentsToOwnComputer,
+        chosenBiggerModelId: state.chosenBiggerModelId,
         dismissedWhatsNewVersion: state.dismissedWhatsNewVersion,
         themePreference: state.themePreference,
         readAloudSpeed: state.readAloudSpeed,

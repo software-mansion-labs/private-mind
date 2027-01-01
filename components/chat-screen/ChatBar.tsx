@@ -51,6 +51,7 @@ import {
   GUTTER,
 } from './attachments/constants';
 import { useAttachmentFlights } from './attachments/useAttachmentFlights';
+import { useDocumentReaderWarmUp } from './useDocumentReaderWarmUp';
 import { useAttachmentPanel } from './attachments/useAttachmentPanel';
 import { useSheetGeometry } from './attachments/useSheetGeometry';
 import { Model } from '../../database/modelRepository';
@@ -249,6 +250,10 @@ const ChatBar = ({
     clearAll,
     addPastedAttachment,
   } = useAttachment();
+  useDocumentReaderWarmUp(
+    model,
+    attachments.some((attachment) => attachment.type === 'document')
+  );
 
   const [panelWindowHeight, setPanelWindowHeight] = useState<number>();
 
