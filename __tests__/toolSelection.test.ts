@@ -25,7 +25,11 @@ const allTools = (): ChatTool[] =>
       copyText: async () => {},
       openUrl: async () => true,
       openMap: async () => 'launched' as const,
-      clock: { setTimer: async () => true, setAlarm: async () => true },
+      clock: {
+        setTimer: async () => true,
+        setAlarm: async () => true,
+        dismissAlarm: async () => true,
+      },
     },
     calendar: {
       readEvents: async () => [],
@@ -37,6 +41,7 @@ const allTools = (): ChatTool[] =>
       findContactByAddress: async () => null,
       composeMessage: async () => true,
       composeEmail: async () => true,
+      addContact: async () => 'saved' as const,
       dial: async () => true,
     },
     messages: {
@@ -80,8 +85,8 @@ const ACTIONS = [
 ];
 
 describe('selectToolsForTurn', () => {
-  it('knows all twenty-three tools when every dependency is there', () => {
-    expect(allTools()).toHaveLength(23);
+  it('knows all twenty-five tools when every dependency is there', () => {
+    expect(allTools()).toHaveLength(25);
   });
 
   it(`never offers more than ${MAX_TOOLS_PER_TURN} tools`, () => {
@@ -433,6 +438,156 @@ describe('requests that name no tool word', () => {
     }
   );
 
+  it.each([
+    ['Tak', 'Chcesz, abym oddzwonił na numer 601 300 400?', 'call_phone'],
+    ['Yes', 'Should I text Tomasz that you are running late?', 'send_message'],
+    ['Tak, proszę', 'Mam sprawdzić Twój kalendarz na jutro?', 'read_calendar'],
+  ])(
+    'offers the tool the model proposed when the user answers %j to %j',
+    (reply, previousOffer, tool) => {
+      expect(
+        selectToolsForTurn(
+          reply,
+          {
+            hasDocuments: false,
+            webEnabled: false,
+            previousQuestion: 'Sprawdź ostatnią wiadomość od Ani',
+            previousTools: ['read_messages'],
+            previousToolsSucceeded: true,
+            previousAnswerAsked: true,
+            previousOffer,
+          },
+          allTools()
+        ).map((offered) => offered.schema.name)
+      ).toContain(tool);
+    }
+  );
+
+  it('ignores the closing question of the last answer when the user moves on', () => {
+    expect(
+      selectToolsForTurn(
+        'Tell me a short joke about landlords and their tenants.',
+        {
+          hasDocuments: false,
+          webEnabled: false,
+          previousQuestion: 'Read my last message',
+          previousTools: ['read_messages'],
+          previousToolsSucceeded: true,
+          previousOffer: 'Should I call her back?',
+        },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).not.toContain('call_phone');
+  });
+
+  it.each(['Oddzwoń do Ani', 'Oddzwoń na ten numer'])(
+    'offers a call for %j',
+    (question) => {
+      expect(
+        selectToolsForTurn(
+          question,
+          { hasDocuments: false, webEnabled: false },
+          allTools()
+        ).map((offered) => offered.schema.name)
+      ).toContain('call_phone');
+    }
+  );
+
+  it.each([
+    'Dodaj kontakt Jan Mechanik 601 300 400',
+    'Zapisz numer 601 300 400 jako Jan',
+    'Add a contact: Jan, 601 300 400',
+    'Save the number 601 300 400 to my contacts as Jan',
+  ])('offers a new contact for %j', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).toContain('add_contact');
+  });
+
+  it.each([
+    'Znajdź numer do najbliższego mechanika i zadzwoń',
+    'Gdzie jest najbliższa apteka?',
+    'Jakiś warsztat w pobliżu?',
+    'Find a pharmacy near me',
+    'Where is the nearest petrol station?',
+  ])('offers the map for a nearby place in %j', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).toContain('open_map');
+  });
+
+  it.each([
+    'Jaka jest najbliższa pełnia?',
+    'Kiedy najbliższa pełnia?',
+    'What is the nearest star?',
+    'Which planet is closest to the Sun?',
+    'When is the nearest holiday?',
+    'Jaka jest najbliższa gwiazda?',
+    'Kiedy jest najbliższy weekend?',
+  ])('keeps the map out of %j, where nearest names no place', (question) => {
+    expect(offeredFor({ text: question })).not.toContain('open_map');
+  });
+
+  it.each([
+    'Najbliższa apteka',
+    'nearest Starbucks',
+    'What is the closest pharmacy?',
+    'Jaka jest najbliższa stacja benzynowa?',
+  ])('still offers the map for the place in %j', (question) => {
+    expect(offeredFor({ text: question })).toContain('open_map');
+  });
+
+  it.each([
+    'Kiedy jest moje najbliższe spotkanie?',
+    'Co mam w kalendarzu w najbliższy piątek?',
+  ])('keeps the map out of %j, where nearest means next', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((offered) => offered.schema.name)
+    ).not.toContain('open_map');
+  });
+
+  it.each([
+    'Odczytaj najnowszy email',
+    'Przeczytaj maila od Ani',
+    'Sprawdź, czy mam nowe maile',
+    'Read my latest email',
+    'Check my unread email from Tomasz',
+  ])('offers the received messages, not a new email, for %j', (question) => {
+    const offered = selectToolsForTurn(
+      question,
+      { hasDocuments: false, webEnabled: false },
+      allTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toContain('read_messages');
+    expect(offered).not.toContain('send_email');
+  });
+
+  it.each([
+    'Napisz maila do Ani, że przeczytałem raport',
+    'Email Ania the last report',
+    'Send Tomasz an email: check the latest invoice',
+  ])('keeps writing an email for %j', (question) => {
+    expect(
+      selectToolsForTurn(
+        question,
+        { hasDocuments: false, webEnabled: false },
+        allTools()
+      ).map((tool) => tool.schema.name)
+    ).toContain('send_email');
+  });
+
   it('keeps the tools of an action the user asked for that has not happened yet', () => {
     expect(
       selectToolsForTurn(
@@ -488,6 +643,95 @@ describe('requests that name no tool word', () => {
   });
 });
 
+describe('taking back an alarm in loose words', () => {
+  const afterAnAlarm = (text: string) =>
+    selectToolsForTurn(
+      text,
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'ustaw alarm na 16',
+        previousTools: ['set_reminder'],
+        previousToolsSucceeded: true,
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it.each([
+    'usuń go',
+    'skasuj to',
+    'wyłącz go',
+    'jednak anuluj',
+    'cofnij to',
+    'delete it',
+    'cancel that',
+    'turn it off',
+    'lösch ihn',
+    'bórralo',
+    'nie potrzebuję go już',
+    "I don't need it anymore",
+  ])('offers removing the alarm, not setting it again, for %j', (text) => {
+    const offered = afterAnAlarm(text);
+    expect(offered).toContain('remove_alarm');
+    expect(offered).not.toContain('set_reminder');
+  });
+
+  it.each([
+    'zmień go na 17',
+    'przestaw na 17:30',
+    'move it to 5 pm',
+    'a jednak na 16:30',
+    'actually make it 7',
+  ])('offers removing and setting again when %j moves the alarm', (text) => {
+    expect(afterAnAlarm(text)).toEqual(
+      expect.arrayContaining(['remove_alarm', 'set_reminder'])
+    );
+  });
+
+  it.each([
+    'Usuń alarm na 7:00',
+    'wyłącz budzik na 6',
+    'Delete the alarm at 8',
+  ])('offers removing the alarm %j names with no turn before', (text) => {
+    expect(cuedToolNames(text)).toContain('remove_alarm');
+  });
+
+  it.each([
+    'remind me to turn off the oven at 6',
+    'remind me at 8 to cancel Netflix',
+    'remind me to cancel the meeting tomorrow at 9',
+    'przypomnij mi o 18 żeby wyłączyć piekarnik',
+    'przypomnij mi o 9 usunąć konto',
+    'obudź mnie o 7 i wyłącz światło',
+    'wake me at 7 and turn off the lights',
+  ])('keeps setting a reminder whose task is to undo something: %j', (text) => {
+    const offered = offeredFor({ text });
+    expect(offered).toContain('set_reminder');
+    expect(offered).not.toContain('remove_alarm');
+  });
+
+  it.each(['usuń przypomnienie na 7:00', 'delete the reminder at 8'])(
+    'still removes when %j names the reminder itself',
+    (text) => {
+      expect(cuedToolNames(text)).toContain('remove_alarm');
+      expect(cuedToolNames(text)).not.toContain('set_reminder');
+    }
+  );
+
+  it.each(['usuń go', 'wyłącz to'])(
+    'offers nothing for %j when no alarm came before',
+    (text) => {
+      expect(
+        selectToolsForTurn(
+          text,
+          { hasDocuments: false, webEnabled: false },
+          allTools()
+        ).map((tool) => tool.schema.name)
+      ).not.toContain('remove_alarm');
+    }
+  );
+});
+
 describe('inCatalogOrder', () => {
   it('orders the whole catalog the same way whatever order it came in', () => {
     const names = (tools: ChatTool[]) => tools.map((tool) => tool.schema.name);
@@ -501,4 +745,127 @@ describe('inCatalogOrder', () => {
       'call_phone',
     ]);
   });
+});
+
+describe('loose phrasings the device run missed', () => {
+  const fresh = (text: string) =>
+    selectToolsForTurn(
+      text,
+      { hasDocuments: false, webEnabled: false },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it('drops the date carried from an alarm set for tomorrow when the reply removes it', () => {
+    const offered = selectToolsForTurn(
+      'usun go',
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'obudź mnie jutro o 6',
+        previousTools: ['set_reminder'],
+        previousToolsSucceeded: true,
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toEqual(['remove_alarm']);
+  });
+
+  it.each([
+    'jutro coś mam?',
+    'mam coś pojutrze?',
+    'kiedy mam dentystę?',
+    'anything tomorrow?',
+  ])('reads the calendar for %j', (text) => {
+    expect(fresh(text)).toContain('read_calendar');
+  });
+
+  it.each([
+    ['dzwoń do Ani', 'call_phone'],
+    ['llama a mamá', 'call_phone'],
+    ['odpisz jej że ok', 'send_message'],
+    ['schreib Tomasz, dass ich später komme', 'send_message'],
+    ['jaki mail ma Tomek?', 'find_contact'],
+    ['o czym gadaliśmy o Rzymie?', 'search_conversations'],
+    ['kto wygrał ostatni mundial', 'web_search'],
+    ['who won the last world cup', 'web_search'],
+    ['jakie mam plany na jutro?', 'read_calendar'],
+    ['dodaj wydarzenie', 'add_calendar_event'],
+    ['dopisz do kontaktów Ewę Wiśniewską 605 111 222', 'add_contact'],
+    ['czy ktoś do mnie pisał?', 'read_messages'],
+    ['réveille-moi à 7h', 'set_reminder'],
+    ['chcę posłuchać jazzu', 'play_music'],
+    ['wejdź na wikipedia.org', 'open_link'],
+    ['jaki jest kurs euro dzisiaj', 'web_search'],
+    ['jak wygląda mój jutrzejszy dzień?', 'read_calendar'],
+    ['kiedy jest kolacja z Anią?', 'read_calendar'],
+    ['jaki jest e-mail Ani?', 'find_contact'],
+    ['zaprowadź mnie na Plac Zbawiciela', 'open_map'],
+    ['co ustaliliśmy o Rzymie?', 'search_conversations'],
+  ])('offers %j the tool it asks for', (text, tool) => {
+    expect(cuedToolNames(text)).toContain(tool);
+  });
+
+  it('keeps writing the message when the reply only gives its body', () => {
+    const offered = selectToolsForTurn(
+      'że spotkanie jest przesunięte',
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'napisz do Tomka',
+        previousTools: ['send_message'],
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+    expect(offered).toEqual(['send_message']);
+  });
+
+  const afterAlarm = (text: string, previousTools: string[]) =>
+    selectToolsForTurn(
+      text,
+      {
+        hasDocuments: false,
+        webEnabled: false,
+        previousQuestion: 'alarm na 21',
+        previousTools,
+        previousToolsSucceeded: true,
+      },
+      allTools()
+    ).map((tool) => tool.schema.name);
+
+  it('removes the alarm when told to throw it away', () => {
+    expect(afterAlarm('wywal go', ['set_reminder'])).toEqual(['remove_alarm']);
+  });
+
+  it('moves the alarm, not a calendar event, when the reply points back at it', () => {
+    const offered = afterAlarm('przesuń go na 21:30', ['set_reminder']);
+    expect(offered).toEqual(
+      expect.arrayContaining(['set_reminder', 'remove_alarm'])
+    );
+    expect(offered).not.toContain('edit_calendar_event');
+  });
+
+  it('still moves a named event right after an alarm', () => {
+    expect(afterAlarm('przesuń dentystę na 15', ['set_reminder'])).toContain(
+      'edit_calendar_event'
+    );
+  });
+
+  it.each([
+    ['ustw alrm na 7', 'set_reminder'],
+    ['budizk na 6', 'set_reminder'],
+    ['zadzwń do mamy', 'call_phone'],
+    ['wylsij smsa do Ani', 'send_message'],
+    ['minutink 5 min', 'set_timer'],
+  ])('forgives one typo in %j', (text, tool) => {
+    expect(cuedToolNames(text)).toContain(tool);
+  });
+
+  it.each(['napisz wiersz o kocie', 'ala ma kota', 'zadanie domowe'])(
+    'reads no action into %j',
+    (text) => {
+      expect(cuedToolNames(text)).not.toContain('send_message');
+      expect(cuedToolNames(text)).not.toContain('call_phone');
+      expect(cuedToolNames(text)).not.toContain('set_reminder');
+    }
+  );
 });

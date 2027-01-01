@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { Settings } from 'react-native-pulsar';
 import { MAX_CUSTOM_SYSTEM_PROMPT_LENGTH } from '../constants/settings';
+import { collectMessageNotifications } from '../modules/message-notifications';
 import type { ReverbLanguage } from 'react-native-executorch';
 import {
   classifySpeed,
@@ -180,8 +181,10 @@ export const useSettingsStore = create<SettingsStore>()(
       setConversationMemory: (conversationMemory) =>
         set({ conversationMemory }),
       toolCallingEnabled: false,
-      setToolCallingEnabled: (toolCallingEnabled) =>
-        set({ toolCallingEnabled }),
+      setToolCallingEnabled: (toolCallingEnabled) => {
+        collectMessageNotifications(toolCallingEnabled);
+        set({ toolCallingEnabled });
+      },
       hasHydrated: false,
     }),
     {
@@ -223,6 +226,7 @@ export const useSettingsStore = create<SettingsStore>()(
       },
       onRehydrateStorage: () => (state) => {
         Settings.enableHaptics(state?.hapticsEnabled ?? true);
+        collectMessageNotifications(state?.toolCallingEnabled ?? false);
         useSettingsStore.setState({ hasHydrated: true });
       },
     }

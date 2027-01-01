@@ -2,6 +2,7 @@ export const MAX_TOOL_ROUNDS = 3;
 export const MAX_TOOL_CALLS_PER_ROUND = 2;
 export const TOOL_RESULT_MAX_CHARS = 1500;
 export const TOOL_ARGUMENT_PREVIEW_MAX_CHARS = 60;
+export const INFO_TOOL_TIMEOUT_MS = 30_000;
 export const TOOL_CALL_OPEN = '<tool_call>';
 export const TOOL_CALL_CLOSE = '</tool_call>';
 export const TOOL_USE_GUIDANCE =

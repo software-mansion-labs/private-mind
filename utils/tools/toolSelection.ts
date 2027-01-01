@@ -8,6 +8,7 @@ export interface ToolTurnState {
   previousTools?: string[];
   previousQuestion?: string;
   previousAnswerAsked?: boolean;
+  previousOffer?: string;
   previousToolsUnfinished?: boolean;
   previousToolsSucceeded?: boolean;
   webOnRequest?: boolean;
@@ -16,6 +17,7 @@ export interface ToolTurnState {
 const ACTION_TOOLS: ReadonlySet<string> = new Set<ToolName>([
   'set_timer',
   'set_reminder',
+  'remove_alarm',
   'copy_to_clipboard',
   'open_link',
   'open_map',
@@ -27,6 +29,7 @@ const ACTION_TOOLS: ReadonlySet<string> = new Set<ToolName>([
   'send_message',
   'send_email',
   'call_phone',
+  'add_contact',
 ]);
 
 const askedForAnActionThatDidNotHappen = (state: ToolTurnState) =>
@@ -41,9 +44,42 @@ const SHORT_REPLY_MAX_WORDS = 4;
 const isShortReply = (question: string) =>
   question.trim().split(/\s+/).filter(Boolean).length <= SHORT_REPLY_MAX_WORDS;
 
+const LOOSE_REPLY_MAX_WORDS = 8;
+
+const BACK_REFERENCES = [
+  'go',
+  'ja',
+  'je',
+  'to',
+  'tego',
+  'it',
+  'that',
+  'them',
+  'ihn',
+  'sie',
+  'es',
+  'das',
+  'lo',
+  'la',
+  'eso',
+  'le',
+  'उसे',
+  'इसे',
+];
+
+const REFERS_BACK = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:${BACK_REFERENCES.join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
+  'u'
+);
+
+const refersBackLoosely = (question: string) =>
+  question.trim().split(/\s+/).filter(Boolean).length <=
+    LOOSE_REPLY_MAX_WORDS && REFERS_BACK.test(foldForMatching(question));
+
 const continuesTheLastTurn = (question: string, state: ToolTurnState) =>
   !!(state.previousQuestion || state.previousTools?.length) &&
   (isShortReply(question) ||
+    refersBackLoosely(question) ||
     !!state.previousAnswerAsked ||
     !!state.previousToolsUnfinished ||
     askedForAnActionThatDidNotHappen(state));
@@ -58,6 +94,7 @@ type ToolName =
   | 'convert_units'
   | 'set_timer'
   | 'set_reminder'
+  | 'remove_alarm'
   | 'copy_to_clipboard'
   | 'open_link'
   | 'open_map'
@@ -71,15 +108,18 @@ type ToolName =
   | 'read_messages'
   | 'send_message'
   | 'send_email'
-  | 'call_phone';
+  | 'call_phone'
+  | 'add_contact';
 
 const TOOL_ORDER: ToolName[] = [
   'send_message',
   'send_email',
   'call_phone',
+  'add_contact',
   'add_calendar_event',
   'edit_calendar_event',
   'set_timer',
+  'remove_alarm',
   'set_reminder',
   'play_music',
   'set_flashlight',
@@ -249,12 +289,18 @@ const CUES: Record<ToolName, string[]> = {
     'news',
     'weather',
     'current',
+    'who won',
     'price',
     'wyszukaj',
     'znajdz',
     'najnowsz',
     'wiadomosc',
     'pogod',
+    'kto wygral',
+    'kurs euro',
+    'kurs dolar',
+    'kurs walut',
+    'exchange rate',
     'aktualn',
     'obecn',
     'cena',
@@ -305,6 +351,9 @@ const CUES: Record<ToolName, string[]> = {
     'poprzedni',
     'ostatnio',
     'rozmawial',
+    'gadal',
+    'ustalil',
+    'uzgodnil',
     'mowil',
     'pisal',
     'pamietasz',
@@ -393,6 +442,9 @@ const CUES: Record<ToolName, string[]> = {
     'do i have',
     'when is my',
     "when's my",
+    'anything today',
+    'anything tomorrow',
+    'anything on',
     'kalendarz',
     'kalendarzu',
     'spotkani',
@@ -403,9 +455,19 @@ const CUES: Record<ToolName, string[]> = {
     'wolny',
     'wolna',
     'co mam',
+    'cos mam',
+    'mam cos',
+    'kiedy mam',
+    'kiedy jest',
     'o ktorej mam',
     'mam jutro',
     'mam dzis',
+    'moj dzien',
+    'jutrzejszy dzien',
+    'dzisiejszy dzien',
+    'my day',
+    'plany',
+    'wydarzeni',
     'termin',
     'kalender',
     'termine',
@@ -455,6 +517,8 @@ const CUES: Record<ToolName, string[]> = {
     'schedule a',
     'create an event',
     'new event',
+    'dodaj wydarzeni',
+    'nowe wydarzeni',
     'dodaj do kalendarza',
     'do kalendarza',
     'wpisz do kalendarza',
@@ -479,6 +543,13 @@ const CUES: Record<ToolName, string[]> = {
     'adres email',
     'adres e-mail',
     'mail do',
+    'mail ma',
+    'jaki mail',
+    'jaki e-mail',
+    'jaki jest mail',
+    'jaki jest e-mail',
+    'jaki ma mail',
+    'maila ma',
     'nummer',
     'numero',
     'contacto',
@@ -511,6 +582,7 @@ const CUES: Record<ToolName, string[]> = {
     'sms',
     'message',
     'napisz do',
+    'odpisz',
     'wyslij',
     'esemes',
     'wiadomosc',
@@ -531,13 +603,39 @@ const CUES: Record<ToolName, string[]> = {
     'dial',
     'ring ',
     'zadzwon',
+    'dzwon do',
+    'oddzwon',
     'polacz',
     'wybierz numer',
     'anrufen',
     'llamar',
+    'llama a',
     'कॉल',
     'फ़ोन',
     'फोन',
+  ],
+  add_contact: [
+    'add contact',
+    'add a contact',
+    'new contact',
+    'save contact',
+    'save the number',
+    'save his number',
+    'save her number',
+    'to my contacts',
+    'to contacts',
+    'dodaj kontakt',
+    'dodaj do kontaktow',
+    'do kontaktow',
+    'nowy kontakt',
+    'zapisz kontakt',
+    'zapisz numer',
+    'zapisz jego numer',
+    'zapisz jej numer',
+    'kontakt hinzufugen',
+    'agregar contacto',
+    'guardar contacto',
+    'संपर्क जोड़',
   ],
   set_timer: [
     'timer',
@@ -546,6 +644,24 @@ const CUES: Record<ToolName, string[]> = {
     'odlicz',
     'temporizador',
     'टाइमर',
+  ],
+  remove_alarm: [
+    'delete the alarm',
+    'remove the alarm',
+    'cancel the alarm',
+    'turn off the alarm',
+    'usun alarm',
+    'usun budzik',
+    'skasuj alarm',
+    'skasuj budzik',
+    'wylacz alarm',
+    'wylacz budzik',
+    'anuluj alarm',
+    'wecker loschen',
+    'alarm loschen',
+    'borra la alarma',
+    'quita la alarma',
+    'अलार्म हटा',
   ],
   set_reminder: [
     'remind',
@@ -556,6 +672,7 @@ const CUES: Record<ToolName, string[]> = {
     'przypomnieni',
     'budzik',
     'obudz',
+    'reveil',
     'erinner',
     'wecker',
     'recuerda',
@@ -578,6 +695,7 @@ const CUES: Record<ToolName, string[]> = {
     'zagraj',
     'odtworz',
     'muzyk',
+    'posluch',
     'piosenk',
     'utwor',
     'playliste',
@@ -637,6 +755,7 @@ const CUES: Record<ToolName, string[]> = {
     'www',
     'go to',
     'otworz',
+    'wejdz na',
     'strone',
     'strona',
     'witryn',
@@ -664,6 +783,9 @@ const CUES: Record<ToolName, string[]> = {
     'dojazd',
     'dojechac',
     'gdzie jest',
+    'zaprowadz',
+    'prowadz do',
+    'take me to',
     'karte',
     'navigier',
     'como llegar',
@@ -723,6 +845,74 @@ const DIRECTIONS_REQUESTS = [
   'como llegar',
 ];
 
+const NEARBY_PLACE_CUES = [
+  'near me',
+  'nearby',
+  'nearest',
+  'closest',
+  'around here',
+  'w poblizu',
+  'w okolicy',
+  'niedaleko mnie',
+  'in der nahe',
+  'in meiner nahe',
+  'cerca de mi',
+  'mas cercano',
+  'mas cercana',
+  'आसपास',
+  'नज़दीक',
+  'नजदीक',
+];
+
+const NEAREST_IN_SPACE_OR_TIME = ['najblizsz'];
+
+const MAIL_WORDS = [
+  'mail',
+  'maila',
+  'maile',
+  'maili',
+  'email',
+  'e-mail',
+  'mejl',
+  'correo',
+  'ईमेल',
+];
+
+const READING_WORDS = [
+  'read ',
+  'check',
+  'show',
+  'latest',
+  'unread',
+  'odczytaj',
+  'przeczytaj',
+  'sprawdz',
+  'pokaz',
+  'najnowsz',
+  'czy mam',
+  'lies',
+  'zeig',
+  'neueste',
+  'lee',
+  'ultimo',
+  'पढ़',
+];
+
+const WRITING_WORDS = [
+  'write',
+  'send',
+  'draft',
+  'reply',
+  'napisz',
+  'wyslij',
+  'odpisz',
+  'schreib',
+  'escribe',
+  'envia',
+  'भेज',
+  'लिख',
+];
+
 const GREETINGS = ['dzien dobry', 'guten tag', 'good day', 'शुभ दिन'];
 
 const CORRECTION_CUES = [
@@ -774,9 +964,10 @@ const NAMES_A_LATER_DAY =
   /(?<![\p{L}\p{M}\p{N}])(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+(?:week|month)|day after tomorrow|on\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?|pojutrze|w\s+(?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)|w\s+przyszl\p{L}*|za\s+(?:tydzien|miesiac|\d+\s+dni)|\d{1,2}\s+(?:stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrzesnia|pazdziernika|listopada|grudnia)|\d{4}-\d{1,2}-\d{1,2})(?![\p{L}\p{M}\p{N}])/u;
 
 const DATE_OR_CLOCK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}:\d{2}\b/gu;
-const MESSAGE_TO_SOMEONE = /(?<![\p{L}\p{M}\p{N}])napisz\s+\p{L}+\s*,?\s+ze\b/u;
+const MESSAGE_TO_SOMEONE =
+  /(?<![\p{L}\p{M}\p{N}])(?:napisz|schreib\p{L}*)\s+\p{L}+\s*,?\s+(?:ze|dass)\b/u;
 const ASKS_WHAT_SOMEONE_WROTE =
-  /(?<![\p{L}\p{M}\p{N}])(?:(?:did|has|have)\s+\p{L}+(?:\s+\p{L}+)?\s+(?:write|written|send|sent)|(?:co|czy)\s+(?:\p{L}+\s+){0,2}(?:na|od)?pisal\p{L}*|(?:na|od)?pisal\p{L}*\s+(?:mi|do\s+mnie))(?![\p{L}\p{M}\p{N}])/u;
+  /(?<![\p{L}\p{M}\p{N}])(?:(?:did|has|have)\s+\p{L}+(?:\s+\p{L}+)?\s+(?:write|written|send|sent)|(?:co|czy)\s+(?:\p{L}+\s+){0,3}(?:na|od)?pisal\p{L}*|(?:na|od)?pisal\p{L}*\s+(?:mi|do\s+mnie))(?![\p{L}\p{M}\p{N}])/u;
 const ARITHMETIC = /\d\s*[-+*/x×÷^]\s*\d|\d\s*%|\d\s*procent/u;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -801,7 +992,159 @@ const OPENS_WITH_QUESTION_WORD = new RegExp(
 const HAS_QUESTION_WORD = cuePattern(QUESTION_WORDS_ANYWHERE);
 const GREETING = new RegExp(cuePattern(GREETINGS).source, 'gu');
 const ASKS_FOR_DIRECTIONS = cuePattern(DIRECTIONS_REQUESTS);
+const ASKS_FOR_A_NEARBY_PLACE = cuePattern(NEARBY_PLACE_CUES);
+const SAYS_NEAREST = cuePattern(NEAREST_IN_SPACE_OR_TIME);
+const NAMES_MAIL = cuePattern(MAIL_WORDS);
+const ASKS_TO_READ = cuePattern(READING_WORDS);
+const ASKS_TO_WRITE = cuePattern(WRITING_WORDS);
+
+const asksToReadMail = (folded: string): boolean =>
+  NAMES_MAIL.test(folded) &&
+  ASKS_TO_READ.test(folded) &&
+  !ASKS_TO_WRITE.test(folded);
+
+const NEAREST_OF_A_KIND = cuePattern(['nearest', 'closest']);
+const ASKS_WHEN =
+  /(?<![\p{L}\p{M}\p{N}])(?:when|kiedy|wann|cuando)(?![\p{L}\p{M}\p{N}])/u;
+const NAMES_THE_SKY_OR_THE_CALENDAR =
+  /(?<![\p{L}\p{M}\p{N}])(?:stars?|planets?|galax(?:y|ies)|moon|eclipse|holidays?|weekend|future|(?:pelni|gwiazd|planet|galaktyk|ksiezyc|zacmieni|swiet[oa]|przyszlos)\p{L}*)(?![\p{L}\p{M}\p{N}])/u;
+
+const nearestOfSomethingThatIsNoPlace = (folded: string): boolean =>
+  (NEAREST_OF_A_KIND.test(folded) || SAYS_NEAREST.test(folded)) &&
+  (ASKS_WHEN.test(folded) || NAMES_THE_SKY_OR_THE_CALENDAR.test(folded));
+
+const looksForANearbyPlace = (folded: string, cued: Set<string>): boolean => {
+  if (nearestOfSomethingThatIsNoPlace(folded)) return false;
+  return (
+    ASKS_FOR_A_NEARBY_PLACE.test(folded) ||
+    (SAYS_NEAREST.test(folded) &&
+      !cued.has('read_calendar') &&
+      !cued.has('add_calendar_event'))
+  );
+};
 const CORRECTS_PREVIOUS_TURN = cuePattern(CORRECTION_CUES);
+
+const UNDO_CUES = [
+  'usun',
+  'wywal',
+  'wyrzuc',
+  'skasuj',
+  'kasuj',
+  'anuluj',
+  'cofnij',
+  'wylacz',
+  'odwolaj',
+  'delete',
+  'remove',
+  'cancel',
+  'undo',
+  'turn off',
+  'turn it off',
+  'switch off',
+  'get rid',
+  'nie potrzebuje',
+  'niepotrzebn',
+  "don't need",
+  'dont need',
+  'no longer need',
+  'losch',
+  'entfern',
+  'stornier',
+  'borra',
+  'elimina',
+  'cancela',
+  'quita',
+  'apaga',
+  'supprim',
+  'annul',
+  'enleve',
+  'हटा',
+  'रद्द',
+  'बंद',
+];
+
+const SET_AGAIN_CUES = ['ustaw', 'nastaw', 'set ', 'stell', 'pon ', 'mets'];
+
+const MOVE_CUES = [
+  'przestaw',
+  'przesun',
+  'zmien',
+  'move',
+  'change',
+  'reschedule',
+  'verschieb',
+  'cambia',
+  'deplace',
+  'बदल',
+];
+
+const REMIND_OR_WAKE_REQUESTS = [
+  'przypomnij',
+  'obudz',
+  'remind me',
+  'wake me',
+  'erinnere mich',
+  'weck mich',
+  'recuerdame',
+  'despiertame',
+  'rappelle moi',
+  'reveille moi',
+];
+
+const UNDOES = cuePattern(UNDO_CUES);
+const ASKS_TO_BE_REMINDED = cuePattern(REMIND_OR_WAKE_REQUESTS);
+const SETS_AGAIN = cuePattern(SET_AGAIN_CUES);
+const MOVES = cuePattern(MOVE_CUES);
+
+const NAMES_AN_HOUR = /\d/u;
+
+const correctsTheTime = (folded: string): boolean =>
+  CORRECTS_PREVIOUS_TURN.test(folded) && NAMES_AN_HOUR.test(folded);
+
+const takeBackAnAlarm = (folded: string, cued: Set<string>) => {
+  if (!cued.has('set_reminder')) return;
+  const undoes = UNDOES.test(folded) && !ASKS_TO_BE_REMINDED.test(folded);
+  const moves = MOVES.test(folded) || correctsTheTime(folded);
+  if (!undoes && !moves) return;
+  cued.add('remove_alarm');
+  if (moves || SETS_AGAIN.test(folded)) return;
+  cued.delete('set_reminder');
+  cued.delete('get_current_datetime');
+};
+
+const CALENDAR_TOOLS = [
+  'read_calendar',
+  'add_calendar_event',
+  'edit_calendar_event',
+];
+const POINTS_BACK =
+  /(?<![\p{L}\p{M}\p{N}])(?:go|to|ja|it|ihn|es|lo|la)(?![\p{L}\p{M}\p{N}])/u;
+
+const keepTheAlarmInFocus = (
+  folded: string,
+  previousTools: readonly string[] | undefined,
+  cued: Set<string>
+) => {
+  if (!previousTools?.includes('set_reminder')) return;
+  if (previousTools.some((name) => CALENDAR_TOOLS.includes(name))) return;
+  if (!POINTS_BACK.test(folded)) return;
+  cued.delete('edit_calendar_event');
+};
+
+const MESSAGE_TOOLS: ToolName[] = ['send_message', 'send_email'];
+const OPENS_WITH_MESSAGE_BODY =
+  /^[\s\p{P}]*(?:ze|that|dass|que)(?![\p{L}\p{M}\p{N}])/u;
+
+const supplyMessageBody = (
+  folded: string,
+  previousTools: string[] | undefined,
+  cued: Set<string>
+) => {
+  const writing = MESSAGE_TOOLS.filter((name) => previousTools?.includes(name));
+  if (writing.length === 0 || !OPENS_WITH_MESSAGE_BODY.test(folded)) return;
+  cued.clear();
+  for (const name of writing) cued.add(name);
+};
 
 const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
   OPENS_WITH_BOOKING_VERB.test(folded) && NAMES_A_DAY_OR_HOUR.test(folded);
@@ -809,9 +1152,40 @@ const asksToBookWithoutNamingCalendar = (folded: string): boolean =>
 export const asksAboutRatherThanRequests = (question: string): boolean => {
   const folded = foldForMatching(question);
   if (ASKS_FOR_DIRECTIONS.test(folded)) return false;
+  if (looksForANearbyPlace(folded, cuedToolNames(question))) return false;
   return (
     OPENS_WITH_QUESTION_WORD.test(folded) || HAS_QUESTION_WORD.test(folded)
   );
+};
+
+const TYPO_TOLERANT_CUES: [ToolName, string[]][] = [
+  ['set_reminder', ['alarm', 'budzik', 'przypomnij', 'obudz']],
+  ['set_timer', ['minutnik']],
+  ['call_phone', ['zadzwon']],
+  ['send_message', ['wyslij']],
+];
+const SHORTEST_WORD_FOR_A_TYPO = 4;
+
+const withinOneEdit = (word: string, cue: string): boolean => {
+  if (Math.abs(word.length - cue.length) > 1) return false;
+  let i = 0;
+  while (i < word.length && i < cue.length && word[i] === cue[i]) i++;
+  const rest = (a: number, b: number) => word.slice(a) === cue.slice(b);
+  return (
+    rest(i + 1, i + 1) ||
+    rest(i, i + 1) ||
+    rest(i + 1, i) ||
+    (word[i] === cue[i + 1] && word[i + 1] === cue[i] && rest(i + 2, i + 2))
+  );
+};
+
+const misspelledCues = (folded: string): ToolName[] => {
+  const words = (folded.match(/\p{L}+/gu) ?? []).filter(
+    (word) => word.length >= SHORTEST_WORD_FOR_A_TYPO
+  );
+  return TYPO_TOLERANT_CUES.filter(([, cues]) =>
+    words.some((word) => cues.some((cue) => withinOneEdit(word, cue)))
+  ).map(([name]) => name);
 };
 
 export const cuedToolNames = (question: string): Set<string> => {
@@ -822,6 +1196,7 @@ export const cuedToolNames = (question: string): Set<string> => {
   if (ARITHMETIC.test(folded.replace(DATE_OR_CLOCK, ' '))) {
     cued.add('calculate');
   }
+  for (const name of misspelledCues(folded)) cued.add(name);
   if (MESSAGE_TO_SOMEONE.test(folded)) cued.add('send_message');
   if (ASKS_WHAT_SOMEONE_WROTE.test(folded)) cued.add('read_messages');
   if (NAMES_A_PERSON.test(question)) cued.add('find_contact');
@@ -834,6 +1209,12 @@ export const cuedToolNames = (question: string): Set<string> => {
   ) {
     cued.add('add_calendar_event');
   }
+  if (looksForANearbyPlace(folded, cued)) cued.add('open_map');
+  if (asksToReadMail(folded)) {
+    cued.add('read_messages');
+    cued.delete('send_email');
+  }
+  takeBackAnAlarm(folded, cued);
   return cued;
 };
 
@@ -886,6 +1267,12 @@ export const selectToolsForTurn = (
   if (answersTheLastTurn && state.previousQuestion) {
     for (const name of cuedToolNames(state.previousQuestion)) cued.add(name);
   }
+  if (answersTheLastTurn && state.previousOffer) {
+    for (const name of cuedToolNames(state.previousOffer)) cued.add(name);
+  }
+  takeBackAnAlarm(foldForMatching(question), cued);
+  supplyMessageBody(foldForMatching(question), state.previousTools, cued);
+  keepTheAlarmInFocus(foldForMatching(question), state.previousTools, cued);
   const isQuestion = asksAboutRatherThanRequests(question);
   return available
     .map((tool) => ({ tool, score: scoreOf(tool, cued, state, isQuestion) }))

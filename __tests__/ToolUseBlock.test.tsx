@@ -98,12 +98,38 @@ describe('tool use sheet', () => {
     expect(within(calendar).getByText('Checked the calendar')).toBeTruthy();
     expect(within(calendar).getByText('tomorrow')).toBeTruthy();
     expect(within(calendar).getByText('Done')).toBeTruthy();
+    fireEvent.press(within(calendar).getByText('Result'));
     expect(
       within(calendar).getByText(
         'Tuesday, 8 December 2026:\n- 09:00–09:15: Standup'
       )
     ).toBeTruthy();
     expect(within(message).getByText('Cancelled')).toBeTruthy();
+  });
+
+  it('keeps the reasoning and the result folded until the user opens them', () => {
+    render(
+      <ToolUseSheet
+        title="Tool used for this answer"
+        uses={[
+          use({
+            reasoning: 'The user asks about tomorrow.',
+            detail: 'Tuesday, 8 December 2026:\n- 09:00–09:15: Standup',
+          }),
+        ]}
+        answerReasoning="One event, so I list it."
+      />
+    );
+    expect(screen.queryByText('The user asks about tomorrow.')).toBeNull();
+    expect(screen.queryByText(/Standup/)).toBeNull();
+    expect(screen.queryByText('One event, so I list it.')).toBeNull();
+
+    fireEvent.press(screen.getByText('Reasoning'));
+    expect(screen.getByText('The user asks about tomorrow.')).toBeTruthy();
+    expect(screen.queryByText(/Standup/)).toBeNull();
+
+    fireEvent.press(screen.getByText('Reasoning'));
+    expect(screen.queryByText('The user asks about tomorrow.')).toBeNull();
   });
 });
 

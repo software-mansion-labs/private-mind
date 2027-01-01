@@ -35,6 +35,14 @@ class ClockIntentsModule : Module() {
         .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
       promise.resolve(launch(intent))
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("dismissAlarm") { hour: Int, minute: Int, promise: Promise ->
+      val intent = Intent(AlarmClock.ACTION_DISMISS_ALARM)
+        .putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
+        .putExtra(AlarmClock.EXTRA_HOUR, hour)
+        .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+      promise.resolve(launch(intent))
+    }.runOnQueue(Queues.MAIN)
   }
 
   private fun launch(intent: Intent): Boolean {

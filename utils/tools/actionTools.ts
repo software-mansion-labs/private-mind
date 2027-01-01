@@ -1,13 +1,20 @@
 import type { LaunchOutcome } from '../../modules/phone-controls';
 import { parseCalendarStart } from './calendarTools';
 import { NO_TIME_GIVEN, userSaidATime } from './userSaidATime';
-import type { ChatTool, ToolConfirmation } from './chatTools';
+import type { ChatTool, ToolConfirmation, ToolOutput } from './chatTools';
 import { clockTextOf, describeDay } from './dateText';
-import { clippedText, missingArgument, stringArgument } from './toolArguments';
+import {
+  clippedText,
+  missingArgument,
+  previewText,
+  stringArgument,
+} from './toolArguments';
 
 export interface ClockActions {
   setTimer: (seconds: number, label: string) => Promise<boolean>;
   setAlarm: (hour: number, minute: number, label: string) => Promise<boolean>;
+  dismissAlarm: (hour: number, minute: number) => Promise<boolean>;
+  lastAlarmSet?: () => ClockTime | null;
 }
 
 export interface ActionToolDeps {
@@ -27,6 +34,15 @@ const MAX_TIMER_MINUTES = 24 * 60;
 const HOURS_PER_HALF_DAY = 12;
 const COPY_MAX_CHARS = 5000;
 const PREVIEW_MAX_CHARS = 120;
+const LINK_PREVIEW_MAX_CHARS = 160;
+const LINK_HOST = /^https?:\/\/([^/?#]+)/i;
+
+const linkPreview = (url: string): string => {
+  if (url.length <= LINK_PREVIEW_MAX_CHARS) return url;
+  const host = url.match(LINK_HOST)?.[1];
+  const preview = previewText(url, LINK_PREVIEW_MAX_CHARS);
+  return host ? `${host}\n${preview}` : preview;
+};
 const DEFAULT_TIMER_LABEL = 'Timer';
 const DEFAULT_REMINDER_LABEL = 'Reminder';
 
@@ -203,14 +219,14 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
     kind: 'action',
     schema: {
       name: 'set_reminder',
-      description: 'Set a Clock alarm with a note, within 24 hours.',
+      description: 'Set a Clock alarm, within 24 hours.',
       parameters: {
         type: 'object',
         properties: {
           time: { type: 'string', description: 'HH:MM or YYYY-MM-DD HH:MM' },
-          text: { type: 'string', description: 'note' },
+          text: { type: 'string', description: 'optional note' },
         },
-        required: ['time', 'text'],
+        required: ['time'],
       },
     },
     saysWhatUserNeverSaid: (_args, userWords) =>
@@ -243,6 +259,67 @@ const reminderTool = (deps: ActionToolDeps): ChatTool => {
   };
 };
 
+const alarmTimeOf = (
+  args: Record<string, unknown>,
+  clock: ClockActions
+): ClockTime | { error: string } => {
+  const raw = stringArgument(args, 'time');
+  if (!raw) {
+    return (
+      clock.lastAlarmSet?.() ?? {
+        error: missingArgument('remove_alarm', 'time'),
+      }
+    );
+  }
+  return (
+    parseClockTime(raw) ?? {
+      error: `Error: "${raw}" is not a time like 16:00.`,
+    }
+  );
+};
+
+const clockTextOfTime = ({ hour, minute }: ClockTime) =>
+  `${hour}:${String(minute).padStart(2, '0')}`;
+
+const removeAlarmTool = (clock?: ClockActions): ChatTool => ({
+  label: 'Alarm removed',
+  kind: 'action',
+  schema: {
+    name: 'remove_alarm',
+    description:
+      'Remove a Clock alarm. Leave out the time for the alarm set last.',
+    parameters: {
+      type: 'object',
+      properties: { time: { type: 'string', description: 'HH:MM' } },
+      required: [],
+    },
+  },
+  saysWhatUserNeverSaid: (args, userWords) =>
+    !stringArgument(args, 'time') || userSaidATime(userWords)
+      ? undefined
+      : NO_TIME_GIVEN,
+  confirmation: (args): ToolConfirmation => {
+    if (!clock) return { error: NO_CLOCK_APP };
+    const time = alarmTimeOf(args, clock);
+    if ('error' in time) return time;
+    return {
+      title: 'Remove the alarm?',
+      detail: clockTextOfTime(time),
+      confirmLabel: 'Remove alarm',
+    };
+  },
+  execute: async (args) => {
+    if (!clock) return NO_CLOCK_APP;
+    const time = alarmTimeOf(args, clock);
+    if ('error' in time) return time.error;
+    return outcome(
+      await clock.dismissAlarm(time.hour, time.minute),
+      `the Clock app removed the ${clockTextOfTime(time)} alarm.`,
+      'the Clock app did not take the request to remove the alarm.'
+    );
+  },
+});
+
 const copyTool = (deps: ActionToolDeps): ChatTool => ({
   label: 'Copy',
   kind: 'action',
@@ -260,7 +337,7 @@ const copyTool = (deps: ActionToolDeps): ChatTool => ({
     if (!text) return { error: missingArgument('copy_to_clipboard', 'text') };
     return {
       title: 'Copy to clipboard?',
-      detail: clippedText(text, PREVIEW_MAX_CHARS),
+      detail: previewText(text, PREVIEW_MAX_CHARS),
       confirmLabel: 'Copy',
     };
   },
@@ -289,7 +366,11 @@ const openLinkTool = (deps: ActionToolDeps): ChatTool => ({
     if (!raw) return { error: missingArgument('open_link', 'url') };
     const url = normalizeLink(raw);
     if (!url) return { error: `Error: "${raw}" is not a web address.` };
-    return { title: 'Open this link?', detail: url, confirmLabel: 'Open' };
+    return {
+      title: 'Open this link?',
+      detail: linkPreview(url),
+      confirmLabel: 'Open',
+    };
   },
   execute: async (args) => {
     const url = normalizeLink(stringArgument(args, 'url') ?? '');
@@ -302,10 +383,22 @@ const openLinkTool = (deps: ActionToolDeps): ChatTool => ({
   },
 });
 
-const describeMapOutcome = (result: LaunchOutcome, place: string): string => {
-  if (result === 'launched') return `Done: showing "${place}" in the maps app.`;
-  if (result === 'choosing-app')
-    return `Not shown yet: Android asked the user which app should show "${place}". Tell them to pick one.`;
+const describeMapOutcome = (
+  result: LaunchOutcome,
+  place: string
+): string | ToolOutput => {
+  if (result === 'launched') {
+    return {
+      content: `Done: showing "${place}" in the maps app.`,
+      handoff: 'map',
+    };
+  }
+  if (result === 'choosing-app') {
+    return {
+      content: `Not shown yet: Android asked the user which app should show "${place}". Tell them to pick one.`,
+      handoff: 'map-choice',
+    };
+  }
   return 'Failed: no maps app could open it.';
 };
 
@@ -314,7 +407,8 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
   kind: 'action',
   schema: {
     name: 'open_map',
-    description: 'Show a place or address in the maps app.',
+    description:
+      'Show a place, an address or the nearest kind of place (e.g. pharmacy) in the maps app.',
     parameters: {
       type: 'object',
       properties: { place: { type: 'string' } },
@@ -336,7 +430,7 @@ const openMapTool = (deps: ActionToolDeps): ChatTool => ({
 export const createActionTools = (deps: ActionToolDeps): ChatTool[] => [
   ...(deps.clockExists === false
     ? []
-    : [timerTool(deps.clock), reminderTool(deps)]),
+    : [timerTool(deps.clock), reminderTool(deps), removeAlarmTool(deps.clock)]),
   copyTool(deps),
   openLinkTool(deps),
   openMapTool(deps),

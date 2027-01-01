@@ -22,3 +22,8 @@ export const missingArgument = (tool: string, key: string): string =>
 
 export const clippedText = (text: string, limit: number): string =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+
+export const previewText = (text: string, limit: number): string =>
+  text.length > limit
+    ? `${text.slice(0, limit - 1)}… (+${text.length - limit + 1} more characters)`
+    : text;

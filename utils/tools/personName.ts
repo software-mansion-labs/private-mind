@@ -65,6 +65,36 @@ export const nameMatchesQuery = (query: string) => {
   };
 };
 
+const termsOf = (text: string): string[] =>
+  nameKey(text).split(/\s+/).filter(Boolean);
+
+const isTheWholeName = (query: string) => {
+  const wanted = termsOf(query).join(' ');
+  return (name: string) => termsOf(name).join(' ') === wanted;
+};
+
+const hasEveryWordWhole = (query: string) => {
+  const wanted = termsOf(query);
+  return (name: string) => {
+    const words = new Set(termsOf(name));
+    return wanted.every((term) => words.has(term));
+  };
+};
+
+export const closestByName = <T>(
+  query: string,
+  candidates: T[],
+  nameOf: (candidate: T) => string
+): T[] => {
+  for (const matches of [isTheWholeName(query), hasEveryWordWhole(query)]) {
+    const closest = candidates.filter((candidate) =>
+      matches(nameOf(candidate))
+    );
+    if (closest.length > 0) return closest;
+  }
+  return candidates;
+};
+
 const LEADING_PREPOSITIONS = new Set([
   'do',
   'dla',

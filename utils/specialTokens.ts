@@ -51,6 +51,16 @@ const withoutSentinels = (text: string): string =>
       before && after ? ' ' : ''
     );
 
+export const stripEverySpecialToken = (text: string): string => {
+  let out = text;
+  while (MAY_CARRY_HIDDEN_NOTATION.test(out)) {
+    const stripped = withoutSentinels(out);
+    if (stripped === out) return out;
+    out = stripped;
+  }
+  return out;
+};
+
 export const stripSpecialTokens = (text: string): string => {
   if (!text || !MAY_CARRY_HIDDEN_NOTATION.test(text)) return text;
 

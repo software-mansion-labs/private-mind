@@ -46,7 +46,11 @@ describe('chat tools', () => {
           copyText: async () => {},
           openUrl: async () => true,
           openMap: async () => 'launched' as const,
-          clock: { setTimer: async () => true, setAlarm: async () => true },
+          clock: {
+            setTimer: async () => true,
+            setAlarm: async () => true,
+            dismissAlarm: async () => true,
+          },
         },
         calendar: {
           readEvents: async () => [],
@@ -58,6 +62,7 @@ describe('chat tools', () => {
           findContactByAddress: async () => null,
           composeMessage: async () => true,
           composeEmail: async () => true,
+          addContact: async () => 'saved' as const,
           dial: async () => true,
         },
         messages: {

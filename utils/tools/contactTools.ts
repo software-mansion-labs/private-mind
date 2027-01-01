@@ -1,5 +1,5 @@
 import { ACCESS_DENIED } from './calendarTools';
-import { contactQueryOf } from './personName';
+import { closestByName, contactQueryOf } from './personName';
 import type { ToolAccess } from '../../database/chatRepository';
 import {
   needsAccess,
@@ -7,7 +7,13 @@ import {
   type ToolConfirmation,
   type ToolOutput,
 } from './chatTools';
-import { clippedText, missingArgument, stringArgument } from './toolArguments';
+import {
+  clippedText,
+  missingArgument,
+  previewText,
+  stringArgument,
+} from './toolArguments';
+import { untrustedToolLine } from './untrustedToolText';
 
 export interface ContactCard {
   name: string;
@@ -30,7 +36,16 @@ export interface ContactToolDeps {
     body: string
   ) => Promise<boolean>;
   dial: (number: string) => Promise<boolean>;
+  addContact: (contact: NewContact) => Promise<NewContactOutcome>;
 }
+
+export interface NewContact {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
+export type NewContactOutcome = 'saved' | 'closed' | 'failed';
 
 interface Recipient {
   name: string;
@@ -104,7 +119,11 @@ const resolveRecipient = async (
   if (found === ACCESS_DENIED) {
     return { error: NO_CONTACTS_ACCESS, access: 'contacts' };
   }
-  const reachable = found.filter((card) => addressOn(card, channel));
+  const reachable = closestByName(
+    contactQueryOf(to),
+    found.filter((card) => addressOn(card, channel)),
+    (card) => card.name
+  );
   if (reachable.length === 0) {
     return {
       error: `Error: no contact named "${to}" has ${CHANNEL_NOUN[channel]}. Ask the user for it.`,
@@ -142,6 +161,7 @@ const contactLine = (card: ContactCard): string => {
 const findContactTool = (deps: ContactToolDeps): ChatTool => ({
   label: 'Looked up contacts',
   kind: 'info',
+  readsPrivateData: true,
   preview: (args) => stringArgument(args, 'name') ?? undefined,
   schema: {
     name: 'find_contact',
@@ -203,7 +223,7 @@ const sendMessageTool = (deps: ContactToolDeps): ChatTool => ({
     if ('error' in recipient) return recipient;
     return {
       title: `Text ${recipient.name}?`,
-      detail: `${withContactsNote(describeRecipient(recipient), recipient)}\n${clippedText(text, PREVIEW_MAX_CHARS)}`,
+      detail: `${withContactsNote(describeRecipient(recipient), recipient)}\n${previewText(text, PREVIEW_MAX_CHARS)}`,
       confirmLabel: 'Open Messages',
     };
   },
@@ -262,7 +282,7 @@ const sendEmailTool = (deps: ContactToolDeps): ChatTool => ({
       detail: [
         withContactsNote(describeRecipient(recipient), recipient),
         subject,
-        clippedText(body, PREVIEW_MAX_CHARS),
+        previewText(body, PREVIEW_MAX_CHARS),
       ]
         .filter(Boolean)
         .join('\n'),
@@ -337,9 +357,105 @@ const callTool = (deps: ContactToolDeps): ChatTool => ({
   },
 });
 
-export const createContactTools = (deps: ContactToolDeps): ChatTool[] => [
-  findContactTool(deps),
-  sendMessageTool(deps),
-  sendEmailTool(deps),
-  callTool(deps),
-];
+const newContactOf = (
+  args: Record<string, unknown>
+): NewContact | { error: string } => {
+  const name = stringArgument(args, 'name')?.trim();
+  const phone = stringArgument(args, 'phone')?.trim() || undefined;
+  const email = stringArgument(args, 'email')?.trim() || undefined;
+  if (!name) return { error: 'Error: add_contact needs a name.' };
+  if (!phone && !email) {
+    return {
+      error: `Error: add_contact needs a phone number or an email address for ${name}. Ask the user for it.`,
+    };
+  }
+  if (phone && !isPhoneNumber(phone)) {
+    return { error: `Error: "${phone}" is not a phone number.` };
+  }
+  if (email && !EMAIL_ADDRESS.test(email)) {
+    return { error: `Error: "${email}" is not an email address.` };
+  }
+  return { name, phone, email };
+};
+
+const NEW_CONTACT_RESULTS: Record<NewContactOutcome, (name: string) => string> =
+  {
+    saved: (name) => `Saved: ${name} is now in the contacts.`,
+    closed: (name) =>
+      `Not saved: the user closed the new contact form, so ${name} is not in the contacts.`,
+    failed: () => 'Failed: the contacts app could not open.',
+  };
+
+const addContactTool = (deps: ContactToolDeps): ChatTool => ({
+  label: 'Add contact',
+  kind: 'action',
+  preview: (args) => stringArgument(args, 'name') ?? undefined,
+  schema: {
+    name: 'add_contact',
+    description: 'Save a new contact; the user confirms in Contacts.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        phone: { type: 'string' },
+        email: { type: 'string' },
+      },
+      required: ['name'],
+    },
+  },
+  confirmation: async (args): Promise<ToolConfirmation> => {
+    const contact = newContactOf(args);
+    if ('error' in contact) return contact;
+    return {
+      title: `Add ${contact.name} to contacts?`,
+      detail: [contact.phone, contact.email].filter(Boolean).join('\n'),
+      confirmLabel: 'Open Contacts',
+    };
+  },
+  execute: async (args) => {
+    const contact = newContactOf(args);
+    if ('error' in contact) return contact.error;
+    const outcome = await deps.addContact(contact);
+    const content = NEW_CONTACT_RESULTS[outcome](contact.name);
+    if (outcome === 'failed') return content;
+    return {
+      content,
+      handoff: outcome === 'saved' ? 'contact-saved' : 'contact-not-saved',
+    };
+  },
+});
+
+const withCleanText = (card: ContactCard): ContactCard => ({
+  name: untrustedToolLine(card.name),
+  phones: card.phones.map((phone) => ({
+    number: untrustedToolLine(phone.number),
+    label: phone.label && untrustedToolLine(phone.label),
+  })),
+  emails: card.emails.map((email) => ({
+    address: untrustedToolLine(email.address),
+    label: email.label && untrustedToolLine(email.label),
+  })),
+});
+
+const readingCleanCards = (deps: ContactToolDeps): ContactToolDeps => ({
+  ...deps,
+  findContacts: async (name) => {
+    const found = await deps.findContacts(name);
+    return found === ACCESS_DENIED ? found : found.map(withCleanText);
+  },
+  findContactByAddress: async (address, channel) => {
+    const owner = await deps.findContactByAddress(address, channel);
+    return owner && owner !== ACCESS_DENIED ? withCleanText(owner) : owner;
+  },
+});
+
+export const createContactTools = (deps: ContactToolDeps): ChatTool[] => {
+  const cleanDeps = readingCleanCards(deps);
+  return [
+    findContactTool(cleanDeps),
+    sendMessageTool(cleanDeps),
+    sendEmailTool(cleanDeps),
+    callTool(cleanDeps),
+    addContactTool(cleanDeps),
+  ];
+};

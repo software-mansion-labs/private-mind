@@ -2,10 +2,16 @@ import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform } from 'react-native';
 import {
+  dismissClockAlarm,
   hasClockApp,
   setClockAlarm,
   setClockTimer,
 } from '../../modules/clock-intents';
+import {
+  forgetAlarmSet,
+  lastAlarmSet,
+  rememberAlarmSet,
+} from './alarmsSetHere';
 import {
   canOpenUris,
   openUri,
@@ -50,7 +56,20 @@ export const deviceActions = (): ActionToolDeps => ({
   openUrl: openInBrowser,
   openMap: (place) => openMapUrl(mapUrlFor(place)),
   clock: hasClockApp()
-    ? { setTimer: setClockTimer, setAlarm: setClockAlarm }
+    ? {
+        setTimer: setClockTimer,
+        setAlarm: async (hour, minute, label) => {
+          const set = await setClockAlarm(hour, minute, label);
+          if (set) rememberAlarmSet({ hour, minute });
+          return set;
+        },
+        dismissAlarm: async (hour, minute) => {
+          const dismissed = await dismissClockAlarm(hour, minute);
+          if (dismissed) forgetAlarmSet({ hour, minute });
+          return dismissed;
+        },
+        lastAlarmSet,
+      }
     : undefined,
   clockExists: Platform.OS === 'android',
 });

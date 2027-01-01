@@ -17,6 +17,10 @@ class MessageNotificationsModule : Module() {
 
     Function("hasAccess") { hasAccess() }
 
+    Function("setCollecting") { collecting: Boolean ->
+      appContext.reactContext?.let { MessageListenerService.setCollecting(it, collecting) }
+    }
+
     AsyncFunction("recentMessages") { promise: Promise ->
       if (!hasAccess()) {
         promise.resolve(null)

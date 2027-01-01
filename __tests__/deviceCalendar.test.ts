@@ -109,6 +109,7 @@ describe('deviceCalendar() reading and changing events', () => {
   const day = new Date(2026, 11, 8);
   const change = {
     title: 'Dentist',
+    renamed: true,
     start: new Date(2026, 11, 8, 18, 0),
     end: new Date(2026, 11, 8, 19, 0),
   };
@@ -171,6 +172,16 @@ describe('deviceCalendar() reading and changing events', () => {
     expect(ExpoCalendarEvent.get).toHaveBeenCalledWith('e1');
     expect(update).toHaveBeenCalledWith({
       title: 'Dentist',
+      startDate: change.start,
+      endDate: change.end,
+    });
+  });
+
+  it('leaves the title alone when the event only moves', async () => {
+    const update = jest.fn(async () => {});
+    (ExpoCalendarEvent.get as jest.Mock).mockResolvedValueOnce({ update });
+    await deviceCalendar().updateEvent('e1', { ...change, renamed: false });
+    expect(update).toHaveBeenCalledWith({
       startDate: change.start,
       endDate: change.end,
     });
