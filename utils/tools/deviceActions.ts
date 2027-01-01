@@ -49,6 +49,13 @@ const mapUrlFor = (place: string): string => {
     : `geo:0,0?q=${query}`;
 };
 
+const IPHONE_CLOCK = {
+  clockName: 'Private Mind',
+  removalFailsOnlyWithoutAnAlarm: true,
+  noClockReason:
+    'Alarms and timers from Private Mind need iOS 26 or newer, and this iPhone runs an older version, so nothing was set. Say so in one sentence and suggest setting it in the Clock app.',
+};
+
 export const deviceActions = (): ActionToolDeps => ({
   copyText: async (text) => {
     await Clipboard.setStringAsync(text);
@@ -71,5 +78,5 @@ export const deviceActions = (): ActionToolDeps => ({
         lastAlarmSet,
       }
     : undefined,
-  clockExists: Platform.OS === 'android',
+  ...(Platform.OS === 'ios' ? IPHONE_CLOCK : {}),
 });

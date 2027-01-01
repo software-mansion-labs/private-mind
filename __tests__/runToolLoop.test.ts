@@ -162,6 +162,22 @@ describe('runToolLoop', () => {
     ]);
   });
 
+  it('names the block after what this call does when the tool says so', async () => {
+    const onToolUses = jest.fn();
+    const { generate } = scripted([CALCULATE_CALL, 'Done.']);
+    const tools = toolSet();
+    const named = {
+      ...tools,
+      tools: tools.tools.map((tool) =>
+        tool.schema.name === 'calculate'
+          ? { ...tool, labelFor: () => 'Multiplied' }
+          : tool
+      ),
+    };
+    await loop(generate, { onToolUses, toolSet: named });
+    expect(onToolUses.mock.calls[0][0][0].label).toBe('Multiplied');
+  });
+
   it('answers without tools after the round cap, so a model that keeps calling still answers', async () => {
     const { generate, calls } = scripted([
       CALCULATE_CALL,

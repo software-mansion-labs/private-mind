@@ -165,7 +165,38 @@ describe('action tools', () => {
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
     expect(reminder.schema.parameters.required).toEqual(['time']);
     await reminder.execute({ time: '16:30' });
-    expect(deps.clock.setAlarm).toHaveBeenCalledWith(16, 30, 'Reminder');
+    expect(deps.clock.setAlarm).toHaveBeenCalledWith(16, 30, 'Alarm');
+  });
+
+  it.each([{}, { text: 'Alarm' }, { text: 'budzik' }, { text: 'Reminder' }])(
+    'calls it an alarm on the card when the note %j names no task',
+    async (note) => {
+      const deps = makeDeps();
+      const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+      const args = { time: '19:00', ...note };
+      expect(reminder.confirmation!(args)).toEqual({
+        title: 'Set an alarm?',
+        detail: '19:00, Monday, 7 December 2026',
+        confirmLabel: 'Set alarm',
+      });
+      expect(reminder.labelFor!(args)).toBe('Alarm');
+      expect(reminder.preview!(args)).toBe('19:00');
+      await expect(reminder.execute(args)).resolves.toBe(
+        'Done: an alarm will ring at 19:00 on Monday, 7 December 2026 in the Clock app.'
+      );
+    }
+  );
+
+  it('keeps calling it a reminder when the note says what to remember', () => {
+    const reminder = toolNamed(createActionTools(makeDeps()), 'set_reminder');
+    const args = { time: '19:00', text: 'Leki' };
+    expect(reminder.confirmation!(args)).toEqual({
+      title: 'Set a reminder?',
+      detail: '19:00, Monday, 7 December 2026 · Leki',
+      confirmLabel: 'Set reminder',
+    });
+    expect(reminder.labelFor!(args)).toBe('Reminder');
+    expect(reminder.preview!(args)).toBeUndefined();
   });
 
   it('accepts a dated time within 24 hours', async () => {
@@ -175,11 +206,13 @@ describe('action tools', () => {
     expect(deps.clock.setAlarm).toHaveBeenCalledWith(8, 0, 'Bank');
   });
 
-  it('refuses a later day instead of ringing tomorrow, and points at the calendar', async () => {
+  it('refuses a later day instead of ringing tomorrow, and says when to ask again', async () => {
     const deps = makeDeps();
     const reminder = toolNamed(createActionTools(deps), 'set_reminder');
     const refusal = {
-      error: expect.stringContaining('Use add_calendar_event'),
+      error: expect.stringMatching(
+        /no alarm was set\. An alarm can be set at most 24 hours ahead.*ask again within 24 hours of that time or have it saved as a calendar event/
+      ),
     };
     expect(
       reminder.confirmation!({ time: 'friday 09:00', text: 'Czynsz' })
@@ -361,5 +394,68 @@ describe('the clock tools on a platform without a clock to drive', () => {
     expect(names).not.toContain('set_reminder');
     expect(names).not.toContain('remove_alarm');
     expect(names).toContain('copy_to_clipboard');
+  });
+});
+
+describe('the clock tools on an iPhone, where Private Mind sets the alarm itself', () => {
+  const OLDER_IOS = 'Alarms need iOS 26 or newer, so nothing was set.';
+
+  it('says the alarm rings in Private Mind, not in the Clock app', async () => {
+    const deps = makeDeps({ clockName: 'Private Mind' });
+    const reminder = toolNamed(createActionTools(deps), 'set_reminder');
+    await expect(
+      reminder.execute({ time: '19:00', text: 'Leki' })
+    ).resolves.toBe(
+      'Done: an alarm "Leki" will ring at 19:00 on Monday, 7 December 2026 in Private Mind.'
+    );
+  });
+
+  it('names Private Mind for a timer and a removed alarm too', async () => {
+    const tools = createActionTools(makeDeps({ clockName: 'Private Mind' }));
+    await expect(
+      toolNamed(tools, 'set_timer').execute({ minutes: '5' })
+    ).resolves.toMatch(/running in Private Mind\.$/);
+    await expect(
+      toolNamed(tools, 'remove_alarm').execute({ time: '16:00' })
+    ).resolves.toBe('Done: Private Mind removed the 16:00 alarm.');
+  });
+
+  it('offers setting alarms on an older iOS and answers with why nothing was set', async () => {
+    const tools = createActionTools(
+      makeDeps({ clock: undefined, noClockReason: OLDER_IOS })
+    );
+    expect(
+      toolNamed(tools, 'set_timer').confirmation!({ minutes: '5' })
+    ).toEqual({ error: OLDER_IOS });
+    await expect(
+      toolNamed(tools, 'set_reminder').execute({ time: '18:30' })
+    ).resolves.toBe(OLDER_IOS);
+  });
+
+  it('does not offer removing an alarm it could never have set, so a refusal cannot read as done', () => {
+    const names = createActionTools(
+      makeDeps({ clock: undefined, noClockReason: OLDER_IOS })
+    ).map((tool) => tool.schema.name);
+    expect(names).toContain('set_reminder');
+    expect(names).not.toContain('remove_alarm');
+  });
+
+  it('says there is no such alarm when the removal finds none', async () => {
+    const deps = makeDeps({
+      clockName: 'Private Mind',
+      removalFailsOnlyWithoutAnAlarm: true,
+      clock: {
+        setTimer: jest.fn(async () => true),
+        setAlarm: jest.fn(async () => true),
+        dismissAlarm: jest.fn(async () => false),
+      },
+    });
+    await expect(
+      toolNamed(createActionTools(deps), 'remove_alarm').execute({
+        time: '22:30',
+      })
+    ).resolves.toBe(
+      'Failed: there is no 22:30 alarm in Private Mind, so nothing was removed.'
+    );
   });
 });

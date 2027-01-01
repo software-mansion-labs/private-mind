@@ -54,6 +54,8 @@
 		<string>youtube</string>
 		<string>music</string>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Private Mind sets an alarm or a timer only after you confirm it in the chat.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Private Mind reads your calendar on this phone when you ask about your schedule, and moves an event only after you confirm it. Nothing leaves the device.</string>
 	<key>NSCalendarsUsageDescription</key>

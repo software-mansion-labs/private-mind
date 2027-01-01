@@ -55,6 +55,7 @@ export type ToolConfirmation =
 export interface ChatTool {
   schema: ToolSchema;
   label: string;
+  labelFor?: (args: Record<string, unknown>) => string;
   kind: ToolKind;
   returnsPassages?: boolean;
   maxResultChars?: number;
